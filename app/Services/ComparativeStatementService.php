@@ -267,6 +267,22 @@ class ComparativeStatementService
         return $cs;
     }
 
+    /**
+     * Remove a Comparative Statement for good (Admin, test data). Its items go
+     * back on the To Purchase list. Refused while any purchase order, even a
+     * cancelled one, still points at it: delete those first.
+     */
+    public function delete(GsComparativeStatement $cs): void
+    {
+        $pos = $cs->purchaseOrders()->pluck('po_no');
+
+        if ($pos->isNotEmpty()) {
+            throw ValidationException::withMessages(['cs' => $cs->cs_no.' has purchase order(s) '.$pos->implode(', ').'. Delete those first.']);
+        }
+
+        DB::transaction(fn () => $cs->delete());
+    }
+
     /** What this user may do to this sheet right now. */
     public function allowed(GsComparativeStatement $cs, ?User $user): array
     {

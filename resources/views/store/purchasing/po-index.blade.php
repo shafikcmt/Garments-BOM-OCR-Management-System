@@ -2,6 +2,7 @@
 
 @section('title', 'General Stock — Internal POs')
 
+@php($isAdmin = auth()->user()?->hasRole('admin') ?? false)
 @section('content')
 <div class="container-fluid gx-stock-scope">
     <x-breadcrumb :items="[['label' => 'General Stock'], ['label' => 'Purchasing'], ['label' => 'Internal POs']]" />
@@ -55,7 +56,7 @@
                             <th class="text-end" style="min-width:70px;">Items</th>
                             <th class="text-end" style="min-width:120px;">Amount</th>
                             <th style="min-width:150px;">Status</th>
-                            <th style="min-width:100px;"></th>
+                            <th style="min-width:{{ $isAdmin ? 190 : 100 }}px;"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -68,7 +69,17 @@
                                 <td class="text-end">{{ $po->items_count }}</td>
                                 <td class="text-end">{{ rtrim(rtrim(number_format((float) $po->total_amount, 2), '0'), '.') }}</td>
                                 <td>@include('store.purchasing._badge', ['status' => $po->status, 'label' => $po->statusLabel()])</td>
-                                <td class="text-end"><a href="{{ route('store.purchasing.po.show', $po) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a></td>
+                                <td class="text-end text-nowrap">
+                                    <a href="{{ route('store.purchasing.po.show', $po) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
+                                    @if($isAdmin)
+                                        @include('store.purchasing._delete-modal', [
+                                            'id' => 'deletePo'.$po->id,
+                                            'action' => route('store.purchasing.po.destroy', $po),
+                                            'title' => 'Delete '.$po->po_no,
+                                            'what' => 'This permanently removes '.$po->po_no.' and its '.$po->items_count.' item(s). Its Comparative Statement stays, and the requisition items it covered are counted again.',
+                                        ])
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="8" class="text-center text-muted py-4">No purchase orders yet. Make one from an approved Comparative Statement.</td></tr>

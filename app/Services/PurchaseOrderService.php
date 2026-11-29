@@ -446,6 +446,26 @@ class PurchaseOrderService
         return $po;
     }
 
+    /**
+     * Remove a PO for good (Admin, test data). Refused once Store has received
+     * goods against it, because those receivings and the stock they added belong
+     * to it. The requisitions it had covered are re-read so they fall back from
+     * "Purchase Action Taken" when nothing else covers them; its CS stays.
+     */
+    public function delete(GsPurchaseOrder $po): void
+    {
+        if ($po->receivings()->exists()) {
+            throw ValidationException::withMessages(['po' => $po->po_no.' has goods received against it, so it cannot be deleted. Remove the receivings first.']);
+        }
+
+        DB::transaction(function () use ($po) {
+            // Read as cancelled, so its quantities no longer count as ordered.
+            $po->forceFill(['status' => GsPurchaseOrder::STATUS_CANCELLED])->save();
+            $this->syncRequisitions($po);
+            $po->delete();
+        });
+    }
+
     /** @return array<string, bool> what this user may do to this PO now */
     public function allowed(GsPurchaseOrder $po, ?User $user): array
     {

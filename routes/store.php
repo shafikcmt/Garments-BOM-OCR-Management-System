@@ -632,6 +632,7 @@ Route::prefix('store/purchasing')
             Route::post('/cs/{cs}/approve', [ComparativeStatementController::class, 'approve'])->name('cs.approve');
             Route::post('/cs/{cs}/send-back', [ComparativeStatementController::class, 'sendBack'])->name('cs.send-back');
             Route::post('/cs/{cs}/cancel', [ComparativeStatementController::class, 'cancel'])->name('cs.cancel');
+            Route::delete('/cs/{cs}', [ComparativeStatementController::class, 'destroy'])->name('cs.destroy');
             Route::get('/cs/{cs}/pdf', [ComparativeStatementController::class, 'pdf'])->name('cs.pdf');
         });
 
@@ -653,6 +654,7 @@ Route::prefix('store/purchasing')
             Route::post('/po/{order}/authorise', [InternalPurchaseOrderController::class, 'authorise'])->name('po.authorise');
             Route::post('/po/{order}/cancel', [InternalPurchaseOrderController::class, 'cancel'])->name('po.cancel');
             Route::get('/po/{order}/excel', [InternalPurchaseOrderController::class, 'excel'])->name('po.excel');
+            Route::delete('/po/{order}', [InternalPurchaseOrderController::class, 'destroy'])->name('po.destroy');
             Route::get('/po/{order}/pdf', [InternalPurchaseOrderController::class, 'pdf'])->name('po.pdf');
         });
     });
