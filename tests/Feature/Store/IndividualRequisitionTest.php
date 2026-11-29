@@ -579,3 +579,33 @@ it('lets the head the sheet waits for add new items, and nobody else', function 
     $store = indUser('store', [], ['name' => 'Store Clerk']);
     $this->actingAs($store)->post($url, ['new_items' => [['stock_item_id' => $pen->id, 'qty_requested' => 1]], 'add_comment' => 'x'])->assertForbidden();
 });
+
+it('keeps the Requested queue to what needs the Store, with an everything view', function () {
+    [$head, $raiser] = indRaiser();
+    $store = indUser('store', ['store.requisition.create'], ['name' => 'Store Clerk']);
+    $waiting = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
+    $moved = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
+    $withHead = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
+
+    // $waiting is at the Store; $moved has been received and is with Finance; $withHead is still with its head.
+    indApprove($head, $waiting)->assertSessionHasNoErrors();
+    indApprove($head, $moved)->assertSessionHasNoErrors();
+    indApprove($store, $moved)->assertSessionHasNoErrors();
+
+    $open = $this->actingAs($store)->get(route('store.stock.requisitions.requested', ['month' => '']))->assertOk()->getContent();
+    // Looked for as a list row (the navbar alerts also name requisitions).
+    $row = fn ($html, $sheet) => str_contains($html, 'text-slate-900">'.$sheet->requisition_no);
+
+    expect($row($open, $waiting))->toBeTrue()
+        ->and($row($open, $moved))->toBeFalse()
+        ->and($row($open, $withHead))->toBeFalse()
+        ->and($open)->toContain('Needs Store action');
+
+    $all = $this->actingAs($store)->get(route('store.stock.requisitions.requested', ['month' => '', 'scope' => 'all']))->assertOk()->getContent();
+    expect($row($all, $waiting))->toBeTrue()->and($row($all, $moved))->toBeTrue();
+
+    // Every list is numbered.
+    expect($open)->toContain('>SL</th>')
+        ->and($this->actingAs($store)->get(route('store.stock.requisitions.index', ['month' => '']))->getContent())->toContain('>SL</th>')
+        ->and($this->actingAs($store)->get(route('store.stock.requisitions.my-approvals'))->getContent())->toContain('>SL</th>');
+});

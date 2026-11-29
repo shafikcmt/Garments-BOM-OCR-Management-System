@@ -3,7 +3,7 @@
 @section('title', 'General Stock — Requested Requisitions')
 
 @php
-    $hasFilters = collect($filters)->except('type')->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty();
+    $hasFilters = collect($filters)->except(['type', 'scope'])->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty() || ($filters['scope'] ?? 'open') === 'all';
 
     // Same badge set as the main list, so one status never reads two ways.
     $badges = [
@@ -28,7 +28,7 @@
     @include('store.stock._stock-ui')
 
     <x-page-header icon="inbox" eyebrow="General Stock" title="Requested Requisitions"
-                   copy="Requests sent to Store, oldest first. Receive them, then merge each month's into the final requisition.">
+                   copy="What is waiting for the Store, oldest first: press Received, then merge each month's into the final requisition. Sheets that have moved on are in {{ \App\Models\PurchaseRequisition::listLabelFor(auth()->user()) }}.">
         <x-slot:actions>
             <a href="{{ route('store.stock.requisitions.index') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{{ \App\Models\PurchaseRequisition::listLabelFor(auth()->user()) }}
@@ -72,6 +72,15 @@
                     </select>
                 </div>
                 <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label" for="scopeFilter">Show</label>
+                    <select name="scope" id="scopeFilter" class="form-select">
+                        <option value="open" @selected(($filters['scope'] ?? 'open') === 'open')>Needs Store action</option>
+                        <option value="all" @selected(($filters['scope'] ?? 'open') === 'all')>Everything sent to Store</option>
+                    </select>
+                </div>
+                {{-- Status only makes sense across everything; the Store's open
+                     queue is all "waiting for Received" already. --}}
+                <div class="col-6 col-md-3 col-xl-2" id="statusFilterWrap" @if(($filters['scope'] ?? 'open') === 'open') hidden @endif>
                     <label class="form-label" for="statusFilter">Status</label>
                     <select name="status" id="statusFilter" class="form-select">
                         <option value="">All</option>
@@ -152,6 +161,7 @@
                             @if($pickColumn)
                                 <th style="width:40px;">@if($mergeable->isNotEmpty())<input type="checkbox" class="form-check-input" data-merge-all aria-label="Select all requisitions ready to merge">@endif</th>
                             @endif
+                            <th style="width:48px;">SL</th>
                             <th style="min-width:240px;">Requisition No</th>
                             <th style="min-width:110px;">Date</th>
                             <th style="min-width:140px;">Section</th>
@@ -177,6 +187,7 @@
                                         @endif
                                     </td>
                                 @endif
+                                <td class="text-muted small">{{ $requisitions->firstItem() + $loop->index }}</td>
                                 <td>
                                     <div class="fw-bold text-slate-900">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</div>
                                     @if($r->store_ack_at)
@@ -229,10 +240,10 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="{{ $pickColumn ? 9 : 8 }}" class="gx-stock-empty">
+                            <tr><td colspan="{{ $pickColumn ? 10 : 9 }}" class="gx-stock-empty">
                                 <span class="gx-stock-empty-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
-                                <div class="gx-stock-empty-title">{{ $hasFilters ? 'Nothing matches this filter' : 'No department requests yet' }}</div>
-                                <div class="gx-stock-empty-hint">{{ $hasFilters ? 'Try a different month or status.' : 'Requisitions raised outside the Store appear here as soon as they are submitted.' }}</div>
+                                <div class="gx-stock-empty-title">{{ $hasFilters ? 'Nothing matches this filter' : 'Nothing waiting for the Store' }}</div>
+                                <div class="gx-stock-empty-hint">{{ $hasFilters ? 'Try a different month or status.' : 'Nothing is waiting for the Store. Choose Show: Everything sent to Store to see the ones that have moved on.' }}</div>
                             </td></tr>
                         @endforelse
                     </tbody>
@@ -290,4 +301,15 @@
     })();
 </script>
 @endif
+<script>
+    (function () {
+        var scope = document.getElementById('scopeFilter');
+        var wrap = document.getElementById('statusFilterWrap');
+        if (!scope || !wrap) { return; }
+        scope.addEventListener('change', function () {
+            wrap.hidden = scope.value === 'open';
+            if (scope.value === 'open') { document.getElementById('statusFilter').value = ''; }
+        });
+    })();
+</script>
 @endsection

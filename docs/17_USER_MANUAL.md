@@ -1031,6 +1031,11 @@ Prepared (section staff) -> Checked by Section / Department Head -> Received by 
 3. Any Store user opens the **Requested** tab and presses **Received**.
    The number on the **Requested** tab counts only the sheets waiting for the Store to press **Received**. Sheets still with a head, already received, or with a later approver (Finance, Operation) are not counted, and neither are Final Requisitions.
 
+**What each tab is for.** The tabs above the list are one row of buttons, each with its own job:
+- **All Requisitions**: every requisition, newest first, the full history. Each row has an **SL** number.
+- **My Approvals**: what is waiting for you personally, at the step Admin gave you.
+- **Requested** (Store only): the Store's work queue. By default **Show: Needs Store action** lists only sheets waiting for **Received** and received Monthly sheets waiting to be merged, oldest first. Sheets that have moved on (approved, with Finance, merged) are not repeated here; find them in **All Requisitions**, or choose **Show: Everything sent to Store**. The **Status** filter appears only in that second view, because every row of the queue has the same status.
+
 Store users do not raise sheets for a section. Each section raises its own.
 
 **2. The final sheet (one per month)**

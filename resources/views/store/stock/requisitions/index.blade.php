@@ -166,6 +166,7 @@
                                  Items" on every row and only cost width. The
                                  mode is still stored and still shown on the
                                  requisition itself. --}}
+                            <th style="width:48px;">SL</th>
                             <th style="min-width:240px;">Requisition No</th>
                             <th style="min-width:110px;">Date</th>
                             <th style="min-width:140px;">Section</th>
@@ -182,6 +183,7 @@
                     <tbody>
                         @forelse($requisitions as $r)
                             <tr>
+                                <td class="text-muted small">{{ $requisitions->firstItem() + $loop->index }}</td>
                                 <td>
                                     <div class="fw-bold text-slate-900">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</div>
                                 </td>
@@ -221,7 +223,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="gx-stock-empty">
+                            <tr><td colspan="10" class="gx-stock-empty">
                                 <span class="gx-stock-empty-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
                                 <div class="gx-stock-empty-title">{{ $hasFilters ? 'No requisitions match this filter' : 'No requisitions raised yet' }}</div>
                                 <div class="gx-stock-empty-hint">{{ $hasFilters ? 'Try a different month or status.' : 'Raise one with New Requisition above.' }}</div>
