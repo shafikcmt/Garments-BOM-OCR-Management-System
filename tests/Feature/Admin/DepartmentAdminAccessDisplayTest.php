@@ -175,3 +175,18 @@ it('keeps access and ownership as two separate stored facts', function () {
         ->and($user->buyers()->count())->toBe(1)
         ->and($user->scopedBuyerIds())->toBe([$this->buyer->id]);
 });
+
+it('does not tell an Accounts admin to tick buyers there is no control for', function () {
+    // Accounts users work with every buyer's files and the form offers them no
+    // buyer ticks, so "tick the buyers they should work on" pointed at nothing.
+    $user = daUser('account');
+
+    $page = $this->actingAs(daUser('admin'))
+        ->get(route('admin.users.edit', $user->id))
+        ->assertOk()
+        ->getContent();
+
+    expect($page)->not->toContain('owns no buyer and has no buyer access')
+        ->not->toContain('Tick the buyers they should work on')
+        ->toContain("works with every buyer's files");
+});
