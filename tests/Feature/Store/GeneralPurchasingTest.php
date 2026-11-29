@@ -982,3 +982,70 @@ it('prints the PO total inside the items table, under the Amount column', functi
     expect($html)->toContain('<tr class="total-row">')->not->toContain('class="totals"')
         ->and(preg_match('/<tr class="total-row">\s*<td colspan="4" class="blank"><\/td>\s*<td colspan="2" class="grand"[^>]*>TOTAL \(Tk\)<\/td>\s*<td class="grand num">[^<]+<\/td>\s*<td><\/td>/', $html))->toBe(1);
 });
+
+// ------------------------------------------------------------- Admin: delete test documents
+
+function gpAdmin(): User
+{
+    return User::factory()->create(['name' => 'Admin'])->assignRole(Role::findOrCreate('admin', 'web'));
+}
+
+it('lets only Admin delete a PO and a CS, and shows the button only to Admin', function () {
+    $sheet = gpApproved([['Bin Liner', 40]]);
+    $cs = gpApprovedCs($cs, $sheet);
+    $maker = gpUser(['store.purchase_po.approve', 'store.purchase_cs.approve'], 'PO Maker');
+    $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs))->assertSessionHasNoErrors();
+    $po = GsPurchaseOrder::firstOrFail();
+
+    // A purchasing user, even one holding every purchasing permission, cannot delete.
+    $this->actingAs($maker)->delete(route('store.purchasing.po.destroy', $po))->assertForbidden();
+    $this->actingAs($maker)->delete(route('store.purchasing.cs.destroy', $cs))->assertForbidden();
+    $this->actingAs($maker)->get(route('store.purchasing.po.index'))->assertOk()->assertDontSee('deletePo'.$po->id, false);
+
+    $admin = gpAdmin();
+    $this->actingAs($admin)->get(route('store.purchasing.po.index'))->assertOk()->assertSee('deletePo'.$po->id, false);
+    $this->actingAs($admin)->get(route('store.purchasing.cs.index'))->assertOk()->assertSee('deleteCs'.$cs->id, false);
+
+    // The CS cannot go while a PO points at it.
+    $this->actingAs($admin)->delete(route('store.purchasing.cs.destroy', $cs))->assertSessionHasErrors('cs');
+    expect(GsComparativeStatement::count())->toBe(1);
+
+    // Delete the PO, then the CS; the items are back on the queue.
+    $this->actingAs($admin)->delete(route('store.purchasing.po.destroy', $po))->assertSessionHasNoErrors()->assertRedirect(route('store.purchasing.po.index'));
+    expect(GsPurchaseOrder::count())->toBe(0)->and(\App\Models\GsPurchaseOrderItem::count())->toBe(0);
+
+    $this->actingAs($admin)->delete(route('store.purchasing.cs.destroy', $cs))->assertSessionHasNoErrors()->assertRedirect(route('store.purchasing.cs.index'));
+    expect(GsComparativeStatement::count())->toBe(0);
+    $this->actingAs(gpUser())->get(route('store.purchasing.queue'))->assertOk()->assertSee('Bin Liner');
+});
+
+it('puts a requisition back to Approved when the PO that covered it is deleted', function () {
+    $sheet = gpApproved([['Bin Liner', 40]]);
+    $cs = gpApprovedCs($cs, $sheet);
+    $maker = gpUser(['store.purchase_po.approve', 'store.purchase_po.review'], 'PO Maker');
+    $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs));
+    $po = GsPurchaseOrder::firstOrFail();
+    $po->forceFill(['status' => GsPurchaseOrder::STATUS_ISSUED])->save();
+    app(\App\Services\PurchaseOrderService::class)->syncRequisitions($po);
+    expect($sheet->fresh()->status)->toBe(PurchaseRequisition::STATUS_PURCHASE_ACTION_TAKEN);
+
+    $this->actingAs(gpAdmin())->delete(route('store.purchasing.po.destroy', $po))->assertSessionHasNoErrors();
+
+    expect($sheet->fresh()->status)->toBe(PurchaseRequisition::STATUS_APPROVED);
+});
+
+it('refuses to delete a PO that already has goods received against it', function () {
+    $sheet = gpApproved([['Bin Liner', 40]]);
+    $cs = gpApprovedCs($cs, $sheet);
+    $this->actingAs(gpUser(['store.purchase_po.approve']))->post(route('store.purchasing.po.store', $cs));
+    $po = GsPurchaseOrder::with('items')->firstOrFail();
+    $item = StockItem::firstWhere('name', 'Bin Liner');
+
+    \App\Models\StockPurchase::create([
+        'stock_item_id' => $item->id, 'purchase_date' => now()->toDateString(), 'rcv_date' => now()->toDateString(),
+        'qty' => 5, 'unit_price' => 10, 'gs_purchase_order_id' => $po->id, 'gs_purchase_order_item_id' => $po->items[0]->id,
+    ]);
+
+    $this->actingAs(gpAdmin())->delete(route('store.purchasing.po.destroy', $po))->assertSessionHasErrors('po');
+    expect(GsPurchaseOrder::count())->toBe(1);
+});

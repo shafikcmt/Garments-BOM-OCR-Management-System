@@ -156,6 +156,16 @@ class InternalPurchaseOrderController extends Controller
         return back()->with('success', $order->po_no.' cancelled.');
     }
 
+    /** Admin only: remove a PO for good (test data). See PurchaseOrderService::delete(). */
+    public function destroy(Request $request, GsPurchaseOrder $order)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403, 'Only Admin can delete a purchase order.');
+
+        $this->service->delete($order);
+
+        return redirect()->route('store.purchasing.po.index')->with('success', $order->po_no.' deleted.');
+    }
+
     /** The printed PO: A4 portrait. Only an authorised PO prints as final; a draft or checked one is marked. */
     public function pdf(GsPurchaseOrder $order)
     {

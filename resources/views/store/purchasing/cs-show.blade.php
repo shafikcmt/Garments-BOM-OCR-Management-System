@@ -79,8 +79,18 @@
                 </form>
             @endif
 
+            @if(auth()->user()?->hasRole('admin'))
+                <div class="ms-auto">
+                    @include('store.purchasing._delete-modal', [
+                        'id' => 'deleteCsShow',
+                        'action' => route('store.purchasing.cs.destroy', $cs),
+                        'title' => 'Delete '.$cs->cs_no,
+                        'what' => 'This permanently removes '.$cs->cs_no.'. Its items go back on the To Purchase list. It cannot be deleted while it has a purchase order.',
+                    ])
+                </div>
+            @endif
             @if(in_array('cancel', $allowed, true))
-                <form method="POST" action="{{ route('store.purchasing.cs.cancel', $cs) }}" class="d-flex flex-wrap gap-2 align-items-start ms-auto">@csrf
+                <form method="POST" action="{{ route('store.purchasing.cs.cancel', $cs) }}" class="d-flex flex-wrap gap-2 align-items-start {{ auth()->user()?->hasRole('admin') ? '' : 'ms-auto' }}">@csrf
                     <input type="text" name="reason" class="form-control @error('reason') is-invalid @enderror" style="min-width:240px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
                     <button class="btn btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel Statement</button>
                 </form>

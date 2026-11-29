@@ -82,8 +82,18 @@
                 <span class="small text-muted">Approval 2 of 2: the Authorised Signatory, who is neither the maker nor the checker, has to authorise it before Store can receive goods.</span>
             @endif
 
+            @if(auth()->user()?->hasRole('admin'))
+                <div class="ms-auto">
+                    @include('store.purchasing._delete-modal', [
+                        'id' => 'deletePoShow',
+                        'action' => route('store.purchasing.po.destroy', $order),
+                        'title' => 'Delete '.$order->po_no,
+                        'what' => 'This permanently removes '.$order->po_no.'. Its Comparative Statement stays, and the requisition items it covered are counted again.',
+                    ])
+                </div>
+            @endif
             @if(isset($allowed['cancel']))
-                <form method="POST" action="{{ route('store.purchasing.po.cancel', $order) }}" class="d-flex flex-wrap gap-2 align-items-start ms-auto">@csrf
+                <form method="POST" action="{{ route('store.purchasing.po.cancel', $order) }}" class="d-flex flex-wrap gap-2 align-items-start {{ auth()->user()?->hasRole('admin') ? '' : 'ms-auto' }}">@csrf
                     <input type="text" name="reason" class="form-control @error('reason') is-invalid @enderror" style="min-width:240px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
                     <button class="btn btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel PO</button>
                 </form>
