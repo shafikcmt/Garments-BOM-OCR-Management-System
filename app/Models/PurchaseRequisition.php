@@ -600,13 +600,13 @@ class PurchaseRequisition extends Model
      * and so on), and those are not the Store's to act on. For such a sheet the
      * current pending stage must be the Store Received step.
      */
-    public function scopeAwaitingStore(Builder $query): Builder
+    public function scopeAwaitingStore(Builder $query, bool $departmentLevelOnly = true): Builder
     {
         $table = $query->getModel()->getTable();
 
         return $query->fromDepartments()
             // A Final Requisition is the Store's own sheet, never a request to it.
-            ->where($table.'.level', self::LEVEL_DEPARTMENT)
+            ->when($departmentLevelOnly, fn ($q) => $q->where($table.'.level', self::LEVEL_DEPARTMENT))
             ->where($table.'.status', self::STATUS_SUBMITTED)
             ->whereNull($table.'.merged_into_id')
             ->where(fn ($q) => $q->whereNull($table.'.workflow_version')

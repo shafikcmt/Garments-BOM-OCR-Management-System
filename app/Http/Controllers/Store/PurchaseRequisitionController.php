@@ -215,7 +215,15 @@ class PurchaseRequisitionController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'ready' => ['nullable', 'boolean'],
             'type' => ['nullable', 'in:'.PurchaseRequisition::TYPE_MONTHLY.','.PurchaseRequisition::TYPE_INDIVIDUAL],
+            'scope' => ['nullable', 'in:open,all'],
         ]);
+
+        // What the queue shows. By default only what still needs the Store: sheets
+        // waiting for Received, and received Monthly sheets waiting to be merged.
+        // Sheets that have moved on (approved, with Finance, merged) are history and
+        // stay in the main list. Picking a Status is asking for that history, so it
+        // widens the queue to everything sent to the Store.
+        $filters['scope'] = ! empty($filters['status']) ? 'all' : ($filters['scope'] ?? 'open');
 
         // Opens on the current month. "All months" posts an empty month, which
         // is a choice, not a missing one.
@@ -227,6 +235,9 @@ class PurchaseRequisitionController extends Controller
         // this, so each tab shows how many of ITS kind match the rest.
         $base = PurchaseRequisition::query()
             ->fromDepartments()
+            ->when($filters['scope'] === 'open', fn ($q) => $q->where(fn ($w) => $w
+                ->where(fn ($a) => $a->awaitingStore(false))
+                ->orWhere(fn ($m) => $m->readyToMerge())))
             // Ready to Merge: received Monthly sheets (into the Final), and
             // Individual sheets waiting at the Store (into one another).
             ->when($filters['ready'] ?? false, fn ($q) => $q->where(fn ($w) => $w
