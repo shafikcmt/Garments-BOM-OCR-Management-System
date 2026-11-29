@@ -190,3 +190,40 @@ it('does not tell an Accounts admin to tick buyers there is no control for', fun
         ->not->toContain('Tick the buyers they should work on')
         ->toContain("works with every buyer's files");
 });
+
+it('saves an Accounts user even though the hidden Buyer Access marker is posted', function () {
+    // THE REPORTED BUG. Buyer Access is not offered to Accounts, but the hidden
+    // block still posted its marker, so the save was refused for "buyer ids
+    // required" and nothing on screen said so.
+    Buyer::create(['buyer_name' => 'Zara', 'is_active' => true]);
+
+    foreach ([true, false] as $departmentAdmin) {
+        $user = daUser('account', $departmentAdmin);
+
+        $this->actingAs(daUser('admin'))
+            ->put(route('admin.users.update', $user->id), [
+                'name' => 'Md Masud Rana', 'email' => 'masud'.$user->id.'@example.com', 'status' => 1,
+                'role' => 'account', 'department' => 'accounts',
+                'buyer_assignment_control' => 1, 'buyer_scope_mode' => 'specific',
+                'is_department_admin' => $departmentAdmin ? 1 : 0,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        expect($user->fresh()->name)->toBe('Md Masud Rana')
+            ->and($user->fresh()->buyers()->count())->toBe(0);
+    }
+});
+
+it('still validates Buyer Access for Merchandising and Supply Chain', function () {
+    Buyer::create(['buyer_name' => 'Zara', 'is_active' => true]);
+    $user = daUser('supply_chain', false);
+
+    $this->actingAs(daUser('admin'))
+        ->put(route('admin.users.update', $user->id), [
+            'name' => 'Sc User', 'email' => 'sc'.$user->id.'@example.com', 'status' => 1,
+            'role' => 'supply_chain', 'department' => 'supply_chain',
+            'buyer_assignment_control' => 1, 'buyer_scope_mode' => 'specific',
+        ])
+        ->assertSessionHasErrors('buyer_ids');
+});
