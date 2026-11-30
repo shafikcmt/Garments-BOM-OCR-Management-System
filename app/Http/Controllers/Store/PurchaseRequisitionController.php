@@ -1904,7 +1904,6 @@ class PurchaseRequisitionController extends Controller
                 return array_merge($row, [
                     'stock_in_hand' => null,
                     'safety_stock' => null,
-                    'consumption_last_month' => null,
                     'to_be_procured' => $procure,
                     'amount' => $procure * (float) ($row['rate_appx'] ?? 0),
                 ]);

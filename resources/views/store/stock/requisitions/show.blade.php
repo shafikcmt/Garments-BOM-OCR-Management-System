@@ -380,7 +380,7 @@
                                 {{-- Columns stay for everyone; the figures are shown to the Store side only. --}}
                                 <td class="text-end">{{ $showStockFigures ? $qty($line->stock_in_hand_snapshot) : '—' }}</td>
                                 <td class="text-end">{{ $showStockFigures ? \App\Support\Quantity::safety($line->safety_stock_snapshot) : '—' }}</td>
-                                <td class="text-end">{{ $showStockFigures ? $qty($line->consumption_last_month_snapshot) : '—' }}</td>
+                                <td class="text-end">{{ $qty($line->consumption_last_month_snapshot) }}</td>
 
                                 <td class="text-end">{{ $qty($line->last_purchase_qty_snapshot) }}</td>
                                 <td class="text-end">{{ $money($line->last_purchase_rate_snapshot) }}</td>
@@ -547,8 +547,9 @@
 
     @include('store.stock.requisitions._history', ['requisition' => $requisition])
 
+    @include('store.stock.requisitions._line-scroll')
+
     <style>
-        .gx-line-scroll { overflow-x: auto; }
         .gx-line-table { border-collapse: separate; border-spacing: 0; min-width: 1750px !important; }
 
         .gx-line-table thead th {

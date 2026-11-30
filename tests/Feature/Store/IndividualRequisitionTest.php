@@ -630,13 +630,16 @@ it('hides stock and what is worked out from it from a department user on a Month
     $sheet = PurchaseRequisition::latest('id')->firstOrFail();
     $line = $sheet->items()->firstOrFail();
 
+    $line->update(['consumption_last_month_snapshot' => 77]);
+
     // The Store works it out against the stock: 120 - 34 = 86 to buy, 860.
     expect((float) $line->to_be_procured_qty)->toBe(86.0)->and((float) $line->amount)->toBe(860.0);
 
     // The department sees what it asked for: 120 and 1,200, no stock figures.
     foreach ([$raiser, $head] as $viewer) {
         $html = $this->actingAs($viewer)->get(route('store.stock.requisitions.show', $sheet))->assertOk()->getContent();
-        expect($html)->toContain('1,200.00')->not->toContain('860.00')->not->toContain('>86<');
+        // Consumption (last month) stays visible to the department; stock does not.
+        expect($html)->toContain('1,200.00')->toContain('>77<')->not->toContain('860.00')->not->toContain('>86<');
     }
     $list = $this->actingAs($raiser)->get(route('store.stock.requisitions.index', ['month' => '']))->assertOk()->getContent();
     expect($list)->toContain('1,200.00')->not->toContain('860.00');
@@ -650,6 +653,8 @@ it('hides stock and what is worked out from it from a department user on a Month
         return $m->invoke($c, $sheet->fresh(), app(\App\Services\MonthlyRequisitionReportService::class))['rows'];
     })();
     expect((float) $rows->first()['amount'])->toBe(1200.0)->and($rows->first()['stock_in_hand'])->toBeNull();
+    // Consumption stays visible: the PDF row keeps it.
+    expect(array_key_exists('consumption_last_month', $rows->first()))->toBeTrue()->and($rows->first()['consumption_last_month'])->not->toBeNull();
 
     // The Store sees the stock-worked figures, once the head has passed it on.
     indApprove($head, $sheet)->assertSessionHasNoErrors();

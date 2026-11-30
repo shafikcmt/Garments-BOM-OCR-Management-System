@@ -294,7 +294,6 @@
             padding: .5rem .65rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
         }
         .gx-report-sources li { font-weight: 600; color: #334155; }
-        .gx-line-scroll { overflow-x: auto; }
         .gx-line-table { border-collapse: separate; border-spacing: 0; min-width: 2100px !important; }
 
         .gx-line-table thead th {
@@ -335,5 +334,7 @@
         }
         .gx-report-tabs .nav-link.active .badge { background: rgba(255, 255, 255, .25); }
     </style>
+
+    @include('store.stock.requisitions._line-scroll')
 </div>
 @endsection
