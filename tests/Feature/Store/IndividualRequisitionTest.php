@@ -120,12 +120,18 @@ it('keeps a monthly sheet exactly as before: Received, then waits to be merged',
     expect($sheet->fresh()->isReadyToMerge())->toBeTrue();
 });
 
-it('shows stock figures on an individual sheet to everyone who can open it', function () {
+it('shows stock figures on an individual or monthly sheet to the Store only', function () {
     [$head, $raiser] = indRaiser();
     $sheet = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
     $sheet->items()->update(['stock_in_hand_snapshot' => 987, 'safety_stock_snapshot' => 12]);
 
-    $this->actingAs($raiser)->get(route('store.stock.requisitions.show', $sheet))->assertOk()->assertSee('987');
+    $this->actingAs($raiser)->get(route('store.stock.requisitions.show', $sheet))->assertOk()->assertDontSee('987');
+    $this->actingAs($head)->get(route('store.stock.requisitions.show', $sheet))->assertOk()->assertDontSee('987');
+
+    // Once it has reached the Store, the Store reads the stock.
+    indApprove($head, $sheet)->assertSessionHasNoErrors();
+    $store = indUser('store', [], ['name' => 'Store Clerk']);
+    $this->actingAs($store)->get(route('store.stock.requisitions.show', $sheet))->assertOk()->assertSee('987');
 
     $monthly = indRaise($raiser, PurchaseRequisition::TYPE_MONTHLY);
     $monthly->items()->update(['stock_in_hand_snapshot' => 654]);

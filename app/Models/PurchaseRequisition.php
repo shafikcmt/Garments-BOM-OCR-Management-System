@@ -252,13 +252,13 @@ class PurchaseRequisition extends Model
     /**
      * Whether this viewer may see the Store's stock figures on this sheet
      * (Stock in Hand, Safety Stock, Consumption) and the To Be Procured and
-     * Amount worked out from them: the Store side, and anyone reading an
-     * Individual sheet. Everyone else sees the quantity their department asked
-     * for, and the amount of that, never a number that gives the stock away.
+     * Amount worked out from them: the Store side only, on a Monthly and an
+     * Individual sheet alike. Everyone else sees the quantity their department
+     * asked for, and the amount of that, never a number that gives the stock away.
      */
     public function showsStockTo(?User $user): bool
     {
-        return $this->isIndividual() || ($user !== null && self::seesEveryRequisition($user));
+        return $user !== null && self::seesEveryRequisition($user);
     }
 
     /**
