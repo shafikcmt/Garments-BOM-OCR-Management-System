@@ -88,7 +88,7 @@
                                 <td class="small">{{ $r->departmentLabel() }}</td>
                                 <td class="small">{{ optional($r->createdBy)->name ?: '—' }}</td>
                                 <td class="text-end fw-semibold">{{ $r->items_count }}</td>
-                                <td class="text-end fw-semibold">@include('store.stock.requisitions._amount', ['amount' => $r->items_sum_amount])</td>
+                                <td class="text-end fw-semibold">@include('store.stock.requisitions._amount', ['amount' => $r->listAmountFor(auth()->user())])</td>
                                 <td class="text-end gx-stock-actions">
                                     <a href="{{ route('store.stock.requisitions.show', $r) }}" class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-eye me-1" aria-hidden="true"></i>View

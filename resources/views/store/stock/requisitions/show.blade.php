@@ -21,7 +21,9 @@
     $lastReturn = $requisition->actions->firstWhere('action', \App\Models\PurchaseRequisitionAction::RETURNED);
     $cancelAction = $requisition->actions->firstWhere('action', \App\Models\PurchaseRequisitionAction::CANCELLED);
 
-    $total = $requisition->items->sum('amount');
+    // To Be Procured and Amount are worked out from the Store's stock: a viewer
+    // who may not see stock gets the requested quantity and its amount instead.
+    $total = $requisition->items->sum(fn ($l) => $l->amountFor($showStockFigures));
 @endphp
 
 @section('content')
@@ -378,15 +380,15 @@
                                 {{-- Columns stay for everyone; the figures are shown to the Store side only. --}}
                                 <td class="text-end">{{ $showStockFigures ? $qty($line->stock_in_hand_snapshot) : '—' }}</td>
                                 <td class="text-end">{{ $showStockFigures ? \App\Support\Quantity::safety($line->safety_stock_snapshot) : '—' }}</td>
-                                <td class="text-end">{{ $qty($line->consumption_last_month_snapshot) }}</td>
+                                <td class="text-end">{{ $showStockFigures ? $qty($line->consumption_last_month_snapshot) : '—' }}</td>
 
                                 <td class="text-end">{{ $qty($line->last_purchase_qty_snapshot) }}</td>
                                 <td class="text-end">{{ $money($line->last_purchase_rate_snapshot) }}</td>
                                 <td class="text-end small gx-line-date">{{ $date($line->last_purchase_date_snapshot) }}</td>
 
-                                <td class="text-end fw-bold">{{ $qty($line->to_be_procured_qty) }}</td>
+                                <td class="text-end fw-bold">{{ $qty($line->procureQtyFor($showStockFigures)) }}</td>
                                 <td class="text-end">{{ $money($line->rate_appx) }}</td>
-                                <td class="text-end fw-semibold">{{ $money($line->amount) }}</td>
+                                <td class="text-end fw-semibold">{{ $money($line->amountFor($showStockFigures)) }}</td>
 
                                 <td class="small text-muted">{{ $line->remarks ?: '—' }}</td>
                             </tr>

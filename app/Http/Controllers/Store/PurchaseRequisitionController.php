@@ -103,6 +103,7 @@ class PurchaseRequisitionController extends Controller
             ->with(['indentSection', 'indentPerson', 'createdBy'])
             ->withCount('items')
             ->withSum('items', 'amount')
+            ->withSum('items as requested_amount', PurchaseRequisition::requestedAmountAggregate())
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['section'] ?? null, fn ($q, $id) => $q->where('indent_section_id', $id))
@@ -391,6 +392,7 @@ class PurchaseRequisitionController extends Controller
             ->with(['indentSection', 'indentPerson', 'createdBy'])
             ->withCount('items')
             ->withSum('items', 'amount')
+            ->withSum('items as requested_amount', PurchaseRequisition::requestedAmountAggregate())
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
             ->when($filters['search'] ?? null, function ($q, $search) {
                 $like = '%'.$search.'%';
@@ -1446,7 +1448,7 @@ class PurchaseRequisitionController extends Controller
             // only to whoever works the Store's side, the same rule the entry
             // form uses to hide its stock chips from a department user.
             // An individual sheet shows its stock figures to everyone who can open it.
-            'showStockFigures' => $requisition->isIndividual() || ($user && PurchaseRequisition::seesEveryRequisition($user)),
+            'showStockFigures' => $requisition->showsStockTo($user),
             // Step 3d: what each changed line was first requested at this
             // round, and whether this viewer may change quantities now (the
             // person the sheet waits for, at their stage).
@@ -1890,9 +1892,23 @@ class PurchaseRequisitionController extends Controller
         // Stock in Hand and Safety Stock are the Store's figures. For anyone
         // else they are blanked, not dropped, so the printed sheet keeps its
         // exact 21-column layout.
+        // The same goes for what is worked out from them: To Be Procured and
+        // Amount become the requested quantity and its amount, so the stock
+        // cannot be read back from the total.
         $user = auth()->user();
-        if (! $requisition->isIndividual() && ! ($user && PurchaseRequisition::seesEveryRequisition($user))) {
-            $rows = $rows->map(fn ($row) => array_merge($row, ['stock_in_hand' => null, 'safety_stock' => null]));
+        if (! $requisition->showsStockTo($user)) {
+            $service = $this->requisitions;
+            $rows = $rows->map(function ($row) use ($service) {
+                $procure = $service->toBeProcured((float) $row['qty_requested'], null, null);
+
+                return array_merge($row, [
+                    'stock_in_hand' => null,
+                    'safety_stock' => null,
+                    'consumption_last_month' => null,
+                    'to_be_procured' => $procure,
+                    'amount' => $procure * (float) ($row['rate_appx'] ?? 0),
+                ]);
+            });
         }
 
         return [

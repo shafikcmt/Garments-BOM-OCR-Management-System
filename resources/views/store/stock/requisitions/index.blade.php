@@ -192,7 +192,7 @@
                                 <td class="small text-muted">{{ optional($r->createdBy)->name ?: '—' }}</td>
                                 <td class="small">{{ $r->requestedByName() ?: '—' }}</td>
                                 <td class="text-end fw-semibold">{{ $r->items_count }}</td>
-                                <td class="text-end fw-semibold">@include('store.stock.requisitions._amount', ['amount' => $r->items_sum_amount])</td>
+                                <td class="text-end fw-semibold">@include('store.stock.requisitions._amount', ['amount' => $r->listAmountFor(auth()->user())])</td>
                                 <td>
                                     @php([$class, $icon] = $badges[$r->status] ?? ['bg-light text-dark', 'bi-dot'])
                                     <span class="badge {{ $class }}"><i class="bi {{ $icon }} me-1" aria-hidden="true"></i>{{ $statusLabels[$r->status] ?? $r->status }}</span>

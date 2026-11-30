@@ -609,3 +609,45 @@ it('keeps the Requested queue to what needs the Store, with an everything view',
         ->and($this->actingAs($store)->get(route('store.stock.requisitions.index', ['month' => '']))->getContent())->toContain('>SL</th>')
         ->and($this->actingAs($store)->get(route('store.stock.requisitions.my-approvals'))->getContent())->toContain('>SL</th>');
 });
+
+it('hides stock and what is worked out from it from a department user on a Monthly sheet', function () {
+    [$head, $raiser] = indRaiser();
+    $item = StockItem::create(['name' => 'Gel Pen', 'uom' => 'Piece', 'is_active' => true]);
+    $day = now()->startOfMonth()->toDateString();
+    \App\Models\StockPurchase::create(['stock_item_id' => $item->id, 'purchase_date' => $day, 'rcv_date' => $day, 'qty' => 34, 'unit_price' => 10]);
+
+    test()->actingAs($raiser)->post(route('store.stock.requisitions.store'), [
+        'action' => 'submit', 'mode' => PurchaseRequisition::MODE_MULTI, 'requisition_date' => now()->toDateString(),
+        'requisition_type' => 'monthly',
+        'items' => [['stock_item_id' => $item->id, 'qty_requested' => 120, 'rate_appx' => 10]],
+    ])->assertSessionHasNoErrors();
+    $sheet = PurchaseRequisition::latest('id')->firstOrFail();
+    $line = $sheet->items()->firstOrFail();
+
+    // The Store works it out against the stock: 120 - 34 = 86 to buy, 860.
+    expect((float) $line->to_be_procured_qty)->toBe(86.0)->and((float) $line->amount)->toBe(860.0);
+
+    // The department sees what it asked for: 120 and 1,200, no stock figures.
+    foreach ([$raiser, $head] as $viewer) {
+        $html = $this->actingAs($viewer)->get(route('store.stock.requisitions.show', $sheet))->assertOk()->getContent();
+        expect($html)->toContain('1,200.00')->not->toContain('860.00')->not->toContain('>86<');
+    }
+    $list = $this->actingAs($raiser)->get(route('store.stock.requisitions.index', ['month' => '']))->assertOk()->getContent();
+    expect($list)->toContain('1,200.00')->not->toContain('860.00');
+
+    // The PDF rows carry the same masked figures.
+    $rows = (function () use ($sheet) {
+        $c = app(\App\Http\Controllers\Store\PurchaseRequisitionController::class);
+        $m = new \ReflectionMethod($c, 'documentData');
+        $m->setAccessible(true);
+
+        return $m->invoke($c, $sheet->fresh(), app(\App\Services\MonthlyRequisitionReportService::class))['rows'];
+    })();
+    expect((float) $rows->first()['amount'])->toBe(1200.0)->and($rows->first()['stock_in_hand'])->toBeNull();
+
+    // The Store sees the stock-worked figures, once the head has passed it on.
+    indApprove($head, $sheet)->assertSessionHasNoErrors();
+    $store = indUser('store', ['store.requisition.create'], ['name' => 'Store Clerk']);
+    $html = $this->actingAs($store)->get(route('store.stock.requisitions.show', $sheet))->assertOk()->getContent();
+    expect($html)->toContain('860.00')->not->toContain('1,200.00');
+});

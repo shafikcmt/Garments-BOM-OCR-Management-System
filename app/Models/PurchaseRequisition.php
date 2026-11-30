@@ -249,6 +249,35 @@ class PurchaseRequisition extends Model
         return $entries;
     }
 
+    /**
+     * Whether this viewer may see the Store's stock figures on this sheet
+     * (Stock in Hand, Safety Stock, Consumption) and the To Be Procured and
+     * Amount worked out from them: the Store side, and anyone reading an
+     * Individual sheet. Everyone else sees the quantity their department asked
+     * for, and the amount of that, never a number that gives the stock away.
+     */
+    public function showsStockTo(?User $user): bool
+    {
+        return $this->isIndividual() || ($user !== null && self::seesEveryRequisition($user));
+    }
+
+    /**
+     * The "amount" a list shows for a sheet: the Store-worked one when the
+     * viewer sees stock, else the requested-quantity one. Needs both aggregates
+     * (items_sum_amount and requested_amount) on the query; see
+     * requestedAmountAggregate().
+     */
+    public function listAmountFor(?User $user): float
+    {
+        return (float) ($this->showsStockTo($user) ? $this->items_sum_amount : ($this->requested_amount ?? $this->items_sum_amount));
+    }
+
+    /** The SQL for withSum(): round(requested qty) x approximate rate, per line. Same on MySQL, PostgreSQL and SQLite. */
+    public static function requestedAmountAggregate(): \Illuminate\Database\Query\Expression
+    {
+        return \Illuminate\Support\Facades\DB::raw('round(qty_requested) * coalesce(rate_appx, 0)');
+    }
+
     /** A one-off sheet the Store receives but does not merge. */
     public function isIndividual(): bool
     {
