@@ -961,3 +961,70 @@ it('lets the Store edit a department sheet from the list and add items to it, un
     expect($this->actingAs($store)->get(route('store.stock.requisitions.index', ['month' => '']))->getContent())
         ->not->toContain(route('store.stock.requisitions.edit', $monthly));
 });
+
+// --- Sheets are shown in the order of approval ---------------------------------
+
+it('shows a department sheet to the Store, Management and a department head only after the section head approves', function () {
+    [$head, $raiser] = indRaiser();
+    $sheet = indRaise($raiser, PurchaseRequisition::TYPE_MONTHLY);
+    $store = indUser('store', ['store.requisition.create'], ['name' => 'Store Clerk']);
+    $storeHead = $this->approvers['store_head'];
+    Role::findOrCreate('management', 'web');
+    $management = User::factory()->create(['status' => 1])->assignRole('management');
+    Role::findOrCreate('admin', 'web');
+    $admin = User::factory()->create(['status' => 1])->assignRole('admin');
+
+    $open = fn ($user) => $this->actingAs($user)->get(route('store.stock.requisitions.show', $sheet))->status();
+    $listed = fn ($user) => str_contains($this->actingAs($user)->get(route('store.stock.requisitions.index', ['month' => '']))->getContent(), 'text-slate-900">'.$sheet->requisition_no);
+
+    // With the section head: only the raiser, that head and Admin. Nobody ahead of the order sees it.
+    foreach ([$raiser, $head, $admin] as $who) {
+        expect($open($who))->toBe(200);
+    }
+    foreach ([$store, $storeHead, $management] as $who) {
+        expect($open($who))->toBe(404)->and($listed($who))->toBeFalse();
+    }
+    expect($listed($head))->toBeTrue();
+
+    // The head approves: now it is shown to the Store side, and still to the head.
+    indApprove($head, $sheet)->assertSessionHasNoErrors();
+    foreach ([$store, $management, $head] as $who) {
+        expect($open($who))->toBe(200);
+    }
+    expect($listed($store))->toBeTrue();
+});
+
+it('shows an Individual sheet to Finance and Operation only when it reaches them, and keeps it after', function () {
+    [$head, $raiser] = indRaiser();
+    $sheet = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
+    $store = indUser('store', [], ['name' => 'Store Clerk']);
+    $finance = $this->approvers['finance'];
+    $operation = $this->approvers['operation'];
+    $open = fn ($user) => $this->actingAs($user)->get(route('store.stock.requisitions.show', $sheet))->status();
+
+    expect($open($finance))->toBe(404)->and($open($operation))->toBe(404);
+
+    indApprove($head, $sheet);
+    expect($open($finance))->toBe(404);
+
+    indApprove($store, $sheet);                       // Received: Finance's turn
+    expect($open($finance))->toBe(200)->and($open($operation))->toBe(404);
+
+    indApprove($finance, $sheet);                     // Operation's turn
+    expect($open($operation))->toBe(200)->and($open($finance))->toBe(200);
+});
+
+it('sends a returned sheet back out of sight of everyone but its raiser and the head, until it is approved again', function () {
+    [$head, $raiser] = indRaiser();
+    $sheet = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
+    $store = indUser('store', [], ['name' => 'Store Clerk']);
+    indApprove($head, $sheet);
+    expect($this->actingAs($store)->get(route('store.stock.requisitions.show', $sheet))->status())->toBe(200);
+
+    // The Store returns it to the head; the head returns it to the raiser: no one ahead of the head sees it.
+    $this->actingAs($store)->post(route('store.stock.requisitions.stage-return', $sheet), ['comment' => 'Check again'])->assertSessionHasNoErrors();
+    $this->actingAs($head)->post(route('store.stock.requisitions.stage-return', $sheet), ['comment' => 'Fix it'])->assertSessionHasNoErrors();
+
+    expect($this->actingAs($store)->get(route('store.stock.requisitions.show', $sheet))->status())->toBe(404)
+        ->and($this->actingAs($raiser)->get(route('store.stock.requisitions.show', $sheet))->status())->toBe(200);
+});

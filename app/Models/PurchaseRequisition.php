@@ -1029,8 +1029,18 @@ class PurchaseRequisition extends Model
                 $q->orWhere(fn (Builder $s) => $s->reachedStore());
             }
 
+            // A sheet on the stage engine follows its plan: it is shown to the person it is
+            // assigned to, when it reaches them, and to no one else along the way. So the
+            // head of a department or section sees by headship only a sheet from before
+            // the stage engine, which has no plan to follow.
+            // Management stands in for a head on a sheet from before the stage engine.
+            if ($user->hasRole('management')) {
+                $q->orWhereNull('workflow_version');
+            }
+
             if ($departments !== []) {
                 $q->orWhere(fn (Builder $d) => $d
+                    ->whereNull('workflow_version')
                     ->where('level', self::LEVEL_DEPARTMENT)
                     ->where('status', '<>', self::STATUS_DRAFT)
                     ->whereIn('department_role', $departments));
@@ -1038,14 +1048,22 @@ class PurchaseRequisition extends Model
 
             if ($sections !== []) {
                 $q->orWhere(fn (Builder $s) => $s
+                    ->whereNull('workflow_version')
                     ->where('level', self::LEVEL_DEPARTMENT)
                     ->where('status', '<>', self::STATUS_DRAFT)
                     ->whereIn('indent_section_id', $sections));
             }
 
-            // Anyone named on a stage of the sheet's approval plan (HR Audit,
-            // Finance…) must be able to open what they are asked to approve.
-            $q->orWhereHas('stages', fn (Builder $st) => $st->where('assignee_user_id', $user->id));
+            // Anyone named on a stage of the sheet's approval plan (HR Audit, Finance,
+            // the Section Head…) opens what they are asked to approve: from the moment the
+            // sheet reaches their stage (this round), not before, so the order of approval
+            // is never skipped. Once it has finished, everyone on its plan can read it.
+            $q->orWhereHas('stages', fn (Builder $st) => $st
+                ->where('assignee_user_id', $user->id)
+                ->whereRaw('purchase_requisition_stages.cycle = (select max(s2.cycle) from purchase_requisition_stages s2 where s2.purchase_requisition_id = purchase_requisition_stages.purchase_requisition_id)')
+                ->where(fn (Builder $reached) => $reached
+                    ->whereColumn('purchase_requisition_stages.sequence', '<=', 'purchase_requisitions.current_stage')
+                    ->orWhereNull('purchase_requisitions.current_stage')));
         });
     }
 
@@ -1064,8 +1082,20 @@ class PurchaseRequisition extends Model
             return true;
         }
 
-        if ($this->usesStageEngine() && $this->stages()->where('assignee_user_id', $user->id)->exists()) {
+        // Management stands in for a head on a sheet from before the stage engine.
+        if (! $this->usesStageEngine() && $user->hasRole('management')) {
             return true;
+        }
+
+        // The plan's assignee, from the moment the sheet reaches their stage (see scopeVisibleTo()).
+        if ($this->usesStageEngine()) {
+            $cycle = (int) $this->stages()->max('cycle');
+
+            return $this->stages()
+                ->where('cycle', $cycle)
+                ->where('assignee_user_id', $user->id)
+                ->when($this->current_stage !== null, fn ($q) => $q->where('sequence', '<=', (int) $this->current_stage))
+                ->exists();
         }
 
         if (! $this->isDepartmentLevel() || $this->status === self::STATUS_DRAFT) {
@@ -1089,7 +1119,9 @@ class PurchaseRequisition extends Model
      */
     public static function seesWholeCompanyIncludingDrafts(User $user): bool
     {
-        return $user->hasAnyRole(['admin', 'management']);
+        // Admin alone. Management reads a sheet when it reaches the Store, like every
+        // Store-side user: the approval order is not broken for anyone.
+        return $user->hasRole('admin');
     }
 
     /**

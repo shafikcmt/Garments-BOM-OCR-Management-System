@@ -310,10 +310,11 @@ it('lets Management stand in for a department head on an old-flow sheet only, an
         ->assertOk()
         ->assertSee($requisition->requisition_no);
 
-    // Stage engine: only the head named on the plan approves — no stand-ins.
+    // Stage engine: only the head named on the plan approves — no stand-ins, and the sheet is
+    // not even shown to Management while it is with the head.
     $this->actingAs($management)
         ->post(route('store.stock.requisitions.department-approve', $requisition))
-        ->assertForbidden();
+        ->assertNotFound();
     expect($requisition->fresh()->department_review_status)->toBe(PurchaseRequisition::DEPT_REVIEW_PENDING);
 
     // An old-flow sheet (from before the stage engine) keeps the old rule.
