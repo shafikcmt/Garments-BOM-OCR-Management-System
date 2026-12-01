@@ -440,7 +440,7 @@ it('opens Requested on the current month, and All months on request', function (
     $this->actingAs($store)->get(route('store.stock.requisitions.requested'))
         // (Read from the list rows: the flash from the head's approval names the sheet too.)
         ->assertOk()->assertDontSee('text-slate-900">'.$old->requisition_no, false)
-        ->assertSee('value="'.now('Asia/Dhaka')->format('Y-m').'" selected', false);
+        ->assertSee('name="month" value="'.now('Asia/Dhaka')->format('Y-m').'"', false);
 
     $this->actingAs($store)->get(route('store.stock.requisitions.requested', ['month' => '']))
         ->assertOk()->assertSee('text-slate-900">'.$old->requisition_no, false);
@@ -757,4 +757,12 @@ it('leaves the planning totals empty when every row hides planning', function ()
 
     $html = planningHtml([], $hidden);
     expect($html)->toContain('To Be Procured for 2 months')->not->toContain('3,150.00')->not->toContain('3,430.00');
+});
+
+it('puts the month picker on the Department Review list too', function () {
+    [$head, $raiser] = indRaiser();
+    indRaise($raiser, PurchaseRequisition::TYPE_MONTHLY);
+
+    $this->actingAs($head)->get(route('store.stock.requisitions.department-review'))->assertOk()
+        ->assertSee('data-month-picker', false)->assertSee('data-ajax="#reqRegion"', false)->assertSee('id="reqRegion"', false);
 });

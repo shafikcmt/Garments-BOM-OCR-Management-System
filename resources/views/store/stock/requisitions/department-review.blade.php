@@ -33,7 +33,7 @@
 
     @include('store.stock.requisitions._tabs', ['active' => 'department'])
 
-    <div class="card gx-stock-card">
+    <div class="card gx-stock-card" id="reqRegion">
         <div class="gx-stock-card-body">
             <div class="gx-stock-card-head">
                 <h5 class="mb-0">
@@ -43,14 +43,8 @@
             </div>
 
             <form method="GET" class="row g-3 gx-stock-filter mb-4">
-                <div class="col-6 col-md-3 col-xl-2">
-                    <label class="form-label" for="month">Month</label>
-                    <select name="month" id="month" class="form-select">
-                        <option value="">All months</option>
-                        @foreach($monthOptions as $value => $label)
-                            <option value="{{ $value }}" @selected(($filters['month'] ?? '') === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
+                <div class="col-12 col-md-6 col-xl-3">
+                    <x-month-picker :value="$filters['month'] ?? ''" ajax="#reqRegion" />
                 </div>
                 <div class="col-12 col-md-6 col-xl-4">
                     <label class="form-label" for="search">Search</label>

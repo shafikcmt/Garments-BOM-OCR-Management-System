@@ -43,7 +43,7 @@
          been raised" but "what is waiting on me". --}}
     @include('store.stock.requisitions._tabs', ['active' => 'requested'])
 
-    <div class="card gx-stock-card">
+    <div class="card gx-stock-card" id="reqRegion">
         <div class="gx-stock-card-body">
             <div class="gx-stock-card-head">
                 <h5 class="mb-0">
@@ -62,14 +62,8 @@
             @include('store.stock.requisitions._type-tabs', ['route' => 'store.stock.requisitions.requested', 'current' => $filters['type'] ?? '', 'counts' => $typeCounts])
 
             <form method="GET" class="row g-3 gx-stock-filter mb-4">
-                <div class="col-6 col-md-3 col-xl-2">
-                    <label class="form-label" for="month">Month</label>
-                    <select name="month" id="month" class="form-select">
-                        <option value="">All months</option>
-                        @foreach($monthOptions as $value => $label)
-                            <option value="{{ $value }}" @selected(($filters['month'] ?? '') === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
+                <div class="col-12 col-md-6 col-xl-3">
+                    <x-month-picker :value="$filters['month'] ?? ''" ajax="#reqRegion" />
                 </div>
                 <div class="col-6 col-md-3 col-xl-2">
                     <label class="form-label" for="scopeFilter">Show</label>
@@ -256,60 +250,62 @@
     @include('store.stock._searchable')
 </div>
 
-@if($individualPick->isNotEmpty())
 <script>
+    // The merge selection, the Individual selection and the Show / Status filter. They read the page
+    // as it is NOW, so they run again whenever the list is reloaded by the Month picker.
     (function () {
-        const rows = Array.from(document.querySelectorAll('[data-ind-row]'));
-        const count = document.querySelector('[data-ind-count]');
-        const submit = document.querySelector('[data-ind-submit]');
-        function refresh() {
-            const n = rows.filter(r => r.checked).length;
-            count.textContent = n + ' selected';
-            submit.disabled = n < 2;
-        }
-        rows.forEach(r => r.addEventListener('change', refresh));
-        refresh();
-    })();
-</script>
-@endif
-@if($mergeable->isNotEmpty())
-<script>
-    // Merge selection: one month at a time — ticking a sheet greys out the
-    // other months' rows, so the server's one-month rule is never a surprise.
-    (function () {
-        const rows = Array.from(document.querySelectorAll('[data-merge-row]'));
-        const all = document.querySelector('[data-merge-all]');
-        const count = document.querySelector('[data-merge-count]');
-        const submit = document.querySelector('[data-merge-submit]');
+        function setup() {
+            // Individual sheets: pick two or more to merge into one.
+            const ind = Array.from(document.querySelectorAll('[data-ind-row]'));
+            const indCount = document.querySelector('[data-ind-count]');
+            const indSubmit = document.querySelector('[data-ind-submit]');
+            if (indCount && indSubmit) {
+                const refreshInd = () => {
+                    const n = ind.filter(r => r.checked).length;
+                    indCount.textContent = n + ' selected';
+                    indSubmit.disabled = n < 2;
+                };
+                ind.forEach(r => r.addEventListener('change', refreshInd));
+                refreshInd();
+            }
 
-        function refresh() {
-            const ticked = rows.filter(r => r.checked);
-            const month = ticked.length ? ticked[0].dataset.month : null;
-            rows.forEach(r => { r.disabled = month !== null && r.dataset.month !== month; });
-            count.textContent = ticked.length + ' selected';
-            submit.disabled = ticked.length === 0;
-            if (all) all.checked = ticked.length > 0 && ticked.length === rows.filter(r => !r.disabled).length;
+            // Merge selection: one month at a time — ticking a sheet greys out the
+            // other months' rows, so the server's one-month rule is never a surprise.
+            const rows = Array.from(document.querySelectorAll('[data-merge-row]'));
+            const all = document.querySelector('[data-merge-all]');
+            const count = document.querySelector('[data-merge-count]');
+            const submit = document.querySelector('[data-merge-submit]');
+            if (count && submit) {
+                const refresh = () => {
+                    const ticked = rows.filter(r => r.checked);
+                    const month = ticked.length ? ticked[0].dataset.month : null;
+                    rows.forEach(r => { r.disabled = month !== null && r.dataset.month !== month; });
+                    count.textContent = ticked.length + ' selected';
+                    submit.disabled = ticked.length === 0;
+                    if (all) all.checked = ticked.length > 0 && ticked.length === rows.filter(r => !r.disabled).length;
+                };
+                rows.forEach(r => r.addEventListener('change', refresh));
+                all?.addEventListener('change', () => {
+                    const month = (rows.find(r => r.checked) || rows[0])?.dataset.month;
+                    rows.forEach(r => { if (r.dataset.month === month) r.checked = all.checked; });
+                    refresh();
+                });
+                refresh();
+            }
+
+            // Status only makes sense across everything (see "Show").
+            const scope = document.getElementById('scopeFilter');
+            const wrap = document.getElementById('statusFilterWrap');
+            if (scope && wrap) {
+                scope.addEventListener('change', function () {
+                    wrap.hidden = scope.value === 'open';
+                    if (scope.value === 'open') { document.getElementById('statusFilter').value = ''; }
+                });
+            }
         }
 
-        rows.forEach(r => r.addEventListener('change', refresh));
-        all?.addEventListener('change', () => {
-            const month = (rows.find(r => r.checked) || rows[0])?.dataset.month;
-            rows.forEach(r => { if (r.dataset.month === month) r.checked = all.checked; });
-            refresh();
-        });
-        refresh();
-    })();
-</script>
-@endif
-<script>
-    (function () {
-        var scope = document.getElementById('scopeFilter');
-        var wrap = document.getElementById('statusFilterWrap');
-        if (!scope || !wrap) { return; }
-        scope.addEventListener('change', function () {
-            wrap.hidden = scope.value === 'open';
-            if (scope.value === 'open') { document.getElementById('statusFilter').value = ''; }
-        });
+        setup();
+        document.addEventListener('gx:list-swapped', setup);
     })();
 </script>
 @endsection
