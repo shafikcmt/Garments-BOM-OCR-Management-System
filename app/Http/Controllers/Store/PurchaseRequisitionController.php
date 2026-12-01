@@ -156,6 +156,8 @@ class PurchaseRequisitionController extends Controller
             // Drives the "Requested" tab's badge. Counted only for whoever can
             // open that queue, so a department user's screen runs no extra
             // query for a tab they never see.
+            // The Store may correct a department's sheet (and add items to it) from the list.
+            'canEdit' => $this->storeCorrectionAbilities()['edit'],
             'awaitingCount' => ($request->user() && PurchaseRequisition::worksStoreDesk($request->user()))
                 ? PurchaseRequisition::query()->awaitingStore()->count()
                 : 0,
@@ -681,8 +683,10 @@ class PurchaseRequisitionController extends Controller
         $this->authorizeVisible($requisition);
         $user = $request->user();
 
-        abort_unless($requisition->usesStageEngine(), 422, 'This requisition follows the earlier approval steps.');
-        abort_unless($this->workflow->canAddItems($requisition, $user), 403, 'Only the head this requisition waits for can add items to it.');
+        $byStore = ! $this->workflow->canAddItems($requisition, $user) && $this->storeMayCorrect($requisition, $user);
+
+        abort_unless($byStore || $requisition->usesStageEngine(), 422, 'This requisition follows the earlier approval steps.');
+        abort_unless($byStore || $this->workflow->canAddItems($requisition, $user), 403, 'Only the head this requisition waits for, or the Store, can add items to it.');
 
         $data = $request->validate([
             'new_items' => ['required', 'array', 'min:1', 'max:50'],
@@ -702,9 +706,9 @@ class PurchaseRequisitionController extends Controller
 
         $count = 0;
 
-        DB::transaction(function () use ($requisition, $user, $data, &$count) {
+        DB::transaction(function () use ($requisition, $user, $data, $byStore, &$count) {
             $locked = $this->lockRequisition($requisition);
-            abort_unless($this->workflow->canAddItems($locked, $user), 422,
+            abort_unless($byStore ? $this->storeMayCorrect($locked, $user) : $this->workflow->canAddItems($locked, $user), 422,
                 'This stage has already been acted on. Reload the page to see where the requisition is now.');
 
             $onSheet = $locked->items()->pluck('stock_item_id')->filter()->map(fn ($id) => (int) $id)->all();
@@ -727,7 +731,7 @@ class PurchaseRequisitionController extends Controller
             $this->requisitions->refreshStock($locked);
             $this->workflow->recordItemsAdded($locked, $added->map(fn ($line) => [
                 'item' => $line->displayName(), 'change' => 'added', 'old_qty' => 0.0, 'new_qty' => (float) $line->qty_requested,
-            ])->all(), $data['add_comment']);
+            ])->all(), $data['add_comment'], $byStore);
         });
 
         return back()->with('success', $count.' item'.($count === 1 ? '' : 's').' added to '
@@ -1455,8 +1459,8 @@ class PurchaseRequisitionController extends Controller
             'originalQty' => $this->workflow->originalQuantities($requisition),
             'canChangeQty' => $this->workflow->canAct($requisition, $user),
             // The head the sheet waits for may also add items; the picker lists the Item Master.
-            'canAddItems' => $this->workflow->canAddItems($requisition, $user),
-            'addableItems' => $this->workflow->canAddItems($requisition, $user)
+            'canAddItems' => $this->workflow->canAddItems($requisition, $user) || $this->storeMayCorrect($requisition, $user),
+            'addableItems' => ($this->workflow->canAddItems($requisition, $user) || $this->storeMayCorrect($requisition, $user))
                 ? $this->requisitions->selectableItems()->map(fn ($it) => [
                     'id' => $it->id,
                     'label' => ($it->sku ? $it->sku.' — ' : '').$it->name.($it->brand ? ' ('.$it->brand.')' : '').($it->uom ? ' · '.$it->uom : ''),
@@ -1548,6 +1552,19 @@ class PurchaseRequisitionController extends Controller
      * an approved requisition and "not your requisition to correct" are
      * different problems with different next steps.
      */
+    /**
+     * Whether this user is the Store correcting a department's sheet that has reached
+     * it and is not yet merged: the same rule authorizeEditable() applies to the Edit
+     * form, asked for the Add Items card as well.
+     */
+    private function storeMayCorrect(PurchaseRequisition $requisition, ?\App\Models\User $user): bool
+    {
+        return $user !== null
+            && PurchaseRequisition::seesEveryRequisition($user)
+            && $requisition->isOpenToStoreCorrection()
+            && $user->canAny($this->correctionPermissions(self::PERMISSION_EDIT));
+    }
+
     private function authorizeEditable(PurchaseRequisition $requisition): void
     {
         // A stage-engine sheet is edited by its raiser alone (draft, or sent

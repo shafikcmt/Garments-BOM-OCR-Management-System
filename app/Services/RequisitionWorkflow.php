@@ -937,15 +937,16 @@ class RequisitionWorkflow
      *
      * @param  list<array{item: string, change: string, old_qty: float, new_qty: float}>  $lines
      */
-    public function recordItemsAdded(PurchaseRequisition $requisition, array $lines, string $reason): void
+    public function recordItemsAdded(PurchaseRequisition $requisition, array $lines, string $reason, bool $byStore = false): void
     {
-        $stage = $this->currentStage($requisition);
+        // The Store adds items as a correction, outside any approval step: it is the Store's own action.
+        $stage = $byStore ? null : $this->currentStage($requisition);
 
         $this->history->record($requisition, PurchaseRequisitionAction::ITEMS_ADDED, [
-            'stage' => $this->historyStage($stage, $requisition),
+            'stage' => $stage ? $this->historyStage($stage, $requisition) : PurchaseRequisitionAction::STAGE_STORE,
             'from' => $requisition->status,
             'comment' => $reason,
-            'meta' => ['stage_sequence' => $stage->sequence, 'stage_label' => $stage->displayLabel(), 'lines' => $lines],
+            'meta' => ['stage_sequence' => $stage?->sequence, 'stage_label' => $stage ? $stage->displayLabel() : 'Store', 'lines' => $lines],
         ]);
     }
 

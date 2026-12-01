@@ -66,7 +66,8 @@
             <th rowspan="2" class="w-dept">User Dept./ Section</th>
             <th colspan="4">Stock Details</th>
             <th colspan="3">Last Purchase Details</th>
-            <th colspan="3">To Be Procured</th>
+            {{-- On a Monthly sheet the stock-based figure is the first of three horizons. --}}
+            <th colspan="3">{{ $individualLayout ? 'To Be Procured' : 'To Be Procured for 1 month' }}</th>
             @unless($individualLayout)
                 <th colspan="3">To Be Procured for 2 months</th>
                 <th colspan="3">To Be Procured for 3 months</th>

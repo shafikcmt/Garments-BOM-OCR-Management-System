@@ -195,7 +195,8 @@
                                     <a href="{{ route('store.stock.requisitions.show', $r) }}" class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-eye me-1" aria-hidden="true"></i>View
                                     </a>
-                                    @if($r->isEditable())
+                                    {{-- The raiser's own draft, or — for the Store — any department sheet still open to its correction (Edit also adds items). --}}
+                                    @if($r->isEditable() || (($canEdit ?? false) && $r->isOpenToStoreCorrection()))
                                         <a href="{{ route('store.stock.requisitions.edit', $r) }}" class="btn btn-sm btn-outline-secondary">
                                             <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                                         </a>

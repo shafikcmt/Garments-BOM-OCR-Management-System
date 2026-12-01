@@ -766,3 +766,198 @@ it('puts the month picker on the Department Review list too', function () {
     $this->actingAs($head)->get(route('store.stock.requisitions.department-review'))->assertOk()
         ->assertSee('data-month-picker', false)->assertSee('data-ajax="#reqRegion"', false)->assertSee('id="reqRegion"', false);
 });
+
+// --- Live formulas in the Excel download ---------------------------------------
+
+/** @return array{0: \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet, 1: int, 2: int} the sheet, its header row and the column of "Qty Requested" */
+function formulaSheet(string $binary): array
+{
+    $path = tempnam(sys_get_temp_dir(), 'req').'.xlsx';
+    file_put_contents($path, $binary);
+    $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
+    @unlink($path);
+
+    for ($r = 1; $r < 30; $r++) {
+        if ($sheet->getCell('A'.$r)->getValue() === 'SL') {
+            for ($c = 1; $c < 40; $c++) {
+                if ($sheet->getCell([$c, $r + 1])->getValue() === 'Qty Requested') {
+                    return [$sheet, $r, $c];
+                }
+            }
+        }
+    }
+
+    throw new RuntimeException('Header not found');
+}
+
+it('writes the working as live formulas in the Excel of a Monthly sheet, for the Store', function () {
+    [$head, $raiser] = indRaiser();
+    $sheet = indRaise($raiser, PurchaseRequisition::TYPE_MONTHLY);   // Machine Oil, 5 requested
+    $sheet->items()->update([
+        'consumption_last_month_snapshot' => 4, 'rate_appx' => 350, 'last_purchase_rate_snapshot' => 300,
+        'stock_in_hand_snapshot' => 2, 'safety_stock_snapshot' => 1,
+    ]);
+    indApprove($head, $sheet);
+    $store = indUser('store', ['store.requisition.create'], ['name' => 'Store Clerk']);
+
+    $binary = $this->actingAs($store)->get(route('store.stock.requisitions.excel', $sheet))->assertOk()->streamedContent();
+    [$ws, $h, $c0] = formulaSheet($binary);
+    $r = $h + 2;
+    $L = fn (int $o) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c0 + $o);
+    $cell = fn (int $o, int $row = null) => $ws->getCell($L($o).($row ?? $r));
+
+    // Header label: the stock-based group is the first horizon.
+    expect($ws->getCell([$c0 + 7, $h])->getValue())->toBe('To Be Procured for 1 month')
+        ->and($ws->getCell([$c0 + 10, $h])->getValue())->toBe('To Be Procured for 2 months');
+
+    // Each figure is a formula that reads the cells it is made from.
+    expect($cell(7)->getValue())->toBe('=MAX(0,ROUND(N('.$L(0).$r.')-N('.$L(1).$r.')+ROUND(N('.$L(2).$r.'),0),0))')
+        ->and($cell(9)->getValue())->toBe('=N('.$L(7).$r.')*N('.$L(8).$r.')')
+        ->and($cell(10)->getValue())->toBe('=ROUND(N('.$L(3).$r.')*2*1.1,0)')
+        ->and($cell(11)->getValue())->toBe('=IF(ISNUMBER('.$L(8).$r.'),'.$L(8).$r.',N('.$L(5).$r.'))')
+        ->and($cell(12)->getValue())->toBe('=N('.$L(10).$r.')*N('.$L(11).$r.')')
+        ->and($cell(13)->getValue())->toBe('=ROUND(N('.$L(3).$r.')*3*1.1,0)');
+
+    // And the formulas give the figures the system stored: 5 - 2 + 1 = 4; 4 x 350 = 1,400; 9 x 350; 13 x 350.
+    expect((float) $cell(7)->getCalculatedValue())->toBe(4.0)
+        ->and((float) $cell(9)->getCalculatedValue())->toBe(1400.0)
+        ->and((float) $cell(10)->getCalculatedValue())->toBe(9.0)
+        ->and((float) $cell(12)->getCalculatedValue())->toBe(3150.0)
+        ->and((float) $cell(13)->getCalculatedValue())->toBe(13.0)
+        ->and((float) $cell(15)->getCalculatedValue())->toBe(4550.0);
+
+    // The total row sums the lines, in the same column, and the header's Total Amount points at it.
+    $total = $r + 1;
+    expect($ws->getCell($L(9).$total)->getValue())->toBe('=SUM('.$L(9).$r.':'.$L(9).$r.')')
+        ->and($ws->getCell($L(12).$total)->getValue())->toBe('=SUM('.$L(12).$r.':'.$L(12).$r.')')
+        ->and((float) $ws->getCell($L(9).$total)->getCalculatedValue())->toBe(1400.0);
+
+    $linked = collect($ws->getCellCollection()->getCoordinates())
+        ->first(fn ($coord) => $ws->getCell($coord)->getValue() === '='.$L(9).$total);
+    expect($linked)->not->toBeNull();
+});
+
+it('keeps stock out of the Excel formulas for a department user, and Individual has no planning', function () {
+    [$head, $raiser] = indRaiser();
+    $monthly = indRaise($raiser, PurchaseRequisition::TYPE_MONTHLY);
+    $monthly->items()->update(['consumption_last_month_snapshot' => 4, 'rate_appx' => 350, 'stock_in_hand_snapshot' => 2]);
+
+    [$ws, $h, $c0] = formulaSheet($this->actingAs($raiser)->get(route('store.stock.requisitions.excel', $monthly))->assertOk()->streamedContent());
+    $r = $h + 2;
+    // Stock cells are empty; the planning cells are empty with no formula; To Be Procured is what was requested.
+    expect($ws->getCell([$c0 + 1, $r])->getValue())->toBeIn([null, '', '-'])
+        ->and($ws->getCell([$c0 + 10, $r])->getValue())->toBeIn([null, ''])
+        ->and((float) $ws->getCell([$c0 + 7, $r])->getCalculatedValue())->toBe(5.0);
+
+    $individual = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
+    $individual->items()->update(['stock_in_hand_snapshot' => 2, 'safety_stock_snapshot' => 3, 'rate_appx' => 10]);
+    indApprove($head, $individual);
+    $store = indUser('store', ['store.requisition.create'], ['name' => 'Store Clerk']);
+    [$ws, $h, $c0] = formulaSheet($this->actingAs($store)->get(route('store.stock.requisitions.excel', $individual))->assertOk()->streamedContent());
+    $r = $h + 2;
+    $L = fn (int $o) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c0 + $o);
+
+    // No Safety Stock in an Individual formula (5 - 2 = 3, not 5 - 2 + 3), and a shorter header with no planning groups.
+    expect($ws->getCell($L(7).$r)->getValue())->toBe('=MAX(0,ROUND(N('.$L(0).$r.')-N('.$L(1).$r.'),0))')
+        ->and((float) $ws->getCell($L(7).$r)->getCalculatedValue())->toBe(3.0)
+        ->and($ws->getCell([$c0 + 7, $h])->getValue())->toBe('To Be Procured')
+        ->and($ws->getCell([$c0 + 10, $h])->getValue())->not->toBe('To Be Procured for 2 months');
+});
+
+it('sums categories and the grand total with formulas on the Final Requisition Excel', function () {
+    $store = indUser('store', ['store.requisition.create'], ['name' => 'Store Clerk']);
+    $final = PurchaseRequisition::create([
+        'requisition_no' => 'FINAL-F1', 'requisition_date' => '2026-11-30', 'mode' => PurchaseRequisition::MODE_MULTI,
+        'level' => PurchaseRequisition::LEVEL_FINAL, 'status' => PurchaseRequisition::STATUS_SUBMITTED, 'created_by' => $store->id,
+    ]);
+    $cats = ['Stationery' => \App\Models\ItemCategory::create(['name' => 'Stationery']), 'Cleaning' => \App\Models\ItemCategory::create(['name' => 'Cleaning'])];
+    foreach ([['Gel Pen', 'Stationery', 4], ['Marker', 'Stationery', 2], ['Soap', 'Cleaning', 10]] as $i => [$name, $cat, $cons]) {
+        $item = StockItem::create(['name' => $name, 'uom' => 'Pc', 'is_active' => true]);
+        \App\Models\PurchaseRequisitionItem::create([
+            'purchase_requisition_id' => $final->id, 'stock_item_id' => $item->id, 'item_category_id' => $cats[$cat]->id, 'sort_order' => $i,
+            'qty_requested' => 10, 'stock_in_hand_snapshot' => 2, 'safety_stock_snapshot' => 0, 'consumption_last_month_snapshot' => $cons,
+            'to_be_procured_qty' => 8, 'rate_appx' => 100, 'amount' => 800,
+        ]);
+    }
+
+    [$ws, $h, $c0] = formulaSheet($this->actingAs($store)->get(route('store.stock.requisitions.excel', $final))->assertOk()->streamedContent());
+    $L = fn (int $o) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c0 + $o);
+
+    $sumRows = [];
+    $totalRow = null;
+    for ($r = $h + 2; $r < $h + 20; $r++) {
+        // The print look moves a row's label to the last cell of the span it covered.
+        $label = implode(' ', array_map(fn ($c) => (string) $ws->getCell([$c, $r])->getValue(), range(1, 20)));
+        if (str_contains($label, 'Category Sum')) {
+            $sumRows[] = $r;
+        } elseif (str_contains($label, 'Total-')) {
+            $totalRow = $r;
+
+            break;
+        }
+    }
+
+    expect($sumRows)->toHaveCount(2)->and($totalRow)->not->toBeNull();
+
+    // Each Category Sum adds the lines above it; the Total adds the Category Sums, not the lines twice.
+    foreach ($sumRows as $sumRow) {
+        expect($ws->getCell($L(9).$sumRow)->getValue())->toStartWith('=SUM(')->toContain($L(9));
+    }
+    expect($ws->getCell($L(9).$totalRow)->getValue())->toBe('=SUM('.$L(9).$sumRows[0].','.$L(9).$sumRows[1].')')
+        ->and($ws->getCell($L(12).$totalRow)->getValue())->toBe('=SUM('.$L(12).$sumRows[0].','.$L(12).$sumRows[1].')');
+
+    // 3 lines of 8 to buy at 100 = 2,400; planning for 2 months: round(4x2x1.1)=9, round(2x2x1.1)=4, round(10x2x1.1)=22 -> 35 x 100.
+    expect((float) $ws->getCell($L(9).$totalRow)->getCalculatedValue())->toBe(2400.0)
+        ->and((float) $ws->getCell($L(12).$totalRow)->getCalculatedValue())->toBe(3500.0);
+});
+
+it('lets the Store edit a department sheet from the list and add items to it, until it is merged or approved', function () {
+    [$head, $raiser] = indRaiser();
+    $monthly = indRaise($raiser, PurchaseRequisition::TYPE_MONTHLY);
+    $store = indUser('store', ['store.requisition.create', 'store.requisition.edit'], ['name' => 'Store Clerk']);
+    $pen = StockItem::create(['name' => 'Gel Pen', 'uom' => 'Piece', 'is_active' => true]);
+    $add = fn ($user) => $this->actingAs($user)->post(route('store.stock.requisitions.stage-add-items', $monthly), [
+        'new_items' => [['stock_item_id' => $pen->id, 'qty_requested' => 12]], 'add_comment' => 'Department forgot the pen',
+    ]);
+
+    // With the head: the Store cannot see it, and nobody but the head adds items.
+    $add($store)->assertNotFound();
+
+    indApprove($head, $monthly)->assertSessionHasNoErrors();
+
+    // At the Store: an Edit button in the main list, and an Add Items card on the sheet.
+    $list = $this->actingAs($store)->get(route('store.stock.requisitions.index', ['month' => '']))->assertOk()->getContent();
+    expect($list)->toContain(route('store.stock.requisitions.edit', $monthly));
+    $this->actingAs($store)->get(route('store.stock.requisitions.show', $monthly))->assertOk()->assertSee('id="addItems"', false);
+
+    // Not for the department, not for a Store user without the correction right.
+    $this->actingAs($raiser)->get(route('store.stock.requisitions.show', $monthly))->assertDontSee('id="addItems"', false);
+    $add($raiser)->assertForbidden();
+    $viewer = indUser('store', [], ['name' => 'Store Viewer']);
+    $viewer->forceFill([])->save();
+    $this->actingAs($viewer)->get(route('store.stock.requisitions.index', ['month' => '']))->assertDontSee(route('store.stock.requisitions.edit', $monthly), false);
+
+    $add($store)->assertSessionHasNoErrors()->assertSessionHas('success');
+    $monthly->refresh();
+    expect($monthly->items()->count())->toBe(2)
+        ->and((float) $monthly->items()->where('stock_item_id', $pen->id)->value('qty_requested'))->toBe(12.0);
+
+    $entry = $monthly->actions()->where('action', 'items_added')->firstOrFail();
+    expect($entry->comment)->toBe('Department forgot the pen')->and($entry->stage)->toBe('store');
+
+    // Once received (Store Reviewed) it is still open to correction; merged or approved it is not.
+    indApprove($store, $monthly)->assertSessionHasNoErrors();
+    $add($store)->assertSessionHasErrors('new_items');   // the pen is already on the sheet: refused, not added twice
+    expect($monthly->fresh()->items()->count())->toBe(2);
+
+    $marker = StockItem::create(['name' => 'Marker', 'uom' => 'Piece', 'is_active' => true]);
+    $this->actingAs($store)->post(route('store.stock.requisitions.stage-add-items', $monthly), [
+        'new_items' => [['stock_item_id' => $marker->id, 'qty_requested' => 3]], 'add_comment' => 'Also a marker',
+    ])->assertSessionHasNoErrors();
+    expect($monthly->fresh()->items()->count())->toBe(3);
+
+    $monthly->forceFill(['status' => PurchaseRequisition::STATUS_APPROVED])->save();
+    $add($store)->assertForbidden();
+    expect($this->actingAs($store)->get(route('store.stock.requisitions.index', ['month' => '']))->getContent())
+        ->not->toContain(route('store.stock.requisitions.edit', $monthly));
+});

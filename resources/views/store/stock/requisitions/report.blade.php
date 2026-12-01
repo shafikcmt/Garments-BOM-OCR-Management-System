@@ -199,7 +199,7 @@
                                             <th rowspan="2" style="min-width:140px;">User Dept. / Section</th>
                                             <th colspan="4" class="text-center gx-line-group">Stock Details</th>
                                             <th colspan="3" class="text-center gx-line-group">Last Purchase Details</th>
-                                            <th colspan="3" class="text-center gx-line-group">To Be Procured</th>
+                                            <th colspan="3" class="text-center gx-line-group">To Be Procured for 1 month</th>
                                             <th colspan="3" class="text-center gx-line-group">To Be Procured for 2 months</th>
                                             <th colspan="3" class="text-center gx-line-group">To Be Procured for 3 months</th>
                                             <th rowspan="2" style="min-width:120px;">Remarks</th>

@@ -495,7 +495,7 @@
             <div class="gx-stock-card-body">
                 <div class="gx-stock-card-head">
                     <h5 class="mb-0">Add Items</h5>
-                    <span class="text-muted small">Add items your staff missed. An item already on the list is changed under Change Quantities.</span>
+                    <span class="text-muted small">Add items that were missed. An item already on the list is changed under Change Quantities.</span>
                 </div>
 
                 @if($errors->has('new_items') || $errors->has('new_items.*') || $errors->has('add_comment'))
