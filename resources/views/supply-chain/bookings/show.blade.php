@@ -72,6 +72,14 @@
             <a href="{{ route('supply_chain.bookings.print', $bookingPo) }}" target="_blank" class="btn btn-outline-primary btn-sm"><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</a>
             <a href="{{ route('supply_chain.bookings.download', $bookingPo) }}" target="_blank" class="btn btn-outline-success btn-sm"><i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>Download PDF</a>
             <a href="{{ route('supply_chain.bookings.download_excel', $bookingPo) }}" target="_blank" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Export Excel</a>
+            {{-- Admin, or a Supply Chain user Admin authorized on this PO (Admin > PO Generate Control > Control). --}}
+            @if($canRevisePo ?? false)
+                <form method="POST" action="{{ route('supply_chain.bookings.regenerate', $bookingPo) }}" class="d-inline"
+                      onsubmit="return confirm('Re-generate {{ $bookingPo->po_no }} from the latest workspace data? It becomes a new revision (R-{{ $revisionNo + 1 }}).');">
+                    @csrf
+                    <button type="submit" class="btn btn-warning btn-sm"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Re-generate PO</button>
+                </form>
+            @endif
             <button type="button" class="btn btn-primary btn-sm ms-auto" data-bs-toggle="modal" data-bs-target="#bookingEmailModal" title="Email this PO Booking to the supplier as a PDF attachment"><i class="bi bi-envelope me-1" aria-hidden="true"></i>Email to Supplier</button>
         </div>
 

@@ -680,8 +680,8 @@ document.addEventListener('DOMContentLoaded', function () {
                                         'locked_role_ids' => [],
                                         'locked_roles_snapshot' => [],
                                         'edit_permission' => 'authorized_users',
-                                        'authorized_user_ids' => $poControlUsers->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
-                                        'authorized_users_snapshot' => $poControlUsers->map(fn ($user) => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email])->values()->all(),
+                                        'authorized_user_ids' => [],
+                                        'authorized_users_snapshot' => [],
                                         'generate_permission' => 'supply_chain_only',
                                     ];
                                 }
@@ -861,10 +861,10 @@ document.addEventListener('DOMContentLoaded', function () {
                             'locked_role_ids' => [],
                             'locked_roles_snapshot' => [],
                             'edit_permission' => 'authorized_users',
-                            'authorized_user_ids' => $poControlUsers->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
-                            'authorized_users_snapshot' => $poControlUsers->map(fn ($user) => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email])->values()->all(),
+                            'authorized_user_ids' => [],
+                            'authorized_users_snapshot' => [],
                             'generate_permission' => 'supply_chain_only',
-                            'control_note' => 'Default PO generate and re-generate owner: Supply Chain users only.',
+                            'control_note' => '',
                         ];
                     }
                     $modalLocked = (bool) ($modalControl['locked'] ?? false);
@@ -957,7 +957,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                                     </option>
                                                 @endforeach
                                             </select>
-                                            <div class="form-text">Only active Supply Chain users are suggested here. Hold Ctrl/Cmd to select multiple users.</div>
+                                            <div class="form-text">Pick the Supply Chain users who may re-generate this PO (with Edit Permission "Only authorized Supply Chain users"); nobody else but Admin can. Hold Ctrl/Cmd to select several. Only active Supply Chain users are listed.</div>
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label">Lock Reason</label>
