@@ -20,4 +20,11 @@
             </a>
         </li>
     @endif
+    @if($u->can('store.bill_tracker.view'))
+        <li class="nav-item">
+            <a class="nav-link {{ request()->routeIs('store.purchasing.bills.*') ? 'active' : '' }}" href="{{ route('store.purchasing.bills.index') }}">
+                <i class="bi bi-receipt-cutoff me-1" aria-hidden="true"></i>Bill Tracker
+            </a>
+        </li>
+    @endif
 </ul>

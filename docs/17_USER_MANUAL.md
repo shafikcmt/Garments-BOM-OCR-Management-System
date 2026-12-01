@@ -1155,7 +1155,7 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 - **Mark as Checked** is the Manager - SCM step. **Approve** is the final step, with an optional approver note (for example "take approval from internal audit before purchasing").
 - **Send Back** returns it to the person who made it with a note saying what to fix; they correct it and send it again.
 - **Alerts.** Nobody has to ask for a check or approval. When a statement is sent for checking, everyone with the **Comparative Statement: Check** right gets an alert (the **Alerts** button, top right) that opens the statement. When it is checked, everyone with the **Approve** right gets one, and the person who made it is told. They are also told when it is approved or sent back.
-- **Menu and waiting count.** Anyone given a purchasing right sees a **General Stock Purchasing** section in the left menu (**To Purchase**, **Comparative Statement**, **Internal PO**), whatever their role (Merchant, Account, Commercial, Supply Chain, Management and so on). A red number beside **Comparative Statement** or **Internal PO** is how many are waiting for that person's check, approval or authorisation.
+- **Menu and waiting count.** Anyone given a purchasing right sees a **General Stock Purchasing** section in the left menu (**To Purchase**, **Comparative Statement**, **Internal PO**, and **Bill Tracker** for those who may use it), whatever their role (Merchant, Account, Commercial, Supply Chain, Management and so on). A red number beside **Comparative Statement** or **Internal PO** is how many are waiting for that person's check, approval or authorisation.
 - The person who made a statement can never check or approve it. One person may do both the check and the approval if Admin gave them both.
 - **Cancel Statement** (with a reason) puts its items back on **To Purchase**. A statement that already has a purchase order cannot be cancelled until the PO is cancelled.
 
@@ -1187,6 +1187,26 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 - The **Supply Chain General** role can see **To Purchase**, make and edit Comparative Statements, and make and edit Internal POs. It cannot check, approve or authorise.
 - **Comparative Statement: Check**, **Comparative Statement: Approve** **Internal PO: Check** and **Internal PO: Authorise** are given to the right people one by one. The switches can be on in any mix: for example Approve alone stays on after you save, even though Check and the PO switches are off.
 - Store needs no purchasing right to receive against a PO. The form code printed on the CS, the consignee and BIN printed on the PO, the PO number code (T) and the first number of the year (`PURCHASING_PO_FIRST_NO`, so the system carries on after the last hand-booked PO) and the minimum number of suppliers are in `config/purchasing.php`.
+
+
+### 5.4 Bill Tracker (Supply Chain General)
+
+**What it is.** A tracker for every supplier bill (challan or invoice), from the day Store receives the goods to the day the cheque comes. It replaces the "Received Bill Tracker" Excel. Open **General Stock Purchasing, Bill Tracker** (the fourth button beside **To Purchase**, **Comparative Statements** and **Internal POs**). Supply Chain General and Admin can open it; Admin can give the right to others (**General Stock, Bill Tracker**: **View**, **Edit**).
+
+**Bills appear by themselves.** When Store records a receiving, its bill is added to the tracker with the **Challan Date**, **Challan / Invoice No**, **Supplier**, **GRN** and **PO** numbers and the **Amount** (received quantity x price). One challan received in two deliveries is **one bill**: the GRN numbers are listed together and the amounts are added. If Store later changes a receiving, or Admin corrects its Challan No, the bill follows it and keeps the dates you entered. Bills already received before this screen existed were added once, automatically.
+
+**The steps.** SCM dates each step: **Store to SCM**, **Bill Process**, **Bill Check**, **Bill Release**, **Audit Submission**, **Audit Release**, **Account Submission**, **Cheque Received**.
+- **Waiting at** shows the step the bill is waiting for, with the days it has waited there. A row of eight dots shows the steps done (green) and the current one.
+- Press **<Step> today** (for example **Store to SCM today**) to date the next step as today. Press **Update** to enter or correct any dates: each step must be on or after the one before it, not in the future, and a step cannot be dated while an earlier one is empty. To undo a step, clear its date (the latest first).
+- **Days Given** is the days from the challan date to the cheque, or to today while the bill is open. Hover a dot to see a step's date and the days it took.
+- **Amount on the bill**: the received value is filled in for you. If the supplier's bill differs (VAT, charges), type the bill's amount in **Update**; it is used from then on and the received value is shown under it.
+- **Remarks** can be written on any bill.
+
+**Alerts.** A bill turns **amber** after **5** days at one step and **red** after **7** (change them with **Alert days** above the table). The cards at the top count the red and amber bills; click one to list them. Every morning, SCM gets one notification, **Bills waiting too long**, saying how many bills are red.
+
+**Finding bills.** The cards **Waiting at each step** show how many bills (and how much money) wait at each step, with the average days that step has taken; click a step to list them. The filters are **Show** (open bills, cheque received, all), **Challan month**, **Supplier**, **Waiting at**, **Delay** and the search box (challan no, supplier, GRN, PO, remarks). **Excel** downloads the list as filtered, with the days of every step.
+
+**A bill with no receiving** (a service bill, for example): press **Add Bill**, enter the date, challan / invoice no, supplier, amount and remarks. It is marked **Manual**, and only a manual bill can be deleted.
 
 ---
 

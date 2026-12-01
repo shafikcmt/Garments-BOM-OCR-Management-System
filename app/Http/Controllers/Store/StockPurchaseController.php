@@ -590,6 +590,11 @@ class StockPurchaseController extends Controller
 
         $supplierId = $data['general_stock_supplier_id'] ?? null;
 
+        // The bill this delivery belonged to before the edit (see the Bill Tracker below).
+        $oldSupplierId = $stockPurchase->general_stock_supplier_id;
+        $oldSupplierName = $stockPurchase->supplier_name;
+        $oldChallan = $stockPurchase->challan_no;
+
         $newChallan = $canEditChallan ? trim((string) $data['challan_no']) : null;
         $challanChanged = $newChallan !== null && $newChallan !== (string) $stockPurchase->challan_no;
 
@@ -653,6 +658,19 @@ class StockPurchaseController extends Controller
         });
 
         $this->syncPurchaseOrderOf($stockPurchase);
+
+        // The delivery's lines were updated in one query, which raises no model
+        // events: bring its Bill Tracker row up to date here. A corrected Challan
+        // No or supplier moves the row (and the dates already entered on it) to
+        // the new key.
+        $tracker = app(\App\Services\BillTracker::class);
+        $tracker->renameChallan(
+            \App\Services\BillTracker::keyOf($oldSupplierId, $oldSupplierName, $oldChallan, $stockPurchase->rv_no, $stockPurchase->id),
+            \App\Services\BillTracker::keyOf($supplierId ? (int) $supplierId : null, GeneralStockSupplier::find($supplierId)?->name, $challanChanged ? $newChallan : $oldChallan, $stockPurchase->rv_no, $stockPurchase->id),
+        );
+        $tracker->syncLine($stockPurchase->fresh());
+        // A changed supplier moves the bill from the old supplier's key to the new one.
+        $tracker->sync(\App\Services\BillTracker::keyOf($oldSupplierId, $oldSupplierName, $oldChallan, $stockPurchase->rv_no, $stockPurchase->id));
 
         return back()->with('success', 'Receiving line updated.');
     }

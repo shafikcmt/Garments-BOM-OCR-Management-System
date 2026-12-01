@@ -24,6 +24,7 @@ use App\Http\Controllers\Store\MaterialBulkIssueController;
 use App\Http\Controllers\Store\MaterialRequisitionController;
 use App\Http\Controllers\Store\MaterialStockLedgerController;
 use App\Http\Controllers\Store\ReportController;
+use App\Http\Controllers\Store\BillTrackerController;
 use App\Http\Controllers\Store\PurchaseQueueController;
 use App\Http\Controllers\Store\ComparativeStatementController;
 use App\Http\Controllers\Store\InternalPurchaseOrderController;
@@ -634,6 +635,20 @@ Route::prefix('store/purchasing')
             Route::post('/cs/{cs}/cancel', [ComparativeStatementController::class, 'cancel'])->name('cs.cancel');
             Route::delete('/cs/{cs}', [ComparativeStatementController::class, 'destroy'])->name('cs.destroy');
             Route::get('/cs/{cs}/pdf', [ComparativeStatementController::class, 'pdf'])->name('cs.pdf');
+        });
+
+        // Bill Tracker: supplier bills from Receiving to the cheque. Supply Chain General
+        // (and Admin); what a person may change is store.bill_tracker.edit.
+        Route::middleware('role_or_perm:admin|store.bill_tracker.view')->group(function () {
+            Route::get('/bills', [BillTrackerController::class, 'index'])->name('bills.index');
+            Route::get('/bills/export', [BillTrackerController::class, 'export'])->name('bills.export');
+        });
+        Route::middleware('role_or_perm:admin|store.bill_tracker.edit')->group(function () {
+            Route::post('/bills', [BillTrackerController::class, 'store'])->name('bills.store');
+            Route::post('/bills/settings', [BillTrackerController::class, 'settings'])->name('bills.settings');
+            Route::put('/bills/{bill}', [BillTrackerController::class, 'update'])->name('bills.update');
+            Route::post('/bills/{bill}/advance', [BillTrackerController::class, 'advance'])->name('bills.advance');
+            Route::delete('/bills/{bill}', [BillTrackerController::class, 'destroy'])->name('bills.destroy');
         });
 
         Route::middleware('role_or_perm:admin|management|store.purchase_po.view')->group(function () {

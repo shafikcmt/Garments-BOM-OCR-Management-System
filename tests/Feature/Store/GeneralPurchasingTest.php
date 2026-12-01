@@ -165,7 +165,9 @@ it('starts the PO series after the last hand-booked PO and prints it as T-080', 
 it('creates the Supply Chain General role with view and create only', function () {
     $role = Role::findByName('supply_chain_general', 'web');
 
+    // Plus the Bill Tracker, which this desk runs (view and update the dates).
     expect($role->permissions->pluck('name')->sort()->values()->all())->toBe([
+        'store.bill_tracker.edit', 'store.bill_tracker.view',
         'store.purchase_cs.create', 'store.purchase_cs.view', 'store.purchase_po.create', 'store.purchase_po.view',
     ]);
 });
