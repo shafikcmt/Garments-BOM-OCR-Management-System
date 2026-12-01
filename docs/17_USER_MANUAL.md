@@ -1017,6 +1017,8 @@ The oldest requisition is kept. The items of the others are added to it, and the
 
 Admin and the Store Head can change this period. Open **Purchase Requisition > Monthly Window** (or **Admin > Settings > Monthly Requisition Window**). There you can switch Monthly requisitions on or off, set the opening and closing day (enter 0 to close on the last day of the month) and, if you wish, type your own message.
 
+**A draft of last month.** A Monthly draft dated in the month before, left unsent when the window closed, can still be submitted on the **first 3 days of the next month** (the 1st to the 3rd). Example: a draft dated 25-Nov can be submitted on 1, 2 or 3 December. It stays a sheet of November. After the grace days it waits for the next window, or can be raised again as a new sheet. A sheet dated in the current month, or a new sheet, gets no grace. Admin and the Store Head change the number of days with **Grace days for last month's draft** on the same Monthly Window screen (0 for none).
+
 There are two kinds of sheet.
 
 **1. The department / section sheet (3 steps)**

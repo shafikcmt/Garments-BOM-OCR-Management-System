@@ -2157,7 +2157,10 @@ class PurchaseRequisitionController extends Controller
             return;
         }
 
-        if (! \App\Support\MonthlyRequisitionWindow::isOpen()) {
+        // The sheet's own date counts for a draft of the month before (grace days).
+        $sheetDate = ! empty($data['requisition_date']) ? Carbon::parse($data['requisition_date']) : null;
+
+        if (! \App\Support\MonthlyRequisitionWindow::isOpenFor($sheetDate)) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'requisition_type' => \App\Support\MonthlyRequisitionWindow::message(),
             ]);
