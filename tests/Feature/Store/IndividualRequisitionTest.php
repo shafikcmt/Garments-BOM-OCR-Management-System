@@ -1050,3 +1050,31 @@ it('sends a returned sheet back out of sight of everyone but its raiser and the 
     expect($this->actingAs($store)->get(route('store.stock.requisitions.show', $sheet))->status())->toBe(404)
         ->and($this->actingAs($raiser)->get(route('store.stock.requisitions.show', $sheet))->status())->toBe(200);
 });
+
+it('shows the department in the Section column for a department with no sections, and All only for a Final sheet', function () {
+    $accounts = indUser('account', ['store.requisition.create'], ['name' => 'Accounts User']);   // no requisition section
+    $sheet = PurchaseRequisition::create([
+        'requisition_no' => 'HAPL/ACCOUNTS/2026/November/01', 'requisition_date' => '2026-11-29', 'mode' => PurchaseRequisition::MODE_MULTI,
+        'level' => PurchaseRequisition::LEVEL_DEPARTMENT, 'requisition_type' => 'monthly', 'department_role' => 'account',
+        'status' => PurchaseRequisition::STATUS_SUBMITTED, 'created_by' => $accounts->id, 'indent_section_id' => null,
+    ]);
+    $final = PurchaseRequisition::create([
+        'requisition_no' => 'HAPL/ALL/2026/November/01', 'requisition_date' => '2026-11-30', 'mode' => PurchaseRequisition::MODE_MULTI,
+        'level' => PurchaseRequisition::LEVEL_FINAL, 'status' => PurchaseRequisition::STATUS_SUBMITTED, 'created_by' => $accounts->id,
+    ]);
+    $cutting = \App\Models\IndentSection::create(['name' => 'Cutting', 'department_key' => 'production', 'is_active' => true]);
+    $withSection = PurchaseRequisition::create([
+        'requisition_no' => 'HAPL/CUTTING/2026/November/01', 'requisition_date' => '2026-11-29', 'mode' => PurchaseRequisition::MODE_MULTI,
+        'level' => PurchaseRequisition::LEVEL_DEPARTMENT, 'department_role' => 'production', 'indent_section_id' => $cutting->id,
+        'status' => PurchaseRequisition::STATUS_SUBMITTED, 'created_by' => $accounts->id,
+    ]);
+
+    expect($sheet->sectionLabel())->toBe(\App\Models\RequisitionDepartmentHead::departmentLabel('account'))
+        ->and($sheet->sectionLabel())->not->toBe('All')
+        ->and($final->sectionLabel())->toBe('All')
+        ->and($withSection->sectionLabel())->toBe('Cutting');
+
+    // And the list prints it.
+    $html = $this->actingAs($accounts)->get(route('store.stock.requisitions.index', ['month' => '']))->assertOk()->getContent();
+    expect($html)->toContain('<td class="small">'.$sheet->sectionLabel().'</td>');
+});

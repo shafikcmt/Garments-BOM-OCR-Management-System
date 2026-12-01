@@ -443,6 +443,22 @@ class PurchaseRequisition extends Model
         return RequisitionDepartmentHead::departmentLabel($this->department_role);
     }
 
+    /**
+     * What the Section column of the lists shows: the section the sheet was raised for,
+     * else — a department with no sections, such as Accounts — the department itself.
+     * "All" is only for a Final Requisition, which gathers every section.
+     */
+    public function sectionLabel(): string
+    {
+        $section = trim((string) optional($this->indentSection)->name);
+
+        if ($section !== '') {
+            return $section;
+        }
+
+        return $this->isDepartmentLevel() && $this->department_role ? $this->departmentLabel() : 'All';
+    }
+
     public function departmentCheckedBy()
     {
         return $this->belongsTo(User::class, 'department_checked_by');

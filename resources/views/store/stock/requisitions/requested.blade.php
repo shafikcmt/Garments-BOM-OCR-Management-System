@@ -194,7 +194,7 @@
                                     @endif
                                 </td>
                                 <td class="small">{{ optional($r->requisition_date)->format('d-M-Y') ?? '—' }}</td>
-                                <td class="small">{{ optional($r->indentSection)->name ?: 'All' }}</td>
+                                <td class="small">{{ $r->sectionLabel() }}</td>
                                 <td class="small">
                                     {{ optional($r->createdBy)->name ?: '—' }}
                                     @if($r->department_role)

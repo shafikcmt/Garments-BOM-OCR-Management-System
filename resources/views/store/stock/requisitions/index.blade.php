@@ -182,7 +182,7 @@
                                     <div class="fw-bold text-slate-900">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</div>
                                 </td>
                                 <td class="small">{{ optional($r->requisition_date)->format('d-M-Y') ?? '—' }}</td>
-                                <td class="small">{{ optional($r->indentSection)->name ?: 'All' }}</td>
+                                <td class="small">{{ $r->sectionLabel() }}</td>
                                 <td class="small text-muted">{{ optional($r->createdBy)->name ?: '—' }}</td>
                                 <td class="small">{{ $r->requestedByName() ?: '—' }}</td>
                                 <td class="text-end fw-semibold">{{ $r->items_count }}</td>
