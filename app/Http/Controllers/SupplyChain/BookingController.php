@@ -218,7 +218,7 @@ class BookingController extends Controller
                 'instructionOptions' => $this->bookingInstructionOptions($bookingPo, $bookingData),
                 'deliveryDestinationOptions' => $this->deliveryDestinationOptions(),
                 'bookingRoutePrefix' => $this->bookingRoutePrefix(),
-                'canControlPo' => $this->canControlPo(),
+                'canControlPo' => $this->canRevisePo($bookingPo),
             ])->render(),
         ]);
     }
@@ -259,7 +259,7 @@ class BookingController extends Controller
                     'instructionOptions' => $this->bookingInstructionOptions($bookingPo, $bookingData),
                     'deliveryDestinationOptions' => $this->deliveryDestinationOptions(),
                     'bookingRoutePrefix' => $this->bookingRoutePrefix(),
-                    'canControlPo' => $this->canControlPo(),
+                    'canControlPo' => $this->canRevisePo($bookingPo),
                 ])->render(),
             ]);
         }

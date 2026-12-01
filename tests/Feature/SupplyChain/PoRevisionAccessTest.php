@@ -102,3 +102,41 @@ it('keeps editing, completing and deleting a PO with Admin', function () {
     $this->actingAs($allowed)->post(route('supply_chain.bookings.complete', $po))->assertForbidden();
     $this->actingAs($allowed)->delete(route('admin.po-generate-control.destroy', $po))->assertForbidden();
 });
+
+it('lets an authorized user edit the attention and address, then re-generate the PO as the next revision', function () {
+    $allowed = scUser();
+    $other = scUser();
+    $po = revisablePo(['access_version' => 1, 'edit_permission' => 'authorized_users', 'authorized_user_ids' => [$allowed->id]]);
+
+    // The page: a button that opens the edit preview, and the script that runs it.
+    $page = $this->actingAs($allowed)->get(route('supply_chain.bookings.show', $po))->assertOk();
+    $page->assertSee('booking-show-regenerate-start', false)
+        ->assertSee(route('supply_chain.bookings.regenerate_preview', $po), false)
+        ->assertDontSee('onsubmit="return confirm(', false);
+
+    // The preview opens in edit mode, with the edit panel and a Re-generate PO button posting to regenerate.
+    $preview = $this->actingAs($allowed)->postJson(route('supply_chain.bookings.regenerate_preview', $po))->assertOk()->json('preview_html');
+    expect($preview)->toContain('booking-preview-edit-panel')->toContain('Re-generate PO')->toContain(route('supply_chain.bookings.regenerate', $po));
+
+    // Sending the edited fields saves them and makes the next revision.
+    $this->actingAs($other)->postJson(route('supply_chain.bookings.regenerate', $po), ['booking' => ['attn' => 'Nope']])->assertForbidden();
+
+    $this->actingAs($allowed)->postJson(route('supply_chain.bookings.regenerate', $po), [
+        'booking' => ['attn' => 'Ms. Amy Liao', 'address' => '15th Floor, Taipei City'],
+    ])->assertOk()->assertJson(['success' => true, 'revision_no' => 1]);
+
+    $po->refresh();
+    $data = $po->booking_data;
+    expect($data['attn'] ?? null)->toBe('Ms. Amy Liao')
+        ->and($data['address'] ?? null)->toBe('15th Floor, Taipei City');
+});
+
+it('still drives Edit PO and Re-generate PO on Admin\'s PO control page', function () {
+    $po = revisablePo();
+
+    $html = $this->actingAs(admin())->get(route('admin.po-generate-control.show', $po))->assertOk()->getContent();
+
+    expect($html)->toContain('booking-show-edit-start')->toContain('booking-show-regenerate-start')
+        // The shared script that runs them.
+        ->toContain("document.querySelector('.booking-show-regenerate-start')");
+});
