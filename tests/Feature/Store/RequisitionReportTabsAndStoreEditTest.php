@@ -142,11 +142,13 @@ it('gives every tab the identical column set and order', function () {
         'Type (Replace/ New)', 'User Dept./ Section',
         'Stock Details', 'Qty Requested', 'Stock in Hand', 'Consumption (Last Month)',
         'Last Purchase Details', 'To Be Procured', 'Rate Appx.', 'Amount',
-        'Store Acknowledgement on GRN', 'Accounts Acknowledgement on Pmt',
-        'Pending Qty', 'Signature', 'Remarks',
+        'To Be Procured for 2 months', 'To Be Procured for 3 months', 'Value', 'Remarks',
     ] as $heading) {
         expect($headers[0])->toContain($heading);
     }
+
+    // The acknowledgement blocks are gone from the monthly sheet.
+    expect($headers[0])->not->toContain('Acknowledgement')->not->toContain('Pending Qty');
 });
 
 it('totals each tab on its own rows, with the same summation', function () {

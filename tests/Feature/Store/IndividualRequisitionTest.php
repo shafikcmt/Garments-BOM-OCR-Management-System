@@ -662,3 +662,99 @@ it('hides stock and what is worked out from it from a department user on a Month
     $html = $this->actingAs($store)->get(route('store.stock.requisitions.show', $sheet))->assertOk()->getContent();
     expect($html)->toContain('860.00')->not->toContain('1,200.00');
 });
+
+// --- "To Be Procured for 2 / 3 months" on the Monthly sheet --------------------
+
+function planningRows(array $over = []): \Illuminate\Support\Collection
+{
+    return collect([array_merge([
+        'item_name' => 'Gel Pen', 'uom' => 'Piece', 'specification' => null, 'type' => 'new', 'user_dept' => 'Cutting', 'category' => 'Stationery',
+        'qty_requested' => 6, 'stock_in_hand' => 8, 'safety_stock' => 1, 'consumption_last_month' => 4,
+        'last_purchase_qty' => 8, 'last_purchase_rate' => 350.0, 'last_purchase_date' => null,
+        'to_be_procured' => 0, 'rate_appx' => 350.0, 'amount' => 0.0, 'remarks' => null,
+    ], $over), array_merge([
+        'item_name' => 'Marker', 'uom' => 'Piece', 'specification' => null, 'type' => 'new', 'user_dept' => 'Cutting', 'category' => 'Stationery',
+        'qty_requested' => 10, 'stock_in_hand' => 5, 'safety_stock' => 0, 'consumption_last_month' => 1,
+        'last_purchase_qty' => 2, 'last_purchase_rate' => 140.0, 'last_purchase_date' => null,
+        'to_be_procured' => 5, 'rate_appx' => null, 'amount' => 700.0, 'remarks' => null,
+    ], $over)]);
+}
+
+function planningHtml(array $vars = [], ?\Illuminate\Support\Collection $rows = null): string
+{
+    return view('store.stock.requisitions._report-rows', $vars + [
+        'rows' => $rows ?? planningRows(),
+        'qty' => fn ($v) => $v === null ? '-' : rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.'),
+        'money' => fn ($v) => $v === null ? '-' : number_format((float) $v, 2),
+        'date' => fn ($v) => $v ?: '-',
+        'typeLabels' => ['new' => 'New', 'replace' => 'Replace'],
+    ])->render();
+}
+
+it('works out planning qty as consumption x months x 110%, rounded, at rate appx or the last purchase rate', function () {
+    expect(\App\Support\PlanningQty::qty(4, 2))->toBe(9.0)      // 8.8
+        ->and(\App\Support\PlanningQty::qty(4, 3))->toBe(13.0)  // 13.2
+        ->and(\App\Support\PlanningQty::qty(0, 2))->toBe(0.0)
+        ->and(\App\Support\PlanningQty::qty(null, 2))->toBeNull();
+
+    $pen = \App\Support\PlanningQty::forRow(['consumption_last_month' => 4, 'rate_appx' => 350, 'last_purchase_rate' => 300], 2);
+    expect($pen)->toBe(['qty' => 9.0, 'rate' => 350.0, 'value' => 3150.0]);
+
+    // No rate appx: the last purchase rate. Hidden or no consumption: nothing.
+    expect(\App\Support\PlanningQty::forRow(['consumption_last_month' => 1, 'rate_appx' => null, 'last_purchase_rate' => 140], 3)['value'])->toBe(420.0) // round(3.3) = 3 x 140
+        ->and(\App\Support\PlanningQty::forRow(['consumption_last_month' => 4, 'hide_planning' => true], 2))->toBeNull()
+        ->and(\App\Support\PlanningQty::forRow(['consumption_last_month' => null], 2))->toBeNull();
+});
+
+it('prints the two planning groups on a Monthly sheet in place of the acknowledgement columns', function () {
+    $html = planningHtml();
+
+    expect($html)->toContain('To Be Procured for 2 months')->toContain('To Be Procured for 3 months')
+        ->not->toContain('Acknowledgement')->not->toContain('Pending Qty')->not->toContain('>Signature<');
+
+    // Gel Pen: consumption 4 -> 9 x 350 = 3,150.00 (2 months) and 13 x 350 = 4,550.00 (3 months).
+    expect($html)->toContain('3,150.00')->toContain('4,550.00');
+    // Marker (no rate appx, last rate 140): 2 months round(2.2)=2 x 140 = 280; 3 months round(3.3)=3 x 140 = 420.
+    expect($html)->toContain('280.00')->toContain('420.00');
+    // The total row carries one value per horizon: 3,150 + 280 and 4,550 + 420.
+    expect($html)->toContain('3,430.00')->toContain('4,970.00');
+});
+
+it('leaves the planning columns out of an Individual sheet and drops the acknowledgements', function () {
+    $html = planningHtml(['individualLayout' => true]);
+
+    expect($html)->not->toContain('To Be Procured for 2 months')->not->toContain('Acknowledgement')->not->toContain('Pending Qty')
+        ->and($html)->toContain('To Be Procured')->toContain('Remarks');
+
+    // 17 columns: the empty message spans them all.
+    expect(planningHtml(['individualLayout' => true], collect()))->toContain('colspan="17"');
+    expect(planningHtml([], collect()))->toContain('colspan="23"');
+});
+
+it('shows planning to the Store only, blank for everyone else', function () {
+    [$head, $raiser] = indRaiser();
+    $sheet = indRaise($raiser, PurchaseRequisition::TYPE_MONTHLY);
+
+    $data = function ($user) use ($sheet) {
+        $this->actingAs($user);
+        $c = app(\App\Http\Controllers\Store\PurchaseRequisitionController::class);
+        $m = new \ReflectionMethod($c, 'documentData');
+        $m->setAccessible(true);
+
+        return $m->invoke($c, $sheet->fresh(), app(\App\Services\MonthlyRequisitionReportService::class))['rows'];
+    };
+
+    $sheet->items()->update(['consumption_last_month_snapshot' => 4, 'rate_appx' => 350]);
+    $store = indUser('store', ['store.requisition.create'], ['name' => 'Store Clerk']);
+
+    expect(\App\Support\PlanningQty::forRow($data($store)->first(), 2)['value'])->toBe(3150.0)
+        ->and(\App\Support\PlanningQty::forRow($data($raiser)->first(), 2))->toBeNull()
+        ->and($data($raiser)->first()['consumption_last_month'])->toBe(4.0);
+});
+
+it('leaves the planning totals empty when every row hides planning', function () {
+    $hidden = planningRows(['hide_planning' => true]);
+
+    $html = planningHtml([], $hidden);
+    expect($html)->toContain('To Be Procured for 2 months')->not->toContain('3,150.00')->not->toContain('3,430.00');
+});

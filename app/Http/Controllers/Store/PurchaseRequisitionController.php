@@ -1902,6 +1902,8 @@ class PurchaseRequisitionController extends Controller
                 $procure = $service->toBeProcured((float) $row['qty_requested'], null, null);
 
                 return array_merge($row, [
+                    // "To Be Procured for 2 / 3 months" is the Store's planning view.
+                    'hide_planning' => true,
                     'stock_in_hand' => null,
                     'safety_stock' => null,
                     'to_be_procured' => $procure,

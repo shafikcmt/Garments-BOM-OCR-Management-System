@@ -200,8 +200,8 @@
                                             <th colspan="4" class="text-center gx-line-group">Stock Details</th>
                                             <th colspan="3" class="text-center gx-line-group">Last Purchase Details</th>
                                             <th colspan="3" class="text-center gx-line-group">To Be Procured</th>
-                                            <th colspan="2" class="text-center gx-line-group">Store Ack.</th>
-                                            <th colspan="2" class="text-center gx-line-group">Accounts Ack.</th>
+                                            <th colspan="3" class="text-center gx-line-group">To Be Procured for 2 months</th>
+                                            <th colspan="3" class="text-center gx-line-group">To Be Procured for 3 months</th>
                                             <th rowspan="2" style="min-width:120px;">Remarks</th>
                                         </tr>
                                         <tr>
@@ -216,10 +216,11 @@
                                             <th class="text-end">Qty</th>
                                             <th class="text-end">Rate Appx.</th>
                                             <th class="text-end">Amount</th>
-                                            <th class="text-end">Pending Qty</th>
-                                            <th>Signature</th>
-                                            <th class="text-end">Pending Qty</th>
-                                            <th>Signature</th>
+                                            @foreach([2, 3] as $months)
+                                                <th class="text-end">Qty</th>
+                                                <th class="text-end">Rate</th>
+                                                <th class="text-end">Value</th>
+                                            @endforeach
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -246,10 +247,12 @@
                                                 <td class="text-end">{{ $money($row['rate_appx']) }}</td>
                                                 <td class="text-end fw-semibold">{{ $money($row['amount']) }}</td>
 
-                                                <td class="text-end">{{ $qty($row['store_pending_qty']) }}</td>
-                                                <td></td>
-                                                <td class="text-end">{{ $qty($row['accounts_pending_qty']) }}</td>
-                                                <td></td>
+                                                @foreach([2, 3] as $months)
+                                                    @php($plan = \App\Support\PlanningQty::forRow($row, $months))
+                                                    <td class="text-end">{{ $plan ? $qty($plan['qty']) : '' }}</td>
+                                                    <td class="text-end">{{ $plan ? $money($plan['rate']) : '' }}</td>
+                                                    <td class="text-end fw-semibold">{{ $plan ? $money($plan['value']) : '' }}</td>
+                                                @endforeach
 
                                                 <td class="small text-muted">{{ $row['remarks'] ?: '—' }}</td>
                                             </tr>
@@ -259,7 +262,11 @@
                                         <tr>
                                             <td colspan="16" class="text-end gx-stock-total-label">Total-</td>
                                             <td class="text-end fw-bold">{{ $money($sectionTotal) }}</td>
-                                            <td colspan="5"></td>
+                                            @foreach([2, 3] as $months)
+                                                <td colspan="2"></td>
+                                                <td class="text-end fw-bold">{{ $money($tabRows->sum(fn ($r) => \App\Support\PlanningQty::forRow($r, $months)['value'] ?? 0)) }}</td>
+                                            @endforeach
+                                            <td></td>
                                         </tr>
                                     </tfoot>
                                 </table>
@@ -294,7 +301,7 @@
             padding: .5rem .65rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
         }
         .gx-report-sources li { font-weight: 600; color: #334155; }
-        .gx-line-table { border-collapse: separate; border-spacing: 0; min-width: 2100px !important; }
+        .gx-line-table { border-collapse: separate; border-spacing: 0; min-width: 2500px !important; }
 
         .gx-line-table thead th {
             font-size: .64rem; text-transform: uppercase; letter-spacing: .04em;
