@@ -105,8 +105,7 @@
                 <form method="GET" class="d-flex align-items-end gap-2 gx-stock-filter">
                     <input type="hidden" name="view" value="{{ $view }}">
                     <div>
-                        <label class="form-label mb-1" for="month">Month</label>
-                        <input type="month" name="month" id="month" value="{{ $month }}" class="form-control form-control-sm">
+                        <x-month-picker :value="$month" :all="false" />
                     </div>
                     <button class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
                 </form>

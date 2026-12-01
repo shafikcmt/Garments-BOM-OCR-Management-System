@@ -112,8 +112,7 @@
                     </select>
                 </div>
                 <div class="col-6 col-md-3 col-xl-2">
-                    <label class="form-label" for="monthFilter">Challan month</label>
-                    <input type="month" name="month" id="monthFilter" value="{{ $filters['month'] }}" class="form-control">
+                    <x-month-picker :value="$filters['month']" label="Challan month" />
                 </div>
                 <div class="col-12 col-md-6 col-xl-3">
                     <label class="form-label" for="supplierFilter">Supplier</label>

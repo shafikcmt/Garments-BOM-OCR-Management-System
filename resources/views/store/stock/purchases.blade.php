@@ -493,14 +493,7 @@
             <form method="GET" action="{{ route('store.stock.purchases.index') }}"
                   class="row g-3 gx-stock-filter mb-4" data-list-filters>
                 <div class="col-6 col-md-3">
-                    <label class="form-label" for="purchaseFilterMonth">Month</label>
-                    {{-- A list, as on Issues: an empty <input type="month"> reads "--------- ----". --}}
-                    <select id="purchaseFilterMonth" name="month" class="form-select">
-                        <option value="">All months</option>
-                        @foreach($monthOptions as $value => $label)
-                            <option value="{{ $value }}" @selected(($filters['month'] ?? '') === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
+                    <x-month-picker :value="$filters['month'] ?? ''" />
                 </div>
                 {{-- Search takes the room the row has left rather than stopping
                      at a third of it and stranding the rest. --}}

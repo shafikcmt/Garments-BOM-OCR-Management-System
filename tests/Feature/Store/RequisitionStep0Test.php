@@ -207,3 +207,23 @@ it('puts the month picker on the requisition list and the Requested queue, each 
             ->assertSee('id="reqRegion"', false);
     }
 });
+
+it('uses the month picker on every screen that filters by month, offering All months only where it makes sense', function () {
+    $store = step0User('store');
+    $pages = [
+        'store.stock.purchases.index' => true,
+        'store.stock.issues.index' => true,
+        'store.stock.purchases.report' => true,
+        'store.stock.issues.report' => true,
+        'store.stock.requisitions.category-summary' => false,
+        'store.stock.requisitions.report' => false,
+        'store.stock.ledger' => false,
+    ];
+
+    foreach ($pages as $route => $offersAll) {
+        $html = $this->actingAs($store)->get(route($route))->assertOk()->getContent();
+
+        expect($html)->toContain('data-month-picker')->not->toContain('type="month"');
+        expect(str_contains($html, 'data-mp-pick="all"'))->toBe($offersAll, $route);
+    }
+});
