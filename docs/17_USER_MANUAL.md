@@ -1040,7 +1040,7 @@ Prepared (section staff) -> Checked by Section / Department Head -> Received by 
 **What each tab is for.** The tabs above the list are one row of buttons, each with its own job:
 - **All Requisitions**: every requisition, newest first, the full history. Each row has an **SL** number.
 - **My Approvals**: what is waiting for you personally, at the step Admin gave you.
-- **Requested** (Store only): the Store's work queue. By default **Show: Needs Store action** lists only sheets waiting for **Received** and received Monthly sheets waiting to be merged, oldest first. Sheets that have moved on (approved, with Finance, merged) are not repeated here; find them in **All Requisitions**, or choose **Show: Everything sent to Store**. The **Status** filter appears only in that second view, because every row of the queue has the same status.
+- **Requested** (Store only): the Store's work queue. By default **Show: Needs Store action** lists only sheets waiting for **Received** and received Monthly sheets waiting to be merged, oldest first. Sheets that have moved on (approved, with Finance, merged) are not repeated here; find them in **All Requisitions**, or choose **Show: Everything sent to Store**. The **Status** filter appears only in that second view, because every row of the queue has the same status. The queue opens on **All months**, so work from an earlier month (for example last month's received Monthly sheets waiting to be merged) is never hidden; the **Everything sent to Store** view opens on the current month. **Ready to Merge** also shows every month, with the tick boxes and **Merge into Final Requisition**.
 
 Store users do not raise sheets for a section. Each section raises its own.
 

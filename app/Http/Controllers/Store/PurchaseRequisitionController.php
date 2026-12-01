@@ -228,10 +228,15 @@ class PurchaseRequisitionController extends Controller
         // widens the queue to everything sent to the Store.
         $filters['scope'] = ! empty($filters['status']) ? 'all' : ($filters['scope'] ?? 'open');
 
-        // Opens on the current month. "All months" posts an empty month, which
-        // is a choice, not a missing one.
+        // The history view (Everything sent to Store) opens on the current month. The
+        // queue itself — what still needs the Store, and Ready to Merge — opens on all
+        // months: a sheet received last month still waits to be merged this month, and a
+        // month filter on work not yet done would hide it. "All months" posts an empty
+        // month, which is a choice, not a missing one.
         if (! $request->has('month')) {
-            $filters['month'] = LocalTime::now()->format('Y-m');
+            $filters['month'] = ($filters['scope'] === 'all' && ! ($filters['ready'] ?? false))
+                ? LocalTime::now()->format('Y-m')
+                : '';
         }
 
         // Every filter except Monthly / Individual: the type tabs count against

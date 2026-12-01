@@ -431,19 +431,41 @@ it('lists individual sheets under Ready to Merge on Requested, and merges them t
     expect($b->fresh()->merged_into_id)->toBe($a->id);
 });
 
-it('opens Requested on the current month, and All months on request', function () {
+it('opens the Requested queue on all months, so older work is not hidden, and the history view on the current month', function () {
     [$head, $raiser] = indRaiser();
     $old = indRaise($raiser, PurchaseRequisition::TYPE_MONTHLY);   // dated 2026-10-05
     indApprove($head, $old);
     $store = indUser('store');
+    $row = 'text-slate-900">'.$old->requisition_no;
 
+    // What still needs the Store (here: waiting for Received) is shown whatever month it is from.
     $this->actingAs($store)->get(route('store.stock.requisitions.requested'))
-        // (Read from the list rows: the flash from the head's approval names the sheet too.)
-        ->assertOk()->assertDontSee('text-slate-900">'.$old->requisition_no, false)
-        ->assertSee('name="month" value="'.now('Asia/Dhaka')->format('Y-m').'"', false);
+        ->assertOk()->assertSee($row, false)->assertSee('name="month" value=""', false);
 
-    $this->actingAs($store)->get(route('store.stock.requisitions.requested', ['month' => '']))
-        ->assertOk()->assertSee('text-slate-900">'.$old->requisition_no, false);
+    // Everything sent to Store opens on the current month; a month can be chosen.
+    $this->actingAs($store)->get(route('store.stock.requisitions.requested', ['scope' => 'all']))
+        ->assertOk()->assertDontSee($row, false)
+        ->assertSee('name="month" value="'.now('Asia/Dhaka')->format('Y-m').'"', false);
+    $this->actingAs($store)->get(route('store.stock.requisitions.requested', ['scope' => 'all', 'month' => '']))
+        ->assertOk()->assertSee($row, false);
+});
+
+it('shows last month\'s received sheets under Ready to Merge and offers the merge, in the next month', function () {
+    [$head, $raiser] = indRaiser();
+    $sheet = indRaise($raiser, PurchaseRequisition::TYPE_MONTHLY);   // dated 2026-10-05
+    indApprove($head, $sheet);
+    $clerk = indUser('store', ['store.requisition.create', 'store.requisition.final'], ['name' => 'Store Clerk']);
+    indApprove($clerk, $sheet)->assertSessionHasNoErrors();         // received: ready to merge
+    expect($sheet->fresh()->isReadyToMerge())->toBeTrue();
+
+    $row = 'text-slate-900">'.$sheet->requisition_no;
+
+    foreach ([route('store.stock.requisitions.requested'), route('store.stock.requisitions.requested', ['ready' => 1])] as $url) {
+        $this->actingAs($clerk)->get($url)->assertOk()
+            ->assertSee($row, false)
+            ->assertSee('data-merge-row', false)       // the tick box
+            ->assertSee('Merge into Final Requisition');
+    }
 });
 
 it('counts on the Requested badge only sheets waiting at the Store step', function () {
