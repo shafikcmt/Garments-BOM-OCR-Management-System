@@ -68,6 +68,13 @@
                     <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Monthly Requisition
                 </a>
             @else
+                @if(\App\Models\RequisitionDepartmentHead::departmentOf(auth()->user()))
+                    {{-- The Store's own monthly needs, raised like any department's:
+                         head step, Received, then merged into the Final Requisition. --}}
+                    <a href="{{ route('store.stock.requisitions.create', ['type' => 'monthly', 'raise_as' => 'department']) }}" class="btn btn-outline-primary">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Monthly Requisition
+                    </a>
+                @endif
                 <a href="{{ route('store.stock.requisitions.create') }}" class="btn btn-primary">
                     <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Requisition
                 </a>

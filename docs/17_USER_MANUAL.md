@@ -989,6 +989,8 @@ Left menu order for Store: **Purchase Requisition, Receiving, Issues, Stock Repo
 
 A department or section raises one of two kinds of requisition. On the Purchase Requisition page press **New Monthly Requisition** or **New Individual Requisition**.
 
+**Store users:** the Purchase Requisition page has two buttons. **New Requisition** raises the Final Requisition, as before. **New Monthly Requisition** raises the Store's own monthly needs (for example stationery or cleaning items) like any other department. The sheet goes to the Store Head first, then a Store colleague (not you) presses **Received**, and it joins the month's merge. It follows the same monthly window as other departments (from the 20th). Admin and Management do not have this button, because they belong to no department.
+
 | | Monthly | Individual |
 |---|---|---|
 | Use it for | The regular monthly needs | A one-off, urgent or special purchase |

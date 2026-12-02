@@ -984,10 +984,10 @@ class PurchaseRequisition extends Model
         return $query
             ->where('status', '<>', self::STATUS_DRAFT)
             ->whereNotNull('created_by')
-            ->whereDoesntHave('createdBy', fn ($u) => $u->whereHas(
-                'roles',
-                fn ($r) => $r->whereIn('name', ['store', 'admin', 'management'])
-            ))
+            // A department-level sheet — including the Store's own Monthly one.
+            // A Final sheet (merged or raised by the Store desk) is not "from a
+            // department", whoever created it.
+            ->where('level', self::LEVEL_DEPARTMENT)
             // A sheet still with its department head — pending or sent back —
             // has not been sent to the Store yet. NULL is a sheet from before
             // the head step existed, or from a department with no head, and
