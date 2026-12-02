@@ -116,22 +116,11 @@ class ExcelFileController extends Controller
             });
         }
 
-        // A column filter may hold several terms separated by commas, e.g.
-        // "PI-110647/26, EOC261116009": a row matches when it contains ANY of them.
-        $filterTerms = fn ($value) => collect(explode(',', (string) $value))
-            ->map(fn ($term) => trim($term))
-            ->filter(fn ($term) => $term !== '')
-            ->values()
-            ->all();
-
         foreach ($columnFilters as $filterKey => $filterValue) {
+            // The search box is plain "contains" search: one term, no comma splitting.
+            // Choosing several values is done with the tick-list (pick[] below).
             if ($filterKey === '__row') {
-                $terms = $filterTerms($filterValue);
-                $rowsQuery->where(function ($query) use ($terms) {
-                    foreach ($terms as $term) {
-                        $query->orWhereLike('row_number', '%' . $term . '%');
-                    }
-                });
+                $rowsQuery->whereLike('row_number', '%' . $filterValue . '%');
                 continue;
             }
 
@@ -141,19 +130,27 @@ class ExcelFileController extends Controller
                 continue;
             }
 
-            $terms = $filterTerms($filterValue);
-
-            if ($terms === []) {
-                continue;
-            }
-
-            $rowsQuery->whereHas('cells', function ($cellQuery) use ($headerId, $terms) {
+            $rowsQuery->whereHas('cells', function ($cellQuery) use ($headerId, $filterValue) {
                 $cellQuery->where('header_id', $headerId)
-                    ->where(function ($valueQuery) use ($terms) {
-                        foreach ($terms as $term) {
-                            $valueQuery->orWhereLike('value', '%' . $term . '%');
-                        }
-                    });
+                    ->whereLike('value', '%' . $filterValue . '%');
+            });
+        }
+
+        // TICKED VALUES (the tick-list under a column's search box): header id => values.
+        // A row matches a column when its value EXACTLY equals one of the ticked values (OR),
+        // and every column's ticks and every search term must hold together (AND).
+        $pickValues = collect((array) request()->query('pick', []))
+            ->mapWithKeys(fn ($values, $headerId) => [(int) $headerId => collect((array) $values)
+                ->filter(fn ($v) => is_string($v) && trim($v) !== '')
+                ->map(fn ($v) => trim($v))
+                ->unique()->take(300)->values()->all()])
+            ->filter(fn ($values, $headerId) => $values !== [] && in_array($headerId, $visibleHeaderIds, true))
+            ->all();
+
+        foreach ($pickValues as $headerId => $values) {
+            $rowsQuery->whereHas('cells', function ($cellQuery) use ($headerId, $values) {
+                $cellQuery->where('header_id', $headerId)
+                    ->whereRaw('TRIM(value) in (' . implode(',', array_fill(0, count($values), '?')) . ')', $values);
             });
         }
 
@@ -162,27 +159,31 @@ class ExcelFileController extends Controller
         // ids directly. Ids only — a few hundred integers.
         $allMatchingRowIds = (clone $rowsQuery)->orderBy('row_number')->pluck('id')->all();
 
-        // Total PI Amount of every row the search/filter matches (all pages), shown
-        // under the PI Amount column title. Only while a filter or search is active,
-        // so an unfiltered sheet shows no total. Comma/space formatting is stripped.
+        // Totals of the money columns (PI Amount, Budget Amount) over every row the search /
+        // filter / ticks match, all pages, shown under the column title. Only while something
+        // is filtered; an unfiltered sheet shows none. Commas and spaces in the text are ignored.
         $piAmountHeaderIds = array_values(array_intersect($this->headerIdsForCanonical('pi_amount'), $visibleHeaderIds));
-        $filteredPiTotal = null;
+        $budgetAmountHeaderIds = array_values(array_intersect($this->headerIdsForCanonical('budget_amount'), $visibleHeaderIds));
         $filteredRowCount = count($allMatchingRowIds);
+        $columnTotals = [];
+        $isFiltered = $globalSearch !== '' || $columnFilters !== [] || $pickValues !== [];
         // Who may change the PI Amount decimals from the column header: Admin and the
         // owner role of the PI Amount column (Supply Chain).
         $canSetPiDecimals = $this->mayChoosePiDecimals($user) && ! $isFileLockedForUser;
         $piDecimals = \App\Support\PaymentRequestSettings::piDecimals();
 
-        if (($globalSearch !== '' || $columnFilters !== []) && $piAmountHeaderIds !== []) {
-            $filteredPiTotal = round(
-                ExcelCell::query()
-                    ->whereIn('row_id', $allMatchingRowIds)
-                    ->whereIn('header_id', $piAmountHeaderIds)
-                    ->whereNotNull('value')
-                    ->pluck('value')
-                    ->sum(fn ($value) => (float) preg_replace('/[^0-9.\-]/', '', (string) $value)),
-                2
-            );
+        if ($isFiltered) {
+            foreach (array_merge($piAmountHeaderIds, $budgetAmountHeaderIds) as $sumHeaderId) {
+                $columnTotals[$sumHeaderId] = round(
+                    ExcelCell::query()
+                        ->whereIn('row_id', $allMatchingRowIds)
+                        ->where('header_id', $sumHeaderId)
+                        ->whereNotNull('value')
+                        ->pluck('value')
+                        ->sum(fn ($value) => (float) preg_replace('/[^0-9.\-]/', '', (string) $value)),
+                    2
+                );
+            }
         }
 
         // The exact-match style group, computed INDEPENDENTLY of the substring
@@ -366,7 +367,8 @@ class ExcelFileController extends Controller
             'piAmountHeaderIds',
             'canSetPiDecimals',
             'piDecimals',
-            'filteredPiTotal',
+            'columnTotals',
+            'pickValues',
             'filteredRowCount',
             'styleMatchValues',
             'styleMatchRowIds',
@@ -610,8 +612,7 @@ class ExcelFileController extends Controller
     /**
      * The distinct values a Workspace column holds in this file, for the tick-list
      * under a column's search box. Read-only; only columns this user may view.
-     * Values that contain a comma are left out, because the search box separates
-     * its choices with commas.
+     * Ticks are sent as separate pick[] values, so a value with a comma is fine.
      */
     public function columnValues(Request $request, ExcelFile $excelFile)
     {
@@ -641,7 +642,7 @@ class ExcelFileController extends Controller
 
         $values = $query->pluck('value')
             ->map(fn ($value) => trim((string) $value))
-            ->filter(fn ($value) => $value !== '' && ! str_contains($value, ','))
+            ->filter(fn ($value) => $value !== '')
             ->unique()
             ->sort(SORT_NATURAL | SORT_FLAG_CASE)
             ->values();

@@ -1664,6 +1664,7 @@
     .pi-decimals-ctl { margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: #334155; }
     .pi-decimals-ctl select { height: 22px; font-size: 11px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 2px; background: #fff; }
     .pi-decimals-ctl button { height: 22px; border: 1px solid #006C9D; background: #006C9D; color: #fff; border-radius: 6px; font-size: 10.5px; font-weight: 700; padding: 0 8px; }
+    .pick-badge { margin-top: 3px; display: inline-block; padding: 1px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; font-size: 10.5px; font-weight: 800; }
     .pi-total-chip { margin-top: 4px; display: inline-block; padding: 2px 9px; border-radius: 999px; background: #e7f6ec; color: #17673a; font-size: 11px; font-weight: 800; white-space: nowrap; }
     .pi-total-chip span { font-weight: 600; opacity: .8; }
     .po-row-lock-badge,
@@ -2083,7 +2084,7 @@
                     <button type="button" class="btn btn-primary btn-sm" id="applySheetSearchButton">
                         Search
                     </button>
-                    @if($globalSearchValue || count($filterValues))
+                    @if($globalSearchValue || count($filterValues) || ! empty($pickValues))
                         <a href="{{ route('uploaded-files.show', $excelFile->id) }}?per_page={{ $perPage }}" class="btn btn-outline-secondary btn-sm">
                             Clear
                         </a>
@@ -2197,9 +2198,9 @@
                                         <button type="button" class="pi-dec-open" id="piDecOpen">Set decimals</button>
                                     @endif
                                     {{-- Sum of this column over every row the search/filter matches. --}}
-                                    @if(($filteredPiTotal ?? null) !== null && in_array($header->id, $piAmountHeaderIds ?? [], true))
-                                        <div class="pi-total-chip" title="Total PI Amount of the {{ $filteredRowCount }} matching row(s), all pages">
-                                            Total {{ number_format($filteredPiTotal, 2) }} <span>({{ $filteredRowCount }} {{ \Illuminate\Support\Str::plural('row', $filteredRowCount) }})</span>
+                                    @if(isset($columnTotals[$header->id]))
+                                        <div class="pi-total-chip" title="Total {{ $header->header_name }} of the {{ $filteredRowCount }} matching row(s), all pages">
+                                            Total {{ number_format($columnTotals[$header->id], 2) }} <span>({{ $filteredRowCount }} {{ \Illuminate\Support\Str::plural('row', $filteredRowCount) }})</span>
                                         </div>
                                     @endif
                                 </th>
@@ -2225,12 +2226,15 @@
                                         type="text"
                                         class="form-control form-control-sm filter-input"
                                         {{-- Says how it submits: typing alone no longer reloads the sheet. --}}
-                                        placeholder="{{ in_array($header->header_key, ['material_pi_number', 'pi_number', 'vendor_pi_number'], true) ? 'PI 1, PI 2 + Enter' : 'Search + Enter' }}"
+                                        placeholder="Search + Enter"
                                         data-column="{{ $loop->index + 1 }}"
                                         data-filter-key="{{ $header->id }}"
                                         value="{{ $filterValues[$header->id] ?? '' }}"
                                         autocomplete="off"
                                     >
+                                    @if(! empty($pickValues[$header->id] ?? []))
+                                        <div class="pick-badge" title="{{ implode(', ', $pickValues[$header->id]) }}">{{ count($pickValues[$header->id]) }} ticked</div>
+                                    @endif
                                 </th>
                             @endforeach
                         </tr>
@@ -3889,6 +3893,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 450);
     }
 
+    // header id => ticked values, from the URL on load; the tick-list edits it, Search / Apply sends it.
+    const pickState = @json((object) collect($pickValues ?? [])->all());
+    Object.keys(pickState).forEach(k => { pickState[k] = Array.from(pickState[k]); });
+
     function submitServerSheetSearch() {
         rememberActiveSearchColumn();
         const url = new URL(window.location.href);
@@ -3900,6 +3908,12 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             url.searchParams.delete('search');
         }
+
+        // Ticked values (tick-list) travel as pick[<header id>][]=value, apart from the search text.
+        Array.from(url.searchParams.keys()).filter(k => k.indexOf('pick[') === 0).forEach(k => url.searchParams.delete(k));
+        Object.keys(pickState).forEach(headerId => {
+            pickState[headerId].forEach(value => url.searchParams.append('pick[' + headerId + '][]', value));
+        });
 
         filterInputs.forEach(input => {
             const filterKey = input.dataset.filterKey;
@@ -3941,32 +3955,38 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /* TICK-LIST UNDER A COLUMN SEARCH BOX
-     * Click a column's search box and the values that column holds appear with
-     * tick boxes. Ticking writes them into the box as a comma list (the same
-     * multi-value search typed by hand), and Apply runs the normal search, so
-     * there is no second filter. Typing narrows the list. */
+     * Click a column's search box and the values that column holds appear with tick boxes.
+     * The box itself stays a plain search ("contains"); ticking does NOT write into it.
+     * Ticked values are kept apart (pickState) and sent as pick[] on Apply / Search, where
+     * they match EXACTLY. Typing in the box narrows the list; values already ticked stay
+     * on top of the list even when they do not match what is typed. */
     (function () {
         const valuesUrl = @json(route('uploaded-files.column_values', $excelFile));
         const panel = document.createElement('div');
         panel.className = 'col-pick';
         panel.innerHTML = '<div class="col-pick-head"></div><div class="col-pick-list"></div>'
-            + '<div class="col-pick-foot"><span class="col-pick-count"></span><span><button type="button" data-pick-clear>Clear</button> <button type="button" class="is-primary" data-pick-apply>Apply</button></span></div>';
+            + '<div class="col-pick-foot"><span class="col-pick-count"></span><span>'
+            + '<button type="button" data-pick-all>Select shown</button> '
+            + '<button type="button" data-pick-clear>Clear</button> '
+            + '<button type="button" class="is-primary" data-pick-apply>Apply</button></span></div>';
         document.body.appendChild(panel);
 
         const head = panel.querySelector('.col-pick-head');
         const list = panel.querySelector('.col-pick-list');
         const count = panel.querySelector('.col-pick-count');
         let activeInput = null;
+        let shown = [];
         let timer = null;
         let token = 0;
         let interacted = false;
         ['mousedown', 'keydown', 'touchstart'].forEach(name => document.addEventListener(name, () => { interacted = true; }, true));
 
-        const terms = (input) => input.value.split(',').map(t => t.trim()).filter(Boolean);
-        const setTerms = (input, items) => { input.value = items.join(', '); updateCount(); };
+        const keyOf = () => activeInput.dataset.filterKey;
+        const chosen = () => pickState[keyOf()] || [];
+        const setChosen = (values) => { if (values.length) pickState[keyOf()] = values; else delete pickState[keyOf()]; updateCount(); };
         const updateCount = () => {
-            const n = activeInput ? terms(activeInput).length : 0;
-            count.textContent = n ? n + ' selected' : 'Nothing selected';
+            const n = activeInput ? chosen().length : 0;
+            count.textContent = n ? n + ' ticked' : 'Nothing ticked';
         };
 
         function place(input) {
@@ -3977,25 +3997,28 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         function render(values, truncated) {
-            const chosen = new Set(terms(activeInput).map(t => t.toLowerCase()));
+            // Ticked values first (even if they do not match the typed text), then the rest.
+            const ticked = chosen();
+            const rest = values.filter(v => ticked.indexOf(v) === -1);
+            shown = ticked.concat(rest);
             list.innerHTML = '';
 
-            if (!values.length) {
+            if (!shown.length) {
                 list.innerHTML = '<div class="col-pick-empty">No matching values.</div>';
                 return;
             }
 
-            values.forEach(value => {
+            shown.forEach(value => {
                 const label = document.createElement('label');
                 label.className = 'col-pick-item';
                 const box = document.createElement('input');
                 box.type = 'checkbox';
                 box.className = 'form-check-input';
-                box.checked = chosen.has(value.toLowerCase());
+                box.checked = ticked.indexOf(value) !== -1;
                 box.addEventListener('change', () => {
-                    const current = terms(activeInput).filter(t => t.toLowerCase() !== value.toLowerCase());
+                    const current = chosen().filter(v => v !== value);
                     if (box.checked) current.push(value);
-                    setTerms(activeInput, current);
+                    setChosen(current);
                 });
                 const text = document.createElement('span');
                 text.textContent = value;
@@ -4006,7 +4029,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (truncated) {
                 const more = document.createElement('div');
                 more.className = 'col-pick-empty';
-                more.textContent = 'More values exist. Type to narrow the list.';
+                more.textContent = 'More values exist. Type in the box to narrow the list.';
                 list.appendChild(more);
             }
         }
@@ -4014,9 +4037,8 @@ document.addEventListener('DOMContentLoaded', function () {
         function load() {
             if (!activeInput) return;
             const mine = ++token;
-            // Narrow by what is being typed after the last comma.
-            const typed = activeInput.value.split(',').pop().trim();
-            const url = valuesUrl + '?header_id=' + encodeURIComponent(activeInput.dataset.filterKey) + (typed ? '&q=' + encodeURIComponent(typed) : '');
+            const typed = activeInput.value.trim();
+            const url = valuesUrl + '?header_id=' + encodeURIComponent(keyOf()) + (typed ? '&q=' + encodeURIComponent(typed) : '');
 
             fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
                 .then(r => r.ok ? r.json() : { values: [], truncated: false })
@@ -4047,7 +4069,6 @@ document.addEventListener('DOMContentLoaded', function () {
             // the list opens only once the user has clicked or pressed a key.
             input.addEventListener('focus', () => { if (interacted) open(input); });
             input.addEventListener('input', () => {
-                updateCount();
                 clearTimeout(timer);
                 timer = setTimeout(load, 250);
             });
@@ -4055,8 +4076,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
         panel.addEventListener('mousedown', e => e.preventDefault()); // keep the box focused
         panel.querySelector('[data-pick-apply]').addEventListener('click', () => { close(); submitServerSheetSearch(); });
+        panel.querySelector('[data-pick-all]').addEventListener('click', () => {
+            if (!activeInput) return;
+            setChosen(Array.from(new Set(chosen().concat(shown))));
+            load();
+        });
         panel.querySelector('[data-pick-clear]').addEventListener('click', () => {
-            if (activeInput) { activeInput.value = ''; updateCount(); load(); }
+            if (activeInput) { setChosen([]); load(); }
         });
         document.addEventListener('mousedown', e => {
             if (!panel.classList.contains('is-open')) return;
