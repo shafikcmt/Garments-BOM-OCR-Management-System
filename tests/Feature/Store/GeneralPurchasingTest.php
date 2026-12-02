@@ -1122,3 +1122,27 @@ it('makes sheets already saved follow a changed Admin signature setting, unless 
     $cs->forceFill(['signatories' => [['label' => 'Director', 'role' => 'blank']], 'signatories_custom' => true])->save();
     expect($cs->fresh()->signBoxes())->toBe([['label' => 'Director', 'role' => 'blank']]);
 });
+
+it('prints the default preparer as Prepared and the manager as Manager - SCM, also on a sheet checked the old way', function () {
+    $sheet = gpApproved([['Cello Tape', 8]]);
+    $default = gpUser(['store.purchase_cs.create', 'store.purchase_cs.review'], 'Default Preparer');
+    $manager = gpUser(['store.purchase_cs.create', 'store.purchase_cs.review'], 'Hriday Manager');
+    $other = gpUser(['store.purchase_cs.review'], 'Old Checker');
+    \App\Support\PurchasingSettings::saveCsDefaultPreparer($default->id);
+
+    $this->actingAs($manager)->post(route('store.purchasing.cs.store'), gpPayload($sheet->items) + ['action' => 'draft'])->assertSessionHasNoErrors();
+    $cs = GsComparativeStatement::latest('id')->firstOrFail();
+    // Made the old way: the manager submitted it and someone else clicked Check.
+    $cs->forceFill(['status' => 'checked', 'prepared_by' => $manager->id, 'prepared_at' => now(), 'prepared_as_id' => null,
+        'checked_by' => $other->id, 'checked_at' => now()])->save();
+
+    $cs = $cs->fresh();
+    expect($cs->preparerShown()->id)->toBe($default->id)
+        ->and($cs->checkerShown()->id)->toBe($manager->id);
+
+    // A plain junior's sheet is untouched: the junior is Prepared, the checker is Manager - SCM.
+    $junior = gpUser(['store.purchase_cs.create'], 'Plain Junior');
+    $cs->forceFill(['prepared_by' => $junior->id])->save();
+    $cs = $cs->fresh();
+    expect($cs->preparerShown()->id)->toBe($junior->id)->and($cs->checkerShown()->id)->toBe($other->id);
+});

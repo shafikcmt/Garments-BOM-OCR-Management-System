@@ -154,10 +154,45 @@ class GsComparativeStatement extends Model
         return $this->belongsTo(User::class, 'prepared_as_id');
     }
 
-    /** Whose name the Prepared box prints: the default preparer if one was put there, else the submitter. */
+    /** Whether a manager (someone who can check Comparative Statements) submitted this sheet. */
+    public function preparedByManager(): bool
+    {
+        return (bool) $this->preparedBy?->can('store.purchase_cs.review');
+    }
+
+    /**
+     * Whose name the Prepared box prints. When a manager prepared the sheet, that is the
+     * default preparer from Purchase Setup (also for sheets made before it existed);
+     * otherwise the person who submitted it.
+     */
     public function preparerShown(): ?User
     {
-        return $this->preparedAs ?: $this->preparedBy;
+        if ($this->preparedAs) {
+            return $this->preparedAs;
+        }
+
+        if ($this->preparedByManager()) {
+            $default = \App\Support\PurchasingSettings::csDefaultPreparer();
+
+            if ($default && $default->id !== $this->prepared_by) {
+                return $default;
+            }
+        }
+
+        return $this->preparedBy;
+    }
+
+    /**
+     * Whose name the Manager - SCM (checked) box prints. A manager who prepared the sheet is
+     * its manager signature, so that is them, not whoever else clicked Check on an older sheet.
+     */
+    public function checkerShown(): ?User
+    {
+        if ($this->checked_by && $this->preparedByManager()) {
+            return $this->preparedBy;
+        }
+
+        return $this->checkedBy;
     }
 
     public function checkedBy()

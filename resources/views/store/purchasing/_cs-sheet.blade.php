@@ -172,7 +172,7 @@
         $width = floor(100 / max(1, count($boxes)));
         $whoFor = fn ($role) => match ($role) {
             'prepared' => $cs->preparerShown() ? [$cs->preparerShown()->name, $cs->prepared_at] : null,
-            'checked' => $cs->checkedBy ? [$cs->checkedBy->name, $cs->checked_at] : null,
+            'checked' => $cs->checkerShown() ? [$cs->checkerShown()->name, $cs->checked_at] : null,
             'approved' => $cs->approvedBy ? [$cs->approvedBy->name, $cs->approved_at] : null,
             default => null,
         };
