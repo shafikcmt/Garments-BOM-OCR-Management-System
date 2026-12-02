@@ -39,6 +39,7 @@ class PurchaseSettingsController extends Controller
             'signs' => PurchasingSettings::poSignLabels(),
             'points' => $points,
             'users' => $users,
+            'csPreparer' => PurchasingSettings::csDefaultPreparer()?->id,
             'isAdmin' => $user->hasRole('admin'),
         ]);
     }
@@ -66,7 +67,12 @@ class PurchaseSettingsController extends Controller
         $this->authoriseManager($request);
         $editor = $request->user();
 
-        $request->validate(['approvers' => ['nullable', 'array'], 'approvers.*' => ['nullable', 'array'], 'approvers.*.*' => ['integer']]);
+        $request->validate(['cs_default_preparer' => ['nullable', 'integer'], 'approvers' => ['nullable', 'array'], 'approvers.*' => ['nullable', 'array'], 'approvers.*.*' => ['integer']]);
+
+        if ($request->has('cs_default_preparer')) {
+            $preparer = (int) $request->input('cs_default_preparer');
+            PurchasingSettings::saveCsDefaultPreparer($preparer > 0 && User::query()->where('status', 1)->whereKey($preparer)->exists() ? $preparer : null);
+        }
 
         $points = PurchasingSettings::approvalPoints();
         $chosen = collect((array) $request->input('approvers', []))

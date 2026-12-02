@@ -60,6 +60,17 @@
             <h6 class="fw-bold mb-1">Who gives each purchase approval</h6>
             <div class="small text-muted mb-3">Tick the people for each approval point. This is the same switch as Portal Access on the user's profile. The person who made a document can never approve it, whatever is ticked here. People marked "role" hold the access through their role and are changed on the role.</div>
 
+            <div class="border rounded-3 p-3 mb-3">
+                <label class="fw-semibold" for="csDefaultPreparer">Comparative Statement: Default preparer</label>
+                <div class="small text-muted mb-2">Printed in the Prepared box (Jr. Executive - SCM) when a manager prepares a Comparative Statement. A manager's sheet then skips the check step and goes straight to approval. Leave empty to print the manager's own name.</div>
+                <select name="cs_default_preparer" id="csDefaultPreparer" class="form-select" style="max-width:360px;">
+                    <option value="">None - print the manager's name</option>
+                    @foreach($users as $u)
+                        <option value="{{ $u->id }}" @selected((int) $csPreparer === $u->id)>{{ $u->name }}@if($u->designation) · {{ $u->designation }}@endif</option>
+                    @endforeach
+                </select>
+            </div>
+
             <div class="row g-3">
                 @foreach($points as $key => $point)
                     <div class="col-12 col-xl-6">

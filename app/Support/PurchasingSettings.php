@@ -20,6 +20,24 @@ final class PurchasingSettings
 
     public const KEY_PO_SIGN = 'gs_po_sign_labels';
 
+    public const KEY_CS_PREPARER = 'gs_cs_default_preparer';
+
+    /**
+     * The person printed in the Prepared box of a Comparative Statement that a
+     * manager prepared (a manager does not appear as their own junior).
+     */
+    public static function csDefaultPreparer(): ?User
+    {
+        $id = (int) AppSetting::get(self::KEY_CS_PREPARER, 0);
+
+        return $id > 0 ? User::query()->where('status', 1)->find($id) : null;
+    }
+
+    public static function saveCsDefaultPreparer(?int $userId): void
+    {
+        AppSetting::put(self::KEY_CS_PREPARER, (string) ($userId ?: ''));
+    }
+
     /**
      * The fields of the PO format. `admin_only` fields are shown read-only to a
      * team head (the company BIN is a legal identifier).
