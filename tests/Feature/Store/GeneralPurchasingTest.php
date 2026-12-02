@@ -1100,3 +1100,25 @@ it('saves the default CS preparer on Purchase Setup and shows it in the list', f
 
     expect(\App\Support\PurchasingSettings::csDefaultPreparer()?->id)->toBe($junior->id);
 });
+
+it('makes sheets already saved follow a changed Admin signature setting, unless the maker changed that sheet', function () {
+    $sheet = gpApproved([['P/M Needle DBX1', 10]]);
+    $maker = gpUser(['store.purchase_cs.create'], 'Maker One');
+
+    $this->actingAs($maker)->post(route('store.purchasing.cs.store'), gpPayload($sheet->items, [[88, 85]]) + ['action' => 'draft'])->assertSessionHasNoErrors();
+    $cs = GsComparativeStatement::latest('id')->firstOrFail();
+    // As a sheet saved before this rule: boxes stored under an old setting, no custom flag.
+    $cs->forceFill(['signatories' => [['label' => 'Old Prep', 'role' => 'approved']], 'signatories_custom' => false])->save();
+
+    \App\Models\AppSetting::put(GsComparativeStatement::SIGN_SETTING, json_encode([
+        ['label' => 'Jr. Executive - SCM', 'role' => 'prepared'],
+        ['label' => 'Manager - SCM', 'role' => 'checked'],
+        ['label' => 'Approved By', 'role' => 'approved'],
+    ]));
+
+    expect($cs->fresh()->signBoxes()[0])->toBe(['label' => 'Jr. Executive - SCM', 'role' => 'prepared'])
+        ->and($cs->fresh()->signBoxes()[2]['role'])->toBe('approved');
+
+    $cs->forceFill(['signatories' => [['label' => 'Director', 'role' => 'blank']], 'signatories_custom' => true])->save();
+    expect($cs->fresh()->signBoxes())->toBe([['label' => 'Director', 'role' => 'blank']]);
+});

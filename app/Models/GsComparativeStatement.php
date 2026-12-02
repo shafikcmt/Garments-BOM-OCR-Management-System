@@ -28,7 +28,7 @@ class GsComparativeStatement extends Model
     protected $fillable = [
         'cs_no', 'cs_date', 'status',
         'form_code', 'form_issue_date', 'form_version_no', 'form_revision_no',
-        'recommendation', 'approver_note', 'remarks', 'signatories',
+        'recommendation', 'approver_note', 'remarks', 'signatories', 'signatories_custom',
         'prepared_by', 'prepared_at', 'prepared_as_id', 'checked_by', 'checked_at', 'approved_by', 'approved_at',
         'return_note', 'returned_by', 'returned_at', 'cancel_reason', 'created_by',
     ];
@@ -36,6 +36,7 @@ class GsComparativeStatement extends Model
     protected $casts = [
         'cs_date' => 'date',
         'signatories' => 'array',
+        'signatories_custom' => 'boolean',
         'prepared_at' => 'datetime',
         'checked_at' => 'datetime',
         'approved_at' => 'datetime',
@@ -83,10 +84,20 @@ class GsComparativeStatement extends Model
             ])->values()->all();
     }
 
-    /** Boxes printed under the recommendation; older sheets fall back to the standard three. @return list<array{label: string, role: string}> */
+    /**
+     * Boxes printed under the recommendation. A sheet follows Admin > CS Signatures
+     * (so a changed setting reaches sheets already made) unless its maker changed
+     * the boxes on that one sheet.
+     *
+     * @return list<array{label: string, role: string}>
+     */
     public function signBoxes(): array
     {
-        return self::cleanSignatories($this->signatories ?? []) ?: self::standardSignatories();
+        if ($this->signatories_custom) {
+            return self::cleanSignatories($this->signatories ?? []) ?: self::defaultSignatories();
+        }
+
+        return self::defaultSignatories();
     }
 
     /** @return array<string, string> */

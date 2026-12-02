@@ -329,15 +329,17 @@ class ComparativeStatementService
     /** @return array<string, mixed> */
     private function header(array $data): array
     {
+        // Boxes equal to the Admin setting are not stored: the sheet then keeps
+        // following it. Only a sheet the maker really changed holds its own.
+        $boxes = GsComparativeStatement::cleanSignatories($data['signatories'] ?? []);
+        $custom = $boxes !== [] && $boxes !== GsComparativeStatement::defaultSignatories();
+
         return [
             'cs_date' => $data['cs_date'],
             'recommendation' => $data['recommendation'] ?? null,
             'remarks' => $data['remarks'] ?? null,
-            'signatories' => collect($data['signatories'] ?? [])
-                ->filter(fn ($b) => filled($b['label'] ?? null))
-                ->take(GsComparativeStatement::MAX_SIGNATORIES)
-                ->map(fn ($b) => ['label' => trim($b['label']), 'role' => $b['role'] ?? 'blank'])
-                ->values()->all() ?: null,
+            'signatories' => $custom ? $boxes : null,
+            'signatories_custom' => $custom,
         ];
     }
 
