@@ -109,7 +109,7 @@ class ComparativeStatementController extends Controller
 
     public function show(GsComparativeStatement $cs, Request $request)
     {
-        $cs->load(['items.quotes', 'suppliers', 'preparedBy:id,name', 'checkedBy:id,name', 'approvedBy:id,name', 'returnedBy:id,name', 'creator:id,name', 'purchaseOrders']);
+        $cs->load(['items.quotes', 'suppliers', 'preparedBy:id,name', 'preparedAs:id,name', 'checkedBy:id,name', 'approvedBy:id,name', 'returnedBy:id,name', 'creator:id,name', 'purchaseOrders']);
 
         return view('store.purchasing.cs-show', [
             'cs' => $cs,
@@ -219,7 +219,7 @@ class ComparativeStatementController extends Controller
     /** The printed form: A4 landscape, same control box and sign-off boxes as the paper CS. */
     public function pdf(GsComparativeStatement $cs)
     {
-        $cs->load(['items.quotes', 'suppliers', 'preparedBy:id,name', 'checkedBy:id,name', 'approvedBy:id,name']);
+        $cs->load(['items.quotes', 'suppliers', 'preparedBy:id,name', 'preparedAs:id,name', 'checkedBy:id,name', 'approvedBy:id,name']);
 
         return Pdf::loadView('store.purchasing.cs-pdf', ['cs' => $cs])
             ->setPaper('a4', 'landscape')

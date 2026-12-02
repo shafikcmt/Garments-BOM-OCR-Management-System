@@ -29,7 +29,7 @@ class GsComparativeStatement extends Model
         'cs_no', 'cs_date', 'status',
         'form_code', 'form_issue_date', 'form_version_no', 'form_revision_no',
         'recommendation', 'approver_note', 'remarks', 'signatories',
-        'prepared_by', 'prepared_at', 'checked_by', 'checked_at', 'approved_by', 'approved_at',
+        'prepared_by', 'prepared_at', 'prepared_as_id', 'checked_by', 'checked_at', 'approved_by', 'approved_at',
         'return_note', 'returned_by', 'returned_at', 'cancel_reason', 'created_by',
     ];
 
@@ -135,6 +135,18 @@ class GsComparativeStatement extends Model
     public function preparedBy()
     {
         return $this->belongsTo(User::class, 'prepared_by');
+    }
+
+    /** The default preparer printed in the Prepared box when a manager prepared the sheet. */
+    public function preparedAs()
+    {
+        return $this->belongsTo(User::class, 'prepared_as_id');
+    }
+
+    /** Whose name the Prepared box prints: the default preparer if one was put there, else the submitter. */
+    public function preparerShown(): ?User
+    {
+        return $this->preparedAs ?: $this->preparedBy;
     }
 
     public function checkedBy()

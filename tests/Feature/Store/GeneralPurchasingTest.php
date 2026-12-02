@@ -325,13 +325,13 @@ it('will not send a CS for checking with one supplier, or with a line that has n
 
 it('keeps the maker, checker and approver apart, and walks the CS to Approved', function () {
     $sheet = gpApproved([['Cello Tape', 8]]);
-    $maker = gpUser(['store.purchase_cs.review', 'store.purchase_cs.approve'], 'Maker');
+    $maker = gpUser(['store.purchase_cs.approve'], 'Maker');
 
     $this->actingAs($maker)->post(route('store.purchasing.cs.store'), gpPayload($sheet->items) + ['action' => 'submit'])->assertSessionHasNoErrors();
     $cs = GsComparativeStatement::firstOrFail();
     expect($cs->status)->toBe('submitted')->and($cs->prepared_by)->toBe($maker->id);
 
-    // Even holding the permission, the person who prepared it cannot check it.
+    // Holding only the approve permission, the preparer cannot check it.
     $this->actingAs($maker)->post(route('store.purchasing.cs.check', $cs))->assertForbidden();
 
     // Someone without the permission cannot either.
@@ -1050,4 +1050,53 @@ it('refuses to delete a PO that already has goods received against it', function
 
     $this->actingAs(gpAdmin())->delete(route('store.purchasing.po.destroy', $po))->assertSessionHasErrors('po');
     expect(GsPurchaseOrder::count())->toBe(1);
+});
+
+
+it('sends a manager\'s CS straight to approval and prints the default preparer in the Prepared box', function () {
+    $sheet = gpApproved([['Cello Tape', 8]]);
+    $junior = gpUser(['store.purchase_cs.create'], 'Default Junior');
+    $manager = gpUser(['store.purchase_cs.create', 'store.purchase_cs.review'], 'SCM Manager');
+    $approver = gpUser(['store.purchase_cs.approve'], 'Approver');
+    \App\Support\PurchasingSettings::saveCsDefaultPreparer($junior->id);
+
+    $this->actingAs($manager)->post(route('store.purchasing.cs.store'), gpPayload($sheet->items) + ['action' => 'submit'])->assertSessionHasNoErrors();
+    $cs = GsComparativeStatement::latest('id')->firstOrFail();
+
+    // No check step for the manager's own sheet: it waits for approval, the manager is the checker.
+    expect($cs->status)->toBe('checked')
+        ->and($cs->prepared_by)->toBe($manager->id)
+        ->and($cs->prepared_as_id)->toBe($junior->id)
+        ->and($cs->checked_by)->toBe($manager->id)
+        ->and(\App\Models\AppNotification::where('user_id', $approver->id)->where('type', 'purchase_cs')->count())->toBe(1);
+
+    $this->actingAs($manager)->post(route('store.purchasing.cs.approve', $cs))->assertForbidden();
+    $this->actingAs($approver)->post(route('store.purchasing.cs.approve', $cs))->assertSessionHasNoErrors();
+
+    $html = view('store.purchasing._cs-sheet', ['cs' => $cs->fresh()->load(['preparedBy', 'preparedAs', 'checkedBy', 'approvedBy'])])->render();
+    expect($html)->toContain('Default Junior')->toContain('SCM Manager')->toContain('Approver');
+});
+
+it('prints the manager\'s own name when no default preparer is set, and a junior\'s sheet still goes to the checker', function () {
+    $sheet = gpApproved([['Cello Tape', 8]]);
+    $manager = gpUser(['store.purchase_cs.create', 'store.purchase_cs.review'], 'SCM Manager');
+
+    $this->actingAs($manager)->post(route('store.purchasing.cs.store'), gpPayload($sheet->items) + ['action' => 'submit'])->assertSessionHasNoErrors();
+    $cs = GsComparativeStatement::latest('id')->firstOrFail();
+    expect($cs->prepared_as_id)->toBeNull()->and($cs->preparerShown()->id)->toBe($manager->id);
+
+    $junior = gpUser(['store.purchase_cs.create'], 'Plain Junior');
+    $sheet2 = gpApproved([['Stapler', 3]]);
+    $this->actingAs($junior)->post(route('store.purchasing.cs.store'), gpPayload($sheet2->items) + ['action' => 'submit'])->assertSessionHasNoErrors();
+    expect(GsComparativeStatement::latest('id')->firstOrFail()->status)->toBe('submitted');
+});
+
+it('saves the default CS preparer on Purchase Setup and shows it in the list', function () {
+    $admin = User::factory()->create()->assignRole(Role::findOrCreate('admin', 'web'));
+    $junior = gpUser([], 'Default Junior');
+
+    $this->actingAs($admin)->get(route('store.purchasing.po.settings'))->assertOk()->assertSee('Default preparer');
+    $this->actingAs($admin)->post(route('store.purchasing.po.settings.approvers'), ['cs_default_preparer' => $junior->id])->assertSessionHasNoErrors();
+
+    expect(\App\Support\PurchasingSettings::csDefaultPreparer()?->id)->toBe($junior->id);
 });
