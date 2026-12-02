@@ -842,7 +842,7 @@ it('makes the purchase orders one supplier at a time, or all together', function
     expect($plan)->toHaveCount(2)->and($plan->firstWhere('supplier.id', $kt->id)['items'])->toBe(2)->and($plan->firstWhere('supplier.id', $banani->id)['items'])->toBe(1);
 
     $this->actingAs($maker)->get(route('store.purchasing.cs.show', $cs))->assertOk()
-        ->assertSee('Purchase orders by supplier')->assertSee('Make PO for KT Corporation')->assertSee('Make All Purchase Orders (2)');
+        ->assertSee('Purchase orders by supplier')->assertSee('Preview PO for KT Corporation')->assertSee('Preview All Purchase Orders (2)');
 
     // One supplier now.
     $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs), ['supplier' => $kt->id])->assertSessionHasNoErrors();
@@ -853,7 +853,7 @@ it('makes the purchase orders one supplier at a time, or all together', function
     $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs), ['supplier' => $kt->id])->assertSessionHasErrors('cs');
     $this->post(route('store.purchasing.po.store', $cs), ['supplier' => 999999])->assertSessionHasErrors('cs');
     $page = $this->get(route('store.purchasing.cs.show', $cs))->assertOk();
-    $page->assertSee('All ordered')->assertSee('Make PO for Banani Trading House')->assertDontSee('Make All Purchase Orders');
+    $page->assertSee('All ordered')->assertSee('Preview PO for Banani Trading House')->assertDontSee('Preview All Purchase Orders');
 
     $this->post(route('store.purchasing.po.store', $cs))->assertSessionHasNoErrors();      // "all" now makes the remaining one
     expect(GsPurchaseOrder::count())->toBe(2)->and(GsPurchaseOrder::where('supplier_name', 'Banani Trading House')->count())->toBe(1);
