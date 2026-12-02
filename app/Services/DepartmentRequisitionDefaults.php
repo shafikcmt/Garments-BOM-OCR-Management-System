@@ -41,9 +41,17 @@ final class DepartmentRequisitionDefaults
      * level and department; the section and head are read fresh, so a
      * section set on the user after the draft was saved is picked up.
      */
-    public static function for(?User $user, ?PurchaseRequisition $existing = null): self
+    public static function for(?User $user, ?PurchaseRequisition $existing = null, bool $asDepartment = false): self
     {
-        $level = $existing?->level ?: PurchaseRequisition::levelFor($user);
+        // A Store-desk user normally raises the Final sheet. $asDepartment lets
+        // them raise their OWN department's Monthly sheet instead — it follows
+        // the same head step, Received step and merge as any department's.
+        // Only a user who belongs to a department can: Admin / Management have
+        // none, so for them the flag is ignored.
+        $level = $existing?->level
+            ?: ($asDepartment && RequisitionDepartmentHead::departmentOf($user)
+                ? PurchaseRequisition::LEVEL_DEPARTMENT
+                : PurchaseRequisition::levelFor($user));
 
         if ($level !== PurchaseRequisition::LEVEL_DEPARTMENT) {
             return new self($level, null, null, null);

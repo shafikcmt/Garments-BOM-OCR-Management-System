@@ -181,7 +181,7 @@ class PurchaseRequisitionController extends Controller
 
         // What a department user's form has fixed for them — section, head,
         // contact, User Dept. — and nothing at all for the Store's own form.
-        $defaults = DepartmentRequisitionDefaults::for($request->user());
+        $defaults = $this->defaultsFor($request);
         $type = $this->typeFor($defaults, $request->query('type'));
 
         return view('store.stock.requisitions.create', $this->formData($defaults, null, $type) + [
@@ -1299,7 +1299,7 @@ class PurchaseRequisitionController extends Controller
 
     public function store(Request $request)
     {
-        $defaults = DepartmentRequisitionDefaults::for($request->user());
+        $defaults = $this->defaultsFor($request);
         $data = $this->applyDefaults($this->validated($request), $defaults);
 
         $requisition = DB::transaction(function () use ($data, $defaults) {
@@ -1879,7 +1879,7 @@ class PurchaseRequisitionController extends Controller
     {
         // A department user's number is fixed to their own section; the
         // Store's follows whichever section it picked on the form.
-        $section = DepartmentRequisitionDefaults::for($request->user())->numberSection()
+        $section = $this->defaultsFor($request)->numberSection()
             ?? ($request->filled('section')
                 ? IndentSection::find($request->query('section'))?->name
                 : null);
@@ -1957,6 +1957,20 @@ class PurchaseRequisitionController extends Controller
     }
 
     /** @return array<string, mixed> */
+    /**
+     * The form's defaults for the signed-in user. `raise_as=department` (query
+     * on the entry screen, hidden field on save) is how a Store-desk user
+     * raises their own department's sheet rather than the Final one.
+     */
+    private function defaultsFor(Request $request, ?PurchaseRequisition $existing = null): DepartmentRequisitionDefaults
+    {
+        return DepartmentRequisitionDefaults::for(
+            $request->user(),
+            $existing,
+            $request->input('raise_as') === 'department'
+        );
+    }
+
     /**
      * Monthly or individual. Only a department's sheet can be individual: a
      * Store-side user raises the Final Requisition itself, which has no type.
@@ -2173,7 +2187,7 @@ class PurchaseRequisitionController extends Controller
             return;
         }
 
-        $defaults = DepartmentRequisitionDefaults::for(auth()->user());
+        $defaults = $this->defaultsFor(request());
         $level = $existing?->level ?? $defaults->level;
         $type = $existing?->requisition_type ?? $this->typeFor($defaults, $data['requisition_type'] ?? null);
 
