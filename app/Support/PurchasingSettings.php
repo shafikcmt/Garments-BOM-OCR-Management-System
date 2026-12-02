@@ -20,6 +20,43 @@ final class PurchasingSettings
 
     public const KEY_PO_SIGN = 'gs_po_sign_labels';
 
+    public const KEY_PO_NUMBER = 'gs_po_number_pattern';
+
+    /** What a PO number pattern can contain. @return array<string, string> token => meaning */
+    public static function poNumberTokens(): array
+    {
+        return [
+            '{PO}' => 'PO prefix',
+            '{FY}' => 'Financial year, 26-27',
+            '{YYYY}' => 'Calendar year, 2026',
+            '{YY}' => 'Year, 26',
+            '{MON}' => 'Month in letters, NOV',
+            '{MM}' => 'Month, 11',
+            '{DD}' => 'Day, 28',
+            '{DATE}' => 'Date as DDMMYY, 281126',
+            '{UNIT}' => 'Unit code, T',
+            '{SUP}' => 'Supplier, up to 3 letters, KTC',
+            '{USER}' => 'Creator, 2 letters, SS',
+            '{SEQ}' => 'Serial number, 009 (required)',
+        ];
+    }
+
+    /** The standard PO number: NOV-26-KTC-SS-009 = month, year, supplier, creator, serial. */
+    public const DEFAULT_PO_NUMBER = '{MON}-{YY}-{SUP}-{USER}-{SEQ}';
+
+    /** The saved pattern, else the standard one. */
+    public static function poNumberPattern(): string
+    {
+        $pattern = trim((string) AppSetting::get(self::KEY_PO_NUMBER, ''));
+
+        return $pattern !== '' ? $pattern : self::DEFAULT_PO_NUMBER;
+    }
+
+    public static function savePoNumberPattern(?string $pattern): void
+    {
+        AppSetting::put(self::KEY_PO_NUMBER, trim((string) $pattern));
+    }
+
     public const KEY_CS_PREPARER = 'gs_cs_default_preparer';
 
     /**

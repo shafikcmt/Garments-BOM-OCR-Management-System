@@ -139,7 +139,7 @@ it('numbers CS and PO per financial year, restarting every July', function () {
     DB::transaction(function () use ($gen) {
         expect($gen->nextCs(Carbon::parse('2026-10-24')))->toBe('CS-26-27/0001')
             ->and($gen->nextCs(Carbon::parse('2026-11-02')))->toBe('CS-26-27/0002')
-            ->and($gen->nextPo(Carbon::parse('2026-10-24')))->toBe('PO-26-27/T-001')
+            ->and($gen->nextPo(Carbon::parse('2026-10-24'), ['supplier' => 'K.T. Corporation', 'user' => 'Hriday Sarder']))->toBe('OCT-26-KTC-HS-001')
             // June is still the previous financial year; it has its own counter.
             ->and($gen->nextCs(Carbon::parse('2026-06-30')))->toBe('CS-25-26/0001')
             ->and($gen->nextCs(Carbon::parse('2026-07-01')))->toBe('CS-26-27/0003');
@@ -148,15 +148,16 @@ it('numbers CS and PO per financial year, restarting every July', function () {
     expect($gen->previewCs(Carbon::parse('2026-10-24')))->toBe('CS-26-27/0004');
 });
 
-it('starts the PO series after the last hand-booked PO and prints it as T-080', function () {
+it('starts the PO series after the last hand-booked PO', function () {
     config(['purchasing.po_first_no' => 81]);
     $gen = app(GsDocumentNumberGenerator::class);
 
-    expect($gen->previewPo(Carbon::parse('2026-10-26')))->toBe('PO-26-27/T-081');
+    $who = ['supplier' => 'K.T. Corporation', 'user' => 'Hriday Sarder'];
+    expect($gen->previewPo(Carbon::parse('2026-10-26'), $who))->toBe('OCT-26-KTC-HS-081');
 
-    DB::transaction(function () use ($gen) {
-        expect($gen->nextPo(Carbon::parse('2026-10-26')))->toBe('PO-26-27/T-081')
-            ->and($gen->nextPo(Carbon::parse('2026-10-27')))->toBe('PO-26-27/T-082');
+    DB::transaction(function () use ($gen, $who) {
+        expect($gen->nextPo(Carbon::parse('2026-10-26'), $who))->toBe('OCT-26-KTC-HS-081')
+            ->and($gen->nextPo(Carbon::parse('2026-10-27'), $who))->toBe('OCT-26-KTC-HS-082');
     });
 });
 
@@ -418,7 +419,7 @@ it('makes one draft PO per chosen supplier from an approved CS, with the CS rate
 
     $orders = GsPurchaseOrder::with('items')->orderBy('id')->get();
     expect($orders)->toHaveCount(2)
-        ->and($orders->pluck('po_no')->all())->toBe(['PO-26-27/T-001', 'PO-26-27/T-002'])
+        ->and($orders->pluck('po_no')->all())->toBe(['OCT-26-KC-MA-001', 'OCT-26-BTH-MA-002'])
         ->and($orders->pluck('status')->unique()->all())->toBe(['draft']);
 
     $kt = $orders->firstWhere('supplier_name', 'KT Corporation');
@@ -441,7 +442,8 @@ it('checks then authorises a PO by two different people, then marks the requisit
     $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs))->assertSessionHasNoErrors();
     $po = GsPurchaseOrder::firstOrFail();
 
-    expect($po->reference_no)->toBe('T-001');
+    // The standard number carries no reference: the maker types the supplier's.
+    expect($po->reference_no)->toBeNull();
 
     // Nobody can authorise a PO that has not been checked.
     $this->actingAs(gpUser(['store.purchase_po.approve'], 'Early'))->post(route('store.purchasing.po.authorise', $po))->assertForbidden();
@@ -569,7 +571,7 @@ it('lets Store find an issued PO and load what is still to come', function () {
     [$po] = gpIssuedPo();
     $store = gpStoreUser();
 
-    $this->actingAs($store)->getJson(route('store.stock.purchases.po-search', ['q' => 'T-001']))
+    $this->actingAs($store)->getJson(route('store.stock.purchases.po-search', ['q' => '-001']))
         ->assertOk()->assertJsonPath('0.po_no', $po->po_no);
 
     $this->actingAs($store)->getJson(route('store.stock.purchases.po-lines', $po))
@@ -1145,4 +1147,35 @@ it('prints the default preparer as Prepared and the manager as Manager - SCM, al
     $cs->forceFill(['prepared_by' => $junior->id])->save();
     $cs = $cs->fresh();
     expect($cs->preparerShown()->id)->toBe($junior->id)->and($cs->checkerShown()->id)->toBe($other->id);
+});
+
+it('builds the PO number from a saved pattern with date, year, supplier and creator, and keeps the serial unique', function () {
+    $gen = app(\App\Services\GsDocumentNumberGenerator::class);
+    $on = Carbon::parse('2026-11-28');
+
+    expect($gen::initials('K.T. Corporation'))->toBe('KTC')->and($gen::initials('Nusrat'))->toBe('NUS')->and($gen::initials(null))->toBe('X');
+
+    \App\Support\PurchasingSettings::savePoNumberPattern('{PO}-{FY}/{SUP}-{USER}-{DATE}-{SEQ}');
+    DB::transaction(function () use ($gen, $on) {
+        expect($gen->nextPo($on, ['supplier' => 'K.T. Corporation', 'user' => 'Shib Shankar Shaha']))->toBe('PO-26-27/KTC-SS-281126-001')
+            ->and($gen->nextPo($on, ['supplier' => 'Nusrat', 'user' => 'SCM User']))->toBe('PO-26-27/NUS-SU-281126-002');
+    });
+
+    \App\Support\PurchasingSettings::savePoNumberPattern('');
+    // Empty setting = the standard format.
+    expect($gen->previewPo($on, ['supplier' => 'K.T. Corporation', 'user' => 'Shib Shankar Shaha']))->toBe('NOV-26-KTC-SS-003');
+
+    // The older style is still one pattern away.
+    \App\Support\PurchasingSettings::savePoNumberPattern('{PO}-{FY}/{UNIT}-{SEQ}');
+    expect($gen->previewPo($on))->toBe('PO-26-27/T-003');
+});
+
+it('refuses a PO number pattern with no serial or an unknown part', function () {
+    $admin = User::factory()->create()->assignRole(Role::findOrCreate('admin', 'web'));
+
+    $this->actingAs($admin)->post(route('store.purchasing.po.settings.format'), ['po_number_pattern' => '{PO}-{FY}'])->assertSessionHasErrors('po_number_pattern');
+    $this->actingAs($admin)->post(route('store.purchasing.po.settings.format'), ['po_number_pattern' => '{PO}-{BOGUS}-{SEQ}'])->assertSessionHasErrors('po_number_pattern');
+    $this->actingAs($admin)->post(route('store.purchasing.po.settings.format'), ['po_number_pattern' => '{PO}-{DATE}-{SEQ}'])->assertSessionHasNoErrors();
+
+    expect(\App\Support\PurchasingSettings::poNumberPattern())->toBe('{PO}-{DATE}-{SEQ}');
 });

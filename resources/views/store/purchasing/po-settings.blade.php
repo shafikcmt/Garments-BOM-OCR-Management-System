@@ -36,6 +36,22 @@
             </div>
 
             <hr class="my-4">
+            <h6 class="fw-bold mb-1">PO number format</h6>
+            <div class="small text-muted mb-3">Build the PO number from the parts below. Leave empty for the standard number, for example NOV-26-KTC-SS-009 (month, year, supplier, creator, serial). A new PO uses it; existing POs keep their number.</div>
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label fw-semibold" for="po_number_pattern">PO number pattern</label>
+                    <input type="text" id="po_number_pattern" name="po_number_pattern" maxlength="80" class="form-control" placeholder="{MON}-{YY}-{SUP}-{USER}-{SEQ}" value="{{ old('po_number_pattern', $numberPattern) }}">
+                    @error('po_number_pattern')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                    <div class="form-text">Standard: <code>{MON}-{YY}-{SUP}-{USER}-{SEQ}</code> gives <code>NOV-26-KTC-SS-009</code>. The older style is <code>{PO}-{FY}/{UNIT}-{SEQ}</code>, <code>PO-26-27/T-009</code>.</div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <div class="small fw-semibold mb-1">Parts you can use</div>
+                    <div class="small">@foreach($numberTokens as $token => $meaning)<div><code>{{ $token }}</code> {{ $meaning }}</div>@endforeach</div>
+                </div>
+            </div>
+
+            <hr class="my-4">
             <h6 class="fw-bold mb-1">Signature box titles</h6>
             <div class="small text-muted mb-3">The two boxes at the bottom of the printed PO.</div>
             <div class="row g-3">

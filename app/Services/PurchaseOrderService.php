@@ -202,12 +202,13 @@ class PurchaseOrderService
     {
         $built = $this->buildOrders($cs, $user, $supplierId, $qtyOverrides, $basis);
 
-        return DB::transaction(function () use ($built) {
-            return $built->map(function (GsPurchaseOrder $po) {
+        return DB::transaction(function () use ($built, $user) {
+            return $built->map(function (GsPurchaseOrder $po) use ($user) {
                 $lines = $po->items;
 
-                $po->po_no = $poNo = $this->numbers->nextPo(now());
-                // PO-26-27/T-080 carries its own reference: T-080.
+                $po->po_no = $poNo = $this->numbers->nextPo(now(), ['supplier' => $po->supplier_name, 'user' => $user->name]);
+                // An old-style number (PO-26-27/T-080) carries its own reference, T-080. The
+                // standard NOV-26-KTC-SS-009 has none: the maker types the supplier's reference.
                 $po->reference_no = str_contains($poNo, '/') ? substr($poNo, strrpos($poNo, '/') + 1) : null;
                 $po->save();
                 $po->items()->saveMany($lines);
