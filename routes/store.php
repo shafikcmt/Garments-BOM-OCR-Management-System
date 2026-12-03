@@ -651,6 +651,20 @@ Route::prefix('store/purchasing')
             Route::delete('/bills/{bill}', [BillTrackerController::class, 'destroy'])->name('bills.destroy');
         });
 
+        // Requisition Tracker: every requisition line from request to payment (Supply Chain General).
+        Route::middleware('role_or_perm:admin|management|store.req_tracker.view')->prefix('tracker')->name('tracker.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'index'])->name('index');
+            Route::get('/export', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'export'])->name('export');
+            Route::get('/dashboard', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'dashboard'])->name('dashboard');
+            Route::get('/{key}/payments', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'payments'])->where('key', '[sl][0-9]+')->name('payments');
+        });
+        Route::middleware('role_or_perm:admin|store.req_tracker.edit')->prefix('tracker')->name('tracker.')->group(function () {
+            Route::post('/import', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'import'])->name('import');
+            Route::post('/{key}/payments', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'storePayment'])->where('key', '[sl][0-9]+')->name('payments.store');
+            Route::delete('/payments/{payment}', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'destroyPayment'])->name('payments.destroy');
+            Route::post('/{key}/hold', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'hold'])->where('key', '[sl][0-9]+')->name('hold');
+        });
+
         Route::middleware('role_or_perm:admin|management|store.purchase_po.view')->group(function () {
             Route::get('/po', [InternalPurchaseOrderController::class, 'index'])->name('po.index');
             // PO format defaults and who gives each purchase approval (Admin and department heads; checked in the controller).

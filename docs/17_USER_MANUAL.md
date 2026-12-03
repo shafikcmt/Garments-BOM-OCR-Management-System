@@ -1244,6 +1244,27 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 
 **A bill with no receiving** (a service bill, for example): press **Add Bill**, enter the date, challan / invoice no, supplier, amount and remarks. It is marked **Manual**, and only a manual bill can be deleted.
 
+### 5.5 Requisition Tracker and Summary (Supply Chain General)
+
+**What it is.** One row for every requisition line, from the request to the payment. It replaces the "Requisition Tracker" Excel. Open **General Stock Purchasing, Requisition Tracker**. Supply Chain General and Admin can open it; Admin can give the right to others (**General Stock, Requisition Tracker**: **View**, **Edit**). Management can look but not change.
+
+**What fills in by itself.** Requisition date and number, requester, department, item, unit, specification, category, quantity and amount, then the **CS No**, **PO No**, supplier, **GRN**, challan and received quantity as the line moves on. Nothing is typed twice. Draft and cancelled requisitions are not shown.
+
+**Status.** *Requested*, *In CS*, *PO Issued*, *Partly Received*, *Received*. **Days Given** is the days from the requisition to the last receiving; **Days Elapsed** keeps counting until the line is received and then stops.
+
+**Payments (Supply Chain General and Admin).**
+1. On the line, press **Payments**.
+2. Under **Add a payment** enter the **Amount paid**, **Paid on**, **Payment type** (Cash, BEFTN, Cheque, Other), **Paid to**, and, if an advance was settled, **Amount adjusted** and **Adjusted on**. Press **Save payment**.
+3. A line can have many payments (an advance, then the balance). The tracker shows the total, the last date and the types. **Delete** removes a wrong one.
+
+**Hold or suspend.** On the **Payments** page, **Hold or suspend** marks a line that cannot go on, with a reason. Choose **Active (clear)** to bring it back.
+
+**Find, copy and download.** Filter by **Month**, **Department**, **Category**, **Supplier**, **Status** and **Payment**. In **Search** you can type several words separated by a comma (for example `liner, stapler`) to see any of them. **Copy with headings** or **Copy rows only** copies the lines on the page (100 a page) to paste into Excel; **Download Excel** gives every line of the current filter.
+
+**Summary Dashboard.** The **Summary Dashboard** button opens the figures the Excel dashboard gave: required and paid amount, completion rate, average days to complete, order status, payment type, category-wise and department-wise spending, monthly trend, top 10 suppliers, high value lines (over 50,000) and the **ABC analysis** (class A is the items that make the first 70% of the money paid, B the next 20%, C the last 10%). Filter it by month, department or category; each table has its own **Copy** button.
+
+**First time only: bring in the old workbook (Admin or Supply Chain General).** Press **Import old workbook**, choose the Requisition Tracker .xlsx and press **Import**. The sheet "Entry" is read. Department and payment names are tidied (for example "Maintanance" becomes "Maintenance", "BFTN" becomes "BEFTN"). A line with a Purchase Qty is taken as paid at Purchase Qty x Unit price, in its Procure Type. Importing again replaces the earlier import, so lines are never doubled; payments typed on imported lines are lost, so import once at the start.
+
 ---
 
 ## 6. Follow-ups: asking someone to chase

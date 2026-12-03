@@ -13,14 +13,17 @@
         return String(raw === null || raw === undefined ? '' : raw).replace(/[\t\r\n]+/g, ' ').trim();
     }
 
+    // A column marked class="no-copy" (the action buttons) is left out of the copy.
+    function keep(cell) { return !cell.classList.contains('no-copy'); }
+
     function tableText(table, withHeads) {
         var lines = [];
         if (withHeads) {
             var head = table.querySelector('thead tr:last-child');
-            if (head) lines.push(Array.prototype.map.call(head.children, function (th) { return th.textContent.replace(/\s+/g, ' ').trim(); }).join('\t'));
+            if (head) lines.push(Array.prototype.filter.call(head.children, keep).map(function (th) { return th.textContent.replace(/\s+/g, ' ').trim(); }).join('\t'));
         }
         table.querySelectorAll('tbody tr').forEach(function (tr) {
-            lines.push(Array.prototype.map.call(tr.children, cellText).join('\t'));
+            lines.push(Array.prototype.filter.call(tr.children, keep).map(cellText).join('\t'));
         });
         return { text: lines.join('\n'), rows: table.querySelectorAll('tbody tr').length };
     }
