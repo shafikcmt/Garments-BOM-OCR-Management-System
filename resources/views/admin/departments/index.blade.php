@@ -258,6 +258,15 @@
                     </select>
                     <div class="form-text">Optional. A role belongs to one department; one chosen here moves out of its current one. Roles are created on Admin > Roles.</div>
                 </div>
+                <div class="mt-3">
+                    <label class="form-label fw-semibold" for="newDeptSections">Sections</label>
+                    <textarea name="sections" id="newDeptSections" rows="4" class="form-control" maxlength="4000" placeholder="One section per line, e.g.&#10;Cutting&#10;Quilting&#10;Finishing">{{ old('sections') }}</textarea>
+                    <div class="form-check mt-2">
+                        <input type="checkbox" class="form-check-input" name="default_section" id="newDeptDefaultSection" value="1" @checked(old('default_section', '1'))>
+                        <label class="form-check-label" for="newDeptDefaultSection">If none are typed, make one section with the department's name</label>
+                    </div>
+                    <div class="form-text">Sections tie Issues, requisitions and stock reports to this department. Untick the box for a department that never issues stock.</div>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -278,9 +287,9 @@
             </div>
             <div class="modal-body">
                 <div class="mb-3">
-                    <label class="form-label fw-semibold" for="newSectionName">Section name</label>
-                    <input type="text" name="name" id="newSectionName" class="form-control" placeholder="e.g. Finishing" maxlength="255" required>
-                    <div class="form-text">A name already on the issue register is filed here rather than created twice.</div>
+                    <label class="form-label fw-semibold" for="newSectionName">Section names</label>
+                    <textarea name="names" id="newSectionName" rows="4" class="form-control" placeholder="One per line, e.g.&#10;Cutting&#10;Quilting" maxlength="4000" required></textarea>
+                    <div class="form-text">Add one or many. A name already on the issue register is filed here rather than created twice. The Section Head below applies when you add a single section.</div>
                 </div>
                 <div class="mb-0">
                     <label class="form-label fw-semibold" for="newSectionHead">Section Head</label>

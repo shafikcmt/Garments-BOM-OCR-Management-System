@@ -634,3 +634,38 @@ it('keeps the Departments screen to the admin', function () {
         ->get(route('admin.departments.index'))
         ->assertForbidden();
 });
+
+it('creates a department together with its sections, one per line', function () {
+    $this->actingAs(chainAdmin())
+        ->post(route('admin.departments.store'), ['label' => 'Washing Plant', 'sections' => "Wet Wash\nDry Process, Sampling\nwet wash"])
+        ->assertRedirect(route('admin.departments.index'));
+
+    $sections = IndentSection::where('department_key', 'washing_plant')->orderBy('sort_order')->pluck('name')->all();
+
+    // Three typed, the repeated one only once, in the order typed.
+    expect($sections)->toBe(['Wet Wash', 'Dry Process', 'Sampling']);
+});
+
+it('makes one section named after the department when none are typed and the box is ticked', function () {
+    $this->actingAs(chainAdmin())->post(route('admin.departments.store'), ['label' => 'IE & Planning', 'default_section' => '1'])->assertRedirect();
+
+    expect(IndentSection::where('department_key', 'ie_planning')->pluck('name')->all())->toBe(['IE & Planning']);
+
+    // Unticked (a department that never issues stock): no section at all.
+    $this->actingAs(chainAdmin())->post(route('admin.departments.store'), ['label' => 'Audit Cell'])->assertRedirect();
+
+    expect(IndentSection::where('department_key', 'audit_cell')->count())->toBe(0);
+});
+
+it('adds many sections to an existing department at once and reports a name another department owns', function () {
+    $production = Department::where('key', 'production')->first();
+    chainSection('Quality', 'harc', null);
+
+    $this->actingAs(chainAdmin())
+        ->post(route('admin.departments.sections.store', $production), ['names' => "Cutting\nQuilting\nQuality"])
+        ->assertRedirect(route('admin.departments.index'))
+        ->assertSessionHas('info');
+
+    expect(IndentSection::where('department_key', 'production')->pluck('name')->all())->toContain('Cutting', 'Quilting')->not->toContain('Quality')
+        ->and(IndentSection::where('name', 'Quality')->first()->department_key)->toBe('harc');
+});
