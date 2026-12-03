@@ -365,6 +365,7 @@
             if (el && el.tagName === 'INPUT' && el.type === 'number' && event.target === el) el.blur();
         }, { passive: true });
     </script>
+    @include('layouts._easy-scroll')
     @yield('scripts')
 @include('layouts._password-toggle')
 </body>

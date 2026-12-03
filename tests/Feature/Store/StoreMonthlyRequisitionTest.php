@@ -89,3 +89,11 @@ it('still raises the Final sheet when raise_as is not sent', function () {
 
     expect(PurchaseRequisition::latest('id')->firstOrFail()->level)->toBe(PurchaseRequisition::LEVEL_FINAL);
 });
+
+it('puts the easy-scroll helper (drag a wide table, bar pinned to the screen bottom) on every page', function () {
+    $this->actingAs(smUser('Store Clerk'))
+        ->get(route('store.stock.requisitions.index'))
+        ->assertOk()
+        ->assertSee('gx-es-bar', false)
+        ->assertSee('.table-responsive, [data-easy-scroll]', false);
+});
