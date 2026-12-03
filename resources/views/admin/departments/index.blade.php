@@ -114,7 +114,7 @@
                                             <option value="{{ $department->head_user_id }}" selected>{{ $userLabel($department->head) }} (inactive)</option>
                                         @endif
                                     </select>
-                                    <div class="form-text">Checks a requisition when its section has no head. Leave blank and the sheet goes straight to Store.</div>
+                                    <div class="form-text">Checks the requisitions of every section in this department. Leave blank and the sheet goes straight to Store.</div>
                                 </div>
                                 <div class="col-6 col-md-3 col-xl-2">
                                     <label class="form-label fw-semibold" for="{{ $formId }}-order">Display order</label>
@@ -168,7 +168,6 @@
                                                     <th style="width:32px;"><span class="visually-hidden">Reorder</span></th>
                                                     <th style="width:36px;">#</th>
                                                     <th>Section</th>
-                                                    <th>Section Head</th>
                                                     <th style="width:190px;" class="text-end">Action</th>
                                                 </tr>
                                             </thead>
@@ -184,9 +183,6 @@
                                                             <input type="hidden" name="sections[{{ $i }}][name]" value="{{ $section->name }}" data-field="name">
                                                             <input type="hidden" name="sections[{{ $i }}][head_user_id]" value="{{ $section->head_user_id ?? '' }}" data-field="head_user_id">
                                                             <span class="fw-semibold" data-display="name">{{ $section->name }}</span>
-                                                        </td>
-                                                        <td>
-                                                            <span data-display="head" class="{{ $section->head ? '' : 'text-muted' }}">{{ $section->head?->name ?? 'No head — goes to Department Head' }}</span>
                                                         </td>
                                                         <td class="text-end text-nowrap">
                                                             <button type="button" class="btn btn-sm btn-outline-secondary" data-edit-section>
@@ -322,15 +318,6 @@
                     <label class="form-label fw-semibold" for="editSectionName">Section name</label>
                     <input type="text" id="editSectionName" class="form-control" maxlength="255" required>
                     <div class="invalid-feedback">Give the section a name.</div>
-                </div>
-                <div class="mb-0">
-                    <label class="form-label fw-semibold" for="editSectionHead">Section Head</label>
-                    <select id="editSectionHead" class="form-select js-searchable">
-                        <option value="">— No head — goes to Department Head —</option>
-                        @foreach($users as $u)
-                            <option value="{{ $u->id }}">{{ $userLabel($u) }}</option>
-                        @endforeach
-                    </select>
                 </div>
             </div>
             <div class="modal-footer">
@@ -487,10 +474,6 @@
             nameInput.value = row.querySelector('[data-field="name"]').value;
             nameInput.classList.remove('is-invalid');
 
-            var head = document.getElementById('editSectionHead');
-            var headId = row.querySelector('[data-field="head_user_id"]').value;
-            if (head.tomselect) { head.tomselect.setValue(headId, true); } else { head.value = headId; }
-
             // Other fields changed in this card but not yet saved? Say so:
             // Save Section submits the whole card.
             editModal.querySelector('[data-edit-dirty-warning]').classList.toggle('d-none', !formIsDirty(form));
@@ -507,16 +490,8 @@
         var name = nameInput.value.trim();
         if (!name) { nameInput.classList.add('is-invalid'); nameInput.focus(); return; }
 
-        var head = document.getElementById('editSectionHead');
-        var headId = head.value || '';
-        var headText = headId ? head.options[head.selectedIndex].textContent : '';
-
         editing.querySelector('[data-field="name"]').value = name;
-        editing.querySelector('[data-field="head_user_id"]').value = headId;
         editing.querySelector('[data-display="name"]').textContent = name;
-        var headCell = editing.querySelector('[data-display="head"]');
-        headCell.textContent = headId ? headText : 'No head — goes to Department Head';
-        headCell.classList.toggle('text-muted', !headId);
 
         var form = editing.closest('[data-dept-form]');
         bootstrap.Modal.getInstance(editModal).hide();
