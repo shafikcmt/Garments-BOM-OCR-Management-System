@@ -412,6 +412,11 @@ Route::prefix('store')
             Route::get('/requisitions/monthly-window', [\App\Http\Controllers\Store\RequisitionWindowController::class, 'edit'])->name('requisitions.window.edit');
             Route::post('/requisitions/monthly-window', [\App\Http\Controllers\Store\RequisitionWindowController::class, 'update'])->name('requisitions.window.update');
 
+            // Department Stock — a department's requested and issued, by section
+            // and item. The controller limits each person to their department.
+            Route::get('/department-stock', [\App\Http\Controllers\Store\DepartmentStockController::class, 'index'])
+                ->name('department-stock');
+
             // Requirement vs Issue — requested against issued, per section
             // and item. The controller checks store.requirement_issue.view
             // (Admin passes it too).

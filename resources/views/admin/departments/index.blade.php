@@ -22,7 +22,7 @@
                 <div>
                     <div class="app-hero-eyebrow">Admin / Settings</div>
                     <h3 class="app-hero-title mb-0">Departments</h3>
-                    <p class="app-hero-copy mb-0">Each department, its roles and head, and the sections under it. A requisition stops at the nearest head only: its section head when one is named, otherwise the department head.</p>
+                    <p class="app-hero-copy mb-0">Each department, its roles and head, and the Store's indent sections filed under it. The department head checks the department's requisitions.</p>
                 </div>
             </div>
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addDepartmentModal">
@@ -151,7 +151,7 @@
                                 <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap mb-2">
                                     <div>
                                         <div class="gx-dept-section-title mb-0">Sections</div>
-                                        <div class="form-text mt-0">A section with a head checks its own requisitions; one without sends them to the Department Head. Drag the handle to reorder.</div>
+                                        <div class="form-text mt-0">The Store's indent sections of this department. Drag the handle to reorder.</div>
                                     </div>
                                     <button type="button" class="btn btn-outline-primary btn-sm" data-add-section data-action="{{ route('admin.departments.sections.store', $department) }}" data-dept-label="{{ $department->label }}">
                                         <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Section
@@ -260,12 +260,12 @@
                 </div>
                 <div class="mt-3">
                     <label class="form-label fw-semibold" for="newDeptSections">Sections</label>
-                    <textarea name="sections" id="newDeptSections" rows="4" class="form-control" maxlength="4000" placeholder="One section per line, e.g.&#10;Cutting&#10;Quilting&#10;Finishing">{{ old('sections') }}</textarea>
-                    <div class="form-check mt-2">
-                        <input type="checkbox" class="form-check-input" name="default_section" id="newDeptDefaultSection" value="1" @checked(old('default_section', '1'))>
-                        <label class="form-check-label" for="newDeptDefaultSection">If none are typed, make one section with the department's name</label>
-                    </div>
-                    <div class="form-text">Sections tie Issues, requisitions and stock reports to this department. Untick the box for a department that never issues stock.</div>
+                    <select name="section_ids[]" id="newDeptSections" class="form-select js-searchable" multiple placeholder="Choose from the Store's indent sections…" data-chip-separator=" — now in ">
+                        @foreach($indentSections as $sec)
+                            <option value="{{ $sec->id }}">{{ $sec->name }}@if($sec->department_key) — now in {{ $departmentLabelOf($sec->department_key) }}@endif</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Optional. The Store's indent sections that belong to this department; they tie Issues and stock reports to it. A section moves here from its current department. Not in the list? Add it first in Issue Setup, Indent Section.</div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -286,21 +286,15 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label fw-semibold" for="newSectionName">Section names</label>
-                    <textarea name="names" id="newSectionName" rows="4" class="form-control" placeholder="One per line, e.g.&#10;Cutting&#10;Quilting" maxlength="4000" required></textarea>
-                    <div class="form-text">Add one or many. A name already on the issue register is filed here rather than created twice. The Section Head below applies when you add a single section.</div>
-                </div>
                 <div class="mb-0">
-                    <label class="form-label fw-semibold" for="newSectionHead">Section Head</label>
-                    <select name="head_user_id" id="newSectionHead" class="form-select js-searchable">
-                        <option value="">— No head — goes to Department Head —</option>
-                        @foreach($users as $u)
-                            <option value="{{ $u->id }}">{{ $userLabel($u) }}</option>
+                    <label class="form-label fw-semibold" for="newSectionName">Indent sections</label>
+                    <select name="section_ids[]" id="newSectionName" class="form-select js-searchable" multiple placeholder="Choose from the Store's indent sections…" data-chip-separator=" — now in ">
+                        @foreach($indentSections as $sec)
+                            <option value="{{ $sec->id }}">{{ $sec->name }}@if($sec->department_key) — now in {{ $departmentLabelOf($sec->department_key) }}@endif</option>
                         @endforeach
                     </select>
+                    <div class="form-text">The sections the Store already uses on Issues. A section moves here from its current department. The Department Head is the head of all its sections. Not in the list? Add it first in Issue Setup, Indent Section.</div>
                 </div>
-            </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Section</button>
@@ -472,13 +466,12 @@
             var key = btn.closest('.gx-dept-card').getAttribute('data-dept-key');
             document.getElementById('addSectionForm').action = btn.getAttribute('data-action') + '#dept-' + key;
             document.getElementById('addSectionModalLabel').textContent = 'Add Section — ' + btn.getAttribute('data-dept-label');
-            document.getElementById('newSectionName').value = '';
-            var head = document.getElementById('newSectionHead');
-            if (head.tomselect) { head.tomselect.clear(true); } else { head.value = ''; }
+            var pick = document.getElementById('newSectionName');
+            if (pick.tomselect) { pick.tomselect.clear(true); } else { Array.prototype.forEach.call(pick.options, function (o) { o.selected = false; }); }
             bootstrap.Modal.getOrCreateInstance(addSectionModal).show();
         });
     });
-    addSectionModal.addEventListener('shown.bs.modal', function () { document.getElementById('newSectionName').focus(); });
+    addSectionModal.addEventListener('shown.bs.modal', function () { var p = document.getElementById('newSectionName'); if (p.tomselect) { p.tomselect.focus(); } });
 
     // ---- Edit Section: fill from the row, write back, submit the form ----
     var editModal = document.getElementById('editSectionModal');

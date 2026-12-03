@@ -669,3 +669,38 @@ it('adds many sections to an existing department at once and reports a name anot
     expect(IndentSection::where('department_key', 'production')->pluck('name')->all())->toContain('Cutting', 'Quilting')->not->toContain('Quality')
         ->and(IndentSection::where('name', 'Quality')->first()->department_key)->toBe('harc');
 });
+
+it('files existing indent sections under a department from the Store list, moving them from another', function () {
+    $production = Department::where('key', 'production')->first();
+    $harc = Department::where('key', 'harc')->first();
+    $head = User::factory()->create();
+    $plain = IndentSection::create(['name' => 'Electrical', 'is_active' => true]);
+    $owned = chainSection('Quality', 'production', $head);
+
+    $this->actingAs(chainAdmin())
+        ->get(route('admin.departments.index'))->assertOk()->assertSee('name="section_ids[]"', false)->assertSee('Electrical');
+
+    $this->actingAs(chainAdmin())
+        ->post(route('admin.departments.sections.store', $harc), ['section_ids' => [$plain->id, $owned->id]])
+        ->assertRedirect(route('admin.departments.index'));
+
+    expect($plain->fresh()->department_key)->toBe('harc')
+        ->and($owned->fresh()->department_key)->toBe('harc')
+        // A head belongs to the department it was set under, so it is cleared on a move.
+        ->and($owned->fresh()->head_user_id)->toBeNull();
+
+    $this->actingAs(chainAdmin())->from(route('admin.departments.index'))
+        ->post(route('admin.departments.sections.store', $production), ['section_ids' => []])
+        ->assertSessionHasErrors('section_ids');
+});
+
+it('creates a department with indent sections picked from the Store list', function () {
+    $cutting = IndentSection::create(['name' => 'Cutting', 'is_active' => true]);
+    $quilting = IndentSection::create(['name' => 'Quilting', 'is_active' => true]);
+
+    $this->actingAs(chainAdmin())
+        ->post(route('admin.departments.store'), ['label' => 'Sewing Floor', 'section_ids' => [$cutting->id, $quilting->id]])
+        ->assertRedirect();
+
+    expect(IndentSection::where('department_key', 'sewing_floor')->orderBy('sort_order')->pluck('name')->all())->toBe(['Cutting', 'Quilting']);
+});

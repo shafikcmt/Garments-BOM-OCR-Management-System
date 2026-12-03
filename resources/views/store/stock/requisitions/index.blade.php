@@ -55,6 +55,11 @@
             </a>
             @endif
             @endif
+            @if(\App\Http\Controllers\Store\DepartmentStockController::canOpen(auth()->user()))
+                <a href="{{ route('store.stock.department-stock') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Department Stock
+                </a>
+            @endif
             {{-- One entry form covers both cases: a one-item requisition is
                  simply this form with a single line, so there is nothing for
                  a separate "Single Item" button to open. --}}

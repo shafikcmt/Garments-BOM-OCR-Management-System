@@ -47,6 +47,8 @@ class DepartmentController extends Controller
         return view('admin.departments.index', [
             'departments' => $departments,
             'users' => User::query()->where('status', 1)->orderBy('name')->get(['id', 'name', 'designation']),
+            // The Store's indent sections (Issue Setup), to be filed under a department.
+            'indentSections' => IndentSection::selectable()->get(['id', 'name', 'department_key']),
             'roles' => $this->assignableRoles(),
             // role => department key, so the form can say where a role is now.
             'roleHomes' => DepartmentRole::query()->pluck('department_key', 'role_name')->all(),
@@ -60,6 +62,8 @@ class DepartmentController extends Controller
             'head_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'roles' => ['nullable', 'array'],
             'roles.*' => ['string', Rule::in(array_keys($this->assignableRoles()))],
+            'section_ids' => ['nullable', 'array'],
+            'section_ids.*' => ['integer', 'exists:indent_sections,id'],
             'sections' => ['nullable', 'string', 'max:4000'],
             'default_section' => ['nullable', 'boolean'],
         ], [
@@ -81,11 +85,19 @@ class DepartmentController extends Controller
 
             $this->syncRoles($department, $data['roles'] ?? []);
 
-            // Sections are how an issue is tied to a department, so a department
-            // starts with its own: the names typed, else (unless unticked) one
-            // section named after the department.
+            // Sections are how an issue is tied to a department. The indent sections
+            // picked from the Store's list are filed under it; names typed (older
+            // form), else (when asked) one section named after the department, are
+            // created.
+            foreach ($data['section_ids'] ?? [] as $sectionId) {
+                if ($section = IndentSection::find($sectionId)) {
+                    $this->fileExisting($department, $section);
+                    $made++;
+                }
+            }
+
             $names = $this->splitNames($data['sections'] ?? '');
-            if ($names === [] && $request->boolean('default_section')) {
+            if ($names === [] && $made === 0 && $request->boolean('default_section')) {
                 $names = [trim($data['label'])];
             }
 
@@ -164,6 +176,27 @@ class DepartmentController extends Controller
     /** A new section under a department — a new Issue Setup row, filed here. */
     public function storeSection(Request $request, Department $department)
     {
+        // The usual way: pick indent sections from the Store's list. A section already
+        // under another department moves here (like a role), and its old head is
+        // cleared, because a head belongs to the department it was set under.
+        if ($request->has('section_ids')) {
+            $request->validate(['section_ids' => ['required', 'array', 'min:1'], 'section_ids.*' => ['integer', 'exists:indent_sections,id']], [
+                'section_ids.required' => 'Choose at least one section.',
+                'section_ids.min' => 'Choose at least one section.',
+            ]);
+
+            $made = 0;
+            foreach (IndentSection::query()->whereIn('id', $request->input('section_ids'))->get() as $section) {
+                if ($section->department_key !== $department->key) {
+                    $this->fileExisting($department, $section);
+                    $made++;
+                }
+            }
+
+            return redirect()->route('admin.departments.index')
+                ->with('success', $made.' '.Str::plural('section', $made).' added under '.$department->label.'.');
+        }
+
         // Several at once: one name per line (or separated by commas).
         if ($request->filled('names')) {
             $request->validate(['names' => ['required', 'string', 'max:4000'], 'head_user_id' => ['nullable', 'integer', 'exists:users,id']]);
@@ -212,6 +245,18 @@ class DepartmentController extends Controller
 
         return redirect()->route('admin.departments.index')
             ->with('success', 'Section "'.$section->name.'" added under '.$department->label.'.');
+    }
+
+    /** File an indent section under a department, clearing a head set under another one. */
+    private function fileExisting(Department $department, IndentSection $section): void
+    {
+        $moved = $section->department_key !== null && $section->department_key !== $department->key;
+
+        $section->department_key = $department->key;
+        $section->head_user_id = $moved ? null : $section->head_user_id;
+        $section->sort_order = ((int) $department->sections()->max('sort_order')) + 10;
+        $section->is_active = true;
+        $section->save();
     }
 
     /** "Cutting, Quilting" or one name per line -> clean unique names. @return list<string> */
