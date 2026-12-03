@@ -704,3 +704,19 @@ it('creates a department with indent sections picked from the Store list', funct
 
     expect(IndentSection::where('department_key', 'sewing_floor')->orderBy('sort_order')->pluck('name')->all())->toBe(['Cutting', 'Quilting']);
 });
+
+it('keeps the Edit Section modal outside the Add Section modal on the Departments page', function () {
+    $admin = User::factory()->create()->assignRole(Role::findOrCreate('admin', 'web'));
+
+    $html = $this->actingAs($admin)->get(route('admin.departments.index'))->assertOk()->getContent();
+
+    $doc = new DOMDocument;
+    @$doc->loadHTML($html);
+    $edit = $doc->getElementById('editSectionModal');
+    $add = $doc->getElementById('addSectionModal');
+
+    expect($edit)->not->toBeNull()->and($add)->not->toBeNull();
+    for ($n = $edit; $n; $n = $n->parentNode) {
+        expect($n->isSameNode($add))->toBeFalse();
+    }
+});

@@ -291,6 +291,7 @@
                     </select>
                     <div class="form-text">The sections the Store already uses on Issues. A section moves here from its current department. The Department Head is the head of all its sections. Not in the list? Add it first in Issue Setup, Indent Section.</div>
                 </div>
+            </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Section</button>
