@@ -182,6 +182,8 @@
                                                             <input type="hidden" name="sections[{{ $i }}][id]" value="{{ $section->id }}" data-field="id">
                                                             <input type="hidden" name="sections[{{ $i }}][name]" value="{{ $section->name }}" data-field="name">
                                                             <input type="hidden" name="sections[{{ $i }}][head_user_id]" value="{{ $section->head_user_id ?? '' }}" data-field="head_user_id">
+                            <input type="hidden" name="sections[{{ $i }}][replace_with]" value="" data-field="replace_with">
+                            <input type="hidden" value="{{ $section->id }}" data-field="section_id">
                                                             <span class="fw-semibold" data-display="name">{{ $section->name }}</span>
                                                         </td>
                                                         <td class="text-end text-nowrap">
@@ -319,6 +321,17 @@
                     <label class="form-label fw-semibold" for="editSectionName">Section name</label>
                     <input type="text" id="editSectionName" class="form-control" maxlength="255" required>
                     <div class="invalid-feedback">Give the section a name.</div>
+                    <div class="form-text">Renaming changes the name everywhere the Store uses this section.</div>
+                </div>
+                <div class="mb-0">
+                    <label class="form-label fw-semibold" for="editSectionSwap">Or use a different section</label>
+                    <select id="editSectionSwap" class="form-select js-searchable">
+                        <option value="">— Keep this section —</option>
+                        @foreach($indentSections as $sec)
+                            <option value="{{ $sec->id }}">{{ $sec->name }}@if($sec->department_key) — now in {{ $departmentLabelOf($sec->department_key) }}@endif</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Pick another of the Store's sections to put in this place. This one is then released from the department.</div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -474,6 +487,8 @@
             var nameInput = document.getElementById('editSectionName');
             nameInput.value = row.querySelector('[data-field="name"]').value;
             nameInput.classList.remove('is-invalid');
+            var swap = document.getElementById('editSectionSwap');
+            if (swap.tomselect) { swap.tomselect.clear(true); } else { swap.value = ''; }
 
             // Other fields changed in this card but not yet saved? Say so:
             // Save Section submits the whole card.
@@ -491,6 +506,8 @@
         var name = nameInput.value.trim();
         if (!name) { nameInput.classList.add('is-invalid'); nameInput.focus(); return; }
 
+        var swapEl = document.getElementById('editSectionSwap');
+        editing.querySelector('[data-field="replace_with"]').value = swapEl.value || '';
         editing.querySelector('[data-field="name"]').value = name;
         editing.querySelector('[data-display="name"]').textContent = name;
 

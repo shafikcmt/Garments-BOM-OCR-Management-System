@@ -720,3 +720,20 @@ it('keeps the Edit Section modal outside the Add Section modal on the Department
         expect($n->isSameNode($add))->toBeFalse();
     }
 });
+
+it('swaps a department section for another indent section from Edit Section', function () {
+    $production = Department::where('key', 'production')->first();
+    $old = chainSection('Cutting', 'production', User::factory()->create());
+    $new = IndentSection::create(['name' => 'Quilting', 'is_active' => true]);
+
+    $this->actingAs(chainAdmin())
+        ->put(route('admin.departments.update', $production), [
+            'label' => $production->label,
+            'is_active' => 1,
+            'sections' => [['id' => $old->id, 'name' => 'Cutting', 'head_user_id' => '', 'replace_with' => $new->id]],
+        ])->assertRedirect();
+
+    expect($new->fresh()->department_key)->toBe('production')
+        ->and($old->fresh()->department_key)->toBeNull()
+        ->and($old->fresh()->name)->toBe('Cutting');
+});

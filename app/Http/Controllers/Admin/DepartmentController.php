@@ -128,6 +128,7 @@ class DepartmentController extends Controller
             'sections.*.id' => ['required', 'integer'],
             'sections.*.name' => ['required', 'string', 'max:255'],
             'sections.*.head_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'sections.*.replace_with' => ['nullable', 'integer', 'exists:indent_sections,id'],
         ], [
             'label.required' => 'Give the department a name.',
             'sections.*.name.required' => 'Every section needs a name.',
@@ -155,6 +156,18 @@ class DepartmentController extends Controller
                 $id = (int) ($row['id'] ?? 0);
 
                 if (! in_array($id, $own, true)) {
+                    continue;
+                }
+
+                // Edit Section can swap this row for another indent section from the
+                // Store's list: the chosen one is filed here in this row's place and
+                // this one is released (it stays on the issue register).
+                $swap = (int) ($row['replace_with'] ?? 0);
+                if ($swap > 0 && $swap !== $id && ($new = IndentSection::find($swap))) {
+                    $this->fileExisting($department, $new);
+                    IndentSection::query()->whereKey($id)->update(['department_key' => null, 'head_user_id' => null, 'sort_order' => 0, 'updated_at' => now()]);
+                    $new->forceFill(['sort_order' => ($i + 1) * 10])->save();
+
                     continue;
                 }
 
