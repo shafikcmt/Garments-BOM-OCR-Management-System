@@ -11,11 +11,14 @@
             bar updated) so nobody has to press Filter. Without it the form is
             submitted.
     all     whether "All months" is offered (default yes).
+    steps   whether the Prev / Next buttons sit beside it (default yes); a From / To
+            pair leaves them out to save width.
+    name    the posted field, e.g. "from" or "sum[from]".
 
     The page keeps working without JavaScript: the hidden input still posts
     the value it was rendered with.
 --}}
-@props(['value' => '', 'name' => 'month', 'label' => 'Month', 'ajax' => null, 'all' => true])
+@props(['value' => '', 'name' => 'month', 'label' => 'Month', 'ajax' => null, 'all' => true, 'steps' => true, 'small' => false])
 
 @php
     $tz = config('app.timezone');
@@ -25,14 +28,14 @@
 @endphp
 
 <div class="gx-mp" data-month-picker data-current="{{ $today->format('Y-m') }}" data-all="{{ $all ? '1' : '0' }}" @if($ajax) data-ajax="{{ $ajax }}" @endif>
-    <label class="form-label">{{ $label }}</label>
+    <label class="form-label @if($small) small fw-semibold mb-1 @endif">{{ $label }}</label>
     <input type="hidden" name="{{ $name }}" value="{{ $selected }}" data-mp-value>
     <div class="gx-mp-bar">
-        <button type="button" class="gx-mp-step" data-mp-prev>‹ Prev</button>
-        <button type="button" class="gx-mp-open form-select" data-mp-open aria-haspopup="true" aria-expanded="false">
+        @if($steps)<button type="button" class="gx-mp-step" data-mp-prev>‹ Prev</button>@endif
+        <button type="button" class="gx-mp-open form-select @if($small) form-select-sm @endif" data-mp-open aria-haspopup="true" aria-expanded="false">
             <i class="bi bi-calendar3 me-2" aria-hidden="true"></i><span data-mp-text>{{ $selectedText }}</span>
         </button>
-        <button type="button" class="gx-mp-step" data-mp-next>Next ›</button>
+        @if($steps)<button type="button" class="gx-mp-step" data-mp-next>Next ›</button>@endif
     </div>
     <div class="gx-mp-pop" data-mp-pop hidden role="dialog" aria-label="Choose a month">
         <div class="gx-mp-year">
@@ -173,8 +176,9 @@
             }
 
             opener.addEventListener('click', function () { pop.hidden ? open() : close(); });
-            box.querySelector('[data-mp-prev]').addEventListener('click', function () { shift(-1); });
-            box.querySelector('[data-mp-next]').addEventListener('click', function () { shift(1); });
+            var prevBtn = box.querySelector('[data-mp-prev]'), nextBtn = box.querySelector('[data-mp-next]');
+            if (prevBtn) { prevBtn.addEventListener('click', function () { shift(-1); }); }
+            if (nextBtn) { nextBtn.addEventListener('click', function () { shift(1); }); }
             box.querySelectorAll('[data-mp-year]').forEach(function (b) {
                 b.addEventListener('click', function () { viewYear += +b.dataset.mpYear; draw(); });
             });

@@ -22,14 +22,6 @@
         return $url([$key => $next]);
     };
 
-    $months = [];
-    $m = \App\Support\LocalTime::now()->startOfMonth();
-    for ($i = 0; $i < 24; $i++) { $months[$m->format('Y-m')] = $m->format('F Y'); $m = $m->copy()->subMonth(); }
-    foreach ([$filters['from'], $filters['to']] as $chosen) {
-        $months[$chosen->format('Y-m')] ??= $chosen->format('F Y');
-    }
-    krsort($months);
-
     $statusTone = [
         $RVI::STATUS_FULL => 'bg-success-subtle text-success',
         $RVI::STATUS_PARTIAL => 'bg-warning-subtle text-warning-emphasis',
@@ -100,21 +92,11 @@
                 <input type="hidden" name="sort" value="{{ $filters['sort'] }}">
                 <input type="hidden" name="dir" value="{{ $filters['dir'] }}">
                 <div class="row g-2 gx-stock-filter">
-                    <div class="col-6 col-md-3 col-xl-1">
-                        <label class="form-label small fw-semibold mb-1" for="rviFrom">From</label>
-                        <select name="from" id="rviFrom" class="form-select form-select-sm">
-                            @foreach($months as $value => $label)
-                                <option value="{{ $value }}" @selected($filters['from']->format('Y-m') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
+                    <div class="col-6 col-md-3 col-xl-2">
+                        <x-month-picker name="from" label="From" :value="$filters['from']->format('Y-m')" :all="false" :steps="false" :small="true" />
                     </div>
-                    <div class="col-6 col-md-3 col-xl-1">
-                        <label class="form-label small fw-semibold mb-1" for="rviTo">To</label>
-                        <select name="to" id="rviTo" class="form-select form-select-sm">
-                            @foreach($months as $value => $label)
-                                <option value="{{ $value }}" @selected($filters['to']->format('Y-m') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
+                    <div class="col-6 col-md-3 col-xl-2">
+                        <x-month-picker name="to" label="To" :value="$filters['to']->format('Y-m')" :all="false" :steps="false" :small="true" />
                     </div>
                     <div class="col-12 col-md-6 col-xl-2">
                         <label class="form-label small fw-semibold mb-1" for="rviDepartments">Department</label>
