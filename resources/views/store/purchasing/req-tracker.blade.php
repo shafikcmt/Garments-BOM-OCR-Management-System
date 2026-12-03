@@ -75,16 +75,13 @@
         </form>
 
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <button type="button" class="btn btn-outline-primary btn-sm" data-copy-table="#rqTable" data-heads="1"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy with headings</button>
-            <button type="button" class="btn btn-outline-primary btn-sm" data-copy-table="#rqTable" data-heads="0"><i class="bi bi-clipboard-plus me-1" aria-hidden="true"></i>Copy rows only</button>
             <a href="{{ route('store.purchasing.tracker.export', $filters) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Download Excel</a>
             <a href="{{ route('store.purchasing.tracker.dashboard') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i>Summary Dashboard</a>
             @if($canEdit)
                 <button type="button" class="btn btn-outline-dark btn-sm ms-auto" data-bs-toggle="collapse" data-bs-target="#rqImport"><i class="bi bi-upload me-1" aria-hidden="true"></i>Import old workbook</button>
             @endif
-            <span class="acc-copy-msg w-100" data-copy-msg role="status"></span>
         </div>
-        <div class="small text-muted mb-2">Copy gives the lines on this page (100 a page). Download Excel gives every line of the current filter.</div>
+        <div class="small text-muted mb-2">The table shows 100 lines a page. Download Excel gives every line of the current filter.</div>
 
         @if($canEdit)
             <div class="collapse mb-3" id="rqImport">
@@ -108,7 +105,7 @@
                         <th>Req. Date</th><th>Req. No</th><th>CS No</th><th>PO No</th><th>GRN</th><th>Requested By</th><th>Item Name</th><th>Unit</th><th>Specification</th>
                         <th>Department</th><th>Category</th><th>Req. Qty</th><th>Unit Price</th><th>Required Amount</th><th>Challan / Bill No</th><th>Supplier</th>
                         <th>Received Qty</th><th>Status</th><th>Completion Date</th><th>Days Given</th><th>Days Elapsed</th>
-                        <th>Amount Paid</th><th>Last Paid On</th><th>Payment Type</th><th>Amount Adjusted</th><th class="no-copy">Action</th>
+                        <th>Amount Paid</th><th>Last Paid On</th><th>Payment Type</th><th>Amount Adjusted</th><th>Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -139,7 +136,7 @@
                         <td>{{ $dmy($r['last_paid_on']) }}</td>
                         <td>{{ $r['pay_types'] }}</td>
                         <td class="num" data-copy="{{ $r['adjusted'] ? $raw($r['adjusted']) : '' }}">{{ $r['adjusted'] ? $money($r['adjusted']) : '' }}</td>
-                        <td class="no-copy"><a href="{{ route('store.purchasing.tracker.payments', $r['key']) }}" class="btn btn-outline-primary btn-sm py-0"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>{{ $canEdit ? 'Payments' : 'View' }}</a></td>
+                        <td><a href="{{ route('store.purchasing.tracker.payments', $r['key']) }}" class="btn btn-outline-primary btn-sm py-0"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>{{ $canEdit ? 'Payments' : 'View' }}</a></td>
                     </tr>
                 @empty
                     <tr><td colspan="26" class="text-center text-muted py-4">No requisition lines match.</td></tr>
@@ -150,5 +147,4 @@
         <div class="mt-3">{{ $rows->links() }}</div>
     </x-card>
 </div>
-@include('account._copy-tools')
 @endsection
