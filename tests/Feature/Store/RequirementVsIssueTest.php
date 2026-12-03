@@ -697,3 +697,21 @@ it('leaves the PDF and Excel without charts', function () {
 
     expect($html)->not->toContain('rvi-chart')->not->toContain('Issued % (by value)');
 });
+
+it('picks the From and To months with the month picker, not a 24-line dropdown', function () {
+    $admin = rviUser('admin');
+
+    $this->actingAs($admin)->get(route('store.stock.requisitions.requirement-vs-issue'))
+        ->assertOk()
+        ->assertSee('data-month-picker', false)
+        ->assertSee('name="from"', false)
+        ->assertSee('name="to"', false)
+        ->assertDontSee('id="rviFrom"', false);
+
+    // The Stock Summary on the requisition list: same picker, kept under sum[...].
+    $this->actingAs($admin)->get(route('store.stock.requisitions.index'))
+        ->assertOk()
+        ->assertSee('name="sum[from]"', false)
+        ->assertSee('name="sum[to]"', false)
+        ->assertDontSee('id="sumFrom"', false);
+});

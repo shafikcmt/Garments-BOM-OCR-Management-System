@@ -45,12 +45,6 @@
         $RVI::STATUS_NOT_REQUESTED => 'bg-info-subtle text-info-emphasis',
     ];
 
-    $months = [];
-    $m = \App\Support\LocalTime::now()->startOfMonth();
-    for ($i = 0; $i < 24; $i++) { $months[$m->format('Y-m')] = $m->format('F Y'); $m = $m->copy()->subMonth(); }
-    foreach ([$f['from'], $f['to']] as $chosen) { $months[$chosen->format('Y-m')] ??= $chosen->format('F Y'); }
-    krsort($months);
-
     $rows = $compact ? $s['purchase']['rows']->take(8) : $stockSummaryPage->getCollection();
     $offset = $compact ? 0 : ($stockSummaryPage->currentPage() - 1) * $stockSummaryPage->perPage();
     $total = $view === 'issue' ? $s['issue']['rows']->count() : $s['purchase']['rows']->count();
@@ -90,20 +84,10 @@
         @endforeach
         <input type="hidden" name="sum[view]" value="{{ $view }}">
         <div class="col-6 col-md-3 col-xl-2">
-            <label class="form-label small fw-semibold mb-1" for="sumFrom">From</label>
-            <select name="sum[from]" id="sumFrom" class="form-select form-select-sm">
-                @foreach($months as $value => $label)
-                    <option value="{{ $value }}" @selected($f['from']->format('Y-m') === $value)>{{ $label }}</option>
-                @endforeach
-            </select>
+            <x-month-picker name="sum[from]" label="From" :value="$f['from']->format('Y-m')" :all="false" :steps="false" :small="true" />
         </div>
         <div class="col-6 col-md-3 col-xl-2">
-            <label class="form-label small fw-semibold mb-1" for="sumTo">To</label>
-            <select name="sum[to]" id="sumTo" class="form-select form-select-sm">
-                @foreach($months as $value => $label)
-                    <option value="{{ $value }}" @selected($f['to']->format('Y-m') === $value)>{{ $label }}</option>
-                @endforeach
-            </select>
+            <x-month-picker name="sum[to]" label="To" :value="$f['to']->format('Y-m')" :all="false" :steps="false" :small="true" />
         </div>
         @php($purchaseView = $view === 'purchase')
         @if($purchaseView)
