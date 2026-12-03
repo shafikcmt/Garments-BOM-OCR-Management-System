@@ -27,4 +27,11 @@
             </a>
         </li>
     @endif
+    @if($u->can('store.req_tracker.view'))
+        <li class="nav-item">
+            <a class="nav-link {{ request()->routeIs('store.purchasing.tracker.*') ? 'active' : '' }}" href="{{ route('store.purchasing.tracker.index') }}">
+                <i class="bi bi-table me-1" aria-hidden="true"></i>Requisition Tracker
+            </a>
+        </li>
+    @endif
 </ul>

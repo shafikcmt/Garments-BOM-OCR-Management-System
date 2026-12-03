@@ -125,7 +125,8 @@
     // other role (Merchant, Account, Commercial, Supply Chain, Management) has a block of
     // its own that does NOT, so a person given a purchasing right there needs this section.
     $seeBillTracker = $storeUser?->can('store.bill_tracker.view') ?? false;
-    $seePurchasing = ! ($storeUser?->hasRole('admin') ?? false) && ($seePurchaseCs || $seePurchasePo || $seeBillTracker);
+    $seeReqTracker = $storeUser?->can('store.req_tracker.view') ?? false;
+    $seePurchasing = ! ($storeUser?->hasRole('admin') ?? false) && ($seePurchaseCs || $seePurchasePo || $seeBillTracker || $seeReqTracker);
 
     // What is waiting on THIS person, shown as a badge so nobody has to open each list.
     $csWaiting = 0;
@@ -222,6 +223,7 @@
                             <a href="{{ route('store.purchasing.cs.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.cs.*') ? 'is-active' : '' }}">Comparative Statement</a>
                             <a href="{{ route('store.purchasing.po.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.po.*') && ! request()->routeIs('store.purchasing.po.settings*') ? 'is-active' : '' }}">Internal PO</a>
                             <a href="{{ route('store.purchasing.bills.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.bills.*') ? 'is-active' : '' }}">Bill Tracker</a>
+                            <a href="{{ route('store.purchasing.tracker.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.tracker.*') ? 'is-active' : '' }}">Requisition Tracker</a>
                             <a href="{{ route('supply_chain.supplier_delivery') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.supplier_delivery') ? 'is-active' : '' }}">Supplier Delivery</a>
                             <a href="{{ route('supply_chain.reports.index') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.reports.*') ? 'is-active' : '' }}">Supply Chain Reports</a>
                             <a href="{{ route('admin.cs-signatures.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.cs-signatures.*') ? 'is-active' : '' }}">CS Signatures</a>
@@ -673,7 +675,7 @@
                 $showCs = $seePurchaseCs && (! $purchasingForApprovalOnly || $csWaiting > 0 || request()->routeIs('store.purchasing.cs.*'));
                 $showPo = $seePurchasePo && (! $purchasingForApprovalOnly || $poWaiting > 0 || request()->routeIs('store.purchasing.po.*'));
             @endphp
-            @if($seePurchasing && ($showCs || $showPo || $seeBillTracker))
+            @if($seePurchasing && ($showCs || $showPo || $seeBillTracker || $seeReqTracker))
             <div class="sidebar-section">
                 <div class="sidebar-section-label">{{ $purchasingForApprovalOnly ? 'Waiting for Approval' : 'General Stock Purchasing' }}</div>
                 <ul class="sidebar-list">
@@ -704,6 +706,13 @@
                     <li class="sidebar-item">
                         <a href="{{ route('store.purchasing.bills.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.purchasing.bills.*') ? 'is-active' : '' }}">
                             <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i></span><span class="sidebar-link-text">Bill Tracker</span></span>
+                        </a>
+                    </li>
+                    @endif
+                    @if($seeReqTracker && ! $purchasingForApprovalOnly)
+                    <li class="sidebar-item">
+                        <a href="{{ route('store.purchasing.tracker.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.purchasing.tracker.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-table" aria-hidden="true"></i></span><span class="sidebar-link-text">Requisition Tracker</span></span>
                         </a>
                     </li>
                     @endif
