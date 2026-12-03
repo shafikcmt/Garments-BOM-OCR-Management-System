@@ -627,8 +627,25 @@ class UserController extends Controller
      */
     private function mayAssignBuyers(User $target, ?string $role = null): bool
     {
+        $role ??= $target->primaryRoleName();
+
         return $this->mayAssignBuyersToTarget($target)
-            && BuyerScope::appliesToRole($role ?? $target->primaryRoleName());
+            && BuyerScope::appliesToRole($role)
+            && $this->buyerAccessOffered($target, $role);
+    }
+
+    /**
+     * Whether the form OFFERS Buyer Access for this role's department: only
+     * Merchandising and Supply Chain, plus anyone who already holds buyers (so
+     * an existing restriction can still be lifted). For any other department
+     * (Accounts, Commercial, Store) the block is hidden, and a post that still
+     * carries its marker must not be validated as if the admin had been asked
+     * to tick buyers: they could not, and the save failed with no message.
+     */
+    private function buyerAccessOffered(User $target, string $role): bool
+    {
+        return in_array(DepartmentRoles::departmentOf($role), BuyerScope::BUYER_ACCESS_FORM_DEPARTMENTS, true)
+            || $target->buyers()->exists();
     }
 
     /**

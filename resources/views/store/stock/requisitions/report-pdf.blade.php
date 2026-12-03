@@ -148,7 +148,7 @@
              Type sizes, row heights and alignment come from FormatsStoreSheet;
              HTML cannot carry them into a spreadsheet. --}}
         @php
-            $columns = 21;
+            $columns = 23;
             $labelSpan = 4;
             $valueSpan = 9;
             $rightSpan = $columns - $labelSpan - $valueSpan;
@@ -177,7 +177,7 @@
 
         @include('store.stock.requisitions._report-rows', ['rows' => $tabRows, 'stockLabel' => $stockLabel])
 
-        @include('store.stock.requisitions._signature-block', ['signatures' => $header['signatures'], 'forExcel' => true, 'columns' => 21])
+        @include('store.stock.requisitions._signature-block', ['signatures' => $header['signatures'], 'forExcel' => true, 'columns' => 23])
     @endunless
 @endforeach
 

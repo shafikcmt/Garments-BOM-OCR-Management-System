@@ -373,9 +373,10 @@ it('keeps the department head out of a sheet that is with the section head', fun
     chainSubmit($requester);
     $r = latestRequisition();
 
+    // The sheet is with the section head: the department head is not shown it, let alone approves it.
     $this->actingAs($deptHead)
         ->post(route('store.stock.requisitions.department-approve', $r))
-        ->assertForbidden();
+        ->assertNotFound();
 
     $this->actingAs($deptHead)
         ->get(route('store.stock.requisitions.department-review'))
@@ -396,10 +397,10 @@ it('lets Management stand in for a section head on an old-flow sheet only', func
     chainSubmit($requester);
     $r = latestRequisition();
 
-    // Stage engine: no stand-ins, not even Management.
+    // Stage engine: no stand-ins, not even Management — and the sheet is not shown to them while it is with the head.
     $this->actingAs($management)
         ->post(route('store.stock.requisitions.department-approve', $r))
-        ->assertForbidden();
+        ->assertNotFound();
 
     // An old-flow sheet keeps the old rule.
     $r->forceFill(['workflow_version' => null, 'current_stage' => null])->save();

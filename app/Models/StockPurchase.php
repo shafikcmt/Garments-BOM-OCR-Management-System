@@ -24,8 +24,20 @@ class StockPurchase extends Model
             );
         };
 
+        // The Bill Tracker row of this receiving's bill (supplier + challan no).
+        $track = function (self $model): void {
+            // Read now: once the save is over the model's "original" is the new row.
+            $previous = \App\Services\BillTracker::previousKeyOf($model);
+
+            \Illuminate\Support\Facades\DB::afterCommit(
+                fn () => app(\App\Services\BillTracker::class)->syncLine($model, $previous)
+            );
+        };
+
         static::saved($refresh);
+        static::saved($track);
         static::deleted($refresh);
+        static::deleted($track);
     }
 
     protected $fillable = [

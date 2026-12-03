@@ -142,11 +142,13 @@ it('gives every tab the identical column set and order', function () {
         'Type (Replace/ New)', 'User Dept./ Section',
         'Stock Details', 'Qty Requested', 'Stock in Hand', 'Consumption (Last Month)',
         'Last Purchase Details', 'To Be Procured', 'Rate Appx.', 'Amount',
-        'Store Acknowledgement on GRN', 'Accounts Acknowledgement on Pmt',
-        'Pending Qty', 'Signature', 'Remarks',
+        'To Be Procured for 2 months', 'To Be Procured for 3 months', 'Value', 'Remarks',
     ] as $heading) {
         expect($headers[0])->toContain($heading);
     }
+
+    // The acknowledgement blocks are gone from the monthly sheet.
+    expect($headers[0])->not->toContain('Acknowledgement')->not->toContain('Pending Qty');
 });
 
 it('totals each tab on its own rows, with the same summation', function () {
@@ -298,7 +300,7 @@ it('does not let a department user edit its own submitted sheet', function () {
         ->assertForbidden();
 });
 
-it('writes To Be Procured and Amount as formulas on the ALL and category tabs, not on section tabs', function () {
+it('writes To Be Procured and Amount as formulas on the ALL and category tabs, and keeps To Be Procured a value on section tabs', function () {
     $this->withoutVite();
     $store = reportTabsUser();
     reportTabsFixture($store);
@@ -314,9 +316,10 @@ it('writes To Be Procured and Amount as formulas on the ALL and category tabs, n
     $book = $load([]);
     $all = $book->getSheetByName('ALL');
 
-    expect($all->getCell('N13')->getValue())->toBe('=MAX(0,G13-H13)')
-        ->and($all->getCell('P13')->getValue())->toBe('=N13*O13')
-        ->and($all->getCell('P14')->getValue())->toBe('=N14*O14');
+    // Requested - Stock in Hand + Safety Stock, never negative, as the app works it out.
+    expect($all->getCell('N13')->getValue())->toBe('=MAX(0,ROUND(N(G13)-N(H13)+ROUND(N(I13),0),0))')
+        ->and($all->getCell('P13')->getValue())->toBe('=N(N13)*N(O13)')
+        ->and($all->getCell('P14')->getValue())->toBe('=N(N14)*N(O14)');
 
     // The Total row sums the Amount formulas.
     // (The "Total-" label sits in the last cell before the amount — no merged cells.)
@@ -325,12 +328,13 @@ it('writes To Be Procured and Amount as formulas on the ALL and category tabs, n
     expect($all->getCell('P'.$total)->getValue())->toBe('=SUM(P13:P14)');
 
     // Category tabs carry them too.
-    expect($book->getSheetByName('Stationery')->getCell('P13')->getValue())->toBe('=N13*O13');
+    expect($book->getSheetByName('Stationery')->getCell('P13')->getValue())->toBe('=N(N13)*N(O13)');
 
-    // A section tab keeps plain values.
+    // A section tab's stock is allocated across sections, which this formula would not reproduce:
+    // To Be Procured stays a value there (the Amount is still Qty x Rate).
     $section = $load(['view' => 'section']);
     foreach ($section->getAllSheets() as $sheet) {
         if ($sheet->getTitle() === 'ALL') { continue; }
-        expect((string) $sheet->getCell('P13')->getValue())->not->toStartWith('=');
+        expect((string) $sheet->getCell('N13')->getValue())->not->toStartWith('=');
     }
 });

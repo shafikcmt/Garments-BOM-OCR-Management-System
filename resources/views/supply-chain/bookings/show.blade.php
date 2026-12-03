@@ -72,6 +72,13 @@
             <a href="{{ route('supply_chain.bookings.print', $bookingPo) }}" target="_blank" class="btn btn-outline-primary btn-sm"><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</a>
             <a href="{{ route('supply_chain.bookings.download', $bookingPo) }}" target="_blank" class="btn btn-outline-success btn-sm"><i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>Download PDF</a>
             <a href="{{ route('supply_chain.bookings.download_excel', $bookingPo) }}" target="_blank" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Export Excel</a>
+            {{-- Admin, or a Supply Chain user Admin authorized on this PO (Admin > PO Generate Control > Control). --}}
+            @if($canRevisePo ?? false)
+                {{-- Opens the PO in edit mode (attention, address, notes...), then Re-generate PO confirms it. --}}
+                <button type="button" class="btn btn-warning btn-sm booking-show-regenerate-start" data-url="{{ route('supply_chain.bookings.regenerate_preview', $bookingPo) }}" title="Edit the PO if needed, then re-generate it as the next revision">
+                    <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Re-generate PO
+                </button>
+            @endif
             <button type="button" class="btn btn-primary btn-sm ms-auto" data-bs-toggle="modal" data-bs-target="#bookingEmailModal" title="Email this PO Booking to the supplier as a PDF attachment"><i class="bi bi-envelope me-1" aria-hidden="true"></i>Email to Supplier</button>
         </div>
 
@@ -173,6 +180,10 @@
 @endsection
 
 @section('scripts')
+@if($canRevisePo ?? false)
+    @include('supply-chain.bookings.partials._ex-mill-autofill')
+    @include('supply-chain.bookings.partials._po-revise-scripts')
+@endif
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const editor = document.getElementById('bookingEmailBodyEditor');

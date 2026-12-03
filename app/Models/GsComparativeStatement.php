@@ -28,14 +28,15 @@ class GsComparativeStatement extends Model
     protected $fillable = [
         'cs_no', 'cs_date', 'status',
         'form_code', 'form_issue_date', 'form_version_no', 'form_revision_no',
-        'recommendation', 'approver_note', 'remarks', 'signatories',
-        'prepared_by', 'prepared_at', 'checked_by', 'checked_at', 'approved_by', 'approved_at',
+        'recommendation', 'approver_note', 'remarks', 'signatories', 'signatories_custom',
+        'prepared_by', 'prepared_at', 'prepared_as_id', 'checked_by', 'checked_at', 'approved_by', 'approved_at',
         'return_note', 'returned_by', 'returned_at', 'cancel_reason', 'created_by',
     ];
 
     protected $casts = [
         'cs_date' => 'date',
         'signatories' => 'array',
+        'signatories_custom' => 'boolean',
         'prepared_at' => 'datetime',
         'checked_at' => 'datetime',
         'approved_at' => 'datetime',
@@ -83,10 +84,20 @@ class GsComparativeStatement extends Model
             ])->values()->all();
     }
 
-    /** Boxes printed under the recommendation; older sheets fall back to the standard three. @return list<array{label: string, role: string}> */
+    /**
+     * Boxes printed under the recommendation. A sheet follows Admin > CS Signatures
+     * (so a changed setting reaches sheets already made) unless its maker changed
+     * the boxes on that one sheet.
+     *
+     * @return list<array{label: string, role: string}>
+     */
     public function signBoxes(): array
     {
-        return self::cleanSignatories($this->signatories ?? []) ?: self::standardSignatories();
+        if ($this->signatories_custom) {
+            return self::cleanSignatories($this->signatories ?? []) ?: self::defaultSignatories();
+        }
+
+        return self::defaultSignatories();
     }
 
     /** @return array<string, string> */
@@ -135,6 +146,53 @@ class GsComparativeStatement extends Model
     public function preparedBy()
     {
         return $this->belongsTo(User::class, 'prepared_by');
+    }
+
+    /** The default preparer printed in the Prepared box when a manager prepared the sheet. */
+    public function preparedAs()
+    {
+        return $this->belongsTo(User::class, 'prepared_as_id');
+    }
+
+    /** Whether a manager (someone who can check Comparative Statements) submitted this sheet. */
+    public function preparedByManager(): bool
+    {
+        return (bool) $this->preparedBy?->can('store.purchase_cs.review');
+    }
+
+    /**
+     * Whose name the Prepared box prints. When a manager prepared the sheet, that is the
+     * default preparer from Purchase Setup (also for sheets made before it existed);
+     * otherwise the person who submitted it.
+     */
+    public function preparerShown(): ?User
+    {
+        if ($this->preparedAs) {
+            return $this->preparedAs;
+        }
+
+        if ($this->preparedByManager()) {
+            $default = \App\Support\PurchasingSettings::csDefaultPreparer();
+
+            if ($default && $default->id !== $this->prepared_by) {
+                return $default;
+            }
+        }
+
+        return $this->preparedBy;
+    }
+
+    /**
+     * Whose name the Manager - SCM (checked) box prints. A manager who prepared the sheet is
+     * its manager signature, so that is them, not whoever else clicked Check on an older sheet.
+     */
+    public function checkerShown(): ?User
+    {
+        if ($this->checked_by && $this->preparedByManager()) {
+            return $this->preparedBy;
+        }
+
+        return $this->checkedBy;
     }
 
     public function checkedBy()

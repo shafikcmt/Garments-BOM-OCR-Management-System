@@ -308,7 +308,8 @@
                         <td>{{ $item['item_name'] ?? '' }}</td>
                         <td>{{ $item['description'] ?? '' }}</td>
                         <td>{{ $item['color'] ?? '' }}</td>
-                        <td>{{ $item['size'] ?? 'N/A' }}</td>
+                        {{-- Material Size, else the Width from the workspace. --}}
+                        <td>{{ \App\Support\BookingItemText::size($item) }}</td>
                         <td>{{ $item['fabric_cw'] ?? 'N/A' }}</td>
                         <td>{{ $item['supplier_article'] ?? '' }}</td>
                         <td class="text-right">{{ $item['booking_qty'] ?? '' }}</td>

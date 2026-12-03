@@ -204,5 +204,6 @@ it('renders the form so the browser can never block it silently, with the check 
         ->toContain('Please complete the form before recording the receiving.')
         ->toContain("For a further delivery, add a remark such as \\'2nd delivery\\'.")
         ->toMatch('/formaction="[^"]*purchases\/drafts"\s+formnovalidate/')
-        ->toMatch('/<select id="purchaseFilterMonth" name="month" class="form-select">\s*<option value="">All months<\/option>/');
+        // The month filter: the month picker, with an All months shortcut.
+        ->toContain('data-month-picker')->toContain('name="month" value=""')->toContain('data-mp-pick="all"');
 });

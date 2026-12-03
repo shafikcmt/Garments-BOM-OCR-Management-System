@@ -15,7 +15,15 @@
     $user = auth()->user();
     $seesQueue = \App\Models\PurchaseRequisition::worksStoreDesk($user);
 @endphp
-<ul class="nav nav-tabs mb-4">
+<style>
+    /* One row of segmented tabs: a soft track, the open tab raised on it. */
+    .gx-req-tabs { display: inline-flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; margin-bottom: 1.25rem; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: .85rem; }
+    .gx-req-tabs .nav-link { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .9rem; border: 0; border-radius: .65rem; font-size: .82rem; font-weight: 600; color: #475569; background: transparent; }
+    .gx-req-tabs .nav-link:hover { color: #1d4ed8; background: rgba(255, 255, 255, .6); }
+    .gx-req-tabs .nav-link.active { color: #1d4ed8; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+    .gx-req-tabs .badge { font-size: .68rem; border-radius: 999px; }
+</style>
+<ul class="nav gx-req-tabs">
     <li class="nav-item">
         <a class="nav-link {{ $active === 'index' && request('level') !== 'final' ? 'active' : '' }}" href="{{ route('store.stock.requisitions.index') }}">{{ \App\Models\PurchaseRequisition::listLabelFor($user) }}</a>
     </li>

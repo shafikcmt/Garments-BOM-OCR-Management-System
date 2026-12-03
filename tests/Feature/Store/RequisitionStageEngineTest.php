@@ -205,8 +205,8 @@ it('lets only the planned person approve: not the raiser, Admin, Management or t
     foreach ([engineUser('admin'), engineUser('management'), engineUser('store', ['store.requisition.review'])] as $other) {
         engineApprove($other, $sheet)->assertForbidden();
     }
-    // The next stage's approver cannot act out of turn.
-    engineApprove($this->approvers['hr'], $sheet)->assertForbidden();
+    // The next stage's approver cannot act out of turn, and is not shown the sheet yet.
+    engineApprove($this->approvers['hr'], $sheet)->assertNotFound();
 
     // The old flow's buttons are refused on a stage-engine sheet.
     $this->actingAs(engineUser('store', ['store.requisition.review']))
@@ -231,12 +231,23 @@ it('makes one person on two stages click each one, and refuses a double click', 
     engineApprove($this->approvers['hr'], $sheet)->assertForbidden();
 });
 
-it('lets a stage approver open a sheet they are on, and nobody else outside it', function () {
+it('shows a sheet to each approver on its plan when it reaches them, and to nobody outside it', function () {
     engineSubmit(engineUser('store', ['store.requisition.create']))->assertRedirect();
     $sheet = PurchaseRequisition::latest('id')->firstOrFail();
+    $show = fn ($user) => $this->actingAs($user)->get(route('store.stock.requisitions.show', $sheet));
 
-    $this->actingAs($this->approvers['operation'])->get(route('store.stock.requisitions.show', $sheet))->assertOk();
-    $this->actingAs(engineUser('production'))->get(route('store.stock.requisitions.show', $sheet))->assertNotFound();
+    // Waiting at the Store Head: only the Store Head is shown it. The later approvers are not, yet.
+    $show($this->approvers['store_head'])->assertOk();
+    $show($this->approvers['operation'])->assertNotFound();
+    $show(engineUser('production'))->assertNotFound();
+
+    // Each approver is shown it in turn, and keeps it after they have acted.
+    foreach (['store_head', 'hr', 'finance', 'operation'] as $who) {
+        $show($this->approvers[$who])->assertOk();
+        $this->actingAs($this->approvers[$who])->post(route('store.stock.requisitions.stage-approve', $sheet));
+    }
+    $show($this->approvers['store_head'])->assertOk();
+    $show(engineUser('production'))->assertNotFound();
 });
 
 it('keeps an old-flow sheet on the old buttons', function () {

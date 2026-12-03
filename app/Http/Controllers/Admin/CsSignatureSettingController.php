@@ -44,6 +44,6 @@ class CsSignatureSettingController extends Controller
 
         AppSetting::put(GsComparativeStatement::SIGN_SETTING, json_encode($boxes));
 
-        return redirect()->route('admin.cs-signatures.edit')->with('success', 'Signature boxes saved. New Comparative Statements will start with them.');
+        return redirect()->route('admin.cs-signatures.edit')->with('success', 'Signature boxes saved. Comparative Statements follow them, including sheets already made.');
     }
 }

@@ -139,7 +139,7 @@ it('numbers CS and PO per financial year, restarting every July', function () {
     DB::transaction(function () use ($gen) {
         expect($gen->nextCs(Carbon::parse('2026-10-24')))->toBe('CS-26-27/0001')
             ->and($gen->nextCs(Carbon::parse('2026-11-02')))->toBe('CS-26-27/0002')
-            ->and($gen->nextPo(Carbon::parse('2026-10-24')))->toBe('PO-26-27/T-001')
+            ->and($gen->nextPo(Carbon::parse('2026-10-24'), ['supplier' => 'K.T. Corporation', 'user' => 'Hriday Sarder']))->toBe('OCT-26-KTC-HS-001')
             // June is still the previous financial year; it has its own counter.
             ->and($gen->nextCs(Carbon::parse('2026-06-30')))->toBe('CS-25-26/0001')
             ->and($gen->nextCs(Carbon::parse('2026-07-01')))->toBe('CS-26-27/0003');
@@ -148,15 +148,16 @@ it('numbers CS and PO per financial year, restarting every July', function () {
     expect($gen->previewCs(Carbon::parse('2026-10-24')))->toBe('CS-26-27/0004');
 });
 
-it('starts the PO series after the last hand-booked PO and prints it as T-080', function () {
+it('starts the PO series after the last hand-booked PO', function () {
     config(['purchasing.po_first_no' => 81]);
     $gen = app(GsDocumentNumberGenerator::class);
 
-    expect($gen->previewPo(Carbon::parse('2026-10-26')))->toBe('PO-26-27/T-081');
+    $who = ['supplier' => 'K.T. Corporation', 'user' => 'Hriday Sarder'];
+    expect($gen->previewPo(Carbon::parse('2026-10-26'), $who))->toBe('OCT-26-KTC-HS-081');
 
-    DB::transaction(function () use ($gen) {
-        expect($gen->nextPo(Carbon::parse('2026-10-26')))->toBe('PO-26-27/T-081')
-            ->and($gen->nextPo(Carbon::parse('2026-10-27')))->toBe('PO-26-27/T-082');
+    DB::transaction(function () use ($gen, $who) {
+        expect($gen->nextPo(Carbon::parse('2026-10-26'), $who))->toBe('OCT-26-KTC-HS-081')
+            ->and($gen->nextPo(Carbon::parse('2026-10-27'), $who))->toBe('OCT-26-KTC-HS-082');
     });
 });
 
@@ -165,7 +166,9 @@ it('starts the PO series after the last hand-booked PO and prints it as T-080', 
 it('creates the Supply Chain General role with view and create only', function () {
     $role = Role::findByName('supply_chain_general', 'web');
 
+    // Plus the Bill Tracker, which this desk runs (view and update the dates).
     expect($role->permissions->pluck('name')->sort()->values()->all())->toBe([
+        'store.bill_tracker.edit', 'store.bill_tracker.view',
         'store.purchase_cs.create', 'store.purchase_cs.view', 'store.purchase_po.create', 'store.purchase_po.view',
     ]);
 });
@@ -205,6 +208,37 @@ it('lists only approved, still-to-buy lines on the To Purchase queue', function 
         ->not->toContain('Stapler Pins')        // nothing to procure
         ->not->toContain('Draft Only Item')     // not approved
         ->not->toContain('Monthly Dept Item');  // merged into a Final sheet, never bought from
+});
+
+it('groups the queue by requisition and filters it by section and requisition', function () {
+    $cutting = \App\Models\IndentSection::create(['name' => 'Cutting', 'department_key' => 'production', 'is_active' => true]);
+    $maint = \App\Models\IndentSection::create(['name' => 'Maintenance', 'department_key' => 'maintenance', 'is_active' => true]);
+    $dept = ['level' => PurchaseRequisition::LEVEL_DEPARTMENT, 'requisition_type' => PurchaseRequisition::TYPE_INDIVIDUAL];
+    $a = gpApproved([['Cutting Oil', 3], ['Cutting Blade', 4]], $dept + ['indent_section_id' => $cutting->id, 'requisition_no' => 'HAPL/CUTTING/2026/October/01']);
+    $b = gpApproved([['Pipe Nipple', 2]], $dept + ['indent_section_id' => $maint->id, 'requisition_no' => 'HAPL/MAINTENANCE/2026/October/02']);
+    $user = gpUser();
+
+    // Grouped by requisition: one block per requisition, with its own "make CS" button.
+    $html = $this->actingAs($user)->get(route('store.purchasing.queue', ['type' => 'individual']))->assertOk()->getContent();
+    expect($html)->toContain('HAPL/CUTTING/2026/October/01')->toContain('HAPL/MAINTENANCE/2026/October/02')
+        ->toContain('Make CS for this requisition only')
+        ->and(substr_count($html, 'data-only="'))->toBe(2);
+
+    // One section: only its requisition and items.
+    $html = $this->actingAs($user)->get(route('store.purchasing.queue', ['type' => 'individual', 'section' => $cutting->id]))->assertOk()->getContent();
+    expect($html)->toContain('Cutting Oil')->toContain('Cutting Blade')->not->toContain('Pipe Nipple');
+
+    // One requisition.
+    $html = $this->actingAs($user)->get(route('store.purchasing.queue', ['requisition' => $b->id]))->assertOk()->getContent();
+    expect($html)->toContain('Pipe Nipple')->not->toContain('Cutting Oil');
+
+    // The by-category view still works.
+    $this->actingAs($user)->get(route('store.purchasing.queue', ['group' => 'category']))->assertOk()->assertSee('Make CS for')->assertSee('only');
+
+    // Starting a CS from one requisition's lines carries just those lines.
+    $this->actingAs(gpUser(['store.purchase_cs.create'], 'Maker'))
+        ->post(route('store.purchasing.cs.start'), ['lines' => $a->items->pluck('id')->all()])
+        ->assertRedirect(route('store.purchasing.cs.create'));
 });
 
 // ------------------------------------------------------------- Comparative Statement
@@ -292,13 +326,13 @@ it('will not send a CS for checking with one supplier, or with a line that has n
 
 it('keeps the maker, checker and approver apart, and walks the CS to Approved', function () {
     $sheet = gpApproved([['Cello Tape', 8]]);
-    $maker = gpUser(['store.purchase_cs.review', 'store.purchase_cs.approve'], 'Maker');
+    $maker = gpUser(['store.purchase_cs.approve'], 'Maker');
 
     $this->actingAs($maker)->post(route('store.purchasing.cs.store'), gpPayload($sheet->items) + ['action' => 'submit'])->assertSessionHasNoErrors();
     $cs = GsComparativeStatement::firstOrFail();
     expect($cs->status)->toBe('submitted')->and($cs->prepared_by)->toBe($maker->id);
 
-    // Even holding the permission, the person who prepared it cannot check it.
+    // Holding only the approve permission, the preparer cannot check it.
     $this->actingAs($maker)->post(route('store.purchasing.cs.check', $cs))->assertForbidden();
 
     // Someone without the permission cannot either.
@@ -385,7 +419,7 @@ it('makes one draft PO per chosen supplier from an approved CS, with the CS rate
 
     $orders = GsPurchaseOrder::with('items')->orderBy('id')->get();
     expect($orders)->toHaveCount(2)
-        ->and($orders->pluck('po_no')->all())->toBe(['PO-26-27/T-001', 'PO-26-27/T-002'])
+        ->and($orders->pluck('po_no')->all())->toBe(['OCT-26-KC-MA-001', 'OCT-26-BTH-MA-002'])
         ->and($orders->pluck('status')->unique()->all())->toBe(['draft']);
 
     $kt = $orders->firstWhere('supplier_name', 'KT Corporation');
@@ -408,7 +442,8 @@ it('checks then authorises a PO by two different people, then marks the requisit
     $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs))->assertSessionHasNoErrors();
     $po = GsPurchaseOrder::firstOrFail();
 
-    expect($po->reference_no)->toBe('T-001');
+    // The standard number carries no reference: the maker types the supplier's.
+    expect($po->reference_no)->toBeNull();
 
     // Nobody can authorise a PO that has not been checked.
     $this->actingAs(gpUser(['store.purchase_po.approve'], 'Early'))->post(route('store.purchasing.po.authorise', $po))->assertForbidden();
@@ -536,7 +571,7 @@ it('lets Store find an issued PO and load what is still to come', function () {
     [$po] = gpIssuedPo();
     $store = gpStoreUser();
 
-    $this->actingAs($store)->getJson(route('store.stock.purchases.po-search', ['q' => 'T-001']))
+    $this->actingAs($store)->getJson(route('store.stock.purchases.po-search', ['q' => '-001']))
         ->assertOk()->assertJsonPath('0.po_no', $po->po_no);
 
     $this->actingAs($store)->getJson(route('store.stock.purchases.po-lines', $po))
@@ -950,4 +985,197 @@ it('prints the PO total inside the items table, under the Amount column', functi
     // 4 + 2 + Amount + Remarks = the 8 item columns.
     expect($html)->toContain('<tr class="total-row">')->not->toContain('class="totals"')
         ->and(preg_match('/<tr class="total-row">\s*<td colspan="4" class="blank"><\/td>\s*<td colspan="2" class="grand"[^>]*>TOTAL \(Tk\)<\/td>\s*<td class="grand num">[^<]+<\/td>\s*<td><\/td>/', $html))->toBe(1);
+});
+
+// ------------------------------------------------------------- Admin: delete test documents
+
+function gpAdmin(): User
+{
+    return User::factory()->create(['name' => 'Admin'])->assignRole(Role::findOrCreate('admin', 'web'));
+}
+
+it('lets only Admin delete a PO and a CS, and shows the button only to Admin', function () {
+    $sheet = gpApproved([['Bin Liner', 40]]);
+    $cs = gpApprovedCs($cs, $sheet);
+    $maker = gpUser(['store.purchase_po.approve', 'store.purchase_cs.approve'], 'PO Maker');
+    $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs))->assertSessionHasNoErrors();
+    $po = GsPurchaseOrder::firstOrFail();
+
+    // A purchasing user, even one holding every purchasing permission, cannot delete.
+    $this->actingAs($maker)->delete(route('store.purchasing.po.destroy', $po))->assertForbidden();
+    $this->actingAs($maker)->delete(route('store.purchasing.cs.destroy', $cs))->assertForbidden();
+    $this->actingAs($maker)->get(route('store.purchasing.po.index'))->assertOk()->assertDontSee('deletePo'.$po->id, false);
+
+    $admin = gpAdmin();
+    $this->actingAs($admin)->get(route('store.purchasing.po.index'))->assertOk()->assertSee('deletePo'.$po->id, false);
+    $this->actingAs($admin)->get(route('store.purchasing.cs.index'))->assertOk()->assertSee('deleteCs'.$cs->id, false);
+
+    // The CS cannot go while a PO points at it.
+    $this->actingAs($admin)->delete(route('store.purchasing.cs.destroy', $cs))->assertSessionHasErrors('cs');
+    expect(GsComparativeStatement::count())->toBe(1);
+
+    // Delete the PO, then the CS; the items are back on the queue.
+    $this->actingAs($admin)->delete(route('store.purchasing.po.destroy', $po))->assertSessionHasNoErrors()->assertRedirect(route('store.purchasing.po.index'));
+    expect(GsPurchaseOrder::count())->toBe(0)->and(\App\Models\GsPurchaseOrderItem::count())->toBe(0);
+
+    $this->actingAs($admin)->delete(route('store.purchasing.cs.destroy', $cs))->assertSessionHasNoErrors()->assertRedirect(route('store.purchasing.cs.index'));
+    expect(GsComparativeStatement::count())->toBe(0);
+    $this->actingAs(gpUser())->get(route('store.purchasing.queue'))->assertOk()->assertSee('Bin Liner');
+});
+
+it('puts a requisition back to Approved when the PO that covered it is deleted', function () {
+    $sheet = gpApproved([['Bin Liner', 40]]);
+    $cs = gpApprovedCs($cs, $sheet);
+    $maker = gpUser(['store.purchase_po.approve', 'store.purchase_po.review'], 'PO Maker');
+    $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs));
+    $po = GsPurchaseOrder::firstOrFail();
+    $po->forceFill(['status' => GsPurchaseOrder::STATUS_ISSUED])->save();
+    app(\App\Services\PurchaseOrderService::class)->syncRequisitions($po);
+    expect($sheet->fresh()->status)->toBe(PurchaseRequisition::STATUS_PURCHASE_ACTION_TAKEN);
+
+    $this->actingAs(gpAdmin())->delete(route('store.purchasing.po.destroy', $po))->assertSessionHasNoErrors();
+
+    expect($sheet->fresh()->status)->toBe(PurchaseRequisition::STATUS_APPROVED);
+});
+
+it('refuses to delete a PO that already has goods received against it', function () {
+    $sheet = gpApproved([['Bin Liner', 40]]);
+    $cs = gpApprovedCs($cs, $sheet);
+    $this->actingAs(gpUser(['store.purchase_po.approve']))->post(route('store.purchasing.po.store', $cs));
+    $po = GsPurchaseOrder::with('items')->firstOrFail();
+    $item = StockItem::firstWhere('name', 'Bin Liner');
+
+    \App\Models\StockPurchase::create([
+        'stock_item_id' => $item->id, 'purchase_date' => now()->toDateString(), 'rcv_date' => now()->toDateString(),
+        'qty' => 5, 'unit_price' => 10, 'gs_purchase_order_id' => $po->id, 'gs_purchase_order_item_id' => $po->items[0]->id,
+    ]);
+
+    $this->actingAs(gpAdmin())->delete(route('store.purchasing.po.destroy', $po))->assertSessionHasErrors('po');
+    expect(GsPurchaseOrder::count())->toBe(1);
+});
+
+
+it('sends a manager\'s CS straight to approval and prints the default preparer in the Prepared box', function () {
+    $sheet = gpApproved([['Cello Tape', 8]]);
+    $junior = gpUser(['store.purchase_cs.create'], 'Default Junior');
+    $manager = gpUser(['store.purchase_cs.create', 'store.purchase_cs.review'], 'SCM Manager');
+    $approver = gpUser(['store.purchase_cs.approve'], 'Approver');
+    \App\Support\PurchasingSettings::saveCsDefaultPreparer($junior->id);
+
+    $this->actingAs($manager)->post(route('store.purchasing.cs.store'), gpPayload($sheet->items) + ['action' => 'submit'])->assertSessionHasNoErrors();
+    $cs = GsComparativeStatement::latest('id')->firstOrFail();
+
+    // No check step for the manager's own sheet: it waits for approval, the manager is the checker.
+    expect($cs->status)->toBe('checked')
+        ->and($cs->prepared_by)->toBe($manager->id)
+        ->and($cs->prepared_as_id)->toBe($junior->id)
+        ->and($cs->checked_by)->toBe($manager->id)
+        ->and(\App\Models\AppNotification::where('user_id', $approver->id)->where('type', 'purchase_cs')->count())->toBe(1);
+
+    $this->actingAs($manager)->post(route('store.purchasing.cs.approve', $cs))->assertForbidden();
+    $this->actingAs($approver)->post(route('store.purchasing.cs.approve', $cs))->assertSessionHasNoErrors();
+
+    $html = view('store.purchasing._cs-sheet', ['cs' => $cs->fresh()->load(['preparedBy', 'preparedAs', 'checkedBy', 'approvedBy'])])->render();
+    expect($html)->toContain('Default Junior')->toContain('SCM Manager')->toContain('Approver');
+});
+
+it('prints the manager\'s own name when no default preparer is set, and a junior\'s sheet still goes to the checker', function () {
+    $sheet = gpApproved([['Cello Tape', 8]]);
+    $manager = gpUser(['store.purchase_cs.create', 'store.purchase_cs.review'], 'SCM Manager');
+
+    $this->actingAs($manager)->post(route('store.purchasing.cs.store'), gpPayload($sheet->items) + ['action' => 'submit'])->assertSessionHasNoErrors();
+    $cs = GsComparativeStatement::latest('id')->firstOrFail();
+    expect($cs->prepared_as_id)->toBeNull()->and($cs->preparerShown()->id)->toBe($manager->id);
+
+    $junior = gpUser(['store.purchase_cs.create'], 'Plain Junior');
+    $sheet2 = gpApproved([['Stapler', 3]]);
+    $this->actingAs($junior)->post(route('store.purchasing.cs.store'), gpPayload($sheet2->items) + ['action' => 'submit'])->assertSessionHasNoErrors();
+    expect(GsComparativeStatement::latest('id')->firstOrFail()->status)->toBe('submitted');
+});
+
+it('saves the default CS preparer on Purchase Setup and shows it in the list', function () {
+    $admin = User::factory()->create()->assignRole(Role::findOrCreate('admin', 'web'));
+    $junior = gpUser([], 'Default Junior');
+
+    $this->actingAs($admin)->get(route('store.purchasing.po.settings'))->assertOk()->assertSee('Default preparer');
+    $this->actingAs($admin)->post(route('store.purchasing.po.settings.approvers'), ['cs_default_preparer' => $junior->id])->assertSessionHasNoErrors();
+
+    expect(\App\Support\PurchasingSettings::csDefaultPreparer()?->id)->toBe($junior->id);
+});
+
+it('makes sheets already saved follow a changed Admin signature setting, unless the maker changed that sheet', function () {
+    $sheet = gpApproved([['P/M Needle DBX1', 10]]);
+    $maker = gpUser(['store.purchase_cs.create'], 'Maker One');
+
+    $this->actingAs($maker)->post(route('store.purchasing.cs.store'), gpPayload($sheet->items, [[88, 85]]) + ['action' => 'draft'])->assertSessionHasNoErrors();
+    $cs = GsComparativeStatement::latest('id')->firstOrFail();
+    // As a sheet saved before this rule: boxes stored under an old setting, no custom flag.
+    $cs->forceFill(['signatories' => [['label' => 'Old Prep', 'role' => 'approved']], 'signatories_custom' => false])->save();
+
+    \App\Models\AppSetting::put(GsComparativeStatement::SIGN_SETTING, json_encode([
+        ['label' => 'Jr. Executive - SCM', 'role' => 'prepared'],
+        ['label' => 'Manager - SCM', 'role' => 'checked'],
+        ['label' => 'Approved By', 'role' => 'approved'],
+    ]));
+
+    expect($cs->fresh()->signBoxes()[0])->toBe(['label' => 'Jr. Executive - SCM', 'role' => 'prepared'])
+        ->and($cs->fresh()->signBoxes()[2]['role'])->toBe('approved');
+
+    $cs->forceFill(['signatories' => [['label' => 'Director', 'role' => 'blank']], 'signatories_custom' => true])->save();
+    expect($cs->fresh()->signBoxes())->toBe([['label' => 'Director', 'role' => 'blank']]);
+});
+
+it('prints the default preparer as Prepared and the manager as Manager - SCM, also on a sheet checked the old way', function () {
+    $sheet = gpApproved([['Cello Tape', 8]]);
+    $default = gpUser(['store.purchase_cs.create', 'store.purchase_cs.review'], 'Default Preparer');
+    $manager = gpUser(['store.purchase_cs.create', 'store.purchase_cs.review'], 'Hriday Manager');
+    $other = gpUser(['store.purchase_cs.review'], 'Old Checker');
+    \App\Support\PurchasingSettings::saveCsDefaultPreparer($default->id);
+
+    $this->actingAs($manager)->post(route('store.purchasing.cs.store'), gpPayload($sheet->items) + ['action' => 'draft'])->assertSessionHasNoErrors();
+    $cs = GsComparativeStatement::latest('id')->firstOrFail();
+    // Made the old way: the manager submitted it and someone else clicked Check.
+    $cs->forceFill(['status' => 'checked', 'prepared_by' => $manager->id, 'prepared_at' => now(), 'prepared_as_id' => null,
+        'checked_by' => $other->id, 'checked_at' => now()])->save();
+
+    $cs = $cs->fresh();
+    expect($cs->preparerShown()->id)->toBe($default->id)
+        ->and($cs->checkerShown()->id)->toBe($manager->id);
+
+    // A plain junior's sheet is untouched: the junior is Prepared, the checker is Manager - SCM.
+    $junior = gpUser(['store.purchase_cs.create'], 'Plain Junior');
+    $cs->forceFill(['prepared_by' => $junior->id])->save();
+    $cs = $cs->fresh();
+    expect($cs->preparerShown()->id)->toBe($junior->id)->and($cs->checkerShown()->id)->toBe($other->id);
+});
+
+it('builds the PO number from a saved pattern with date, year, supplier and creator, and keeps the serial unique', function () {
+    $gen = app(\App\Services\GsDocumentNumberGenerator::class);
+    $on = Carbon::parse('2026-11-28');
+
+    expect($gen::initials('K.T. Corporation'))->toBe('KTC')->and($gen::initials('Nusrat'))->toBe('NUS')->and($gen::initials(null))->toBe('X');
+
+    \App\Support\PurchasingSettings::savePoNumberPattern('{PO}-{FY}/{SUP}-{USER}-{DATE}-{SEQ}');
+    DB::transaction(function () use ($gen, $on) {
+        expect($gen->nextPo($on, ['supplier' => 'K.T. Corporation', 'user' => 'Shib Shankar Shaha']))->toBe('PO-26-27/KTC-SS-281126-001')
+            ->and($gen->nextPo($on, ['supplier' => 'Nusrat', 'user' => 'SCM User']))->toBe('PO-26-27/NUS-SU-281126-002');
+    });
+
+    \App\Support\PurchasingSettings::savePoNumberPattern('');
+    // Empty setting = the standard format.
+    expect($gen->previewPo($on, ['supplier' => 'K.T. Corporation', 'user' => 'Shib Shankar Shaha']))->toBe('NOV-26-KTC-SS-003');
+
+    // The older style is still one pattern away.
+    \App\Support\PurchasingSettings::savePoNumberPattern('{PO}-{FY}/{UNIT}-{SEQ}');
+    expect($gen->previewPo($on))->toBe('PO-26-27/T-003');
+});
+
+it('refuses a PO number pattern with no serial or an unknown part', function () {
+    $admin = User::factory()->create()->assignRole(Role::findOrCreate('admin', 'web'));
+
+    $this->actingAs($admin)->post(route('store.purchasing.po.settings.format'), ['po_number_pattern' => '{PO}-{FY}'])->assertSessionHasErrors('po_number_pattern');
+    $this->actingAs($admin)->post(route('store.purchasing.po.settings.format'), ['po_number_pattern' => '{PO}-{BOGUS}-{SEQ}'])->assertSessionHasErrors('po_number_pattern');
+    $this->actingAs($admin)->post(route('store.purchasing.po.settings.format'), ['po_number_pattern' => '{PO}-{DATE}-{SEQ}'])->assertSessionHasNoErrors();
+
+    expect(\App\Support\PurchasingSettings::poNumberPattern())->toBe('{PO}-{DATE}-{SEQ}');
 });

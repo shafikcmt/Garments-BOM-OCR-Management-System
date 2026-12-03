@@ -132,3 +132,60 @@ it('lets Admin and Store change the window, and nobody else', function () {
         'enabled' => '1', 'start_day' => 20, 'end_day' => 10,
     ])->assertSessionHasErrors('end_day');
 });
+
+it('lets a draft of last month be submitted in the first days of the next month', function () {
+    $user = winRaiser();
+    $item = StockItem::firstOrCreate(['name' => 'Machine Oil'], ['uom' => 'Ltr', 'is_active' => true]);
+
+    // Drafted on 25 November (any day is allowed for a draft).
+    $this->travelTo(now('Asia/Dhaka')->setDate(2026, 11, 25)->setTime(12, 0));
+    $this->actingAs($user)->post(route('store.stock.requisitions.store'), [
+        'action' => 'draft', 'mode' => PurchaseRequisition::MODE_MULTI, 'requisition_date' => '2026-11-25', 'requisition_type' => 'monthly',
+        'items' => [['stock_item_id' => $item->id, 'qty_requested' => 5]],
+    ])->assertSessionHasNoErrors();
+    $draft = PurchaseRequisition::firstOrFail();
+    $submit = fn () => $this->actingAs($user)->put(route('store.stock.requisitions.update', $draft), [
+        'action' => 'submit', 'mode' => PurchaseRequisition::MODE_MULTI, 'requisition_date' => '2026-11-25',
+        'items' => [['stock_item_id' => $item->id, 'qty_requested' => 5]],
+    ]);
+
+    // The window is shut on 4 December (3 grace days: 1st to 3rd), and was refused before this fix on the 1st.
+    $this->travelTo(now('Asia/Dhaka')->setDate(2026, 12, 4)->setTime(12, 0));
+    $submit()->assertSessionHasErrors('requisition_type');
+    expect(Window::message())->toContain('up to the 3rd');
+
+    // On 2 December it goes in, as a sheet of November.
+    $this->travelTo(now('Asia/Dhaka')->setDate(2026, 12, 2)->setTime(12, 0));
+    $submit()->assertSessionHasNoErrors();
+    expect($draft->fresh()->status)->toBe(PurchaseRequisition::STATUS_SUBMITTED)
+        ->and($draft->fresh()->requisition_date->toDateString())->toBe('2026-11-25');
+});
+
+it('does not give grace to a sheet dated this month, a new sheet of an older month, or when grace is 0', function () {
+    $this->travelTo(now('Asia/Dhaka')->setDate(2026, 12, 2)->setTime(12, 0));
+    $dec = \Illuminate\Support\Carbon::parse('2026-12-01');
+    $nov = \Illuminate\Support\Carbon::parse('2026-11-25');
+    $oct = \Illuminate\Support\Carbon::parse('2026-10-25');
+
+    expect(Window::isOpenFor($nov))->toBeTrue()
+        ->and(Window::isOpenFor($dec))->toBeFalse()
+        ->and(Window::isOpenFor($oct))->toBeFalse();
+
+    AppSetting::put(Window::KEY_GRACE_DAYS, '0');
+    expect(Window::isOpenFor($nov))->toBeFalse();
+
+    // Inside the window nothing changes.
+    AppSetting::put(Window::KEY_GRACE_DAYS, '3');
+    $this->travelTo(now('Asia/Dhaka')->setDate(2026, 12, 20)->setTime(12, 0));
+    expect(Window::isOpenFor($dec))->toBeTrue();
+});
+
+it('lets Admin and Store set the grace days', function () {
+    $store = User::factory()->create()->assignRole(Role::findOrCreate('store', 'web'));
+
+    $this->actingAs($store)->post(route('store.stock.requisitions.window.update'), [
+        'enabled' => '1', 'start_day' => 20, 'end_day' => 0, 'grace_days' => 5,
+    ])->assertSessionHasNoErrors();
+
+    expect(Window::graceDays())->toBe(5);
+});

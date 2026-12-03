@@ -36,6 +36,22 @@
             </div>
 
             <hr class="my-4">
+            <h6 class="fw-bold mb-1">PO number format</h6>
+            <div class="small text-muted mb-3">Build the PO number from the parts below. Leave empty for the standard number, for example NOV-26-KTC-SS-009 (month, year, supplier, creator, serial). A new PO uses it; existing POs keep their number.</div>
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label fw-semibold" for="po_number_pattern">PO number pattern</label>
+                    <input type="text" id="po_number_pattern" name="po_number_pattern" maxlength="80" class="form-control" placeholder="{MON}-{YY}-{SUP}-{USER}-{SEQ}" value="{{ old('po_number_pattern', $numberPattern) }}">
+                    @error('po_number_pattern')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                    <div class="form-text">Standard: <code>{MON}-{YY}-{SUP}-{USER}-{SEQ}</code> gives <code>NOV-26-KTC-SS-009</code>. The older style is <code>{PO}-{FY}/{UNIT}-{SEQ}</code>, <code>PO-26-27/T-009</code>.</div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <div class="small fw-semibold mb-1">Parts you can use</div>
+                    <div class="small">@foreach($numberTokens as $token => $meaning)<div><code>{{ $token }}</code> {{ $meaning }}</div>@endforeach</div>
+                </div>
+            </div>
+
+            <hr class="my-4">
             <h6 class="fw-bold mb-1">Signature box titles</h6>
             <div class="small text-muted mb-3">The two boxes at the bottom of the printed PO.</div>
             <div class="row g-3">
@@ -59,6 +75,17 @@
         <div class="gx-stock-card-body">
             <h6 class="fw-bold mb-1">Who gives each purchase approval</h6>
             <div class="small text-muted mb-3">Tick the people for each approval point. This is the same switch as Portal Access on the user's profile. The person who made a document can never approve it, whatever is ticked here. People marked "role" hold the access through their role and are changed on the role.</div>
+
+            <div class="border rounded-3 p-3 mb-3">
+                <label class="fw-semibold" for="csDefaultPreparer">Comparative Statement: Default preparer</label>
+                <div class="small text-muted mb-2">Printed in the Prepared box (Jr. Executive - SCM) when a manager prepares a Comparative Statement. A manager's sheet then skips the check step and goes straight to approval. Leave empty to print the manager's own name.</div>
+                <select name="cs_default_preparer" id="csDefaultPreparer" class="form-select" style="max-width:360px;">
+                    <option value="">None - print the manager's name</option>
+                    @foreach($users as $u)
+                        <option value="{{ $u->id }}" @selected((int) $csPreparer === $u->id)>{{ $u->name }}@if($u->designation) · {{ $u->designation }}@endif</option>
+                    @endforeach
+                </select>
+            </div>
 
             <div class="row g-3">
                 @foreach($points as $key => $point)

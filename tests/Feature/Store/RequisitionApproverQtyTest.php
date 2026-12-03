@@ -145,10 +145,12 @@ it('needs a reason, a change, a non-negative number, and at least one line above
 it('lets only the person the sheet waits for change quantities', function () {
     [$clerk, $sheet, $rope] = aqSheet();
 
-    // The raiser, a later stage out of turn, Admin, Management, another Store user.
-    foreach ([$clerk, $this->approvers['hr'], aqUser('admin'), aqUser('management'), aqUser('store', ['store.requisition.edit'])] as $other) {
+    // The raiser, Admin, Management, another Store user: they can see it, and may not change it.
+    foreach ([$clerk, aqUser('admin'), aqUser('management'), aqUser('store', ['store.requisition.edit'])] as $other) {
         aqChange($other, $sheet, [$rope->id => 1])->assertForbidden();
     }
+    // A later stage out of turn cannot even open it yet (the sheet is shown to each approver in turn).
+    aqChange($this->approvers['hr'], $sheet, [$rope->id => 1])->assertNotFound();
 
     expect((float) $rope->fresh()->qty_requested)->toBe(10.0);
 

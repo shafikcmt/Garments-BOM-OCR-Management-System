@@ -21,7 +21,9 @@
     $lastReturn = $requisition->actions->firstWhere('action', \App\Models\PurchaseRequisitionAction::RETURNED);
     $cancelAction = $requisition->actions->firstWhere('action', \App\Models\PurchaseRequisitionAction::CANCELLED);
 
-    $total = $requisition->items->sum('amount');
+    // To Be Procured and Amount are worked out from the Store's stock: a viewer
+    // who may not see stock gets the requested quantity and its amount instead.
+    $total = $requisition->items->sum(fn ($l) => $l->amountFor($showStockFigures));
 @endphp
 
 @section('content')
@@ -384,9 +386,9 @@
                                 <td class="text-end">{{ $money($line->last_purchase_rate_snapshot) }}</td>
                                 <td class="text-end small gx-line-date">{{ $date($line->last_purchase_date_snapshot) }}</td>
 
-                                <td class="text-end fw-bold">{{ $qty($line->to_be_procured_qty) }}</td>
+                                <td class="text-end fw-bold">{{ $qty($line->procureQtyFor($showStockFigures)) }}</td>
                                 <td class="text-end">{{ $money($line->rate_appx) }}</td>
-                                <td class="text-end fw-semibold">{{ $money($line->amount) }}</td>
+                                <td class="text-end fw-semibold">{{ $money($line->amountFor($showStockFigures)) }}</td>
 
                                 <td class="small text-muted">{{ $line->remarks ?: '—' }}</td>
                             </tr>
@@ -493,7 +495,7 @@
             <div class="gx-stock-card-body">
                 <div class="gx-stock-card-head">
                     <h5 class="mb-0">Add Items</h5>
-                    <span class="text-muted small">Add items your staff missed. An item already on the list is changed under Change Quantities.</span>
+                    <span class="text-muted small">Add items that were missed. An item already on the list is changed under Change Quantities.</span>
                 </div>
 
                 @if($errors->has('new_items') || $errors->has('new_items.*') || $errors->has('add_comment'))
@@ -545,8 +547,9 @@
 
     @include('store.stock.requisitions._history', ['requisition' => $requisition])
 
+    @include('store.stock.requisitions._line-scroll')
+
     <style>
-        .gx-line-scroll { overflow-x: auto; }
         .gx-line-table { border-collapse: separate; border-spacing: 0; min-width: 1750px !important; }
 
         .gx-line-table thead th {

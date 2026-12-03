@@ -9,6 +9,7 @@ use App\Models\GsCsSupplier;
 use App\Models\GsPurchaseOrder;
 use App\Models\PurchaseRequisitionItem;
 use App\Models\User;
+use App\Support\PurchasingSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -132,17 +133,32 @@ class ComparativeStatementService
         $cs->loadMissing(['items.quotes', 'suppliers']);
         $this->assertComplete($cs);
 
+        // A manager (someone who can check) preparing the sheet has no one above
+        // them to check it: it skips the check and goes straight to approval, with
+        // the manager in the Manager - SCM box and the default preparer from
+        // Purchase Setup printed in the Prepared box.
+        $byManager = $user->can('store.purchase_cs.review');
+        $default = $byManager ? PurchasingSettings::csDefaultPreparer() : null;
+
         $cs->forceFill([
-            'status' => GsComparativeStatement::STATUS_SUBMITTED,
+            'status' => $byManager ? GsComparativeStatement::STATUS_CHECKED : GsComparativeStatement::STATUS_SUBMITTED,
             'prepared_by' => $user->id,
             'prepared_at' => now(),
+            'prepared_as_id' => $default && $default->id !== $user->id ? $default->id : null,
+            'checked_by' => $byManager ? $user->id : null,
+            'checked_at' => $byManager ? now() : null,
             'return_note' => null,
             'returned_by' => null,
             'returned_at' => null,
         ])->save();
 
-        $this->tellPermission($cs, 'store.purchase_cs.review', $user, 'Comparative Statement to check',
-            $user->name.' sent '.$cs->cs_no.' for checking.');
+        if ($byManager) {
+            $this->tellPermission($cs, 'store.purchase_cs.approve', $user, 'Comparative Statement to approve',
+                $user->name.' prepared '.$cs->cs_no.'. It is waiting for your approval.');
+        } else {
+            $this->tellPermission($cs, 'store.purchase_cs.review', $user, 'Comparative Statement to check',
+                $user->name.' sent '.$cs->cs_no.' for checking.');
+        }
 
         return $cs;
     }
@@ -204,6 +220,7 @@ class ComparativeStatementService
             'checked_at' => null,
             'prepared_by' => null,
             'prepared_at' => null,
+            'prepared_as_id' => null,
         ])->save();
 
         return $cs;
@@ -239,6 +256,7 @@ class ComparativeStatementService
             'returned_at' => now(),
             'prepared_by' => null,
             'prepared_at' => null,
+            'prepared_as_id' => null,
             'checked_by' => null,
             'checked_at' => null,
             'approved_by' => null,
@@ -265,6 +283,22 @@ class ComparativeStatementService
         $cs->forceFill(['status' => GsComparativeStatement::STATUS_CANCELLED, 'cancel_reason' => trim($reason)])->save();
 
         return $cs;
+    }
+
+    /**
+     * Remove a Comparative Statement for good (Admin, test data). Its items go
+     * back on the To Purchase list. Refused while any purchase order, even a
+     * cancelled one, still points at it: delete those first.
+     */
+    public function delete(GsComparativeStatement $cs): void
+    {
+        $pos = $cs->purchaseOrders()->pluck('po_no');
+
+        if ($pos->isNotEmpty()) {
+            throw ValidationException::withMessages(['cs' => $cs->cs_no.' has purchase order(s) '.$pos->implode(', ').'. Delete those first.']);
+        }
+
+        DB::transaction(fn () => $cs->delete());
     }
 
     /** What this user may do to this sheet right now. */
@@ -295,15 +329,17 @@ class ComparativeStatementService
     /** @return array<string, mixed> */
     private function header(array $data): array
     {
+        // Boxes equal to the Admin setting are not stored: the sheet then keeps
+        // following it. Only a sheet the maker really changed holds its own.
+        $boxes = GsComparativeStatement::cleanSignatories($data['signatories'] ?? []);
+        $custom = $boxes !== [] && $boxes !== GsComparativeStatement::defaultSignatories();
+
         return [
             'cs_date' => $data['cs_date'],
             'recommendation' => $data['recommendation'] ?? null,
             'remarks' => $data['remarks'] ?? null,
-            'signatories' => collect($data['signatories'] ?? [])
-                ->filter(fn ($b) => filled($b['label'] ?? null))
-                ->take(GsComparativeStatement::MAX_SIGNATORIES)
-                ->map(fn ($b) => ['label' => trim($b['label']), 'role' => $b['role'] ?? 'blank'])
-                ->values()->all() ?: null,
+            'signatories' => $custom ? $boxes : null,
+            'signatories_custom' => $custom,
         ];
     }
 

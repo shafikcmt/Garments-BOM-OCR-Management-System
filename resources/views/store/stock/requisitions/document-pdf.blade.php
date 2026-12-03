@@ -144,7 +144,7 @@
          information pair. Type sizes and alignment come from FormatsStoreSheet;
          HTML cannot carry them into a spreadsheet. --}}
     @php
-        $columns = $withCategory ? 22 : 21;
+        $columns = ($requisition->isIndividual() ? 17 : 23) + ($withCategory ? 1 : 0);
         $labelSpan = 4;
         $valueSpan = 6;
         $rightLabelSpan = 4;
@@ -168,6 +168,7 @@
 @include('store.stock.requisitions._report-rows', [
     'rows' => $rows,
     'withCategory' => $withCategory,
+    'individualLayout' => $requisition->isIndividual(),
     'emptyMessage' => 'No items on this requisition.',
 ])
 

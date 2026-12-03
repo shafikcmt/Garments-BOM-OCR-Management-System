@@ -28,6 +28,7 @@ class RequisitionDocumentExport implements FromView, WithEvents, WithTitle
     use Exportable;
     use FormatsStoreSheet;
     use Concerns\PlainPrintLook;
+    use Concerns\RequisitionFormulas;
 
     /**
      * @param  Collection<int, array<string, mixed>>  $rows  the requisition's item lines
@@ -78,6 +79,8 @@ class RequisitionDocumentExport implements FromView, WithEvents, WithTitle
             AfterSheet::class => function (AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
                 $this->formatStoreSheet($sheet);
+                // Click a figure to see how it is worked out (see RequisitionFormulas).
+                $this->writeRequisitionFormulas($sheet, $this->requisition->isIndividual());
                 $this->plainPrintLook($sheet);
             },
         ];

@@ -48,6 +48,16 @@ class BookingController extends Controller
     {
         return false;
     }
+
+    /**
+     * May this user revise (re-generate) this PO: Admin always, and the Supply
+     * Chain users Admin authorized on it (PoRevisionAccess). Editing, completing
+     * and the like stay with canControlPo().
+     */
+    protected function canRevisePo(BookingPo $bookingPo): bool
+    {
+        return $this->canControlPo() || \App\Support\PoRevisionAccess::allows($bookingPo, auth()->user());
+    }
     public function index(Request $request)
     {
         [$pendingRows, $generatedPos, $filterOptions] = $this->indexData($request);
@@ -186,7 +196,7 @@ class BookingController extends Controller
     public function regeneratePreview(Request $request, BookingPo $bookingPo)
     {
         $this->authorizeBookingPo($bookingPo);
-        abort_if(! $this->canControlPo(), 403);
+        abort_if(! $this->canRevisePo($bookingPo), 403);
         $bookingPo->loadMissing(['excelFile', 'excelRow.cells.header', 'generatedBy']);
         $bookingPo = $this->refreshBookingPoQtyFromSource($bookingPo);
         $bookingPo = $this->syncBookingPoSourceControl($bookingPo);
@@ -208,7 +218,7 @@ class BookingController extends Controller
                 'instructionOptions' => $this->bookingInstructionOptions($bookingPo, $bookingData),
                 'deliveryDestinationOptions' => $this->deliveryDestinationOptions(),
                 'bookingRoutePrefix' => $this->bookingRoutePrefix(),
-                'canControlPo' => $this->canControlPo(),
+                'canControlPo' => $this->canRevisePo($bookingPo),
             ])->render(),
         ]);
     }
@@ -216,7 +226,7 @@ class BookingController extends Controller
     public function regenerate(Request $request, BookingPo $bookingPo)
     {
         $this->authorizeBookingPo($bookingPo);
-        abort_if(! $this->canControlPo(), 403);
+        abort_if(! $this->canRevisePo($bookingPo), 403);
         $bookingPo = $this->syncBookingPoSourceControl($bookingPo);
         $beforeAudit = $this->bookingAuditSnapshot($bookingPo->booking_data ?: []);
         $validated = $this->requestHasBookingEdits($request) ? $this->validateBookingEditRequest($request) : null;
@@ -249,7 +259,7 @@ class BookingController extends Controller
                     'instructionOptions' => $this->bookingInstructionOptions($bookingPo, $bookingData),
                     'deliveryDestinationOptions' => $this->deliveryDestinationOptions(),
                     'bookingRoutePrefix' => $this->bookingRoutePrefix(),
-                    'canControlPo' => $this->canControlPo(),
+                    'canControlPo' => $this->canRevisePo($bookingPo),
                 ])->render(),
             ]);
         }
@@ -1056,7 +1066,10 @@ class BookingController extends Controller
             ->latest('id')
             ->get();
 
-        return view('supply-chain.bookings.show', compact('bookingPo', 'bookingData', 'instructionOptions', 'deliveryDestinationOptions', 'emailDefaults', 'emailLogs'));
+        // Admin, or a Supply Chain user Admin authorized on this PO: shows the Re-generate button.
+        $canRevisePo = $this->canRevisePo($bookingPo);
+
+        return view('supply-chain.bookings.show', compact('bookingPo', 'bookingData', 'instructionOptions', 'deliveryDestinationOptions', 'emailDefaults', 'emailLogs', 'canRevisePo'));
     }
 
     /**

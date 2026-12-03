@@ -8,6 +8,11 @@
 
     Expects: $rows, and the $qty / $money / $date formatters.
 
+    $individualLayout: an Individual requisition has no planning columns and no
+    acknowledgement blocks. Every other sheet (Monthly, Final, the monthly
+    report) carries "To Be Procured for 2 months" and "for 3 months" (Qty, Rate,
+    Value each: App\Support\PlanningQty), shown to the Store only.
+
     $withCategory (the Final Requisition) adds a Category column after Type
     and groups the rows by category — largest spend first, the order of the
     Category Summary — each group closed by a highlighted "Category Sum" row.
@@ -15,8 +20,15 @@
 @php
     $forExcel = $forExcel ?? false;
     $withCategory = $withCategory ?? false;
+    $individualLayout = $individualLayout ?? false;
     $sectionTotal = $rows->sum('amount');
-    $columns = $withCategory ? 22 : 21;
+    $columns = ($individualLayout ? 17 : 23) + ($withCategory ? 1 : 0);
+
+    // Planning value of a set of rows, for N months (rows that hide it count 0).
+    $planValue = fn ($set, int $months) => $set->sum(fn ($r) => \App\Support\PlanningQty::forRow($r, $months)['value'] ?? 0);
+    // The Store's view only: for anyone else the planning cells and their totals stay empty.
+    $planShown = $rows->contains(fn ($r) => empty($r['hide_planning']));
+    $planMoney = fn ($v) => $planShown ? $money($v) : '';
 
     // The lines in print order, with a sum row after each category.
     $entries = [];
@@ -30,6 +42,8 @@
                 'qty' => $group->sum('qty_requested'),
                 'tbp' => $group->sum('to_be_procured'),
                 'amount' => $group->sum('amount'),
+                'v2' => $planValue($group, 2),
+                'v3' => $planValue($group, 3),
             ];
         }
     } else {
@@ -52,9 +66,12 @@
             <th rowspan="2" class="w-dept">User Dept./ Section</th>
             <th colspan="4">Stock Details</th>
             <th colspan="3">Last Purchase Details</th>
-            <th colspan="3">To Be Procured</th>
-            <th colspan="2">Store Acknowledgement on GRN</th>
-            <th colspan="2">Accounts Acknowledgement on Pmt</th>
+            {{-- On a Monthly sheet the stock-based figure is the first of three horizons. --}}
+            <th colspan="3">{{ $individualLayout ? 'To Be Procured' : 'To Be Procured for 1 month' }}</th>
+            @unless($individualLayout)
+                <th colspan="3">To Be Procured for 2 months</th>
+                <th colspan="3">To Be Procured for 3 months</th>
+            @endunless
             <th rowspan="2" class="w-remarks">Remarks</th>
         </tr>
         <tr>
@@ -70,10 +87,13 @@
             <th class="num">Qty</th>
             <th class="num">Rate Appx.</th>
             <th class="num">Amount</th>
-            <th class="num">Pending Qty</th>
-            <th>Signature</th>
-            <th class="num">Pending Qty</th>
-            <th>Signature</th>
+            @unless($individualLayout)
+                @foreach([2, 3] as $months)
+                    <th class="num">Qty</th>
+                    <th class="num">Rate</th>
+                    <th class="num">Value</th>
+                @endforeach
+            @endunless
         </tr>
     </thead>
     <tbody>
@@ -87,7 +107,11 @@
                     <td class="num">{{ $qty($entry['tbp']) }}</td>
                     <td></td>
                     <td class="num">{{ $money($entry['amount']) }}</td>
-                    <td colspan="5"></td>
+                    @unless($individualLayout)
+                        <td colspan="2"></td><td class="num">{{ $planMoney($entry['v2']) }}</td>
+                        <td colspan="2"></td><td class="num">{{ $planMoney($entry['v3']) }}</td>
+                    @endunless
+                    <td></td>
                 </tr>
                 @continue
             @endif
@@ -123,10 +147,14 @@
                 <td class="num">{{ $money($row['rate_appx']) }}</td>
                 <td class="num">{{ $money($row['amount']) }}</td>
 
-                <td class="num">{{ $qty($row['store_pending_qty']) }}</td>
-                <td></td>
-                <td class="num">{{ $qty($row['accounts_pending_qty']) }}</td>
-                <td></td>
+                @unless($individualLayout)
+                    @foreach([2, 3] as $months)
+                        @php($plan = \App\Support\PlanningQty::forRow($row, $months))
+                        <td class="num">{{ $plan ? $qty($plan['qty']) : '' }}</td>
+                        <td class="num">{{ $plan ? $money($plan['rate']) : '' }}</td>
+                        <td class="num">{{ $plan ? $money($plan['value']) : '' }}</td>
+                    @endforeach
+                @endunless
 
                 <td>{{ $row['remarks'] ?: '-' }}</td>
             </tr>
@@ -139,9 +167,14 @@
             {{-- "Total-" with the Amount sum, exactly where the reference
                  workbook puts it (column P). --}}
             <tr class="total">
-                <td colspan="{{ $columns - 6 }}" class="total-label">Total-</td>
+                <td colspan="{{ $withCategory ? 16 : 15 }}" class="total-label">Total-</td>
                 <td class="num">{{ $money($sectionTotal) }}</td>
-                <td colspan="5"></td>
+                @unless($individualLayout)
+                    {{-- The value of each planning horizon, one under its own Value column. --}}
+                    <td colspan="2"></td><td class="num">{{ $planMoney($planValue($rows, 2)) }}</td>
+                    <td colspan="2"></td><td class="num">{{ $planMoney($planValue($rows, 3)) }}</td>
+                @endunless
+                <td></td>
             </tr>
         </tfoot>
     @endif

@@ -88,8 +88,7 @@
 
             <form method="GET" class="row g-3 gx-stock-filter mb-4">
                 <div class="col-6 col-md-3 col-xl-2">
-                    <label class="form-label" for="month">Month</label>
-                    <input type="month" name="month" id="month" value="{{ $month }}" class="form-control">
+                    <x-month-picker :value="$month" />
                 </div>
                 <div class="col-6 col-md-3 col-xl-2">
                     <label class="form-label" for="challan_no">Challan / Invoice No</label>

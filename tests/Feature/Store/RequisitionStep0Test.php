@@ -99,7 +99,7 @@ it('labels the Stock Summary "To Purchase" and its footer "Total"', function () 
         ->toContain('<td></td><td colspan="3">Total</td>');
 });
 
-it('offers the month filter as named months, keeping an older selected month', function () {
+it('offers the month filter as a month picker, keeping an older selected month', function () {
     Carbon::setTestNow('2026-09-27');
     $store = step0User('store');
 
@@ -110,12 +110,18 @@ it('offers the month filter as named months, keeping an older selected month', f
 
     expect($html)
         ->not->toContain('type="month"')
-        ->toContain('All months')
-        ->toContain('<option value="2026-09"')
-        ->toContain('September 2026')
-        // Older than the 24-month window, so appended — and not rolled into
-        // March by the 29th-31st overflow that "Y-m" parsing has.
-        ->toMatch('/<option value="2023-02" selected>February 2023<\/option>/');
+        ->toContain('data-month-picker')
+        ->toContain('data-current="2026-09"')
+        // The value posted, and the name shown on the button: an older month than a
+        // 24-month list would hold is kept, and not rolled into March by the 29th-31st
+        // overflow that "Y-m" parsing has.
+        ->toContain('name="month" value="2023-02"')
+        ->toContain('>February 2023<')
+        ->toContain('This month')->toContain('Last month')->toContain('All months');
+
+    // No month chosen: the button says so.
+    expect($this->actingAs($store)->get(route('store.stock.requisitions.index', ['month' => '']))->getContent())
+        ->toContain('name="month" value=""')->toContain('>All months<');
 
     Carbon::setTestNow();
 });
@@ -189,4 +195,35 @@ it('shows the raiser a note instead of the Received and Approve buttons', functi
         ->assertOk()
         ->assertDontSee(route('store.stock.requisitions.approve', $reviewed))
         ->assertSee('another person must approve it');
+});
+
+it('puts the month picker on the requisition list and the Requested queue, each reloading its own region', function () {
+    $store = step0User('store');
+
+    foreach (['index', 'requested'] as $screen) {
+        $this->actingAs($store)->get(route('store.stock.requisitions.'.$screen))->assertOk()
+            ->assertSee('data-month-picker', false)
+            ->assertSee('data-ajax="#reqRegion"', false)
+            ->assertSee('id="reqRegion"', false);
+    }
+});
+
+it('uses the month picker on every screen that filters by month, offering All months only where it makes sense', function () {
+    $store = step0User('store');
+    $pages = [
+        'store.stock.purchases.index' => true,
+        'store.stock.issues.index' => true,
+        'store.stock.purchases.report' => true,
+        'store.stock.issues.report' => true,
+        'store.stock.requisitions.category-summary' => false,
+        'store.stock.requisitions.report' => false,
+        'store.stock.ledger' => false,
+    ];
+
+    foreach ($pages as $route => $offersAll) {
+        $html = $this->actingAs($store)->get(route($route))->assertOk()->getContent();
+
+        expect($html)->toContain('data-month-picker')->not->toContain('type="month"');
+        expect(str_contains($html, 'data-mp-pick="all"'))->toBe($offersAll, $route);
+    }
 });

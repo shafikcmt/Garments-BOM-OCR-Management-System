@@ -50,6 +50,13 @@
                         </div>
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="grace_days">Grace days for last month's draft</label>
+                        <input type="number" min="0" max="15" class="form-control @error('grace_days') is-invalid @enderror" id="grace_days" name="grace_days" value="{{ old('grace_days', $graceDays) }}" style="max-width:140px;">
+                        <div class="form-text">A Monthly draft dated in the month before can still be submitted on the first this-many days of the next month (for example 3 means the 1st to the 3rd). Enter 0 for none.</div>
+                        @error('grace_days')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                    </div>
+
                     <div class="mb-4">
                         <label class="form-label fw-semibold" for="message">Message when blocked <span class="text-muted fw-normal">(optional)</span></label>
                         <textarea class="form-control @error('message') is-invalid @enderror" id="message" name="message" rows="2" maxlength="300" placeholder="Leave empty to use the standard message">{{ old('message', $customMessage) }}</textarea>

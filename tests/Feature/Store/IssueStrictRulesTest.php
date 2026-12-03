@@ -120,8 +120,8 @@ it('marks the required fields and starts a new line at New', function () {
         // The client-side check covers the header and the repeat rule.
         ->toContain('Select or type the Indent Section.')
         ->toContain('with the same remark. Use a different remark to issue it again.')
-        // Issue History's month filter: a list starting with All months.
-        ->toMatch('/<select id="issueFilterMonth" name="month" class="form-select">\s*<option value="">All months<\/option>/');
+        // Issue History's month filter: the month picker, with an All months shortcut.
+        ->toContain('data-month-picker')->toContain('name="month" value=""')->toContain('data-mp-pick="all"');
 });
 
 // --- 2. Same item + same requisition number -----------------------------------------

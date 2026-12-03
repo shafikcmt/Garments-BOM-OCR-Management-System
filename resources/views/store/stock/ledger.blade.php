@@ -239,8 +239,7 @@
                      full 12, which is what stops the last column stranding a
                      third of the card empty. --}}
                 <div class="col-6 col-md-4 col-xl-2">
-                    <label class="form-label" for="ledgerFilterMonth">Month</label>
-                    <input type="month" id="ledgerFilterMonth" name="month" value="{{ $month }}" class="form-control">
+                    <x-month-picker :value="$month" :all="false" />
                 </div>
                 {{-- From / To move the whole ledger window: Balance B/F becomes
                      everything before From, Addition and Consumption become

@@ -37,8 +37,11 @@ class PurchaseSettingsController extends Controller
             'fields' => PurchasingSettings::poFields(),
             'values' => PurchasingSettings::poDefaults(),
             'signs' => PurchasingSettings::poSignLabels(),
+            'numberPattern' => \App\Models\AppSetting::get(PurchasingSettings::KEY_PO_NUMBER, ''),
+            'numberTokens' => PurchasingSettings::poNumberTokens(),
             'points' => $points,
             'users' => $users,
+            'csPreparer' => PurchasingSettings::csDefaultPreparer()?->id,
             'isAdmin' => $user->hasRole('admin'),
         ]);
     }
@@ -47,7 +50,14 @@ class PurchaseSettingsController extends Controller
     {
         $this->authoriseManager($request);
 
-        $rules = ['sign_checked' => ['nullable', 'string', 'max:60'], 'sign_authorised' => ['nullable', 'string', 'max:60']];
+        $rules = ['po_number_pattern' => ['nullable', 'string', 'max:80', function ($attr, $value, $fail) {
+            if (filled($value) && ! str_contains($value, '{SEQ}')) {
+                $fail('The PO number must contain {SEQ}, the serial number, so that no two POs share a number.');
+            }
+            if (filled($value) && preg_match('/\{(?!(?:PO|FY|YYYY|YY|MON|MM|DD|DATE|UNIT|SUP|USER|SEQ)\})[^}]*\}/', $value)) {
+                $fail('The PO number has a part that is not recognised. Use only the parts listed under it.');
+            }
+        }], 'sign_checked' => ['nullable', 'string', 'max:60'], 'sign_authorised' => ['nullable', 'string', 'max:60']];
         foreach (array_keys(PurchasingSettings::poFields()) as $key) {
             $rules[$key] = ['nullable', 'string', 'max:1000'];
         }
@@ -55,6 +65,7 @@ class PurchaseSettingsController extends Controller
         $data = $request->validate($rules);
 
         PurchasingSettings::savePoDefaults($data, $request->user()->hasRole('admin'));
+        PurchasingSettings::savePoNumberPattern($data['po_number_pattern'] ?? '');
         PurchasingSettings::savePoSignLabels($data['sign_checked'] ?? '', $data['sign_authorised'] ?? '');
 
         return redirect()->route('store.purchasing.po.settings')
@@ -66,7 +77,12 @@ class PurchaseSettingsController extends Controller
         $this->authoriseManager($request);
         $editor = $request->user();
 
-        $request->validate(['approvers' => ['nullable', 'array'], 'approvers.*' => ['nullable', 'array'], 'approvers.*.*' => ['integer']]);
+        $request->validate(['cs_default_preparer' => ['nullable', 'integer'], 'approvers' => ['nullable', 'array'], 'approvers.*' => ['nullable', 'array'], 'approvers.*.*' => ['integer']]);
+
+        if ($request->has('cs_default_preparer')) {
+            $preparer = (int) $request->input('cs_default_preparer');
+            PurchasingSettings::saveCsDefaultPreparer($preparer > 0 && User::query()->where('status', 1)->whereKey($preparer)->exists() ? $preparer : null);
+        }
 
         $points = PurchasingSettings::approvalPoints();
         $chosen = collect((array) $request->input('approvers', []))

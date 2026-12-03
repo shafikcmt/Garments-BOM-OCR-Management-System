@@ -266,7 +266,16 @@
                                     'startsOpen' => $buyerAccessStartsOpen,
                                 ])
 
-                                @if($user->isDepartmentAdmin())
+                                {{-- Only where Buyer Access is offered (Merchandising, Supply Chain).
+                                     An Accounts / Commercial / Store admin has no buyer ticks to
+                                     make: they already see every buyer, so the "tick the buyers"
+                                     warning would point at a control that is not there. --}}
+                                @if($user->isDepartmentAdmin() && ! $buyerAccessStartsOpen)
+                                    <div class="form-text mt-2">
+                                        This person works with every buyer's files. Buyer access is not set for this department.
+                                    </div>
+                                @endif
+                                @if($user->isDepartmentAdmin() && $buyerAccessStartsOpen)
                                     <div class="form-text mt-2">
                                         @if(! empty($ownedBuyerNames))
                                             Owns {{ implode(', ', $ownedBuyerNames) }} (set under Admin &rsaquo; Buyers).

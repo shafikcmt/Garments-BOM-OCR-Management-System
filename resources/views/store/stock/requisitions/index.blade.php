@@ -68,6 +68,13 @@
                     <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Monthly Requisition
                 </a>
             @else
+                @if(\App\Models\RequisitionDepartmentHead::departmentOf(auth()->user()))
+                    {{-- The Store's own monthly needs, raised like any department's:
+                         head step, Received, then merged into the Final Requisition. --}}
+                    <a href="{{ route('store.stock.requisitions.create', ['type' => 'monthly', 'raise_as' => 'department']) }}" class="btn btn-outline-primary">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Monthly Requisition
+                    </a>
+                @endif
                 <a href="{{ route('store.stock.requisitions.create') }}" class="btn btn-primary">
                     <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Requisition
                 </a>
@@ -104,7 +111,7 @@
         </div>
     @endif
 
-    <div class="card gx-stock-card">
+    <div class="card gx-stock-card" id="reqRegion">
         <div class="gx-stock-card-body">
             <div class="gx-stock-card-head">
                 <h5 class="mb-0">Requisitions <span class="badge bg-primary-subtle text-primary ms-1">{{ $requisitions->total() }}</span></h5>
@@ -115,14 +122,8 @@
             @endif
 
             <form method="GET" class="row g-3 gx-stock-filter mb-4">
-                <div class="col-6 col-md-3 col-xl-2">
-                    <label class="form-label" for="month">Month</label>
-                    <select name="month" id="month" class="form-select">
-                        <option value="">All months</option>
-                        @foreach($monthOptions as $value => $label)
-                            <option value="{{ $value }}" @selected(($filters['month'] ?? '') === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
+                <div class="col-12 col-md-6 col-xl-3">
+                    <x-month-picker :value="$filters['month'] ?? ''" ajax="#reqRegion" />
                 </div>
                 <div class="col-6 col-md-3 col-xl-2">
                     <label class="form-label" for="statusFilter">Status</label>
@@ -166,6 +167,7 @@
                                  Items" on every row and only cost width. The
                                  mode is still stored and still shown on the
                                  requisition itself. --}}
+                            <th style="width:48px;">SL</th>
                             <th style="min-width:240px;">Requisition No</th>
                             <th style="min-width:110px;">Date</th>
                             <th style="min-width:140px;">Section</th>
@@ -182,15 +184,16 @@
                     <tbody>
                         @forelse($requisitions as $r)
                             <tr>
+                                <td class="text-muted small">{{ $requisitions->firstItem() + $loop->index }}</td>
                                 <td>
                                     <div class="fw-bold text-slate-900">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</div>
                                 </td>
                                 <td class="small">{{ optional($r->requisition_date)->format('d-M-Y') ?? '—' }}</td>
-                                <td class="small">{{ optional($r->indentSection)->name ?: 'All' }}</td>
+                                <td class="small">{{ $r->sectionLabel() }}</td>
                                 <td class="small text-muted">{{ optional($r->createdBy)->name ?: '—' }}</td>
                                 <td class="small">{{ $r->requestedByName() ?: '—' }}</td>
                                 <td class="text-end fw-semibold">{{ $r->items_count }}</td>
-                                <td class="text-end fw-semibold">@include('store.stock.requisitions._amount', ['amount' => $r->items_sum_amount])</td>
+                                <td class="text-end fw-semibold">@include('store.stock.requisitions._amount', ['amount' => $r->listAmountFor(auth()->user())])</td>
                                 <td>
                                     @php([$class, $icon] = $badges[$r->status] ?? ['bg-light text-dark', 'bi-dot'])
                                     <span class="badge {{ $class }}"><i class="bi {{ $icon }} me-1" aria-hidden="true"></i>{{ $statusLabels[$r->status] ?? $r->status }}</span>
@@ -199,7 +202,8 @@
                                     <a href="{{ route('store.stock.requisitions.show', $r) }}" class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-eye me-1" aria-hidden="true"></i>View
                                     </a>
-                                    @if($r->isEditable())
+                                    {{-- The raiser's own draft, or — for the Store — any department sheet still open to its correction (Edit also adds items). --}}
+                                    @if($r->isEditable() || (($canEdit ?? false) && $r->isOpenToStoreCorrection()))
                                         <a href="{{ route('store.stock.requisitions.edit', $r) }}" class="btn btn-sm btn-outline-secondary">
                                             <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                                         </a>
@@ -221,7 +225,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="gx-stock-empty">
+                            <tr><td colspan="10" class="gx-stock-empty">
                                 <span class="gx-stock-empty-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
                                 <div class="gx-stock-empty-title">{{ $hasFilters ? 'No requisitions match this filter' : 'No requisitions raised yet' }}</div>
                                 <div class="gx-stock-empty-hint">{{ $hasFilters ? 'Try a different month or status.' : 'Raise one with New Requisition above.' }}</div>
