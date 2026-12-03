@@ -43,7 +43,6 @@
                 <a href="{{ route('store.purchasing.tracker.index', $filters) }}" class="btn btn-outline-secondary btn-sm ms-auto"><i class="bi bi-table me-1" aria-hidden="true"></i>Back to tracker</a>
             </div>
         </form>
-        <span class="acc-copy-msg d-block mt-2" data-copy-msg role="status"></span>
     </x-card>
 
     <div class="row g-3 mb-3">
@@ -66,7 +65,6 @@
                     @endforeach
                     </tbody>
                 </table>
-                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-copy-table="#tStatus" data-heads="1"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy</button>
             </x-card>
         </div>
         <div class="col-lg-4">
@@ -81,7 +79,6 @@
                     @endforelse
                     </tbody>
                 </table>
-                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-copy-table="#tType" data-heads="1"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy</button>
             </x-card>
         </div>
         <div class="col-lg-4">
@@ -118,7 +115,6 @@
                     </tbody>
                 </table>
                 </div>
-                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-copy-table="#{{ $id }}" data-heads="1"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy</button>
             </x-card>
         </div>
         @endforeach
@@ -135,7 +131,6 @@
                     @endforeach
                     </tbody>
                 </table>
-                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-copy-table="#tMonth" data-heads="1"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy</button>
             </x-card>
         </div>
         <div class="col-lg-6">
@@ -150,7 +145,6 @@
                     @endforelse
                     </tbody>
                 </table>
-                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-copy-table="#tSup" data-heads="1"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy</button>
             </x-card>
         </div>
     </div>
@@ -179,8 +173,6 @@
             </tbody>
         </table>
         </div>
-        <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-copy-table="#tAbc" data-heads="1"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy</button>
     </x-card>
 </div>
-@include('account._copy-tools')
 @endsection
