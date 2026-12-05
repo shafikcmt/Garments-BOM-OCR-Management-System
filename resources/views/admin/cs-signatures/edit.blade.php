@@ -14,9 +14,9 @@
         <div class="d-flex align-items-center gap-3">
             <span class="app-stat-icon" style="width:46px;height:46px;border-radius:15px;font-size:20px;"><i class="bi bi-pen" aria-hidden="true"></i></span>
             <div>
-                <div class="app-hero-eyebrow">Supply Chain / Settings</div>
+                <div class="app-hero-eyebrow">Requisition Setup</div>
                 <h3 class="app-hero-title mb-0">CS Signatures</h3>
-                <p class="app-hero-copy mb-0">The signature boxes printed at the bottom of a General Stock Comparative Statement. A new sheet starts with these; each saved sheet keeps its own copy, so changing them here never alters a sheet already made.</p>
+                <p class="app-hero-copy mb-0">The signature boxes printed at the bottom of a Comparative Statement. Every sheet follows these, unless its maker changed the boxes on that one sheet.</p>
             </div>
         </div>
     </div>
@@ -31,14 +31,18 @@
     <form method="POST" action="{{ route('admin.cs-signatures.update') }}" class="card gx-stock-card mb-3">
         @csrf
         <div class="gx-stock-card-body">
-            <div class="form-check form-switch mb-4">
-                <input type="hidden" name="show_signature" value="0">
-                <input class="form-check-input" type="checkbox" role="switch" id="showSignature" name="show_signature" value="1" @checked(old('show_signature', $showSignature ? '1' : '0') === '1')>
-                <label class="form-check-label fw-semibold" for="showSignature">Show digital signature on the printed form</label>
-                <div class="text-muted small">When on, the signature each person saved under My Profile prints above their name once they have submitted, checked or approved the sheet. A person without a saved signature, and a draft, print as before.</div>
+            <div class="d-flex align-items-start gap-3 rounded-3 p-3 mb-4 border bg-body-tertiary">
+                <div class="form-check form-switch m-0 p-0 pt-1" style="min-width:48px;">
+                    <input type="hidden" name="show_signature" value="0">
+                    <input class="form-check-input m-0" type="checkbox" role="switch" id="showSignature" name="show_signature" value="1" style="width:2.6em;height:1.4em;" @checked(old('show_signature', $showSignature ? '1' : '0') === '1')>
+                </div>
+                <label for="showSignature" class="flex-grow-1 mb-0" style="cursor:pointer;">
+                    <span class="d-block fw-semibold">Show digital signature on the printed form</span>
+                    <span class="d-block text-muted small">Prints the signature each person saved under My Profile above their name, after they submit, check or approve. A draft, or a person without a saved signature, prints name and date only.</span>
+                </label>
             </div>
 
-            <h5 class="mb-1">Signature Boxes</h5>
+            <h5 class="mb-1">Signature boxes</h5>
             <p class="text-muted small mb-3">Printed left to right in this order. Up to {{ $max }} boxes. Leave a title empty to drop that box.</p>
 
             <div class="table-responsive">
