@@ -61,11 +61,21 @@ it('shows requested against issued per section for the chosen department', funct
     ]);
     PurchaseRequisitionItem::create(['purchase_requisition_id' => $sheet->id, 'stock_item_id' => $item->id, 'sort_order' => 1, 'qty_requested' => 10, 'to_be_procured' => 10]);
 
+    // An item the department asked for in an earlier month still shows its stock.
+    $old = StockItem::create(['name' => 'Old Month Gloves', 'uom' => 'Pair', 'unit_price' => 20, 'is_active' => true]);
+    $earlier = PurchaseRequisition::create([
+        'requisition_no' => 'R-0', 'requisition_date' => now()->subMonths(3)->toDateString(), 'mode' => 'multi',
+        'level' => PurchaseRequisition::LEVEL_DEPARTMENT, 'department_role' => 'production', 'requisition_type' => 'monthly',
+        'status' => PurchaseRequisition::STATUS_APPROVED, 'indent_section_id' => $section->id, 'created_by' => $raiser->id,
+        'submitted_at' => now()->subMonths(3), 'approved_at' => now()->subMonths(3),
+    ]);
+    PurchaseRequisitionItem::create(['purchase_requisition_id' => $earlier->id, 'stock_item_id' => $old->id, 'sort_order' => 1, 'qty_requested' => 4, 'to_be_procured' => 4]);
+
     StockItem::create(['name' => 'Untouched Widget', 'uom' => 'Pcs', 'unit_price' => 5, 'is_active' => true]);
 
     // The item's General Stock position is shown, and items the department never touched are not listed.
     $this->actingAs($raiser)->get(route('store.stock.department-stock'))
-        ->assertOk()->assertSee('Cutting')->assertSee('Machine Oil')->assertSee('Item stock')->assertSee('In Stock')
+        ->assertOk()->assertSee('Cutting')->assertSee('Machine Oil')->assertSee('Old Month Gloves')->assertSee('Item stock')->assertSee('In Stock')
         ->assertDontSee('Sewing Store')->assertDontSee('Untouched Widget');
 });
 

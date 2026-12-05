@@ -155,7 +155,7 @@
             </div>
         </div>
         <div class="gx-stock-card-body pt-0">
-            <p class="small text-muted mb-2">Only the items {{ $departmentLabel }} asked for or was issued in {{ $period }}. <strong>Requested</strong> and <strong>Issued</strong> are this department's; <strong>Opening</strong>, <strong>Received</strong>, <strong>Store Issued</strong> and <strong>In Stock</strong> are the whole store's, as in the Stock Report.</p>
+            <p class="small text-muted mb-2">The items {{ $departmentLabel }} has asked for or been issued, in any month. <strong>Requested</strong> and <strong>Issued</strong> are this department's, for {{ $period }}; <strong>Opening</strong>, <strong>Received</strong>, <strong>Store Issued</strong> and <strong>In Stock</strong> are the whole store's, as in the Stock Report.</p>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
                     <thead class="table-light">
@@ -195,7 +195,7 @@
                                 @endif
                             </tr>
                         @empty
-                            <tr><td colspan="12" class="text-center text-muted py-4">No requested or issued items for {{ $departmentLabel }} in {{ $period }}.</td></tr>
+                            <tr><td colspan="12" class="text-center text-muted py-4">No items have been requested for or issued to {{ $departmentLabel }} yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

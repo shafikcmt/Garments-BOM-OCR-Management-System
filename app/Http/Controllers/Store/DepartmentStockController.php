@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Store;
 
 use App\Http\Controllers\Controller;
 use App\Models\Department;
+use App\Models\IndentSection;
 use App\Models\PurchaseRequisition;
+use App\Models\PurchaseRequisitionItem;
+use App\Models\StockIssue;
 use App\Models\RequisitionDepartmentHead;
 use App\Models\User;
 use App\Services\GeneralStockReportService;
@@ -79,7 +82,7 @@ class DepartmentStockController extends Controller
 
         $result = $this->report->build($filters, $options);
 
-        $items = $this->stockPosition($result['rows'], $filters);
+        $items = $this->stockPosition($result['rows'], $filters, $key);
 
         $perPage = 40;
         $page = max(1, (int) $request->query('page', 1));
@@ -110,9 +113,38 @@ class DepartmentStockController extends Controller
     }
 
     /**
-     * One row per item the department asked for or was issued in the period,
-     * with the General Stock position of that item. Only these items: the page
-     * never lists the rest of the store. Opening, received, total store issues
+     * Items this department has ever asked for or been issued, with the section names.
+     *
+     * @return Collection<int, string> item id => section names
+     */
+    private function historyItems(string $departmentKey): Collection
+    {
+        $sections = IndentSection::query()->where('department_key', $departmentKey)->pluck('name', 'id');
+
+        if ($sections->isEmpty()) {
+            return collect();
+        }
+
+        $pairs = StockIssue::query()
+            ->whereIn('indent_section_id', $sections->keys())->whereNotNull('stock_item_id')
+            ->get(['stock_item_id', 'indent_section_id'])
+            ->concat(
+                PurchaseRequisitionItem::query()
+                    ->join('purchase_requisitions', 'purchase_requisitions.id', '=', 'purchase_requisition_items.purchase_requisition_id')
+                    ->whereIn('purchase_requisitions.indent_section_id', $sections->keys())
+                    ->whereNotNull('purchase_requisition_items.stock_item_id')
+                    ->get(['purchase_requisition_items.stock_item_id as stock_item_id', 'purchase_requisitions.indent_section_id as indent_section_id'])
+            );
+
+        return $pairs->groupBy('stock_item_id')->map(
+            fn ($g) => $g->pluck('indent_section_id')->unique()->map(fn ($id) => $sections[$id])->sort()->implode(', ')
+        )->mapWithKeys(fn ($names, $id) => [(int) $id => $names]);
+    }
+
+    /**
+     * One row per item the department has ever asked for or been issued, with the
+     * General Stock position of that item. Only these items: the page never lists
+     * the rest of the store. Opening, received, total store issues
      * and stock in hand are the Stock Report's own figures, whole-store ones, so
      * they match it; the department's own requested / issued come from the
      * Requirement vs Issue rows.
@@ -120,9 +152,12 @@ class DepartmentStockController extends Controller
      * @param  Collection<int, array<string, mixed>>  $issueRows
      * @return Collection<int, array<string, mixed>>
      */
-    private function stockPosition(Collection $issueRows, array $filters): Collection
+    private function stockPosition(Collection $issueRows, array $filters, string $departmentKey): Collection
     {
-        $ids = $issueRows->pluck('item_id')->filter()->unique()->values()->all();
+        // The department's items are every item it has ever asked for or been issued
+        // (any month), so an item it did not touch this month still shows its stock.
+        $history = $this->historyItems($departmentKey);
+        $ids = $issueRows->pluck('item_id')->filter()->merge($history->keys())->unique()->values()->all();
 
         $stock = $ids === [] ? collect() : $this->stock->rows($filters['from']->copy()->startOfMonth(), [
             'item_ids' => $ids,
@@ -131,7 +166,17 @@ class DepartmentStockController extends Controller
             'to' => $filters['to']->copy()->endOfMonth()->toDateString(),
         ])->keyBy(fn ($r) => $r['item']->id);
 
-        return $issueRows
+        $inPeriod = $issueRows->pluck('item_id')->filter()->unique()->all();
+        $quiet = $history->reject(fn ($sections, $id) => in_array($id, $inPeriod, true))->map(function ($sections, $id) use ($stock) {
+            $pos = $stock->get($id);
+
+            return $pos === null ? null : [
+                'item_id' => $id, 'custom_item_name' => null, 'item_name' => $pos['item']->name,
+                'section_name' => $sections, 'uom' => $pos['item']->uom, 'requested_qty' => 0.0, 'issued_qty' => 0.0,
+            ];
+        })->filter();
+
+        return $issueRows->concat($quiet)
             ->groupBy(fn ($r) => $r['item_id'] ?? 'c:'.mb_strtolower((string) ($r['custom_item_name'] ?? $r['item_name'])))
             ->map(function (Collection $group) use ($stock) {
                 $first = $group->first();
