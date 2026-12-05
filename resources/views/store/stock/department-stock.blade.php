@@ -118,14 +118,15 @@
         ];
     @endphp
     <div class="card gx-stock-card mb-4">
-        <div class="gx-stock-card-head d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <h5 class="mb-0">Item stock <span class="badge bg-primary-subtle text-primary ms-1">{{ number_format($rows->total()) }}</span></h5>
-            @if($show !== '')
-                <a href="{{ $link('') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Show all items</a>
-            @endif
-        </div>
-        <div class="gx-stock-card-body pt-0">
-            <p class="small text-muted mb-2">The items {{ $departmentLabel }} has asked for or been issued, in any month. <strong>Requested</strong> and <strong>Issued</strong> are this department's, for {{ $period }}; <strong>Opening</strong>, <strong>Received</strong>, <strong>Store Issued</strong> and <strong>In Stock</strong> are the whole store's, as in the Stock Report.</p>
+        <div class="gx-stock-card-body">
+            <div class="gx-stock-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h5 class="mb-0">Item stock <span class="badge bg-primary-subtle text-primary ms-1">{{ number_format($rows->total()) }}</span>
+                    @if($show !== '')<span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">{{ ['ok' => 'In stock', 'low' => 'Low stock', 'out' => 'Out of stock'][$show] }}</span>@endif
+                </h5>
+                @if($show !== '')
+                    <a href="{{ $link('') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Show all items</a>
+                @endif
+            </div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
                     <thead class="table-light">
