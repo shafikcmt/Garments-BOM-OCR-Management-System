@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AppNotification;
+use App\Models\GeneralStockSupplier;
 use App\Models\GsComparativeStatement;
 use App\Models\GsCsItem;
 use App\Models\GsCsSupplier;
@@ -35,6 +36,45 @@ class ComparativeStatementService
         private readonly GsDocumentNumberGenerator $numbers,
         private readonly PurchaseQueueService $queue,
     ) {
+    }
+
+    /**
+     * A supplier typed on the sheet is kept in the General Stock supplier list, so it can be
+     * picked next time and shows in Suppliers. A name already in the list is reused (its blank
+     * phone / address are filled from the sheet, nothing already saved is overwritten).
+     *
+     * @param  array<string, mixed>  $s  one supplier of the form payload
+     */
+    private function rememberSupplier(array $s, User $user): ?int
+    {
+        $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($s['name'] ?? '')));
+        $phone = filled($s['phone'] ?? null) ? trim((string) $s['phone']) : null;
+        $address = filled($s['address'] ?? null) ? trim((string) $s['address']) : null;
+
+        $supplier = filled($s['general_stock_supplier_id'] ?? null)
+            ? GeneralStockSupplier::find((int) $s['general_stock_supplier_id'])
+            : null;
+
+        if (! $supplier && $name !== '') {
+            $supplier = GeneralStockSupplier::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+        }
+
+        if (! $supplier) {
+            return $name === '' ? null : GeneralStockSupplier::create([
+                'name' => $name, 'phone' => $phone, 'address' => $address, 'is_active' => true, 'created_by' => $user->id,
+            ])->id;
+        }
+
+        $fill = array_filter([
+            'phone' => blank($supplier->phone) ? $phone : null,
+            'address' => blank($supplier->address) ? $address : null,
+        ], fn ($v) => $v !== null);
+
+        if ($fill !== []) {
+            $supplier->update($fill);
+        }
+
+        return $supplier->id;
     }
 
     /**
@@ -75,7 +115,7 @@ class ComparativeStatementService
             foreach (array_values($data['suppliers'] ?? []) as $i => $s) {
                 $key = (string) ($s['key'] ?? $i);
                 $row = $cs->suppliers()->create([
-                    'general_stock_supplier_id' => $s['general_stock_supplier_id'] ?? null,
+                    'general_stock_supplier_id' => $this->rememberSupplier($s, $user),
                     'name' => trim((string) $s['name']),
                     'address' => $s['address'] ?? null,
                     'phone' => $s['phone'] ?? null,

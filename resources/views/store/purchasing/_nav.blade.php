@@ -13,6 +13,13 @@
             </a>
         </li>
     @endif
+    @if($u->can('store.purchase_cs.view'))
+        <li class="nav-item">
+            <a class="nav-link {{ request()->routeIs('store.purchasing.suppliers.*') ? 'active' : '' }}" href="{{ route('store.purchasing.suppliers.index') }}">
+                <i class="bi bi-shop me-1" aria-hidden="true"></i>Suppliers
+            </a>
+        </li>
+    @endif
     @if($u->can('store.purchase_po.view'))
         <li class="nav-item">
             <a class="nav-link {{ request()->routeIs('store.purchasing.po.*') ? 'active' : '' }}" href="{{ route('store.purchasing.po.index') }}">

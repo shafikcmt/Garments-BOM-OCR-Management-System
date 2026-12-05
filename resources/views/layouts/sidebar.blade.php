@@ -222,6 +222,7 @@
                             <a href="{{ route('store.purchasing.queue') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.queue') ? 'is-active' : '' }}">To Purchase</a>
                             <a href="{{ route('store.purchasing.cs.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.cs.*') ? 'is-active' : '' }}">Comparative Statement</a>
                             <a href="{{ route('store.purchasing.po.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.po.*') && ! request()->routeIs('store.purchasing.po.settings*') ? 'is-active' : '' }}">Internal PO</a>
+                            <a href="{{ route('store.purchasing.suppliers.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.suppliers.*') ? 'is-active' : '' }}">Suppliers</a>
                             <a href="{{ route('store.purchasing.bills.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.bills.*') ? 'is-active' : '' }}">Bill Tracker</a>
                             <a href="{{ route('store.purchasing.tracker.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.tracker.*') ? 'is-active' : '' }}">Requisition Tracker</a>
                             <a href="{{ route('supply_chain.supplier_delivery') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.supplier_delivery') ? 'is-active' : '' }}">Supplier Delivery</a>
@@ -706,6 +707,13 @@
                         <a href="{{ route('store.purchasing.po.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.purchasing.po.*') ? 'is-active' : '' }}">
                             <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span><span class="sidebar-link-text">Internal PO</span></span>
                             @if($poWaiting > 0)<span class="badge rounded-pill bg-danger">{{ $poWaiting > 99 ? '99+' : $poWaiting }}</span>@endif
+                        </a>
+                    </li>
+                    @endif
+                    @if($seePurchaseCs && ! $purchasingForApprovalOnly)
+                    <li class="sidebar-item">
+                        <a href="{{ route('store.purchasing.suppliers.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.purchasing.suppliers.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-shop" aria-hidden="true"></i></span><span class="sidebar-link-text">Suppliers</span></span>
                         </a>
                     </li>
                     @endif

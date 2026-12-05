@@ -1233,6 +1233,12 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 - Store needs no purchasing right to receive against a PO. The form code printed on the CS, the consignee and BIN printed on the PO, the PO number code (T) and the first number of the year (`PURCHASING_PO_FIRST_NO`, so the system carries on after the last hand-booked PO) and the minimum number of suppliers are in `config/purchasing.php`.
 
 
+### 5.3b Suppliers (Supply Chain General)
+
+**Adding suppliers.** Open **General Stock Purchasing, Suppliers** (the **Suppliers** button beside **To Purchase**, or **Suppliers** in the left menu). Press **Add Supplier**, enter the name (and, if you have them, contact person, phone, email and address) and press **Save**. Press **Edit** on a row to correct the details or make the supplier **Inactive**. This is the same supplier list the Store uses on Receiving, so a supplier added here can be picked there.
+
+**Suppliers typed on a Comparative Statement are saved.** When you type a supplier's name, phone or address on a Comparative Statement and save, the supplier is added to this list automatically. Next time, choose it under **From supplier list**. If the name is already in the list (capital or small letters do not matter), that supplier is used and any empty phone or address is filled from the sheet; details already saved are not overwritten.
+
 ### 5.4 Bill Tracker (Supply Chain General)
 
 **What it is.** A tracker for every supplier bill (challan or invoice), from the day Store receives the goods to the day the cheque comes. It replaces the "Received Bill Tracker" Excel. Open **General Stock Purchasing, Bill Tracker** (the fourth button beside **To Purchase**, **Comparative Statements** and **Internal POs**). Supply Chain General and Admin can open it; Admin can give the right to others (**General Stock, Bill Tracker**: **View**, **Edit**).

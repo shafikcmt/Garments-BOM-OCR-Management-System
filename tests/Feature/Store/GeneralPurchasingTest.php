@@ -1180,3 +1180,45 @@ it('refuses a PO number pattern with no serial or an unknown part', function () 
 
     expect(\App\Support\PurchasingSettings::poNumberPattern())->toBe('{PO}-{DATE}-{SEQ}');
 });
+
+it('saves a supplier typed on a Comparative Statement to the supplier list, and reuses a name already there', function () {
+    GeneralStockSupplier::create(['name' => 'KT Corporation', 'is_active' => true]);
+    $sheet = gpApproved([['Cable Tie', 10]]);
+
+    $this->actingAs(gpUser())->post(route('store.purchasing.cs.store'), gpPayload($sheet->items, [[100, 90]], [
+        'suppliers' => [
+            0 => ['key' => '0', 'name' => 'Banani  Trading House', 'phone' => '01711-696211', 'address' => 'Banani, Dhaka'],
+            1 => ['key' => '1', 'name' => 'kt corporation', 'phone' => '01329-267052'],
+        ],
+    ]) + ['action' => 'draft'])->assertSessionHasNoErrors();
+
+    $new = GeneralStockSupplier::where('name', 'Banani Trading House')->first();
+    expect($new)->not->toBeNull()->and($new->phone)->toBe('01711-696211')->and($new->address)->toBe('Banani, Dhaka');
+
+    // The existing KT row is reused (not duplicated); its empty phone is filled.
+    expect(GeneralStockSupplier::whereRaw('LOWER(name) = ?', ['kt corporation'])->count())->toBe(1)
+        ->and(GeneralStockSupplier::where('name', 'KT Corporation')->value('phone'))->toBe('01329-267052');
+
+    $cs = GsComparativeStatement::latest('id')->first();
+    expect($cs->suppliers->pluck('general_stock_supplier_id')->filter()->count())->toBe(2);
+});
+
+it('lets the purchasing desk add and edit suppliers', function () {
+    $scm = gpUser();
+
+    $this->actingAs($scm)->get(route('store.purchasing.suppliers.index'))->assertOk()->assertSee('Add Supplier');
+
+    $this->actingAs($scm)->post(route('store.purchasing.suppliers.store'), ['name' => 'Rahim Traders', 'phone' => '017', 'address' => 'Mirpur'])
+        ->assertSessionHasNoErrors();
+    $s = GeneralStockSupplier::where('name', 'Rahim Traders')->firstOrFail();
+
+    // The same name, in another case, is refused.
+    $this->actingAs($scm)->post(route('store.purchasing.suppliers.store'), ['name' => 'rahim traders'])->assertSessionHasErrors('name');
+
+    $this->actingAs($scm)->put(route('store.purchasing.suppliers.update', $s), ['name' => 'Rahim Traders Ltd', 'phone' => '018', 'is_active' => '0'])
+        ->assertSessionHasNoErrors();
+    expect($s->fresh()->name)->toBe('Rahim Traders Ltd')->and($s->fresh()->phone)->toBe('018')->and($s->fresh()->is_active)->toBeFalse();
+
+    // Store has no purchasing right here.
+    $this->actingAs(gpStoreUser())->get(route('store.purchasing.suppliers.index'))->assertForbidden();
+});

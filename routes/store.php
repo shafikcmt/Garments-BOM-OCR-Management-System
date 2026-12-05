@@ -642,6 +642,13 @@ Route::prefix('store/purchasing')
             Route::get('/cs/{cs}/pdf', [ComparativeStatementController::class, 'pdf'])->name('cs.pdf');
         });
 
+        // Suppliers: the General Stock supplier list, kept by the purchasing desk.
+        Route::middleware('role_or_perm:admin|management|store.purchase_cs.view')->group(function () {
+            Route::get('/suppliers', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'index'])->name('suppliers.index');
+            Route::post('/suppliers', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'store'])->name('suppliers.store');
+            Route::put('/suppliers/{supplier}', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'update'])->name('suppliers.update');
+        });
+
         // Bill Tracker: supplier bills from Receiving to the cheque. Supply Chain General
         // (and Admin); what a person may change is store.bill_tracker.edit.
         Route::middleware('role_or_perm:admin|store.bill_tracker.view')->group(function () {
