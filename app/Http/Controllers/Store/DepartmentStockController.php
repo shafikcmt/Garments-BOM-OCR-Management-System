@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\PurchaseRequisition;
 use App\Models\RequisitionDepartmentHead;
 use App\Models\User;
+use App\Services\GeneralStockReportService;
 use App\Services\RequirementVsIssueService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -28,8 +29,10 @@ use Illuminate\Support\Collection;
  */
 class DepartmentStockController extends Controller
 {
-    public function __construct(private readonly RequirementVsIssueService $report)
-    {
+    public function __construct(
+        private readonly RequirementVsIssueService $report,
+        private readonly GeneralStockReportService $stock,
+    ) {
     }
 
     /** Whether this user has a Department Stock page at all (the button on the requisition list). */
@@ -76,11 +79,13 @@ class DepartmentStockController extends Controller
 
         $result = $this->report->build($filters, $options);
 
+        $items = $this->stockPosition($result['rows'], $filters);
+
         $perPage = 40;
         $page = max(1, (int) $request->query('page', 1));
         $rows = new LengthAwarePaginator(
-            $result['rows']->forPage($page, $perPage)->values(),
-            $result['rows']->count(),
+            $items->forPage($page, $perPage)->values(),
+            $items->count(),
             $perPage,
             $page,
             ['path' => $request->url(), 'query' => $request->except('page')]
@@ -95,7 +100,60 @@ class DepartmentStockController extends Controller
             'summary' => $result['summary'],
             'sections' => $result['sections'],
             'rows' => $rows,
-            'statusLabels' => RequirementVsIssueService::statusLabels(),
+            'stockSummary' => [
+                'items' => $items->count(),
+                'value' => (float) $items->sum(fn ($r) => (float) ($r['closing_value'] ?? 0)),
+                'attention' => $items->filter(fn ($r) => in_array($r['stock_status'], [GeneralStockReportService::STATUS_OUT, GeneralStockReportService::STATUS_PLACE_ORDER], true))->count(),
+            ],
+            'stockLabels' => GeneralStockReportService::statusLabels(),
         ]);
+    }
+
+    /**
+     * One row per item the department asked for or was issued in the period,
+     * with the General Stock position of that item. Only these items: the page
+     * never lists the rest of the store. Opening, received, total store issues
+     * and stock in hand are the Stock Report's own figures, whole-store ones, so
+     * they match it; the department's own requested / issued come from the
+     * Requirement vs Issue rows.
+     *
+     * @param  Collection<int, array<string, mixed>>  $issueRows
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function stockPosition(Collection $issueRows, array $filters): Collection
+    {
+        $ids = $issueRows->pluck('item_id')->filter()->unique()->values()->all();
+
+        $stock = $ids === [] ? collect() : $this->stock->rows($filters['from']->copy()->startOfMonth(), [
+            'item_ids' => $ids,
+            'only_active' => false,
+            'from' => $filters['from']->copy()->startOfMonth()->toDateString(),
+            'to' => $filters['to']->copy()->endOfMonth()->toDateString(),
+        ])->keyBy(fn ($r) => $r['item']->id);
+
+        return $issueRows
+            ->groupBy(fn ($r) => $r['item_id'] ?? 'c:'.mb_strtolower((string) ($r['custom_item_name'] ?? $r['item_name'])))
+            ->map(function (Collection $group) use ($stock) {
+                $first = $group->first();
+                $pos = $first['item_id'] ? $stock->get($first['item_id']) : null;
+
+                return [
+                    'item_name' => $first['item_name'],
+                    'sku' => $pos['item']->sku ?? null,
+                    'sections' => $group->pluck('section_name')->unique()->sort()->implode(', '),
+                    'uom' => $first['uom'] ?? ($pos['item']->uom ?? null),
+                    'requested_qty' => (float) $group->sum('requested_qty'),
+                    'issued_qty' => (float) $group->sum('issued_qty'),
+                    'has_stock' => $pos !== null,
+                    'balance_bf' => $pos['balance_bf'] ?? null,
+                    'addition' => $pos['addition'] ?? null,
+                    'consumption' => $pos['consumption'] ?? null,
+                    'stock_as_on' => $pos['stock_as_on'] ?? null,
+                    'closing_value' => $pos['closing_value'] ?? null,
+                    'stock_status' => $pos['status'] ?? null,
+                ];
+            })
+            ->sortBy(fn ($r) => mb_strtolower($r['item_name']))
+            ->values();
     }
 }

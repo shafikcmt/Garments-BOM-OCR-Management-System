@@ -136,40 +136,66 @@
         </div>
     </div>
 
-    {{-- Items --}}
+    {{-- Items: only what this department asked for or was issued, with the General Stock position of each. --}}
+    @php
+        $stockTone = [
+            'out' => 'bg-danger-subtle text-danger',
+            'place_order' => 'bg-danger-subtle text-danger',
+            'low' => 'bg-warning-subtle text-warning-emphasis',
+            'ok' => 'bg-success-subtle text-success',
+            'not_counted' => 'bg-secondary-subtle text-secondary-emphasis',
+        ];
+    @endphp
     <div class="card gx-stock-card mb-4">
-        <div class="gx-stock-card-head">
-            <h5 class="mb-0">Items <span class="badge bg-primary-subtle text-primary ms-1">{{ number_format($rows->total()) }}</span></h5>
+        <div class="gx-stock-card-head d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h5 class="mb-0">Item stock <span class="badge bg-primary-subtle text-primary ms-1">{{ number_format($stockSummary['items']) }}</span></h5>
+            <div class="d-flex flex-wrap gap-2 small">
+                <span class="badge bg-body-secondary text-body fw-semibold">Stock value: {{ number_format($stockSummary['value'], 2) }}</span>
+                <span class="badge {{ $stockSummary['attention'] > 0 ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success' }} fw-semibold">Need purchase: {{ number_format($stockSummary['attention']) }}</span>
+            </div>
         </div>
         <div class="gx-stock-card-body pt-0">
+            <p class="small text-muted mb-2">Only the items {{ $departmentLabel }} asked for or was issued in {{ $period }}. <strong>Requested</strong> and <strong>Issued</strong> are this department's; <strong>Opening</strong>, <strong>Received</strong>, <strong>Store Issued</strong> and <strong>In Stock</strong> are the whole store's, as in the Stock Report.</p>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
                     <thead class="table-light">
                         <tr>
                             <th style="width:48px;">SL</th>
-                            <th>Item</th>
-                            <th>Section</th>
+                            <th style="min-width:200px;">Item</th>
+                            <th style="min-width:130px;">Section</th>
                             <th>Unit</th>
                             <th class="text-end">Requested</th>
                             <th class="text-end">Issued</th>
-                            <th class="text-end">Pending</th>
-                            <th>Status</th>
+                            <th class="text-end">Opening</th>
+                            <th class="text-end">Received</th>
+                            <th class="text-end">Store Issued</th>
+                            <th class="text-end">In Stock</th>
+                            <th class="text-end">Value</th>
+                            <th>Stock</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($rows as $i => $row)
                             <tr>
                                 <td class="text-muted">{{ $rows->firstItem() + $i }}</td>
-                                <td class="fw-semibold">{{ $row['item_name'] }}</td>
-                                <td>{{ $row['section_name'] }}</td>
+                                <td class="fw-semibold">{{ $row['item_name'] }}@if($row['sku'])<div class="small text-muted fw-normal">{{ $row['sku'] }}</div>@endif</td>
+                                <td class="small">{{ $row['sections'] }}</td>
                                 <td class="text-muted">{{ $row['uom'] ?? '—' }}</td>
                                 <td class="text-end">{{ $qty($row['requested_qty']) }}</td>
-                                <td class="text-end">{{ $qty($row['issued_qty']) }}</td>
-                                <td class="text-end {{ $row['balance_qty'] < 0 ? 'text-danger' : '' }}">{{ $qty($row['balance_qty']) }}</td>
-                                <td><span class="badge {{ $tone[$row['status']] ?? 'bg-light text-dark' }}">{{ $row['status_label'] }}</span></td>
+                                <td class="text-end fw-semibold">{{ $qty($row['issued_qty']) }}</td>
+                                @if($row['has_stock'])
+                                    <td class="text-end text-muted">{{ $qty($row['balance_bf']) }}</td>
+                                    <td class="text-end">{{ $qty($row['addition']) }}</td>
+                                    <td class="text-end">{{ $qty($row['consumption']) }}</td>
+                                    <td class="text-end fw-bold {{ ($row['stock_as_on'] ?? 0) <= 0 ? 'text-danger' : '' }}">{{ $qty($row['stock_as_on']) }}</td>
+                                    <td class="text-end">{{ $money($row['closing_value']) }}</td>
+                                    <td><span class="badge {{ $stockTone[$row['stock_status']] ?? 'bg-light text-dark' }}">{{ $stockLabels[$row['stock_status']] ?? '—' }}</span></td>
+                                @else
+                                    <td colspan="6" class="text-muted small">Not an item in the store master.</td>
+                                @endif
                             </tr>
                         @empty
-                            <tr><td colspan="8" class="text-center text-muted py-4">No requested or issued items for {{ $departmentLabel }} in {{ $period }}.</td></tr>
+                            <tr><td colspan="12" class="text-center text-muted py-4">No requested or issued items for {{ $departmentLabel }} in {{ $period }}.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

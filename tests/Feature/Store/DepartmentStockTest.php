@@ -61,8 +61,12 @@ it('shows requested against issued per section for the chosen department', funct
     ]);
     PurchaseRequisitionItem::create(['purchase_requisition_id' => $sheet->id, 'stock_item_id' => $item->id, 'sort_order' => 1, 'qty_requested' => 10, 'to_be_procured' => 10]);
 
+    StockItem::create(['name' => 'Untouched Widget', 'uom' => 'Pcs', 'unit_price' => 5, 'is_active' => true]);
+
+    // The item's General Stock position is shown, and items the department never touched are not listed.
     $this->actingAs($raiser)->get(route('store.stock.department-stock'))
-        ->assertOk()->assertSee('Cutting')->assertSee('Machine Oil')->assertDontSee('Sewing Store');
+        ->assertOk()->assertSee('Cutting')->assertSee('Machine Oil')->assertSee('Item stock')->assertSee('In Stock')
+        ->assertDontSee('Sewing Store')->assertDontSee('Untouched Widget');
 });
 
 it('shows the Department Stock button on the requisition list only to people who have the page', function () {
