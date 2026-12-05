@@ -83,3 +83,32 @@ it('shows the Department Stock button on the requisition list only to people who
     $this->actingAs(dsUser('production'))->get(route('store.stock.requisitions.index'))->assertOk()->assertSee('Department Stock');
     $this->actingAs(dsUser('requisition_raiser'))->get(route('store.stock.requisitions.index'))->assertOk()->assertDontSee('Department Stock');
 });
+
+it('counts the department items by stock level and filters the list from a card', function () {
+    $section = IndentSection::create(['name' => 'Cutting', 'department_key' => 'production', 'is_active' => true]);
+    $raiser = dsUser('production', ['store.requisition.view', 'store.requisition.create']);
+    $sheet = PurchaseRequisition::create([
+        'requisition_no' => 'R-9', 'requisition_date' => now()->toDateString(), 'mode' => 'multi',
+        'level' => PurchaseRequisition::LEVEL_DEPARTMENT, 'department_role' => 'production', 'requisition_type' => 'monthly',
+        'status' => PurchaseRequisition::STATUS_APPROVED, 'indent_section_id' => $section->id, 'created_by' => $raiser->id,
+        'submitted_at' => now(), 'approved_at' => now(),
+    ]);
+    foreach (['Empty Tin', 'Full Tin'] as $n => $name) {
+        $item = StockItem::create(['name' => $name, 'uom' => 'Pcs', 'unit_price' => 10, 'is_active' => true]);
+        PurchaseRequisitionItem::create(['purchase_requisition_id' => $sheet->id, 'stock_item_id' => $item->id, 'sort_order' => $n + 1, 'qty_requested' => 1, 'to_be_procured' => 1]);
+    }
+
+    $this->actingAs($raiser)->get(route('store.stock.department-stock'))
+        ->assertOk()->assertSee('Out of stock')->assertSee('Low stock')->assertSee('Empty Tin')->assertSee('Full Tin');
+
+    // A card filters the list to one stock level; the item count is the filtered one.
+    $this->actingAs($raiser)->get(route('store.stock.department-stock', ['show' => 'out']))
+        ->assertOk()->assertSee('Show all items');
+});
+
+it('offers Department Stock in the sidebar to people who have the page', function () {
+    $this->actingAs(dsUser('production'))->get(route('store.stock.requisitions.index'))->assertOk()
+        ->assertSee(route('store.stock.department-stock'), false);
+    $this->actingAs(dsUser('requisition_raiser'))->get(route('store.stock.requisitions.index'))->assertOk()
+        ->assertDontSee(route('store.stock.department-stock'), false);
+});

@@ -82,7 +82,24 @@ class DepartmentStockController extends Controller
 
         $result = $this->report->build($filters, $options);
 
-        $items = $this->stockPosition($result['rows'], $filters, $key);
+        $all = $this->stockPosition($result['rows'], $filters, $key);
+
+        // The cards count this department's items by stock level; pressing one filters the list.
+        $level = fn (array $r) => match ($r['stock_status']) {
+            GeneralStockReportService::STATUS_OUT => 'out',
+            GeneralStockReportService::STATUS_PLACE_ORDER, GeneralStockReportService::STATUS_LOW => 'low',
+            GeneralStockReportService::STATUS_OK => 'ok',
+            default => 'other',
+        };
+        $counts = [
+            'all' => $all->count(),
+            'ok' => $all->filter(fn ($r) => $level($r) === 'ok')->count(),
+            'low' => $all->filter(fn ($r) => $level($r) === 'low')->count(),
+            'out' => $all->filter(fn ($r) => $level($r) === 'out')->count(),
+            'value' => (float) $all->sum(fn ($r) => (float) ($r['closing_value'] ?? 0)),
+        ];
+        $show = in_array($request->query('show'), ['ok', 'low', 'out'], true) ? $request->query('show') : '';
+        $items = $show === '' ? $all : $all->filter(fn ($r) => $level($r) === $show)->values();
 
         $perPage = 40;
         $page = max(1, (int) $request->query('page', 1));
@@ -103,11 +120,8 @@ class DepartmentStockController extends Controller
             'summary' => $result['summary'],
             'sections' => $result['sections'],
             'rows' => $rows,
-            'stockSummary' => [
-                'items' => $items->count(),
-                'value' => (float) $items->sum(fn ($r) => (float) ($r['closing_value'] ?? 0)),
-                'attention' => $items->filter(fn ($r) => in_array($r['stock_status'], [GeneralStockReportService::STATUS_OUT, GeneralStockReportService::STATUS_PLACE_ORDER], true))->count(),
-            ],
+            'counts' => $counts,
+            'show' => $show,
             'stockLabels' => GeneralStockReportService::statusLabels(),
         ]);
     }

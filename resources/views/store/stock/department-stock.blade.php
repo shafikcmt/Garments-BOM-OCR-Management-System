@@ -16,7 +16,6 @@
     $period = $filters['from']->equalTo($filters['to'])
         ? $filters['from']->format('F Y')
         : $filters['from']->format('M Y').' – '.$filters['to']->format('M Y');
-    $pct = $summary['pct'];
 @endphp
 
 @section('content')
@@ -30,7 +29,7 @@
     @include('store.stock._stock-ui')
 
     <x-page-header icon="diagram-3" eyebrow="General Stock" title="Department Stock"
-                   :copy="$departmentLabel.' · '.$period.' · what the department asked for and what the Store issued to it.'" />
+                   :copy="$departmentLabel.' · '.$period.' · stock of the items this department uses.'" />
 
     {{-- Filters --}}
     <div class="card gx-stock-card mb-3">
@@ -66,73 +65,45 @@
         </div>
     </div>
 
-    {{-- Totals --}}
+    {{-- Stock position of this department's items. Press a card to list those items. --}}
+    @php
+        $link = fn (string $show) => route('store.stock.department-stock', array_filter([
+            'department' => $departmentKey, 'from' => $filters['from']->format('Y-m'), 'to' => $filters['to']->format('Y-m'), 'show' => $show,
+        ]));
+    @endphp
     <div class="row g-3 mb-3">
         @foreach([
-            ['Requested', $money($summary['requested_value']), 'clipboard-check', 'primary', 'value of requested items'],
-            ['Issued', $money($summary['issued_value']), 'box-arrow-up', 'success', 'value of those items issued'],
-            ['Pending', $money($summary['balance_value']), 'hourglass-split', 'warning', 'requested, not yet issued'],
-            ['Issued %', $pct === null ? '—' : number_format((float) $pct, 1).'%', 'percent', 'info', 'by value'],
-        ] as [$title, $value, $icon, $color, $hint])
-            <div class="col-6 col-xl-3">
-                <div class="card gx-stock-card h-100">
-                    <div class="gx-stock-card-body d-flex align-items-center gap-3">
-                        <span class="app-stat-icon bg-{{ $color }}-subtle text-{{ $color }}"><i class="bi bi-{{ $icon }}" aria-hidden="true"></i></span>
-                        <div>
-                            <div class="small text-muted text-uppercase fw-semibold">{{ $title }}</div>
-                            <div class="fs-4 fw-bold lh-sm">{{ $value }}</div>
-                            <div class="small text-muted">{{ $hint }}</div>
+            ['', 'Items', $counts['all'], 'box-seam', 'primary', 'asked for or issued'],
+            ['ok', 'In stock', $counts['ok'], 'check2-circle', 'success', 'enough stock'],
+            ['low', 'Low stock', $counts['low'], 'exclamation-triangle', 'warning', 'below re-order level'],
+            ['out', 'Out of stock', $counts['out'], 'x-octagon', 'danger', 'none left'],
+        ] as [$key, $title, $value, $icon, $color, $hint])
+            <div class="col-6 col-xl">
+                <a href="{{ $link($key) }}" class="text-decoration-none d-block h-100">
+                    <div class="card gx-stock-card h-100 {{ $show === $key ? 'border-'.$color.' shadow-sm' : '' }}">
+                        <div class="gx-stock-card-body d-flex align-items-center gap-3">
+                            <span class="app-stat-icon bg-{{ $color }}-subtle text-{{ $color }}"><i class="bi bi-{{ $icon }}" aria-hidden="true"></i></span>
+                            <div>
+                                <div class="small text-muted text-uppercase fw-semibold">{{ $title }}</div>
+                                <div class="fs-3 fw-bold lh-sm text-body">{{ number_format($value) }}</div>
+                                <div class="small text-muted">{{ $hint }}</div>
+                            </div>
                         </div>
+                    </div>
+                </a>
+            </div>
+        @endforeach
+        <div class="col-12 col-xl">
+            <div class="card gx-stock-card h-100">
+                <div class="gx-stock-card-body d-flex align-items-center gap-3">
+                    <span class="app-stat-icon bg-info-subtle text-info"><i class="bi bi-cash-stack" aria-hidden="true"></i></span>
+                    <div>
+                        <div class="small text-muted text-uppercase fw-semibold">Stock value</div>
+                        <div class="fs-3 fw-bold lh-sm">{{ number_format($counts['value'], 2) }}</div>
+                        <div class="small text-muted">of these items</div>
                     </div>
                 </div>
             </div>
-        @endforeach
-    </div>
-
-    {{-- By section --}}
-    <div class="card gx-stock-card mb-3">
-        <div class="gx-stock-card-head">
-            <h5 class="mb-0">By section <span class="badge bg-primary-subtle text-primary ms-1">{{ $sections->count() }}</span></h5>
-        </div>
-        <div class="gx-stock-card-body pt-0">
-            @if($sections->isEmpty())
-                <div class="text-muted small py-3">Nothing requested or issued for {{ $departmentLabel }} in {{ $period }}.
-                    If this department should have sections, file them under it in Admin, Settings, Departments.</div>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Section</th>
-                                <th class="text-end">Items</th>
-                                <th class="text-end">Requested</th>
-                                <th class="text-end">Issued</th>
-                                <th style="min-width:160px;">Issued %</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($sections as $s)
-                                <tr>
-                                    <td class="fw-semibold">{{ $s['section_name'] }}</td>
-                                    <td class="text-end">{{ number_format($s['items']) }}</td>
-                                    <td class="text-end">{{ $money($s['requested_value']) }}</td>
-                                    <td class="text-end">{{ $money($s['issued_value']) }}</td>
-                                    <td>
-                                        @if($s['pct'] === null)
-                                            —
-                                        @else
-                                            <div class="d-flex align-items-center gap-2">
-                                                <div class="progress flex-grow-1" style="height:6px;"><div class="progress-bar" style="width: {{ min(100, max(0, (float) $s['pct'])) }}%"></div></div>
-                                                <span class="small">{{ number_format((float) $s['pct'], 1) }}%</span>
-                                            </div>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
         </div>
     </div>
 
@@ -148,11 +119,10 @@
     @endphp
     <div class="card gx-stock-card mb-4">
         <div class="gx-stock-card-head d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <h5 class="mb-0">Item stock <span class="badge bg-primary-subtle text-primary ms-1">{{ number_format($stockSummary['items']) }}</span></h5>
-            <div class="d-flex flex-wrap gap-2 small">
-                <span class="badge bg-body-secondary text-body fw-semibold">Stock value: {{ number_format($stockSummary['value'], 2) }}</span>
-                <span class="badge {{ $stockSummary['attention'] > 0 ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success' }} fw-semibold">Need purchase: {{ number_format($stockSummary['attention']) }}</span>
-            </div>
+            <h5 class="mb-0">Item stock <span class="badge bg-primary-subtle text-primary ms-1">{{ number_format($rows->total()) }}</span></h5>
+            @if($show !== '')
+                <a href="{{ $link('') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Show all items</a>
+            @endif
         </div>
         <div class="gx-stock-card-body pt-0">
             <p class="small text-muted mb-2">The items {{ $departmentLabel }} has asked for or been issued, in any month. <strong>Requested</strong> and <strong>Issued</strong> are this department's, for {{ $period }}; <strong>Opening</strong>, <strong>Received</strong>, <strong>Store Issued</strong> and <strong>In Stock</strong> are the whole store's, as in the Stock Report.</p>

@@ -268,6 +268,9 @@
                             {{-- Named in full to keep it distinct from the
                                  material Requisitions under Buyer/Style Stock. --}}
                             <a href="{{ route('store.stock.requisitions.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.requisitions.*') && ! request()->routeIs('store.stock.requisitions.my-approvals') ? 'is-active' : '' }}">Purchase Requisition</a>
+                            @if(\App\Http\Controllers\Store\DepartmentStockController::canOpen(auth()->user()))
+                            <a href="{{ route('store.stock.department-stock') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.department-stock') ? 'is-active' : '' }}">Department Stock</a>
+                            @endif
                             <a href="{{ route('store.stock.purchases.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.purchases.*') ? 'is-active' : '' }}">Receiving</a>
                             <a href="{{ route('store.stock.issues.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.issues.*') ? 'is-active' : '' }}">Issues</a>
                             <a href="{{ route('store.stock.ledger') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.ledger*') ? 'is-active' : '' }}">Stock Report</a>
@@ -465,6 +468,7 @@
                     </li>
 
                     @include('layouts._requisition-nav-item')
+                    @include('layouts._department-stock-nav-item')
                 </ul>
             </div>
             @endrole
@@ -501,6 +505,7 @@
                         </a>
                     </li>
                     @include('layouts._requisition-nav-item')
+                    @include('layouts._department-stock-nav-item')
                 </ul>
             </div>
             @endrole
@@ -532,6 +537,7 @@
                         </a>
                     </li>
                     @include('layouts._requisition-nav-item')
+                    @include('layouts._department-stock-nav-item')
                 </ul>
             </div>
             @endrole
@@ -579,6 +585,7 @@
                         </a>
                     </li>
                     @endif
+                    @include('layouts._department-stock-nav-item')
                     @if($seeGsReceiving)
                     <li class="sidebar-item">
                         <a href="{{ route('store.stock.purchases.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.stock.purchases.*') ? 'is-active' : '' }}">
@@ -793,6 +800,7 @@
                         </a>
                     </li>
                     @include('layouts._requisition-nav-item')
+                    @include('layouts._department-stock-nav-item')
                 </ul>
             </div>
             @endrole
