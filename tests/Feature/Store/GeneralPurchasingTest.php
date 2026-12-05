@@ -1249,3 +1249,11 @@ it('prints a signer\'s saved signature on the CS once they acted, and Admin can 
     $cs->forceFill(['status' => GsComparativeStatement::STATUS_DRAFT])->save();
     expect($cs->fresh()->signatureSrc($cs->approvedBy))->toBeNull();
 });
+
+it('lists CS Signatures under Requisition Setup in the Admin menu', function () {
+    $html = $this->actingAs(gpAdmin())->get(route('admin.dashboard'))->assertOk()->getContent();
+    $setup = substr($html, strpos($html, 'Requisition Setup'));
+
+    expect(substr_count($setup, route('admin.cs-signatures.edit')))->toBeGreaterThanOrEqual(1)
+        ->and(strpos($setup, route('admin.cs-signatures.edit')))->toBeLessThan(strpos($setup, route('store.stock.requisitions.window.edit')));
+});
