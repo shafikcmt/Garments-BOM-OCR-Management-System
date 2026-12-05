@@ -50,7 +50,7 @@ class BillTrackerController extends Controller
     /** Save the stage dates, the amount on the supplier's bill and the remarks of one bill. */
     public function update(Request $request, GsBillTracking $bill)
     {
-        $rules = ['bill_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999'], 'remarks' => ['nullable', 'string', 'max:1000']];
+        $rules = ['challan_no' => ['nullable', 'string', 'max:100'], 'bill_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999'], 'remarks' => ['nullable', 'string', 'max:1000']];
         foreach (array_keys(GsBillTracking::STAGES) as $column) {
             $rules[$column] = ['nullable', 'date'];
         }
@@ -59,6 +59,10 @@ class BillTrackerController extends Controller
         $dates = array_intersect_key($data, GsBillTracking::STAGES);
 
         $this->tracker->assertDates($bill, $dates);
+
+        if ($request->has('challan_no') && ($error = $this->tracker->changeChallan($bill, $data['challan_no'] ?? null))) {
+            return back()->withInput()->withErrors(['challan_no' => $error]);
+        }
 
         $bill->forceFill($dates + [
             'bill_amount' => ($data['bill_amount'] ?? '') === '' ? null : $data['bill_amount'],

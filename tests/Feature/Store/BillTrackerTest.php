@@ -239,3 +239,29 @@ it('builds a row for every bill already received', function () {
     app(BillTracker::class)->rebuildAll();
     expect(GsBillTracking::count())->toBe(2);
 });
+
+it('edits the challan no of a bill from the Update dialog, receiving lines included', function () {
+    $line = btReceive($this->supplier, '3832', 10, 100, '2026-11-10', 'NOV26-0001');
+    btReceive($this->supplier, '9000', 1, 10, '2026-11-10', 'NOV26-0002');
+    $bill = GsBillTracking::where('challan_no', '3832')->firstOrFail();
+    $bill->forceFill(['store_to_scm_date' => '2026-11-12'])->save();
+    $scm = btScm();
+    $url = route('store.purchasing.bills.update', $bill);
+
+    // A number the supplier already has is refused; a blank one on a received bill too.
+    $this->actingAs($scm)->put($url, ['challan_no' => '9000'])->assertSessionHasErrors('challan_no');
+    $this->actingAs($scm)->put($url, ['challan_no' => ''])->assertSessionHasErrors('challan_no');
+
+    $this->actingAs($scm)->put($url, ['challan_no' => ' INV-77 ', 'store_to_scm_date' => '2026-11-12'])->assertSessionHasNoErrors();
+
+    expect($bill->fresh()->challan_no)->toBe('INV-77')
+        ->and($bill->fresh()->store_to_scm_date->toDateString())->toBe('2026-11-12')
+        ->and($line->fresh()->challan_no)->toBe('INV-77')
+        ->and(GsBillTracking::count())->toBe(2);
+
+    // A manual bill just takes the new number.
+    $this->actingAs($scm)->post(route('store.purchasing.bills.store'), ['challan_date' => '2026-11-20', 'challan_no' => 'SRV-9', 'supplier_name' => 'AC Service Co', 'bill_amount' => 10]);
+    $manual = GsBillTracking::where('challan_no', 'SRV-9')->firstOrFail();
+    $this->actingAs($scm)->put(route('store.purchasing.bills.update', $manual), ['challan_no' => 'SRV-10'])->assertSessionHasNoErrors();
+    expect($manual->fresh()->challan_no)->toBe('SRV-10');
+});

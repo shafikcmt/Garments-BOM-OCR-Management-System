@@ -1245,6 +1245,7 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 - **Days Given** is the days from the challan date to the cheque, or to today while the bill is open. Hover a dot to see a step's date and the days it took.
 - **Amount on the bill**: the received value is filled in for you. If the supplier's bill differs (VAT, charges), type the bill's amount in **Update**; it is used from then on and the received value is shown under it.
 - **Remarks** can be written on any bill.
+- **Challan / Invoice No** can be corrected in **Update**. On a bill made from a receiving, the number is corrected on its receiving lines too, and the dates already entered stay. A number the same supplier already has is refused, and a received bill cannot be left without one. A manual bill simply takes the new number.
 
 **Alerts.** A bill turns **amber** after **5** days at one step and **red** after **7** (change them with **Alert days** above the table). The cards at the top count the red and amber bills; click one to list them. Every morning, SCM gets one notification, **Bills waiting too long**, saying how many bills are red.
 

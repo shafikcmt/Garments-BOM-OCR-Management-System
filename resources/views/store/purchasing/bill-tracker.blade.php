@@ -261,6 +261,12 @@
                                 Each step is dated on or after the one before it. Clear a date to undo a step (latest first).
                             </div>
                             <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label" for="challan{{ $b->id }}">Challan / Invoice No</label>
+                                    <input type="text" id="challan{{ $b->id }}" name="challan_no" maxlength="100" class="form-control form-control-sm"
+                                           value="{{ $wasSubmitted ? old('challan_no') : $b->challan_no }}">
+                                    @if($b->source !== 'manual')<div class="form-text">Also corrected on the receiving lines of this bill.</div>@endif
+                                </div>
                                 @foreach(GsBillTracking::STAGES as $column => $label)
                                     <div class="col-6 col-md-3">
                                         <label class="form-label" for="{{ $column }}{{ $b->id }}">{{ $label }}</label>

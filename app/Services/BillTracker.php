@@ -80,6 +80,53 @@ class BillTracker
     }
 
     /**
+     * Correct the Challan / Invoice No of a bill. A manual bill just takes the
+     * new number. A bill built from receiving corrects the receiving lines too
+     * (they are the source: the next sync would otherwise put the old number
+     * back) and moves its dates to the new key. Returns an error message, or
+     * null when done.
+     */
+    public function changeChallan(GsBillTracking $bill, ?string $challanNo): ?string
+    {
+        $challanNo = trim((string) preg_replace('/\s+/u', ' ', (string) $challanNo)) ?: null;
+
+        if ($challanNo === ($bill->challan_no ?: null)) {
+            return null;
+        }
+
+        if ($bill->source !== GsBillTracking::SOURCE_RECEIVING) {
+            $bill->forceFill(['challan_no' => $challanNo])->save();
+
+            return null;
+        }
+
+        if ($challanNo === null) {
+            return 'A received bill needs a Challan / Invoice No.';
+        }
+
+        $lines = $this->linesOf($bill->link_key)->get();
+        if ($lines->isEmpty()) {
+            return 'The receiving lines of this bill were not found.';
+        }
+
+        $first = $lines->first();
+        $newKey = self::keyOf($first->general_stock_supplier_id, $first->supplier_name, $challanNo, $first->rv_no, $first->id);
+
+        if ($newKey !== $bill->link_key && GsBillTracking::where('link_key', $newKey)->exists()) {
+            return 'Challan / Invoice No "'.$challanNo.'" already exists for this supplier.';
+        }
+
+        DB::transaction(function () use ($lines, $bill, $newKey, $challanNo) {
+            // Query-builder update on purpose: no model events, so the bill is moved, not rebuilt.
+            StockPurchase::query()->whereKey($lines->pluck('id'))->update(['challan_no' => $challanNo]);
+            $bill->forceFill(['link_key' => $newKey, 'challan_no' => $challanNo])->save();
+            $this->sync($newKey);
+        });
+
+        return null;
+    }
+
+    /**
      * Bring the row for one bill up to date with its receiving lines: create it,
      * refresh its supplier, challan date, GRN and PO numbers and received value,
      * or remove it when no line is left and nobody has entered anything on it.
