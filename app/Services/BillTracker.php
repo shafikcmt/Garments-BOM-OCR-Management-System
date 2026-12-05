@@ -94,6 +94,10 @@ class BillTracker
             return null;
         }
 
+        if ($challanNo !== null && ($twin = $this->findExisting($bill->general_stock_supplier_id, $bill->supplier_name, $challanNo, $bill->id))) {
+            return 'Challan / Invoice No "'.$challanNo.'" of this supplier is already in the tracker (bill #'.$twin->id.').';
+        }
+
         if ($bill->source !== GsBillTracking::SOURCE_RECEIVING) {
             $bill->forceFill(['challan_no' => $challanNo])->save();
 
@@ -161,7 +165,45 @@ class BillTracker
             'auto_amount' => round($lines->sum(fn ($l) => (float) $l->qty * (float) $l->unit_price), 2),
         ];
 
-        $row ? $row->forceFill($values)->save() : GsBillTracking::create($values + ['link_key' => $key]);
+        // A bill SCM already added by hand for this supplier and challan IS this bill: it takes
+        // the receiving over (keeping its dates, amount and remarks) instead of a second row appearing.
+        if (! $row && $values['challan_no'] !== null) {
+            $row = $this->findManual($first->general_stock_supplier_id, $first->supplier_name, $values['challan_no']);
+        }
+
+        $row ? $row->forceFill($values + ['link_key' => $key])->save() : GsBillTracking::create($values + ['link_key' => $key]);
+    }
+
+    /** The bill already in the tracker for this supplier and challan / invoice no, of any source. */
+    public function findExisting(?int $supplierId, ?string $supplierName, ?string $challanNo, ?int $exceptId = null): ?GsBillTracking
+    {
+        $challan = self::norm($challanNo);
+
+        if ($challan === '') {
+            return null;
+        }
+
+        return $this->sameSupplierAndChallan(GsBillTracking::query(), $supplierId, $supplierName, $challan)
+            ->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))
+            ->orderBy('id')
+            ->first();
+    }
+
+    private function findManual(?int $supplierId, ?string $supplierName, string $challanNo): ?GsBillTracking
+    {
+        return $this->sameSupplierAndChallan(GsBillTracking::query()->where('source', GsBillTracking::SOURCE_MANUAL), $supplierId, $supplierName, self::norm($challanNo))
+            ->orderBy('id')
+            ->first();
+    }
+
+    private function sameSupplierAndChallan($query, ?int $supplierId, ?string $supplierName, string $challan)
+    {
+        return $query
+            ->whereRaw('LOWER(TRIM(challan_no)) = ?', [$challan])
+            ->where(fn ($q) => $q
+                ->when($supplierId, fn ($w) => $w->where('general_stock_supplier_id', $supplierId))
+                ->when($supplierId && filled($supplierName), fn ($w) => $w->orWhereRaw('LOWER(TRIM(supplier_name)) = ?', [self::norm($supplierName)]))
+                ->when(! $supplierId, fn ($w) => $w->whereRaw('LOWER(TRIM(supplier_name)) = ?', [self::norm($supplierName)])));
     }
 
     /**

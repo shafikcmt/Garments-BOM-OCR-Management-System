@@ -1261,6 +1261,8 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 
 **Finding bills.** The cards **Waiting at each step** show how many bills (and how much money) wait at each step, with the average days that step has taken; click a step to list them. The filters are **Show** (open bills, cheque received, all), **Challan month**, **Supplier**, **Waiting at**, **Delay** and the search box (challan no, supplier, GRN, PO, remarks). **Excel** downloads the list as filtered, with the days of every step.
 
+**One bill per supplier and challan no.** The same supplier's same Challan / Invoice No is always one row. If you added a bill by hand and Store later records its receiving, the receiving joins your row (your dates, amount and remarks stay) instead of a second row appearing. **Add Bill** and the **Update** screen refuse a Challan / Invoice No the supplier already has in the tracker; press **Update** on the existing bill instead.
+
 **A bill with no receiving** (a service bill, for example): press **Add Bill**, enter the date, challan / invoice no, supplier, amount and remarks. It is marked **Manual**, and only a manual bill can be deleted.
 
 ### 5.5 Requisition Tracker and Summary (Supply Chain General)

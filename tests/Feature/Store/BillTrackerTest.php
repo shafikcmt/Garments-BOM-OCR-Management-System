@@ -265,3 +265,41 @@ it('edits the challan no of a bill from the Update dialog, receiving lines inclu
     $this->actingAs($scm)->put(route('store.purchasing.bills.update', $manual), ['challan_no' => 'SRV-10'])->assertSessionHasNoErrors();
     expect($manual->fresh()->challan_no)->toBe('SRV-10');
 });
+
+it('never makes a second row for the same supplier and challan no', function () {
+    $scm = btScm();
+
+    // A bill SCM added by hand, with its steps started, becomes the receiving's bill when Store records it.
+    $this->actingAs($scm)->post(route('store.purchasing.bills.store'), [
+        'challan_date' => '2026-11-10', 'challan_no' => '2585', 'general_stock_supplier_id' => $this->supplier->id, 'bill_amount' => 7000,
+    ])->assertSessionHasNoErrors();
+    $manual = GsBillTracking::where('challan_no', '2585')->firstOrFail();
+    $manual->forceFill(['store_to_scm_date' => '2026-11-12'])->save();
+
+    btReceive($this->supplier, ' 2585 ', 10, 700, '2026-11-10', 'NOV26-0009');
+
+    expect(GsBillTracking::count())->toBe(1);
+    $bill = GsBillTracking::firstOrFail();
+    expect($bill->id)->toBe($manual->id)->and($bill->source)->toBe('receiving')
+        ->and($bill->store_to_scm_date->toDateString())->toBe('2026-11-12')
+        ->and((float) $bill->bill_amount)->toBe(7000.0)
+        ->and((float) $bill->auto_amount)->toBe(7000.0)
+        ->and($bill->grn_nos)->toBe('NOV26-0009');
+
+    // Adding it again by hand is refused, in any letter case, and so is renaming another bill to it.
+    $this->actingAs($scm)->post(route('store.purchasing.bills.store'), [
+        'challan_date' => '2026-11-10', 'challan_no' => '2585', 'supplier_name' => 'kt corporation', 'bill_amount' => 1,
+    ])->assertSessionHasErrors('challan_no');
+    expect(GsBillTracking::count())->toBe(1);
+
+    $other = GsBillTracking::create(['link_key' => 'm|x', 'source' => 'manual', 'supplier_name' => 'KT Corporation', 'challan_no' => '9', 'challan_date' => '2026-11-10', 'bill_amount' => 5]);
+    $this->actingAs($scm)->put(route('store.purchasing.bills.update', $other), ['challan_no' => '2585'])->assertSessionHasErrors('challan_no');
+
+    // Rows that are already duplicates are folded together by the command.
+    GsBillTracking::create(['link_key' => 'm|y', 'source' => 'manual', 'general_stock_supplier_id' => $this->supplier->id, 'supplier_name' => 'KT Corporation', 'challan_no' => '2585', 'challan_date' => '2026-11-10', 'bill_amount' => 7000, 'remarks' => 'from the duplicate']);
+    $this->artisan('bills:merge-duplicates')->assertSuccessful();
+    expect(GsBillTracking::where('challan_no', '2585')->count())->toBe(2);
+    $this->artisan('bills:merge-duplicates --apply')->assertSuccessful();
+    expect(GsBillTracking::where('challan_no', '2585')->count())->toBe(1)
+        ->and(GsBillTracking::where('challan_no', '2585')->first()->remarks)->toBe('from the duplicate');
+});

@@ -116,6 +116,12 @@ class BillTrackerController extends Controller
             return back()->withInput()->withErrors(['supplier_name' => 'Choose the supplier or type its name.']);
         }
 
+        // The same supplier's same challan / invoice no is one bill: update that one, never add a second.
+        $twin = $this->tracker->findExisting($supplier?->id, $name, $data['challan_no'] ?? null);
+        if ($twin) {
+            return back()->withInput()->withErrors(['challan_no' => 'Challan / Invoice No "'.trim((string) $data['challan_no']).'" of '.$name.' is already in the tracker. Press Update on that bill instead.']);
+        }
+
         GsBillTracking::create([
             'link_key' => 'm|'.\Illuminate\Support\Str::uuid(),
             'source' => GsBillTracking::SOURCE_MANUAL,
