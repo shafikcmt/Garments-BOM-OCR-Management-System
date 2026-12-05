@@ -31,6 +31,13 @@
     <form method="POST" action="{{ route('admin.cs-signatures.update') }}" class="card gx-stock-card mb-3">
         @csrf
         <div class="gx-stock-card-body">
+            <div class="form-check form-switch mb-4">
+                <input type="hidden" name="show_signature" value="0">
+                <input class="form-check-input" type="checkbox" role="switch" id="showSignature" name="show_signature" value="1" @checked(old('show_signature', $showSignature ? '1' : '0') === '1')>
+                <label class="form-check-label fw-semibold" for="showSignature">Show digital signature on the printed form</label>
+                <div class="text-muted small">When on, the signature each person saved under My Profile prints above their name once they have submitted, checked or approved the sheet. A person without a saved signature, and a draft, print as before.</div>
+            </div>
+
             <h5 class="mb-1">Signature Boxes</h5>
             <p class="text-muted small mb-3">Printed left to right in this order. Up to {{ $max }} boxes. Leave a title empty to drop that box.</p>
 

@@ -195,6 +195,24 @@ class GsComparativeStatement extends Model
         return $this->checkedBy;
     }
 
+    /**
+     * The signer's saved signature image (My Profile) for the printed box, or null: Admin has
+     * the setting off, the sheet is still a draft, or the person has no signature uploaded.
+     * $embed gives a data: URI for the PDF.
+     */
+    public function signatureSrc(?User $user, bool $embed = false): ?string
+    {
+        if (! $user || $this->status === self::STATUS_DRAFT || ! \App\Support\PurchasingSettings::csShowSignature() || ! $user->hasSignature()) {
+            return null;
+        }
+
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+
+        return $embed
+            ? 'data:'.($disk->mimeType($user->signature_path) ?: 'image/png').';base64,'.base64_encode($disk->get($user->signature_path))
+            : $disk->url($user->signature_path);
+    }
+
     public function checkedBy()
     {
         return $this->belongsTo(User::class, 'checked_by');

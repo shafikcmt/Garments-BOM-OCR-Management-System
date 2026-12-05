@@ -1222,3 +1222,30 @@ it('lets the purchasing desk add and edit suppliers', function () {
     // Store has no purchasing right here.
     $this->actingAs(gpStoreUser())->get(route('store.purchasing.suppliers.index'))->assertForbidden();
 });
+
+it('prints a signer\'s saved signature on the CS once they acted, and Admin can switch it off', function () {
+    \Illuminate\Support\Facades\Storage::fake('public');
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+    \Illuminate\Support\Facades\Storage::disk('public')->put('signatures/approver.png', $png);
+
+    $cs = gpApprovedCs($cs);
+    $cs->approvedBy->forceFill(['signature_path' => 'signatures/approver.png'])->save();
+    $admin = gpAdmin();
+
+    // On by default: the approver's image prints above the name.
+    $this->actingAs($admin)->get(route('store.purchasing.cs.show', $cs))->assertOk()->assertSee('approver.png', false);
+
+    // The PDF embeds it.
+    expect($cs->fresh()->signatureSrc($cs->approvedBy, true))->toStartWith('data:image/png;base64,');
+
+    // Admin turns it off: the name and date still print, the image does not.
+    $this->actingAs($admin)->post(route('admin.cs-signatures.update'), ['show_signature' => '0'])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->get(route('store.purchasing.cs.show', $cs))->assertOk()
+        ->assertDontSee('signatures/approver.png', false)->assertSee('Approver');
+
+    // A person with no saved signature prints as before, and a draft never shows one.
+    \App\Support\PurchasingSettings::saveCsShowSignature(true);
+    expect($cs->fresh()->signatureSrc($cs->preparedBy))->toBeNull();
+    $cs->forceFill(['status' => GsComparativeStatement::STATUS_DRAFT])->save();
+    expect($cs->fresh()->signatureSrc($cs->approvedBy))->toBeNull();
+});

@@ -59,6 +59,19 @@ final class PurchasingSettings
 
     public const KEY_CS_PREPARER = 'gs_cs_default_preparer';
 
+    public const KEY_CS_SHOW_SIGNATURE = 'gs_cs_show_signature';
+
+    /** Whether a Comparative Statement prints the signers' saved signature images. On unless Admin turns it off. */
+    public static function csShowSignature(): bool
+    {
+        return (string) AppSetting::get(self::KEY_CS_SHOW_SIGNATURE, '1') !== '0';
+    }
+
+    public static function saveCsShowSignature(bool $on): void
+    {
+        AppSetting::put(self::KEY_CS_SHOW_SIGNATURE, $on ? '1' : '0');
+    }
+
     /**
      * The person printed in the Prepared box of a Comparative Statement that a
      * manager prepared (a manager does not appear as their own junior).

@@ -1239,6 +1239,8 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 
 **Suppliers typed on a Comparative Statement are saved.** When you type a supplier's name, phone or address on a Comparative Statement and save, the supplier is added to this list automatically. Next time, choose it under **From supplier list**. If the name is already in the list (capital or small letters do not matter), that supplier is used and any empty phone or address is filled from the sheet; details already saved are not overwritten.
 
+**Digital signature on the Comparative Statement.** Each person uploads their signature once under **My Profile, Signature** (PNG or JPG). On a Comparative Statement that has been submitted, checked or approved, the signature of the person in each box prints above their name and date, on screen and in the PDF. A draft, and a person who has not uploaded a signature, print as before (name and date only). Admin can switch this on or off under **Admin, Settings, CS Signatures, Show digital signature on the printed form**; it is on by default. The signature shown is the person's current one on **My Profile**.
+
 ### 5.4 Bill Tracker (Supply Chain General)
 
 **What it is.** A tracker for every supplier bill (challan or invoice), from the day Store receives the goods to the day the cheque comes. It replaces the "Received Bill Tracker" Excel. Open **General Stock Purchasing, Bill Tracker** (the fourth button beside **To Purchase**, **Comparative Statements** and **Internal POs**). Supply Chain General and Admin can open it; Admin can give the right to others (**General Stock, Bill Tracker**: **View**, **Edit**).

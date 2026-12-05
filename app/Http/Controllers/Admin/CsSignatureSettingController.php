@@ -23,6 +23,7 @@ class CsSignatureSettingController extends Controller
             'boxes' => old('boxes', GsComparativeStatement::defaultSignatories()),
             'roles' => GsComparativeStatement::SIGN_ROLES,
             'max' => GsComparativeStatement::MAX_SIGNATORIES,
+            'showSignature' => \App\Support\PurchasingSettings::csShowSignature(),
         ]);
     }
 
@@ -33,6 +34,9 @@ class CsSignatureSettingController extends Controller
             'boxes.*.label' => ['nullable', 'string', 'max:60'],
             'boxes.*.role' => ['nullable', 'in:'.implode(',', array_keys(GsComparativeStatement::SIGN_ROLES))],
         ]);
+
+        // Print the signers' saved signature images (My Profile)? The hidden 0 keeps an unticked box.
+        \App\Support\PurchasingSettings::saveCsShowSignature($request->input('show_signature', '1') === '1');
 
         $boxes = GsComparativeStatement::cleanSignatories($data['boxes'] ?? []);
 
