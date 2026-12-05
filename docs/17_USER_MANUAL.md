@@ -1249,6 +1249,8 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 
 **Alerts.** A bill turns **amber** after **5** days at one step and **red** after **7** (change them with **Alert days** above the table). The cards at the top count the red and amber bills; click one to list them. Every morning, SCM gets one notification, **Bills waiting too long**, saying how many bills are red.
 
+**Filters apply by themselves.** The search box, the **Open bills / Cheque received / All bills** buttons, **Challan month**, **Supplier**, **Waiting at** and **Delay** refresh the list as soon as you change them; there is no Filter button. Search waits a moment after you stop typing. **Clear** appears when a filter is on.
+
 **Finding bills.** The cards **Waiting at each step** show how many bills (and how much money) wait at each step, with the average days that step has taken; click a step to list them. The filters are **Show** (open bills, cheque received, all), **Challan month**, **Supplier**, **Waiting at**, **Delay** and the search box (challan no, supplier, GRN, PO, remarks). **Excel** downloads the list as filtered, with the days of every step.
 
 **A bill with no receiving** (a service bill, for example): press **Add Bill**, enter the date, challan / invoice no, supplier, amount and remarks. It is marked **Manual**, and only a manual bill can be deleted.

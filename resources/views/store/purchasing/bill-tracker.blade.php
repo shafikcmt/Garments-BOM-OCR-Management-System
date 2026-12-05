@@ -14,6 +14,18 @@
 @endphp
 
 @section('content')
+<style>
+    .gx-bill-bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: .75rem; }
+    .gx-bill-search { position: relative; flex: 1 1 320px; min-width: 240px; }
+    .gx-bill-search > .bi { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--bs-secondary-color); pointer-events: none; }
+    .gx-bill-search .form-control { padding-left: 2.4rem; border-radius: 999px; min-height: 40px; background: var(--bs-tertiary-bg); }
+    .gx-bill-seg .btn { padding: .4rem 1rem; font-weight: 600; font-size: .85rem; }
+    .gx-bill-selects { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; padding: .75rem; border-radius: .75rem; background: var(--bs-tertiary-bg); }
+    .gx-bill-selects > div { flex: 1 1 160px; min-width: 150px; }
+    .gx-bill-selects .gx-bill-supplier { flex-basis: 240px; }
+    .gx-bill-selects .form-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; color: var(--bs-secondary-color); font-weight: 600; margin-bottom: .25rem; }
+    .gx-bill-selects .gx-bill-clear { flex: 0 0 auto; min-height: 36px; }
+</style>
 <div class="container-fluid gx-stock-scope">
     <x-breadcrumb :items="[['label' => 'General Stock'], ['label' => 'Purchasing'], ['label' => 'Bill Tracker']]" />
 
@@ -100,54 +112,54 @@
         </div>
     </div>
 
+    <div id="billRegion">
     <div class="card gx-stock-card">
         <div class="gx-stock-card-body">
-            <form method="GET" class="row g-3 gx-stock-filter mb-3">
-                <div class="col-6 col-md-3 col-xl-2">
-                    <label class="form-label" for="statusFilter">Show</label>
-                    <select name="status" id="statusFilter" class="form-select">
-                        <option value="open" @selected($filters['status'] === 'open')>Open bills</option>
-                        <option value="closed" @selected($filters['status'] === 'closed')>Cheque received</option>
-                        <option value="all" @selected($filters['status'] === 'all')>All bills</option>
-                    </select>
-                </div>
-                <div class="col-6 col-md-3 col-xl-2">
-                    <x-month-picker :value="$filters['month']" label="Challan month" />
-                </div>
-                <div class="col-12 col-md-6 col-xl-3">
-                    <label class="form-label" for="supplierFilter">Supplier</label>
-                    <select name="supplier" id="supplierFilter" class="form-select">
-                        <option value="">All suppliers</option>
-                        @foreach($suppliers as $s)
-                            <option value="{{ $s->id }}" @selected($filters['supplier'] === (string) $s->id)>{{ $s->name }}</option>
+            <form method="GET" class="gx-bill-filter mb-3" data-bill-filter>
+                <div class="gx-bill-bar">
+                    <div class="gx-bill-search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search" name="q" id="search" value="{{ $filters['q'] }}" class="form-control" placeholder="Search challan / invoice no, supplier, GRN, PO or remarks" aria-label="Search bills" autocomplete="off">
+                    </div>
+                    <div class="btn-group gx-bill-seg" role="group" aria-label="Show">
+                        @foreach(['open' => 'Open bills', 'closed' => 'Cheque received', 'all' => 'All bills'] as $value => $label)
+                            <input type="radio" class="btn-check" name="status" id="status-{{ $value }}" value="{{ $value }}" @checked($filters['status'] === $value)>
+                            <label class="btn btn-outline-primary" for="status-{{ $value }}">{{ $label }}</label>
                         @endforeach
-                    </select>
+                    </div>
                 </div>
-                <div class="col-6 col-md-3 col-xl-2">
-                    <label class="form-label" for="stageFilter">Waiting at</label>
-                    <select name="stage" id="stageFilter" class="form-select">
-                        <option value="">Any step</option>
-                        @foreach(GsBillTracking::STAGES as $column => $label)
-                            <option value="{{ $column }}" @selected($filters['stage'] === $column)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-6 col-md-3 col-xl-2">
-                    <label class="form-label" for="delayFilter">Delay</label>
-                    <select name="delay" id="delayFilter" class="form-select">
-                        <option value="">Any</option>
-                        <option value="warn" @selected($filters['delay'] === 'warn')>{{ $warnDays }}+ days at a step</option>
-                        <option value="late" @selected($filters['delay'] === 'late')>{{ $lateDays }}+ days at a step</option>
-                    </select>
-                </div>
-                <div class="col-12 col-xl-4">
-                    <label class="form-label" for="search">Search</label>
-                    <input type="text" name="q" id="search" value="{{ $filters['q'] }}" class="form-control" placeholder="Challan / invoice no, supplier, GRN, PO or remarks">
-                </div>
-                <div class="col-12 col-xl-auto gx-stock-filter-actions">
-                    <button class="btn btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
+                <div class="gx-bill-selects">
+                    <div class="gx-bill-month">
+                        <x-month-picker :value="$filters['month']" label="Challan month" ajax="#billRegion" />
+                    </div>
+                    <div class="gx-bill-supplier">
+                        <label class="form-label" for="supplierFilter">Supplier</label>
+                        <select name="supplier" id="supplierFilter" class="form-select">
+                            <option value="">All suppliers</option>
+                            @foreach($suppliers as $s)
+                                <option value="{{ $s->id }}" @selected($filters['supplier'] === (string) $s->id)>{{ $s->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="stageFilter">Waiting at</label>
+                        <select name="stage" id="stageFilter" class="form-select">
+                            <option value="">Any step</option>
+                            @foreach(GsBillTracking::STAGES as $column => $label)
+                                <option value="{{ $column }}" @selected($filters['stage'] === $column)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="delayFilter">Delay</label>
+                        <select name="delay" id="delayFilter" class="form-select">
+                            <option value="">Any</option>
+                            <option value="warn" @selected($filters['delay'] === 'warn')>{{ $warnDays }}+ days at a step</option>
+                            <option value="late" @selected($filters['delay'] === 'late')>{{ $lateDays }}+ days at a step</option>
+                        </select>
+                    </div>
                     @if($hasFilters)
-                        <a href="{{ route('store.purchasing.bills.index') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
+                        <a href="{{ route('store.purchasing.bills.index') }}" class="btn btn-outline-secondary gx-bill-clear"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
                     @endif
                 </div>
             </form>
@@ -302,7 +314,10 @@
                 </div>
             </div>
         @endforeach
+    @endif
+    </div>{{-- /billRegion --}}
 
+    @if($canEdit)
         <div class="modal fade" id="addBillModal" tabindex="-1" aria-labelledby="addBillLabel" aria-hidden="true" data-body-modal>
             <div class="modal-dialog modal-dialog-centered">
                 <form method="POST" action="{{ route('store.purchasing.bills.store') }}" class="modal-content">
@@ -388,6 +403,32 @@
 
 @section('scripts')
 <script>
+    // Filters apply by themselves: no Filter button. Search waits for a pause in typing.
+    (function () {
+        var timer = null;
+        function apply(form) { if (window.gxAjaxFilter) { window.gxAjaxFilter(form, '#billRegion'); } else { form.submit(); } }
+        document.addEventListener('change', function (e) {
+            var form = e.target.closest && e.target.closest('[data-bill-filter]');
+            if (form && e.target.name !== 'q') { apply(form); }
+        });
+        document.addEventListener('input', function (e) {
+            var form = e.target.closest && e.target.closest('[data-bill-filter]');
+            if (!form || e.target.name !== 'q') { return; }
+            clearTimeout(timer);
+            window.gxBillTyping = true;
+            timer = setTimeout(function () { apply(form); }, 450);
+        });
+        // The list is swapped in: keep typing where the cursor was.
+        document.addEventListener('gx:list-swapped', function (e) {
+            var q = e.detail.region.querySelector('input[name="q"]');
+            if (q && typeof window.gxBillTyping === 'boolean' && window.gxBillTyping) {
+                q.focus(); q.setSelectionRange(q.value.length, q.value.length); window.gxBillTyping = false;
+            }
+        });
+        document.addEventListener('submit', function (e) {
+            if (e.target.matches && e.target.matches('[data-bill-filter]')) { e.preventDefault(); apply(e.target); }
+        });
+    })();
     // Dialogs are moved to <body> so they sit above the page header, as the other stock screens do.
     document.querySelectorAll('[data-body-modal]').forEach(function (modal) { document.body.appendChild(modal); });
     // Re-open the dialog that was just submitted with an error.
