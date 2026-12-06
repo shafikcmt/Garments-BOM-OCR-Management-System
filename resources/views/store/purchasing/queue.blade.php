@@ -3,13 +3,44 @@
 @section('title', 'General Stock — To Purchase')
 
 @section('content')
+@php
+    $qty = fn ($n) => rtrim(rtrim(number_format((float) $n, 4), '0'), '.');
+    $rate = fn ($n) => $n !== null ? rtrim(rtrim(number_format((float) $n, 2), '0'), '.') : '—';
+    $filtered = array_filter(array_diff_key($filters, ['group' => 1]));
+@endphp
+<style>
+    /* To Purchase: a toolbar, a "Selected items" card, then one clean block per category / requisition. */
+    .tp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .65rem .9rem; margin-bottom: 1rem;
+        background: var(--bs-tertiary-bg, #f4f6f9); border: 1px solid var(--bs-border-color, #dfe3e8); border-radius: .75rem; }
+    .tp-toolbar .tp-summary { font-size: .875rem; margin-right: auto; }
+    .tp-selected { border: 1px solid #b7e1c4; border-radius: .75rem; background: var(--bs-body-bg, #fff); margin-bottom: 1rem; overflow: hidden; }
+    .tp-selected-head { display: flex; align-items: center; gap: .6rem; padding: .6rem .9rem; background: #e8f6ed; border-bottom: 1px solid #b7e1c4; }
+    .tp-selected-scroll { max-height: 300px; overflow: auto; }
+    .tp-selected-scroll thead th { position: sticky; top: 0; z-index: 1; }
+    .tp-group { border: 1px solid var(--bs-border-color, #dfe3e8); border-radius: .75rem; margin-bottom: .75rem; background: var(--bs-body-bg, #fff); overflow: hidden; }
+    .tp-group-head { display: flex; align-items: center; gap: .6rem; padding: .65rem .9rem; background: var(--bs-tertiary-bg, #f4f6f9); }
+    .tp-group-title { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .5rem; }
+    .tp-group-name { font-weight: 700; text-transform: uppercase; letter-spacing: .02em; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .tp-group-meta { font-size: .78rem; color: var(--bs-secondary-color, #6c757d); white-space: nowrap; }
+    .tp-group-actions { display: flex; align-items: center; gap: .4rem; flex: 0 0 auto; }
+    .tp-group-body { border-top: 1px solid var(--bs-border-color, #dfe3e8); }
+    .tp-table { margin: 0; font-size: .85rem; }
+    .tp-table th { font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; color: var(--bs-secondary-color, #6c757d); white-space: nowrap; }
+    .tp-table td, .tp-table th { vertical-align: middle; }
+    .tp-table tr[data-row] { cursor: pointer; }
+    .tp-table tr[data-row]:hover td { background: #f3f7ff; }
+    .tp-cta { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .7rem 1rem; margin-top: 1rem;
+        background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #dfe3e8); border-radius: .75rem; box-shadow: 0 -4px 18px rgba(15, 23, 42, .08); }
+    .tp-cta .tp-cta-count { font-weight: 600; margin-right: auto; }
+    @media (max-width: 767px) { .tp-group-head { flex-wrap: wrap; } .tp-group-actions { width: 100%; justify-content: flex-end; } }
+</style>
 <div class="container-fluid gx-stock-scope">
     <x-breadcrumb :items="[['label' => 'General Stock'], ['label' => 'Purchasing'], ['label' => 'To Purchase']]" />
 
     @include('store.stock._stock-ui')
 
     <x-page-header icon="cart-plus" eyebrow="General Stock Purchasing" title="To Purchase"
-                   copy="Items from approved requisitions that are not on a Comparative Statement yet. Tick the items, then make a Comparative Statement." />
+                   copy="Items from approved requisitions that are not on a Comparative Statement yet. Tick the items, review them, then make a Comparative Statement." />
 
     <x-flash />
     @include('store.purchasing._nav')
@@ -65,7 +96,7 @@
                 </div>
                 <div class="col-12 col-xl-auto gx-stock-filter-actions">
                     <button class="btn btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
-                    @if(array_filter(array_diff_key($filters, ['group' => 1])))
+                    @if($filtered)
                         <a href="{{ route('store.purchasing.queue') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
                     @endif
                 </div>
@@ -80,45 +111,36 @@
             @else
                 <form method="POST" action="{{ route('store.purchasing.cs.start') }}" id="queueForm">
                     @csrf
-                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3 px-3 py-2 border rounded bg-body-tertiary position-sticky" style="top:0;z-index:5;">
-                        <span class="small"><strong>{{ number_format($total) }}</strong> item(s) in @if($group === 'requisition')<strong>{{ $groups->count() }}</strong> requisition{{ $groups->count() === 1 ? '' : 's' }}@else<strong>{{ $groups->count() }}</strong> categor{{ $groups->count() === 1 ? 'y' : 'ies' }}@endif waiting.</span>
+
+                    {{-- Toolbar: what is waiting, and the list-wide actions. --}}
+                    <div class="tp-toolbar">
+                        <span class="tp-summary">
+                            <strong>{{ number_format($total) }}</strong> item(s) in
+                            <strong>{{ $groups->count() }}</strong> {{ $group === 'requisition' ? 'requisition'.($groups->count() === 1 ? '' : 's') : 'categor'.($groups->count() === 1 ? 'y' : 'ies') }} waiting
+                        </span>
                         @if($canCreate)
                             <button type="button" class="btn btn-sm btn-outline-secondary" data-all="1"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>Select all shown</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-all="0"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear selection</button>
                         @endif
                         <button type="button" class="btn btn-sm btn-outline-secondary" data-fold="open"><i class="bi bi-arrows-expand me-1" aria-hidden="true"></i>Open all</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" data-fold="close"><i class="bi bi-arrows-collapse me-1" aria-hidden="true"></i>Close all</button>
-                        @if($canCreate)
-                            <span class="small text-muted ms-auto" data-count>0 selected</span>
-                            <button type="submit" class="btn btn-sm btn-primary" data-submit disabled>
-                                <i class="bi bi-card-checklist me-1" aria-hidden="true"></i>Review &amp; Make CS
-                            </button>
-                        @else
-                            <span class="small text-muted ms-auto" data-count>0 selected</span>
-                        @endif
                     </div>
+                    @error('lines')<div class="alert alert-danger py-2 small">{{ $message }}</div>@enderror
+
                     @if($canCreate)
                         {{-- Everything ticked so far, kept across filters and searches. A ticked item leaves the list below and sits here; Remove sends it back. --}}
-                        <div class="border rounded mb-3 bg-body" data-tray hidden>
-                            <div class="d-flex align-items-center px-3 py-2 border-bottom bg-success-subtle">
-                                <i class="bi bi-check2-square text-success me-2" aria-hidden="true"></i>
+                        <div class="tp-selected" data-tray hidden>
+                            <div class="tp-selected-head">
+                                <i class="bi bi-check2-square text-success" aria-hidden="true"></i>
                                 <strong class="small">Selected items <span data-tray-count></span></strong>
-                                <span class="small text-muted ms-2">Kept while you search or filter.</span>
+                                <span class="small text-muted d-none d-md-inline">Kept while you search or filter.</span>
                                 <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-all="0"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear selection</button>
                             </div>
-                            <div class="table-responsive" style="max-height:340px;overflow:auto;">
-                                <table class="table table-sm align-middle mb-0">
-                                    <thead class="table-light" style="position:sticky;top:0;z-index:1;">
+                            <div class="tp-selected-scroll">
+                                <table class="table table-sm tp-table mb-0">
+                                    <thead class="table-light">
                                         <tr>
-                                            <th style="width:48px;">SL</th>
-                                            <th style="min-width:220px;">Item</th>
-                                            <th style="min-width:140px;">Specification</th>
-                                            <th>UoM</th>
-                                            <th class="text-end">Qty to buy</th>
-                                            <th class="text-end">Last rate</th>
-                                            <th style="min-width:140px;">Category</th>
-                                            <th style="min-width:180px;">Requisition</th>
-                                            <th style="width:110px;"></th>
+                                            <th style="width:48px;">SL</th><th>Item</th><th>Specification</th><th>UoM</th>
+                                            <th class="text-end">Qty to buy</th><th class="text-end">Last rate</th><th>Category</th><th>Requisition</th><th style="width:110px;"></th>
                                         </tr>
                                     </thead>
                                     <tbody data-tray-list></tbody>
@@ -126,84 +148,96 @@
                             </div>
                         </div>
                     @endif
-                    @error('lines')<div class="alert alert-danger py-2 small">{{ $message }}</div>@enderror
 
                     @foreach($groups as $groupKey => $items)
-                        @php($gid = $loop->index)
-                        @php($first = $items->first())
-                        @php($groupReq = $group === 'requisition' ? $first->requisition : null)
-                        @php($category = $group === 'requisition' ? $groupReq->requisition_no : $groupKey)
-                        <div class="table-responsive mb-4">
-                            <table class="table align-middle gx-stock-table mb-0">
-                                <thead>
-                                    <tr class="table-light">
-                                        <th colspan="7">
-                                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                                @if($canCreate)
-                                                    <input type="checkbox" class="form-check-input" data-group="{{ $gid }}" aria-label="Select every item of {{ $category }}">
-                                                @endif
-                                                @if($groupReq)
-                                                    <i class="bi bi-file-earmark-text text-primary" aria-hidden="true"></i>
-                                                    <a href="{{ route('store.stock.requisitions.show', $groupReq) }}" class="fw-semibold text-decoration-none">{{ $groupReq->requisition_no }}</a>
-                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ $groupReq->isIndividual() ? 'Individual' : 'Final' }}</span>
-                                                    <span class="small text-muted">
-                                                        {{ $groupReq->indentSection?->name ?: ($groupReq->department_role ? ucfirst(str_replace('_', ' ', $groupReq->department_role)) : 'Store') }}
-                                                        @if($groupReq->isDepartmentLevel() && ($by = $groupReq->requestedByName()))
-                                                            · Requested by {{ $by }}
-                                                        @endif
-                                                        · {{ optional($groupReq->requisition_date)->format('d-M-Y') }}
-                                                    </span>
-                                                @else
-                                                    <i class="bi bi-tags text-primary" aria-hidden="true"></i>
-                                                    <span class="fw-semibold">{{ $category }}</span>
-                                                @endif
-                                                <span class="badge bg-primary-subtle text-primary">{{ $items->count() }} item(s)</span>
-                                                <span class="badge bg-success-subtle text-success-emphasis" data-group-count="{{ $gid }}" hidden></span>
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" data-toggle-group="{{ $gid }}" aria-expanded="true"><i class="bi bi-chevron-up me-1" aria-hidden="true"></i><span>Hide items</span></button>
-                                                @if($canCreate)
-                                                    <button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-only="{{ $gid }}">
-                                                        <i class="bi bi-columns-gap me-1" aria-hidden="true"></i>Make CS for {{ $groupReq ? 'this requisition' : $category }} only
-                                                    </button>
-                                                @endif
-                                            </div>
-                                        </th>
-                                    </tr>
-                                    <tr data-body="{{ $gid }}">
-                                        @if($canCreate)<th style="width:40px;"></th>@endif
-                                        <th style="min-width:240px;">Item</th>
-                                        <th style="min-width:160px;">Specification</th>
-                                        <th style="min-width:70px;">UoM</th>
-                                        <th class="text-end" style="min-width:110px;">Qty to buy</th>
-                                        <th class="text-end" style="min-width:110px;">Last rate</th>
-                                        <th style="min-width:200px;">{{ $group === 'requisition' ? 'Category' : 'Requisition' }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody data-body="{{ $gid }}">
-                                    @foreach($items as $line)
-                                        @php($req = $line->requisition)
-                                        <tr @if($canCreate) data-row style="cursor:pointer;" @endif>
-                                            @if($canCreate)
-                                                <td><input type="checkbox" class="form-check-input" name="lines[]" value="{{ $line->id }}" data-line data-group-id="{{ $gid }}" data-name="{{ $line->displayName() }}" aria-label="Select {{ $line->displayName() }}"></td>
-                                            @endif
-                                            <td class="fw-semibold">{{ $line->displayName() }}
-                                                @if($line->isCustomItem())<span class="badge bg-warning-subtle text-warning-emphasis ms-1">Not in Item Master</span>@endif
-                                            </td>
-                                            <td>{{ $line->specification }}</td>
-                                            <td>{{ $line->uom_snapshot ?: $line->stockItem?->uom }}</td>
-                                            <td class="text-end">{{ rtrim(rtrim(number_format((float) $line->outstanding_qty, 4), '0'), '.') }}</td>
-                                            <td class="text-end">{{ $line->last_purchase_rate_snapshot !== null ? rtrim(rtrim(number_format((float) $line->last_purchase_rate_snapshot, 2), '0'), '.') : '—' }}</td>
-                                            @if($group === 'requisition')
-                                                <td class="small">{{ $line->category_name }}</td>
-                                            @else
-                                                <td class="small">{{ $req->requisition_no }}
-                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ $req->isIndividual() ? 'Individual' : 'Final' }}</span></td>
-                                            @endif
+                        @php
+                            $gid = $loop->index;
+                            $first = $items->first();
+                            $groupReq = $group === 'requisition' ? $first->requisition : null;
+                            $category = $group === 'requisition' ? $groupReq->requisition_no : $groupKey;
+                        @endphp
+                        <section class="tp-group">
+                            <div class="tp-group-head">
+                                <div class="tp-group-title">
+                                    @if($canCreate)
+                                        <input type="checkbox" class="form-check-input flex-shrink-0 mt-0" data-group="{{ $gid }}" aria-label="Select every item of {{ $category }}">
+                                    @endif
+                                    @if($groupReq)
+                                        <i class="bi bi-file-earmark-text text-primary flex-shrink-0" aria-hidden="true"></i>
+                                        <a href="{{ route('store.stock.requisitions.show', $groupReq) }}" class="tp-group-name text-decoration-none text-primary" title="{{ $groupReq->requisition_no }}">{{ $groupReq->requisition_no }}</a>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis flex-shrink-0">{{ $groupReq->isIndividual() ? 'Individual' : 'Final' }}</span>
+                                        <span class="tp-group-meta d-none d-xl-inline">
+                                            {{ $groupReq->indentSection?->name ?: ($groupReq->department_role ? ucfirst(str_replace('_', ' ', $groupReq->department_role)) : 'Store') }}
+                                            @if($groupReq->isDepartmentLevel() && ($by = $groupReq->requestedByName())) · Requested by {{ $by }}@endif
+                                            · {{ optional($groupReq->requisition_date)->format('d-M-Y') }}
+                                        </span>
+                                    @else
+                                        <i class="bi bi-tags text-primary flex-shrink-0" aria-hidden="true"></i>
+                                        <span class="tp-group-name" title="{{ $category }}">{{ $category }}</span>
+                                    @endif
+                                    <span class="badge bg-primary-subtle text-primary flex-shrink-0">{{ $items->count() }} item(s)</span>
+                                    <span class="badge bg-success-subtle text-success-emphasis flex-shrink-0" data-group-count="{{ $gid }}" hidden></span>
+                                </div>
+                                <div class="tp-group-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-toggle-group="{{ $gid }}" aria-expanded="true"><i class="bi bi-chevron-up me-1" aria-hidden="true"></i><span>Hide items</span></button>
+                                    @if($canCreate)
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-only="{{ $gid }}">
+                                            <i class="bi bi-columns-gap me-1" aria-hidden="true"></i>Make CS for {{ $groupReq ? 'this requisition' : $category }} only
+                                        </button>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="tp-group-body table-responsive" data-body="{{ $gid }}">
+                                <table class="table align-middle tp-table">
+                                    <thead class="table-light">
+                                        <tr>
+                                            @if($canCreate)<th style="width:40px;"></th>@endif
+                                            <th style="min-width:240px;">Item</th>
+                                            <th style="min-width:160px;">Specification</th>
+                                            <th style="min-width:70px;">UoM</th>
+                                            <th class="text-end" style="min-width:110px;">Qty to buy</th>
+                                            <th class="text-end" style="min-width:110px;">Last rate</th>
+                                            <th style="min-width:200px;">{{ $group === 'requisition' ? 'Category' : 'Requisition' }}</th>
                                         </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($items as $line)
+                                            @php($req = $line->requisition)
+                                            <tr @if($canCreate) data-row @endif>
+                                                @if($canCreate)
+                                                    <td><input type="checkbox" class="form-check-input" name="lines[]" value="{{ $line->id }}" data-line data-group-id="{{ $gid }}" data-name="{{ $line->displayName() }}" aria-label="Select {{ $line->displayName() }}"></td>
+                                                @endif
+                                                <td class="fw-semibold">{{ $line->displayName() }}
+                                                    @if($line->isCustomItem())<span class="badge bg-warning-subtle text-warning-emphasis ms-1">Not in Item Master</span>@endif
+                                                </td>
+                                                <td>{{ $line->specification }}</td>
+                                                <td>{{ $line->uom_snapshot ?: $line->stockItem?->uom }}</td>
+                                                <td class="text-end">{{ $qty($line->outstanding_qty) }}</td>
+                                                <td class="text-end">{{ $rate($line->last_purchase_rate_snapshot) }}</td>
+                                                @if($group === 'requisition')
+                                                    <td class="small">{{ $line->category_name }}</td>
+                                                @else
+                                                    <td class="small">{{ $req->requisition_no }}
+                                                        <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ $req->isIndividual() ? 'Individual' : 'Final' }}</span></td>
+                                                @endif
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
                     @endforeach
+
+                    @if($canCreate)
+                        {{-- Always in reach while scrolling a long list. --}}
+                        <div class="tp-cta">
+                            <span class="tp-cta-count" data-count>0 selected</span>
+                            <button type="button" class="btn btn-outline-secondary" data-all="0"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear selection</button>
+                            <button type="submit" class="btn btn-primary" data-submit disabled><i class="bi bi-card-checklist me-1" aria-hidden="true"></i>Review &amp; Make CS</button>
+                        </div>
+                    @else
+                        <span class="d-none" data-count></span>
+                    @endif
                 </form>
             @endif
         </div>
@@ -216,38 +250,81 @@
 (function () {
     var form = document.getElementById('queueForm');
     if (!form) return;
+
     var boxes = Array.prototype.slice.call(form.querySelectorAll('[data-line]'));
-    var countEl = form.querySelectorAll('[data-count]');
+    var groups = Array.prototype.slice.call(form.querySelectorAll('[data-toggle-group]'));
+    var countEl = form.querySelector('[data-count]');
     var submit = form.querySelector('[data-submit]');
     var tray = form.querySelector('[data-tray]');
     var trayList = form.querySelector('[data-tray-list]');
     var trayCount = form.querySelector('[data-tray-count]');
-    var valid = @json($everything);             // id => {name, spec, uom, qty, rate, cat, req, kind}: everything still waiting
-    var chosen = @json($chosen);               // ids picked before (coming back from the review page), or null
+    var valid = @json($everything);   // id => {name, spec, uom, qty, rate, cat, req, kind}: everything still waiting
+    var chosen = @json($chosen);      // ids picked before (coming back from the review page), or null
     var key = 'gsq_selection_{{ auth()->id() }}';
-    var sel = {};                              // id => true
+    var sel = {};                     // id => true
 
     // The selection is kept in this browser so a search or filter does not lose it.
     try {
-        var saved = chosen !== null ? chosen : JSON.parse(localStorage.getItem(key) || '[]');
-        (saved || []).forEach(function (id) { if (valid[id] !== undefined) sel[id] = true; });
+        (chosen !== null ? chosen : JSON.parse(localStorage.getItem(key) || '[]') || []).forEach(function (id) {
+            if (valid[id] !== undefined) sel[id] = true;
+        });
     } catch (e) { /* storage may be blocked: the ticks still work for this page */ }
 
     function persist() {
         try { localStorage.setItem(key, JSON.stringify(Object.keys(sel).map(Number))); } catch (e) { /* ignore */ }
     }
 
+    function setBox(box, on) { if (on) sel[box.value] = true; else delete sel[box.value]; }
+
+    function cell(text, cls) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        if (cls) td.className = cls;
+        return td;
+    }
+
+    function renderTray(ids) {
+        if (!trayList) return;
+        trayList.innerHTML = '';
+        ids.forEach(function (id, i) {
+            var d = valid[id];
+            var tr = document.createElement('tr');
+            tr.appendChild(cell(i + 1, 'text-muted'));
+            tr.appendChild(cell(d.name, 'fw-semibold'));
+            tr.appendChild(cell(d.spec));
+            tr.appendChild(cell(d.uom));
+            tr.appendChild(cell(d.qty, 'text-end'));
+            tr.appendChild(cell(d.rate === '' ? '—' : d.rate, 'text-end'));
+            tr.appendChild(cell(d.cat, 'small'));
+            tr.appendChild(cell(d.req + ' (' + d.kind + ')', 'small'));
+            var act = document.createElement('td');
+            act.className = 'text-end';
+            var rm = document.createElement('button');
+            rm.type = 'button';
+            rm.className = 'btn btn-sm btn-outline-danger';
+            rm.innerHTML = '<i class="bi bi-x-lg me-1" aria-hidden="true"></i>Remove';
+            rm.addEventListener('click', function () { delete sel[id]; persist(); refresh(); });
+            act.appendChild(rm);
+            tr.appendChild(act);
+            trayList.appendChild(tr);
+        });
+        tray.hidden = ids.length === 0;
+        if (trayCount) trayCount.textContent = '(' + ids.length + ')';
+    }
+
     function refresh() {
         var ids = Object.keys(sel);
-        countEl.forEach(function (c) { c.textContent = ids.length + ' selected'; });
+        if (countEl) countEl.textContent = ids.length === 0 ? 'Tick items to start' : ids.length + ' item' + (ids.length === 1 ? '' : 's') + ' selected';
         if (submit) submit.disabled = ids.length === 0;
-        // A ticked item leaves the list and shows in the Selected table; unticking brings it back.
+
+        // A ticked item leaves the list and shows in the Selected items table; unticking brings it back.
         boxes.forEach(function (b) {
             var on = sel[b.value] !== undefined;
             b.checked = on;
             var row = b.closest('tr');
             if (row) row.hidden = on;
         });
+
         form.querySelectorAll('[data-group]').forEach(function (g) {
             var all = form.querySelectorAll('[data-group-id="' + g.dataset.group + '"]');
             var on = form.querySelectorAll('[data-group-id="' + g.dataset.group + '"]:checked');
@@ -256,46 +333,22 @@
             var badge = form.querySelector('[data-group-count="' + g.dataset.group + '"]');
             if (badge) { badge.hidden = on.length === 0; badge.textContent = on.length + ' selected'; }
         });
-        if (trayList) {
-            trayList.innerHTML = '';
-            ids.forEach(function (id, i) {
-                var d = valid[id];
-                var tr = document.createElement('tr');
-                [String(i + 1), d.name, d.spec, d.uom, d.qty, d.rate === '' ? '\u2014' : d.rate, d.cat, d.req + ' (' + d.kind + ')'].forEach(function (text, c) {
-                    var td = document.createElement('td');
-                    td.textContent = text;
-                    if (c === 1) td.className = 'fw-semibold';
-                    if (c === 4 || c === 5) td.className = 'text-end';
-                    if (c === 0) td.className = 'text-muted';
-                    if (c === 6 || c === 7) td.className = 'small';
-                    tr.appendChild(td);
-                });
-                var act = document.createElement('td');
-                act.className = 'text-end';
-                var rm = document.createElement('button');
-                rm.type = 'button';
-                rm.className = 'btn btn-sm btn-outline-danger';
-                rm.innerHTML = '<i class="bi bi-x-lg me-1" aria-hidden="true"></i>Remove';
-                rm.addEventListener('click', function () { delete sel[id]; persist(); refresh(); });
-                act.appendChild(rm); tr.appendChild(act);
-                trayList.appendChild(tr);
-            });
-            tray.hidden = ids.length === 0;
-            if (trayCount) trayCount.textContent = '(' + ids.length + ')';
-        }
+
+        renderTray(ids);
     }
 
-    function setBox(box, on) { if (on) sel[box.value] = true; else delete sel[box.value]; }
-
+    // Tick a box; Shift-click ticks (or unticks) every item between the last click and this one.
     var last = null;
     boxes.forEach(function (b) {
         b.addEventListener('click', function (e) {
-            // Shift-click ticks (or unticks) every item between the last click and this one.
             if (e.shiftKey && last && last !== b) {
                 var a = boxes.indexOf(last), z = boxes.indexOf(b);
                 boxes.slice(Math.min(a, z), Math.max(a, z) + 1).forEach(function (x) { if (x.offsetParent !== null) setBox(x, b.checked); });
-            } else { setBox(b, b.checked); }
-            last = b; persist(); refresh();
+            } else {
+                setBox(b, b.checked);
+            }
+            last = b;
+            persist(); refresh();
         });
     });
 
@@ -304,7 +357,7 @@
         row.addEventListener('click', function (e) {
             if (e.target.closest('a, button, input, label, select')) return;
             var box = row.querySelector('[data-line]');
-            if (box) { box.click(); }
+            if (box) box.click();
         });
     });
 
@@ -327,7 +380,8 @@
         btn.addEventListener('click', function () {
             sel = {};
             boxes.forEach(function (b) { if (b.dataset.groupId === btn.dataset.only) setBox(b, true); });
-            persist(); refresh(); form.requestSubmit();
+            persist(); refresh();
+            form.requestSubmit();
         });
     });
 
@@ -342,16 +396,16 @@
     });
     window.addEventListener('pageshow', function () { boxes.forEach(function (b) { b.disabled = false; }); refresh(); });
 
-    // Folding a category hides its items; a long list starts folded so the categories are easy to see.
+    // Folding a category hides its items. A long list starts folded so the categories are easy to see.
     function fold(gid, open) {
-        form.querySelectorAll('[data-body="' + gid + '"]').forEach(function (el) { el.hidden = !open; });
+        var body = form.querySelector('[data-body="' + gid + '"]');
+        if (body) body.hidden = !open;
         var btn = form.querySelector('[data-toggle-group="' + gid + '"]');
         if (!btn) return;
         btn.setAttribute('aria-expanded', open ? 'true' : 'false');
         btn.querySelector('span').textContent = open ? 'Hide items' : 'Show items';
         btn.querySelector('i').className = 'bi ' + (open ? 'bi-chevron-up' : 'bi-chevron-down') + ' me-1';
     }
-    var groups = form.querySelectorAll('[data-toggle-group]');
     groups.forEach(function (btn) {
         btn.addEventListener('click', function () { fold(btn.dataset.toggleGroup, btn.getAttribute('aria-expanded') !== 'true'); });
     });
