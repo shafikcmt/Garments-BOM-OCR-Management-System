@@ -43,7 +43,8 @@ class PurchaseQueueService
             ->get();
 
         $covered = $this->coveredQty($items->pluck('id')->all());
-        $needle = mb_strtolower(trim((string) ($filters['q'] ?? '')));
+        // Several words separated by a comma find any of them: "chemical, tape".
+        $needles = collect(explode(',', mb_strtolower((string) ($filters['q'] ?? ''))))->map(fn ($t) => trim($t))->filter()->values();
 
         return $items
             ->each(fn (PurchaseRequisitionItem $i) => $i->setAttribute(
@@ -53,10 +54,13 @@ class PurchaseQueueService
             ->filter(fn (PurchaseRequisitionItem $i) => $i->outstanding_qty > 0)
             ->each(fn (PurchaseRequisitionItem $i) => $i->setAttribute('category_name', self::categoryOf($i)))
             ->when(! empty($filters['category']), fn (Collection $c) => $c->filter(fn (PurchaseRequisitionItem $i) => $i->category_name === $filters['category']))
-            ->when($needle !== '', fn (Collection $c) => $c->filter(fn (PurchaseRequisitionItem $i) => str_contains(
-                mb_strtolower($i->displayName().' '.($i->specification ?? '').' '.($i->requisition?->requisition_no ?? '')),
-                $needle
-            )))
+            ->when($needles->isNotEmpty(), function (Collection $c) use ($needles) {
+                return $c->filter(function (PurchaseRequisitionItem $i) use ($needles) {
+                    $hay = mb_strtolower($i->displayName().' '.($i->specification ?? '').' '.($i->requisition?->requisition_no ?? ''));
+
+                    return $needles->contains(fn ($n) => str_contains($hay, $n));
+                });
+            })
             ->values();
     }
 

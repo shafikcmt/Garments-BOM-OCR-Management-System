@@ -239,7 +239,7 @@ it('groups the queue by requisition and filters it by section and requisition', 
     // Starting a CS from one requisition's lines carries just those lines.
     $this->actingAs(gpUser(['store.purchase_cs.create'], 'Maker'))
         ->post(route('store.purchasing.cs.start'), ['lines' => $a->items->pluck('id')->all()])
-        ->assertRedirect(route('store.purchasing.cs.create'));
+        ->assertRedirect(route('store.purchasing.cs.review'));
 });
 
 // ------------------------------------------------------------- Comparative Statement
@@ -679,13 +679,42 @@ it('starts a CS from many ticked items by POST, in category order, with the cate
     $user = gpUser();
 
     $this->actingAs($user)->post(route('store.purchasing.cs.start'), ['lines' => $sheet->items->pluck('id')->all()])
-        ->assertRedirect(route('store.purchasing.cs.create'));
+        ->assertRedirect(route('store.purchasing.cs.review'));
 
     $html = $this->actingAs($user)->get(route('store.purchasing.cs.create'))->assertOk()->getContent();
     expect(strpos($html, 'Bin Liner'))->toBeLessThan(strpos($html, 'Ball Pen')) // Cleaning before Stationery
         ->and($html)->toContain('id="rowSearch"')->toContain('name="lines_json"');
 
     $this->actingAs($user)->post(route('store.purchasing.cs.start'), [])->assertSessionHasErrors('lines');
+});
+
+it('shows the ticked items on a review page first, lets one be removed, then makes the CS', function () {
+    $sheet = gpApprovedWithCategories([['Ball Pen', 60, 'Stationery'], ['Bin Liner', 40, 'Cleaning'], ['Stapler Pin', 10, 'Stationery']]);
+    $user = gpUser();
+    $ids = $sheet->items->pluck('id')->all();
+
+    $this->actingAs($user)->post(route('store.purchasing.cs.start'), ['lines' => $ids])->assertRedirect(route('store.purchasing.cs.review'));
+
+    $this->actingAs($user)->get(route('store.purchasing.cs.review'))->assertOk()
+        ->assertSee('Review Selected Items')->assertSee('Ball Pen')->assertSee('Bin Liner')->assertSee('Stapler Pin')->assertSee('Make Comparative Statement');
+
+    $this->actingAs($user)->post(route('store.purchasing.cs.review.remove'), ['line' => $sheet->items->firstWhere('custom_item_name', 'Bin Liner')?->id ?? $ids[1]])
+        ->assertRedirect(route('store.purchasing.cs.review'));
+
+    $html = $this->actingAs($user)->get(route('store.purchasing.cs.create'))->assertOk()->getContent();
+    expect(count(session('cs_start_lines')))->toBe(2);
+});
+
+it('sends the review page back to the list when nothing is selected, and keeps it to those who can make a CS', function () {
+    $this->actingAs(gpUser())->get(route('store.purchasing.cs.review'))->assertRedirect(route('store.purchasing.queue'));
+    $this->actingAs(gpUser(['store.purchase_cs.view'], 'Viewer'))->get(route('store.purchasing.cs.review'))->assertForbidden();
+});
+
+it('finds items for several comma-separated words on the To Purchase list', function () {
+    gpApprovedWithCategories([['Ball Pen', 60, 'Stationery'], ['Bin Liner', 40, 'Cleaning'], ['Stapler Pin', 10, 'Stationery']]);
+
+    $html = $this->actingAs(gpUser())->get(route('store.purchasing.queue', ['q' => 'liner, stapler']))->assertOk()->getContent();
+    expect($html)->toContain('Bin Liner')->toContain('Stapler Pin')->not->toContain('Ball Pen');
 });
 
 it('saves a 600-item statement sent as one JSON field, with the categories', function () {

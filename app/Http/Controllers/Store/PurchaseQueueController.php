@@ -44,6 +44,13 @@ class PurchaseQueueController extends Controller
 
         $lines = $this->queue->lines($queueFilters);
 
+        // Everything still waiting (names by id), and the ids already chosen if the user is coming back
+        // from the review page. The page keeps the selection across filters with these.
+        $everything = $this->queue->lines()->mapWithKeys(fn ($l) => [$l->id => $l->displayName()]);
+        $chosen = $request->session()->has('cs_start_lines')
+            ? collect((array) $request->session()->get('cs_start_lines'))->map(fn ($v) => (int) $v)->filter(fn ($id) => $everything->has($id))->values()->all()
+            : null;
+
         $sorted = $lines->sortBy(fn ($l) => ($group === 'requisition'
             ? $l->requisition?->requisition_no.'|'.$l->sort_order
             : $l->category_name.'|'.$l->purchase_requisition_id.'|'.$l->sort_order));
@@ -58,6 +65,8 @@ class PurchaseQueueController extends Controller
             'sections' => $sections,
             'total' => $lines->count(),
             'filters' => $filters,
+            'everything' => $everything,
+            'chosen' => $chosen,
             'canCreate' => $request->user()->can('store.purchase_cs.create'),
         ]);
     }
