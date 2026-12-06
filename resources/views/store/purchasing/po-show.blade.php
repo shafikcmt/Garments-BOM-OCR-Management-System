@@ -80,7 +80,7 @@
                 </form>
             @endif
             @if($order->isDraft() && ! isset($allowed['check']))
-                <span class="small text-muted">Approval 1 of 2: someone other than the person who made it has to check this purchase order.</span>
+                <span class="small text-muted">Approval 1 of 2: this PO stays Draft until a checker (not the person who made it) presses Check PO. Then the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }} authorises it and it becomes Issued.</span>
             @elseif($order->status === 'checked' && ! isset($allowed['authorise']))
                 <span class="small text-muted">Approval 2 of 2: the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }}, who is neither the maker nor the checker, has to authorise it before Store can receive goods.</span>
             @endif

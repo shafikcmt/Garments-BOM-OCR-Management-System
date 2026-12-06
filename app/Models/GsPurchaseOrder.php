@@ -54,6 +54,16 @@ class GsPurchaseOrder extends Model
         return self::statusLabels()[$this->status] ?? $this->status;
     }
 
+    /** What is holding the PO back, in plain words; null once it is issued, cancelled, etc. */
+    public function waitingFor(): ?string
+    {
+        return match ($this->status) {
+            self::STATUS_DRAFT => 'Waiting for check',
+            self::STATUS_CHECKED => 'Waiting for authorisation',
+            default => null,
+        };
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::STATUS_DRAFT;
