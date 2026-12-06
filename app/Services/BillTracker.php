@@ -189,6 +189,42 @@ class BillTracker
             ->first();
     }
 
+    /**
+     * Every bill already in the tracker with this challan / invoice no, for the live warning while it is typed.
+     * "same" is the same supplier's (the bill would be a double entry); the rest are another supplier using the number.
+     *
+     * @return array{same: list<array<string, mixed>>, other: list<array<string, mixed>>}
+     */
+    public function matchesFor(?string $challanNo, ?int $supplierId, ?string $supplierName, ?int $exceptId = null): array
+    {
+        $challan = self::norm($challanNo);
+        $out = ['same' => [], 'other' => []];
+
+        if ($challan === '') {
+            return $out;
+        }
+
+        $bills = GsBillTracking::query()
+            ->whereRaw('LOWER(TRIM(challan_no)) = ?', [$challan])
+            ->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))
+            ->orderByDesc('challan_date')->limit(10)->get();
+
+        foreach ($bills as $b) {
+            $same = ($supplierId && (int) $b->general_stock_supplier_id === $supplierId)
+                || (filled($supplierName) && self::norm($b->supplier_name) === self::norm($supplierName));
+
+            $out[$same ? 'same' : 'other'][] = [
+                'supplier' => $b->supplier_name,
+                'challan_no' => $b->challan_no,
+                'date' => $b->challan_date?->format('d-M-Y'),
+                'amount' => number_format($b->amount(), 2),
+                'source' => $b->source === GsBillTracking::SOURCE_MANUAL ? 'added by hand' : 'from Receiving',
+            ];
+        }
+
+        return $out;
+    }
+
     private function findManual(?int $supplierId, ?string $supplierName, string $challanNo): ?GsBillTracking
     {
         return $this->sameSupplierAndChallan(GsBillTracking::query()->where('source', GsBillTracking::SOURCE_MANUAL), $supplierId, $supplierName, self::norm($challanNo))

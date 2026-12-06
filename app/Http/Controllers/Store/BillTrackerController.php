@@ -47,6 +47,26 @@ class BillTrackerController extends Controller
         return Excel::download(new BillTrackerExport($this->query($filters)->get()), 'Bill-Tracker-'.now()->format('Y-m-d').'.xlsx');
     }
 
+    /** The warning shown under the Challan / Invoice No box: is this number already in the tracker? */
+    public function checkChallan(Request $request)
+    {
+        $v = $request->validate([
+            'challan_no' => ['nullable', 'string', 'max:100'],
+            'supplier_id' => ['nullable', 'integer'],
+            'supplier_name' => ['nullable', 'string', 'max:255'],
+            'except' => ['nullable', 'integer'],
+        ]);
+
+        $supplier = ($v['supplier_id'] ?? null) ? GeneralStockSupplier::find($v['supplier_id']) : null;
+
+        return response()->json($this->tracker->matchesFor(
+            $v['challan_no'] ?? null,
+            $supplier?->id,
+            $supplier?->name ?: ($v['supplier_name'] ?? null),
+            $v['except'] ?? null,
+        ));
+    }
+
     /** Save the stage dates, the amount on the supplier's bill and the remarks of one bill. */
     public function update(Request $request, GsBillTracking $bill)
     {

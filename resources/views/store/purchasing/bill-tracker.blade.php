@@ -276,7 +276,9 @@
                                 <div class="col-12 col-md-6">
                                     <label class="form-label" for="challan{{ $b->id }}">Challan / Invoice No</label>
                                     <input type="text" id="challan{{ $b->id }}" name="challan_no" maxlength="100" class="form-control form-control-sm"
-                                           value="{{ $wasSubmitted ? old('challan_no') : $b->challan_no }}">
+                                           value="{{ $wasSubmitted ? old('challan_no') : $b->challan_no }}"
+                                           data-challan-check data-supplier-id="{{ $b->general_stock_supplier_id }}" data-supplier-name="{{ $b->supplier_name }}" data-except="{{ $b->id }}" autocomplete="off">
+                                    <div data-challan-alert hidden></div>
                                     @if($b->source !== 'manual')<div class="form-text">Also corrected on the receiving lines of this bill.</div>@endif
                                 </div>
                                 @foreach(GsBillTracking::STAGES as $column => $label)
@@ -339,7 +341,8 @@
                             </div>
                             <div class="col-6">
                                 <label class="form-label" for="addNo">Challan / Invoice No</label>
-                                <input type="text" id="addNo" name="challan_no" class="form-control" maxlength="100" value="{{ old('challan_no') }}">
+                                <input type="text" id="addNo" name="challan_no" class="form-control" maxlength="100" value="{{ old('challan_no') }}" data-challan-check autocomplete="off">
+                                <div data-challan-alert hidden></div>
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="addSupplier">Supplier <span class="text-danger">*</span></label>
@@ -427,6 +430,64 @@
         });
         document.addEventListener('submit', function (e) {
             if (e.target.matches && e.target.matches('[data-bill-filter]')) { e.preventDefault(); apply(e.target); }
+        });
+    })();
+    // Warn while a Challan / Invoice No is typed if it is already in the tracker: the same supplier's number
+    // would be a double entry (the save is held back); another supplier's is only a heads-up.
+    (function () {
+        var url = @json(route('store.purchasing.bills.check-challan'));
+        var timers = new WeakMap();
+        function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+        function list(rows) {
+            return rows.map(function (r) { return '<li>' + esc(r.supplier) + ' &middot; ' + esc(r.date) + ' &middot; ' + esc(r.amount) + ' Tk (' + esc(r.source) + ')</li>'; }).join('');
+        }
+        function check(input) {
+            var form = input.closest('form');
+            var box = input.parentElement.querySelector('[data-challan-alert]');
+            var save = form ? form.querySelector('button[type="submit"]:not([form])') : null;
+            var supplierSelect = form && form.querySelector('select[name="general_stock_supplier_id"]');
+            var supplierText = form && form.querySelector('input[name="supplier_name"]');
+            var q = new URLSearchParams({
+                challan_no: input.value,
+                supplier_id: supplierSelect ? supplierSelect.value : (input.dataset.supplierId || ''),
+                supplier_name: supplierText ? supplierText.value : (input.dataset.supplierName || ''),
+                except: input.dataset.except || ''
+            });
+            if (!input.value.trim()) { box.hidden = true; if (save) save.disabled = false; return; }
+            fetch(url + '?' + q.toString(), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                    if (!d) return;
+                    var html = '';
+                    if (d.same.length) {
+                        html += '<div class="alert alert-danger py-2 px-3 mt-2 mb-0 small"><strong>This Challan / Invoice No is already in the tracker for this supplier.</strong>'
+                            + '<ul class="mb-1 ps-3">' + list(d.same) + '</ul>Press <strong>Update</strong> on that bill instead of adding another.</div>';
+                    }
+                    if (d.other.length) {
+                        html += '<div class="alert alert-warning py-2 px-3 mt-2 mb-0 small"><strong>The same number is used by another supplier.</strong>'
+                            + '<ul class="mb-0 ps-3">' + list(d.other) + '</ul>Check that this is not a double entry.</div>';
+                    }
+                    box.innerHTML = html;
+                    box.hidden = html === '';
+                    if (save) save.disabled = d.same.length > 0;
+                });
+        }
+        function schedule(el) {
+            var input = el.closest('form') ? el.closest('form').querySelector('[data-challan-check]') : null;
+            if (!input) return;
+            clearTimeout(timers.get(input));
+            timers.set(input, setTimeout(function () { check(input); }, 350));
+        }
+        document.addEventListener('input', function (e) {
+            if (e.target.matches('[data-challan-check], input[name="supplier_name"]')) schedule(e.target);
+        });
+        document.addEventListener('change', function (e) {
+            if (e.target.matches('select[name="general_stock_supplier_id"]')) schedule(e.target);
+        });
+        // A dialog reopened after an error already holds a number: check it as it opens.
+        document.addEventListener('shown.bs.modal', function (e) {
+            var input = e.target.querySelector('[data-challan-check]');
+            if (input && input.value.trim()) check(input);
         });
     })();
     // Dialogs are moved to <body> so they sit above the page header, as the other stock screens do.
