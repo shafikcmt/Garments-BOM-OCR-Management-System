@@ -1265,7 +1265,7 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 
 **One bill per supplier and challan no.** The same supplier's same Challan / Invoice No is always one row. If you added a bill by hand and Store later records its receiving, the receiving joins your row (your dates, amount and remarks stay) instead of a second row appearing. **Add Bill** and the **Update** screen refuse a Challan / Invoice No the supplier already has in the tracker; press **Update** on the existing bill instead.
 
-**A bill with no receiving** (a service bill, for example): press **Add Bill**, enter the date, challan / invoice no, supplier, amount and remarks. It is marked **Manual**, and only a manual bill can be deleted.
+**A bill with no receiving** (a service bill, for example): press **Add Bill**, enter the date, challan / invoice no, supplier, amount and remarks. While you type the **Challan / Invoice No** (here, and in **Update**), the screen warns if that number is already in the tracker: a red message when the same supplier already has it (the bill is held back; press **Update** on the existing bill instead), and an amber message when another supplier uses the same number (check that it is not a double entry). It is marked **Manual**, and only a manual bill can be deleted.
 
 ### 5.5 Requisition Tracker and Summary (Supply Chain General)
 

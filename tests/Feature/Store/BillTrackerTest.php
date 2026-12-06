@@ -198,6 +198,34 @@ it('adds a manual bill, and deletes only a manual one', function () {
     expect(GsBillTracking::where('challan_no', 'SRV-9')->exists())->toBeFalse()->and($received->fresh())->not->toBeNull();
 });
 
+it('warns while a Challan / Invoice No is typed when it is already in the tracker', function () {
+    $scm = btScm();
+    $other = GeneralStockSupplier::create(['name' => 'Other Traders']);
+    btReceive($this->supplier, 'INV-500', 3, 100);
+
+    $ask = fn (array $q) => $this->actingAs($scm)->getJson(route('store.purchasing.bills.check-challan', $q))->assertOk()->json();
+
+    // The same supplier's number: a double entry.
+    $same = $ask(['challan_no' => ' inv-500 ', 'supplier_id' => $this->supplier->id]);
+    expect($same['same'])->toHaveCount(1)->and($same['other'])->toBeEmpty()->and($same['same'][0]['supplier'])->toBe('KT Corporation');
+
+    // Another supplier using the number: only a heads-up.
+    $diff = $ask(['challan_no' => 'INV-500', 'supplier_id' => $other->id]);
+    expect($diff['same'])->toBeEmpty()->and($diff['other'])->toHaveCount(1);
+
+    // A supplier typed by name is matched too; an unused number, or none, finds nothing.
+    expect($ask(['challan_no' => 'INV-500', 'supplier_name' => 'kt corporation'])['same'])->toHaveCount(1)
+        ->and($ask(['challan_no' => 'NEW-1', 'supplier_id' => $this->supplier->id]))->toBe(['same' => [], 'other' => []])
+        ->and($ask([]))->toBe(['same' => [], 'other' => []]);
+
+    // Editing a bill does not warn about itself.
+    $bill = GsBillTracking::where('challan_no', 'INV-500')->firstOrFail();
+    expect($ask(['challan_no' => 'INV-500', 'supplier_id' => $this->supplier->id, 'except' => $bill->id])['same'])->toBeEmpty();
+
+    // The Add a Bill and Update dialogs carry the check.
+    $this->actingAs($scm)->get(route('store.purchasing.bills.index'))->assertOk()->assertSee('data-challan-check', false)->assertSee('check-challan', false);
+});
+
 it('saves the alert days, and refuses red before amber', function () {
     $scm = btScm();
 

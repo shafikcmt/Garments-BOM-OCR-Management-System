@@ -656,6 +656,7 @@ Route::prefix('store/purchasing')
         Route::middleware('role_or_perm:admin|store.bill_tracker.view')->group(function () {
             Route::get('/bills', [BillTrackerController::class, 'index'])->name('bills.index');
             Route::get('/bills/export', [BillTrackerController::class, 'export'])->name('bills.export');
+            Route::get('/bills/check-challan', [BillTrackerController::class, 'checkChallan'])->name('bills.check-challan');
         });
         Route::middleware('role_or_perm:admin|store.bill_tracker.edit')->group(function () {
             Route::post('/bills', [BillTrackerController::class, 'store'])->name('bills.store');
