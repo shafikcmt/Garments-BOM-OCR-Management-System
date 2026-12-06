@@ -89,7 +89,7 @@
                         <button type="button" class="btn btn-sm btn-outline-secondary" data-fold="open"><i class="bi bi-arrows-expand me-1" aria-hidden="true"></i>Open all</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" data-fold="close"><i class="bi bi-arrows-collapse me-1" aria-hidden="true"></i>Close all</button>
                         @if($canCreate)
-                            <button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-tray-toggle aria-expanded="false"><i class="bi bi-list-check me-1" aria-hidden="true"></i><span data-count>0 selected</span> · View</button>
+                            <span class="small text-muted ms-auto" data-count>0 selected</span>
                             <button type="submit" class="btn btn-sm btn-primary" data-submit disabled>
                                 <i class="bi bi-card-checklist me-1" aria-hidden="true"></i>Review &amp; Make CS
                             </button>
@@ -98,15 +98,32 @@
                         @endif
                     </div>
                     @if($canCreate)
-                        {{-- Everything ticked so far, kept across filters and searches; each can be taken off here. --}}
-                        <div class="border rounded p-3 mb-3 bg-body" data-tray hidden>
-                            <div class="d-flex align-items-center mb-2">
-                                <strong class="small">Selected items</strong>
+                        {{-- Everything ticked so far, kept across filters and searches. A ticked item leaves the list below and sits here; Remove sends it back. --}}
+                        <div class="border rounded mb-3 bg-body" data-tray hidden>
+                            <div class="d-flex align-items-center px-3 py-2 border-bottom bg-success-subtle">
+                                <i class="bi bi-check2-square text-success me-2" aria-hidden="true"></i>
+                                <strong class="small">Selected items <span data-tray-count></span></strong>
                                 <span class="small text-muted ms-2">Kept while you search or filter.</span>
                                 <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-all="0"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear selection</button>
                             </div>
-                            <div class="d-flex flex-wrap gap-2" data-tray-list></div>
-                            <div class="small text-muted" data-tray-empty>Nothing selected yet. Tick items below, or click a row.</div>
+                            <div class="table-responsive" style="max-height:340px;overflow:auto;">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead class="table-light" style="position:sticky;top:0;z-index:1;">
+                                        <tr>
+                                            <th style="width:48px;">SL</th>
+                                            <th style="min-width:220px;">Item</th>
+                                            <th style="min-width:140px;">Specification</th>
+                                            <th>UoM</th>
+                                            <th class="text-end">Qty to buy</th>
+                                            <th class="text-end">Last rate</th>
+                                            <th style="min-width:140px;">Category</th>
+                                            <th style="min-width:180px;">Requisition</th>
+                                            <th style="width:110px;"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody data-tray-list></tbody>
+                                </table>
+                            </div>
                         </div>
                     @endif
                     @error('lines')<div class="alert alert-danger py-2 small">{{ $message }}</div>@enderror
@@ -204,16 +221,16 @@
     var submit = form.querySelector('[data-submit]');
     var tray = form.querySelector('[data-tray]');
     var trayList = form.querySelector('[data-tray-list]');
-    var trayEmpty = form.querySelector('[data-tray-empty]');
-    var valid = @json($everything);             // id => item name, everything still waiting
+    var trayCount = form.querySelector('[data-tray-count]');
+    var valid = @json($everything);             // id => {name, spec, uom, qty, rate, cat, req, kind}: everything still waiting
     var chosen = @json($chosen);               // ids picked before (coming back from the review page), or null
     var key = 'gsq_selection_{{ auth()->id() }}';
-    var sel = {};                              // id => name
+    var sel = {};                              // id => true
 
     // The selection is kept in this browser so a search or filter does not lose it.
     try {
         var saved = chosen !== null ? chosen : JSON.parse(localStorage.getItem(key) || '[]');
-        (saved || []).forEach(function (id) { if (valid[id] !== undefined) sel[id] = valid[id]; });
+        (saved || []).forEach(function (id) { if (valid[id] !== undefined) sel[id] = true; });
     } catch (e) { /* storage may be blocked: the ticks still work for this page */ }
 
     function persist() {
@@ -224,7 +241,13 @@
         var ids = Object.keys(sel);
         countEl.forEach(function (c) { c.textContent = ids.length + ' selected'; });
         if (submit) submit.disabled = ids.length === 0;
-        boxes.forEach(function (b) { b.checked = sel[b.value] !== undefined; });
+        // A ticked item leaves the list and shows in the Selected table; unticking brings it back.
+        boxes.forEach(function (b) {
+            var on = sel[b.value] !== undefined;
+            b.checked = on;
+            var row = b.closest('tr');
+            if (row) row.hidden = on;
+        });
         form.querySelectorAll('[data-group]').forEach(function (g) {
             var all = form.querySelectorAll('[data-group-id="' + g.dataset.group + '"]');
             var on = form.querySelectorAll('[data-group-id="' + g.dataset.group + '"]:checked');
@@ -235,24 +258,34 @@
         });
         if (trayList) {
             trayList.innerHTML = '';
-            ids.forEach(function (id) {
-                var chip = document.createElement('span');
-                chip.className = 'badge text-bg-light border d-inline-flex align-items-center gap-2 py-2 px-2 fw-normal';
-                var label = document.createElement('span');
-                label.textContent = sel[id];
+            ids.forEach(function (id, i) {
+                var d = valid[id];
+                var tr = document.createElement('tr');
+                [String(i + 1), d.name, d.spec, d.uom, d.qty, d.rate === '' ? '\u2014' : d.rate, d.cat, d.req + ' (' + d.kind + ')'].forEach(function (text, c) {
+                    var td = document.createElement('td');
+                    td.textContent = text;
+                    if (c === 1) td.className = 'fw-semibold';
+                    if (c === 4 || c === 5) td.className = 'text-end';
+                    if (c === 0) td.className = 'text-muted';
+                    if (c === 6 || c === 7) td.className = 'small';
+                    tr.appendChild(td);
+                });
+                var act = document.createElement('td');
+                act.className = 'text-end';
                 var rm = document.createElement('button');
                 rm.type = 'button';
-                rm.className = 'btn btn-sm btn-outline-danger py-0 px-1';
-                rm.textContent = 'Remove';
+                rm.className = 'btn btn-sm btn-outline-danger';
+                rm.innerHTML = '<i class="bi bi-x-lg me-1" aria-hidden="true"></i>Remove';
                 rm.addEventListener('click', function () { delete sel[id]; persist(); refresh(); });
-                chip.appendChild(label); chip.appendChild(rm);
-                trayList.appendChild(chip);
+                act.appendChild(rm); tr.appendChild(act);
+                trayList.appendChild(tr);
             });
-            trayEmpty.hidden = ids.length > 0;
+            tray.hidden = ids.length === 0;
+            if (trayCount) trayCount.textContent = '(' + ids.length + ')';
         }
     }
 
-    function setBox(box, on) { if (on) sel[box.value] = box.dataset.name; else delete sel[box.value]; }
+    function setBox(box, on) { if (on) sel[box.value] = true; else delete sel[box.value]; }
 
     var last = null;
     boxes.forEach(function (b) {
@@ -308,12 +341,6 @@
         });
     });
     window.addEventListener('pageshow', function () { boxes.forEach(function (b) { b.disabled = false; }); refresh(); });
-
-    var toggle = form.querySelector('[data-tray-toggle]');
-    if (toggle) toggle.addEventListener('click', function () {
-        tray.hidden = !tray.hidden;
-        toggle.setAttribute('aria-expanded', tray.hidden ? 'false' : 'true');
-    });
 
     // Folding a category hides its items; a long list starts folded so the categories are easy to see.
     function fold(gid, open) {
