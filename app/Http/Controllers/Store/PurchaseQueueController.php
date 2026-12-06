@@ -46,7 +46,16 @@ class PurchaseQueueController extends Controller
 
         // Everything still waiting (names by id), and the ids already chosen if the user is coming back
         // from the review page. The page keeps the selection across filters with these.
-        $everything = $this->queue->lines()->mapWithKeys(fn ($l) => [$l->id => $l->displayName()]);
+        $everything = $this->queue->lines()->mapWithKeys(fn ($l) => [$l->id => [
+            'name' => $l->displayName(),
+            'spec' => (string) $l->specification,
+            'uom' => (string) ($l->uom_snapshot ?: $l->stockItem?->uom),
+            'qty' => rtrim(rtrim(number_format((float) $l->outstanding_qty, 4, '.', ''), '0'), '.'),
+            'rate' => $l->last_purchase_rate_snapshot !== null ? rtrim(rtrim(number_format((float) $l->last_purchase_rate_snapshot, 2, '.', ''), '0'), '.') : '',
+            'cat' => $l->category_name,
+            'req' => (string) $l->requisition?->requisition_no,
+            'kind' => $l->requisition?->isIndividual() ? 'Individual' : 'Final',
+        ]]);
         $chosen = $request->session()->has('cs_start_lines')
             ? collect((array) $request->session()->get('cs_start_lines'))->map(fn ($v) => (int) $v)->filter(fn ($id) => $everything->has($id))->values()->all()
             : null;
