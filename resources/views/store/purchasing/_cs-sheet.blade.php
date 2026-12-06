@@ -9,10 +9,23 @@
     $qty = fn ($n) => rtrim(rtrim(number_format((float) $n, 4), '0'), '.');
     $suppliers = $cs->suppliers;
     $categories = collect($cs->items)->pluck('category')->filter(fn ($c) => filled($c))->unique()->values();
+
+    // Column widths (percent of the sheet). Numbers need little room; a supplier's name and the
+    // "current supplier" text need more, so they stay on one line and the rows stay low.
+    $nSup = max(1, $suppliers->count());
+    $fixed = ['sl' => 3, 'item' => 15, 'uom' => 4, 'qty' => 4, 'spec' => 7, 'current' => 12, 'remarks' => 6];
+    $group = (100 - array_sum($fixed)) / $nSup;
+    $wPrice = max(4.4, round($group * 0.22, 1));
+    $wTotal = max(5.4, round($group * 0.30, 1));
+    $wSpec = max(4.5, round($group - $wPrice - $wTotal, 1));
 @endphp
 <style>
     .cs-sheet { font-family: DejaVu Sans, Arial, sans-serif; font-size: 9px; color: #111; width: 100%; }
     .cs-sheet table { border-collapse: collapse; width: 100%; }
+    /* The closing block (chosen total, recommendation, sign-off boxes) is never split from itself,
+       so the sign-off boxes cannot land alone on a page of their own. */
+    .cs-sheet .keep { page-break-inside: avoid; }
+    .cs-sheet .join tr:first-child td { border-top: 0; }
     .cs-sheet td, .cs-sheet th { border: 1px solid #555; padding: 3px 4px; vertical-align: middle; }
     .cs-sheet th { background: #eceff3; font-weight: bold; text-align: center; }
     .cs-sheet .nb, .cs-sheet .nb td { border: 0; }
@@ -78,20 +91,20 @@
     <table>
         <thead>
             <tr>
-                <th rowspan="2" style="width:3%;">Sl. No.</th>
-                <th rowspan="2" style="width:14%;">Item Name</th>
-                <th rowspan="2" style="width:4%;">UoM</th>
-                <th rowspan="2" style="width:4%;">Qty</th>
-                <th rowspan="2" style="width:9%;">Specification / Brand &amp; Model</th>
-                <th rowspan="2" style="width:8%;">Current Supplier Details</th>
+                <th rowspan="2" style="width:{{ $fixed['sl'] }}%;">Sl. No.</th>
+                <th rowspan="2" style="width:{{ $fixed['item'] }}%;">Item Name</th>
+                <th rowspan="2" style="width:{{ $fixed['uom'] }}%;">UoM</th>
+                <th rowspan="2" style="width:{{ $fixed['qty'] }}%;">Qty</th>
+                <th rowspan="2" style="width:{{ $fixed['spec'] }}%;">Specification / Brand &amp; Model</th>
+                <th rowspan="2" style="width:{{ $fixed['current'] }}%;">Current Supplier Details</th>
                 @foreach($suppliers as $s)
                     <th colspan="3">{{ $s->name }}@if($s->is_recommended) *@endif</th>
                 @endforeach
-                <th rowspan="2" style="width:8%;">Remarks</th>
+                <th rowspan="2" style="width:{{ $fixed['remarks'] }}%;">Remarks</th>
             </tr>
             <tr>
                 @foreach($suppliers as $s)
-                    <th>Specification / Model</th><th>Unit Price</th><th>Total Amount</th>
+                    <th style="width:{{ $wSpec }}%;">Specification / Model</th><th style="width:{{ $wPrice }}%;">Unit Price</th><th style="width:{{ $wTotal }}%;">Total Amount</th>
                 @endforeach
             </tr>
         </thead>
@@ -152,20 +165,26 @@
                 @endforeach
                 <td></td>
             </tr>
-            {{-- Joined to the table, border to border, so no gap is left at
-                 the sides: the chosen total, then the recommendation. --}}
+        </tbody>
+    </table>
+
+    {{-- The closing block: chosen total, recommendation and sign-off boxes stay together on one page. --}}
+    <div class="keep">
+    <table class="join">
+        <tbody>
             <tr>
-                <td colspan="{{ 7 + 3 * $suppliers->count() }}" class="num">Total of the suppliers chosen: <strong>{{ $fmt($cs->chosenTotal()) }}</strong>
+                <td colspan="{{ 6 + 3 * $suppliers->count() + 1 }}" class="num">Total of the suppliers chosen: <strong>{{ $fmt($cs->chosenTotal()) }}</strong>
                     <span class="muted">(lowest unit price highlighted; * = recommended supplier)</span></td>
             </tr>
             <tr>
-                <td colspan="{{ 7 + 3 * $suppliers->count() }}" style="vertical-align:top;height:46px;padding:6px 8px;">
+                <td colspan="{{ 6 + 3 * $suppliers->count() + 1 }}" style="vertical-align:top;height:46px;padding:6px 8px;">
                     <strong><em>Recommendation From Committee Members:</em></strong><br>
                     {!! nl2br(e($cs->recommendation)) !!}
                 </td>
             </tr>
         </tbody>
     </table>
+
 
     @php
         $boxes = $cs->signBoxes();
@@ -192,4 +211,5 @@
     @if(filled($cs->approver_note))
         <div class="box" style="margin-top:8px;"><strong>Approver note:</strong> {!! nl2br(e($cs->approver_note)) !!}</div>
     @endif
+    </div>
 </div>
