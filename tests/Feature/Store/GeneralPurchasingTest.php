@@ -479,6 +479,25 @@ it('checks then authorises a PO by two different people, then marks the requisit
         ->and($sheet->fresh()->status)->toBe(PurchaseRequisition::STATUS_APPROVED);
 });
 
+it('sends a PO straight to Authorise when its maker is a designated PO Checker, but not for Admin or other makers', function () {
+    $cs = gpApprovedCs();
+    $checkerMaker = gpUser(['store.purchase_po.review'], 'Checker Maker');
+    $this->actingAs($checkerMaker)->post(route('store.purchasing.po.store', $cs))->assertSessionHasNoErrors();
+    $po = GsPurchaseOrder::firstOrFail();
+
+    expect($po->status)->toBe('checked')->and($po->checked_by)->toBe($checkerMaker->id);
+
+    // The maker cannot also authorise it; a different authoriser can.
+    $this->actingAs($checkerMaker)->post(route('store.purchasing.po.authorise', $po))->assertForbidden();
+    $this->actingAs(gpUser(['store.purchase_po.approve'], 'Authoriser'))->post(route('store.purchasing.po.authorise', $po))->assertSessionHasNoErrors();
+    expect($po->fresh()->status)->toBe('issued');
+
+    // Admin, and a maker without the Check grant, still leave the PO as a Draft.
+    $cs2 = gpApprovedCs();
+    $this->actingAs(gpAdmin())->post(route('store.purchasing.po.store', $cs2))->assertSessionHasNoErrors();
+    expect(GsPurchaseOrder::where('gs_comparative_statement_id', $cs2->id)->first()->status)->toBe('draft');
+});
+
 it('edits only the header of a draft PO, never its items, rate, quantity or BIN', function () {
     $cs = gpApprovedCs();
     $maker = gpUser();

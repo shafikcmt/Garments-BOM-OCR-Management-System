@@ -68,7 +68,7 @@
                                 <td>{{ $po->statement?->cs_no }}</td>
                                 <td class="text-end">{{ $po->items_count }}</td>
                                 <td class="text-end">{{ rtrim(rtrim(number_format((float) $po->total_amount, 2), '0'), '.') }}</td>
-                                <td>@include('store.purchasing._badge', ['status' => $po->status, 'label' => $po->statusLabel()])</td>
+                                <td>@include('store.purchasing._badge', ['status' => $po->status, 'label' => $po->statusLabel()])@if($po->waitingFor())<div class="small text-muted mt-1">{{ $po->waitingFor() }}</div>@endif</td>
                                 <td class="text-end text-nowrap">
                                     <a href="{{ route('store.purchasing.po.show', $po) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
                                     @if($isAdmin)
