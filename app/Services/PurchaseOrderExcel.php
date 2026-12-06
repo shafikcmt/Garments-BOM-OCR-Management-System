@@ -146,8 +146,8 @@ class PurchaseOrderExcel
         $row += 3;
         $ws->mergeCells("A{$row}:D{$row}");
         $ws->mergeCells("E{$row}:H{$row}");
-        $ws->setCellValue("A{$row}", trim(($order->checkedBy?->name ?? '').' '.($order->checked_at?->format('d-m-Y') ?? '')));
-        $ws->setCellValue("E{$row}", trim(($order->authorisedBy?->name ?? '').' '.($order->authorised_at?->format('d-m-Y') ?? '')));
+        $ws->setCellValue("A{$row}", trim(($order->signerName('check') ?? '').' '.($order->checked_at?->format('d-m-Y') ?? '')));
+        $ws->setCellValue("E{$row}", trim(($order->signerName('authorise') ?? '').' '.($order->authorised_at?->format('d-m-Y') ?? '')));
         $row++;
         $ws->mergeCells("A{$row}:D{$row}");
         $ws->mergeCells("E{$row}:H{$row}");

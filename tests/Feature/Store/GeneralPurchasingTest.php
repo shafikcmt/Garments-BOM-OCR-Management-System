@@ -498,6 +498,21 @@ it('sends a PO straight to Authorise when its maker is a designated PO Checker, 
     expect(GsPurchaseOrder::where('gs_comparative_statement_id', $cs2->id)->first()->status)->toBe('draft');
 });
 
+it('prints the designated Checker and Authoriser in the PO signature boxes, never Admin', function () {
+    $cs = gpApprovedCs();
+    $checker = gpUser(['store.purchase_po.review'], 'Hriday Checker');
+    $authoriser = gpUser(['store.purchase_po.approve'], 'Shib Authoriser');
+    $this->actingAs(gpAdmin())->post(route('store.purchasing.po.store', $cs))->assertSessionHasNoErrors();
+    $po = GsPurchaseOrder::firstOrFail();
+
+    $admin = gpAdmin();
+    $this->actingAs($admin)->post(route('store.purchasing.po.check', $po));
+    $po->refresh();
+    expect($po->checked_by)->toBe($admin->id)
+        ->and($po->signerName('check'))->toBe('Hriday Checker')
+        ->and($po->signerName('authorise'))->toBe('Shib Authoriser');
+});
+
 it('edits only the header of a draft PO, never its items, rate, quantity or BIN', function () {
     $cs = gpApprovedCs();
     $maker = gpUser();
