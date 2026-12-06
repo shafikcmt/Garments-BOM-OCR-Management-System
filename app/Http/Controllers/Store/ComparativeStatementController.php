@@ -68,7 +68,42 @@ class ComparativeStatementController extends Controller
 
         $request->session()->put('cs_start_lines', array_values($ids));
 
-        return redirect()->route('store.purchasing.cs.create');
+        return redirect()->route('store.purchasing.cs.review');
+    }
+
+    /** The ticked items, to check before the Comparative Statement is made. */
+    public function review(Request $request)
+    {
+        abort_unless($request->user()->can('store.purchase_cs.create'), 403);
+
+        $ids = collect((array) $request->session()->get('cs_start_lines', []))->map(fn ($v) => (int) $v)->filter()->unique()->all();
+        $lines = $this->queue->lines()->whereIn('id', $ids)->values();
+
+        if ($lines->isEmpty()) {
+            return redirect()->route('store.purchasing.queue')
+                ->with('warning', 'Tick at least one item on the To Purchase list first.');
+        }
+
+        // Only what is still waiting stays selected (another CS may have taken a line meanwhile).
+        $request->session()->put('cs_start_lines', $lines->pluck('id')->all());
+
+        return view('store.purchasing.cs-review', [
+            'groups' => $lines->sortBy(fn ($l) => $l->category_name.'|'.$l->purchase_requisition_id.'|'.$l->sort_order)->groupBy('category_name'),
+            'total' => $lines->count(),
+            'requisitionCount' => $lines->pluck('purchase_requisition_id')->unique()->count(),
+        ]);
+    }
+
+    /** Take one item off the selection from the review page. */
+    public function reviewRemove(Request $request)
+    {
+        abort_unless($request->user()->can('store.purchase_cs.create'), 403);
+
+        $line = (int) $request->validate(['line' => ['required', 'integer']])['line'];
+        $left = collect((array) $request->session()->get('cs_start_lines', []))->map(fn ($v) => (int) $v)->reject(fn ($v) => $v === $line)->values()->all();
+        $request->session()->put('cs_start_lines', $left);
+
+        return redirect()->route('store.purchasing.cs.review');
     }
 
     /** Start a CS from lines ticked on the To Purchase queue. */

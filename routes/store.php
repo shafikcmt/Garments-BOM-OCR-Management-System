@@ -628,6 +628,8 @@ Route::prefix('store/purchasing')
             Route::get('/cs', [ComparativeStatementController::class, 'index'])->name('cs.index');
             Route::post('/cs/start', [ComparativeStatementController::class, 'start'])->name('cs.start');
             Route::get('/cs/create', [ComparativeStatementController::class, 'create'])->name('cs.create');
+            Route::get('/cs/review', [ComparativeStatementController::class, 'review'])->name('cs.review');
+            Route::post('/cs/review/remove', [ComparativeStatementController::class, 'reviewRemove'])->name('cs.review.remove');
             Route::post('/cs', [ComparativeStatementController::class, 'store'])->name('cs.store');
             Route::get('/cs/{cs}', [ComparativeStatementController::class, 'show'])->name('cs.show');
             Route::post('/cs/{cs}/reopen', [ComparativeStatementController::class, 'reopen'])->name('cs.reopen');
