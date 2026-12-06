@@ -20,8 +20,10 @@
     .tp-group { border: 1px solid var(--bs-border-color, #dfe3e8); border-radius: .75rem; margin-bottom: .75rem; background: var(--bs-body-bg, #fff); overflow: hidden; }
     .tp-group-head { display: flex; align-items: center; gap: .6rem; padding: .65rem .9rem; background: var(--bs-tertiary-bg, #f4f6f9); }
     .tp-group-title { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .5rem; }
-    .tp-group-name { font-weight: 700; text-transform: uppercase; letter-spacing: .02em; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .tp-group-name { flex: 0 0 280px; width: 280px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     .tp-group-meta { font-size: .78rem; color: var(--bs-secondary-color, #6c757d); white-space: nowrap; }
+    .tp-group-actions .btn { width: 130px; justify-content: center; white-space: nowrap; }
+    .tp-group-title .badge.tp-count { min-width: 80px; text-align: center; }
     .tp-group-actions { display: flex; align-items: center; gap: .4rem; flex: 0 0 auto; }
     .tp-group-body { border-top: 1px solid var(--bs-border-color, #dfe3e8); }
     .tp-table { margin: 0; font-size: .85rem; }
@@ -32,6 +34,7 @@
     .tp-cta { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .7rem 1rem; margin-top: 1rem;
         background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #dfe3e8); border-radius: .75rem; box-shadow: 0 -4px 18px rgba(15, 23, 42, .08); }
     .tp-cta .tp-cta-count { font-weight: 600; margin-right: auto; }
+    @media (max-width: 991px) { .tp-group-name { flex-basis: 180px; width: 180px; } }
     @media (max-width: 767px) { .tp-group-head { flex-wrap: wrap; } .tp-group-actions { width: 100%; justify-content: flex-end; } }
 </style>
 <div class="container-fluid gx-stock-scope">
@@ -175,14 +178,14 @@
                                         <i class="bi bi-tags text-primary flex-shrink-0" aria-hidden="true"></i>
                                         <span class="tp-group-name" title="{{ $category }}">{{ $category }}</span>
                                     @endif
-                                    <span class="badge bg-primary-subtle text-primary flex-shrink-0">{{ $items->count() }} item(s)</span>
+                                    <span class="badge tp-count bg-primary-subtle text-primary flex-shrink-0">{{ $items->count() }} item(s)</span>
                                     <span class="badge bg-success-subtle text-success-emphasis flex-shrink-0" data-group-count="{{ $gid }}" hidden></span>
                                 </div>
                                 <div class="tp-group-actions">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" data-toggle-group="{{ $gid }}" aria-expanded="true"><i class="bi bi-chevron-up me-1" aria-hidden="true"></i><span>Hide items</span></button>
                                     @if($canCreate)
-                                        <button type="button" class="btn btn-sm btn-outline-primary" data-only="{{ $gid }}">
-                                            <i class="bi bi-columns-gap me-1" aria-hidden="true"></i>Make CS for {{ $groupReq ? 'this requisition' : $category }} only
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-only="{{ $gid }}" title="Make CS for {{ $groupReq ? 'this requisition' : $category }} only">
+                                            <i class="bi bi-columns-gap me-1" aria-hidden="true"></i>Make CS
                                         </button>
                                     @endif
                                 </div>
