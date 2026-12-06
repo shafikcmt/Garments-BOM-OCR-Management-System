@@ -329,12 +329,26 @@ class PurchaseOrderService
                 ]));
             }
 
+            // A designated PO Checker who makes the PO has done the check by making it:
+            // it goes straight to the Authorise step. Admin and everyone else still need a separate checker.
+            if ($this->makerIsChecker($user)) {
+                $po->status = GsPurchaseOrder::STATUS_CHECKED;
+                $po->checked_by = $user->id;
+                $po->checked_at = now();
+            }
+
             $po->total_amount = round($total, 2);
             $po->setRelation('items', $lines);
             $orders->push($po);
         }
 
         return $orders;
+    }
+
+    /** True for a user holding the Internal PO: Check grant (Admin is left out, so Admin keeps the usual two-person control). */
+    private function makerIsChecker(User $user): bool
+    {
+        return ! $user->hasRole('admin') && $user->can('store.purchase_po.review');
     }
 
     /**

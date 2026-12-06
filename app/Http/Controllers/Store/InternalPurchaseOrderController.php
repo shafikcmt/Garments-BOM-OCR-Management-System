@@ -111,7 +111,7 @@ class InternalPurchaseOrderController extends Controller
         $orders = $this->service->createFromStatement($cs, $request->user(), $supplierId !== null ? (int) $supplierId : null, (array) ($data['qty'] ?? []), \App\Services\PurchaseOrderService::cleanBasis($data['basis'] ?? null));
 
         return $orders->count() === 1
-            ? redirect()->route('store.purchasing.po.show', $orders->first())->with('success', $orders->first()->po_no.' created as a draft. It needs to be checked, then authorised.')
+            ? redirect()->route('store.purchasing.po.show', $orders->first())->with('success', $orders->first()->po_no.($orders->first()->status === 'checked' ? ' created and checked. It now needs to be authorised.' : ' created as a draft. It needs to be checked, then authorised.'))
             : redirect()->route('store.purchasing.po.index', ['search' => $cs->cs_no])->with('success', $orders->count().' purchase orders created as drafts, one per supplier.');
     }
 
