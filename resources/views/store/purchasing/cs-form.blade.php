@@ -249,6 +249,7 @@
                                     @endfor
                                     <td>
                                         <input type="text" name="lines[{{ $i }}][remarks]" value="{{ $line['remarks'] ?? '' }}" class="form-control form-control-sm" aria-label="Remarks">
+                                        <div class="small text-warning-emphasis mt-1" data-manual-note hidden>Chosen manually, not the lowest price.</div>
                                         <button type="button" class="btn btn-sm btn-outline-danger mt-1" data-remove-line><i class="bi bi-trash me-1" aria-hidden="true"></i>Remove item</button>
                                     </td>
                                 </tr>
@@ -271,7 +272,7 @@
                         </tfoot>
                     </table>
                 </div>
-                <div class="form-text">The green price is the lowest on that item. Tick the circle beside the price of the supplier you choose.</div>
+                <div class="form-text">The green price is the lowest on that item. The lowest supplier is chosen for you; tick the circle beside another supplier's price to choose that one instead. The chosen price is shaded and is the one printed in green and ordered.</div>
             </div>
         </div>
 
@@ -338,7 +339,7 @@
 
         form.querySelectorAll('tr[data-line]').forEach(function (row) {
             var qty = num(row.querySelector('[data-qty]').value) || 0;
-            var lowest = null;
+            var lowest = null, manual = false;
             keys.forEach(function (k) {
                 var p = num(row.querySelector('[data-price="' + k + '"]').value);
                 if (p !== null && (lowest === null || p < lowest)) lowest = p;
@@ -353,7 +354,12 @@
                 input.classList.toggle('text-success', p !== null && p === lowest);
                 var radio = row.querySelector('[data-choose="' + k + '"]');
                 if (radio && radio.checked && p !== null) chosen += qty * p;
+                // The chosen supplier's price is shaded, so the choice is easy to see.
+                input.classList.toggle('bg-success-subtle', !!(radio && radio.checked && p !== null));
+                if (radio && radio.checked && p !== null && p - lowest > 0.00001) manual = true;
             });
+            var note = row.querySelector('[data-manual-note]');
+            if (note) note.hidden = !manual;
         });
 
         keys.forEach(function (k) { form.querySelector('[data-sum="' + k + '"]').textContent = fmt(sums[k]); });

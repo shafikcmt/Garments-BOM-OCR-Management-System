@@ -151,7 +151,7 @@ class ComparativeStatementController extends Controller
             'allowed' => $this->service->allowed($cs, $request->user()),
             'comparison' => app(\App\Services\CsComparison::class)->for($cs),
             // Always the lowest real price; a supplier that did not price a line is ignored for it.
-            'basis' => $basis = \App\Services\PurchaseOrderService::BASIS_LOWEST,
+            'basis' => $basis = \App\Services\PurchaseOrderService::BASIS_CHOSEN,
             'poPlan' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->plan($cs, $basis) : collect(),
             'pendingLines' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->pendingLines($cs, $basis) : collect(),
             'notLowest' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->notLowestOrders($cs) : [],
