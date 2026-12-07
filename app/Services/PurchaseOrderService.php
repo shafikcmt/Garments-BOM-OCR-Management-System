@@ -44,7 +44,7 @@ class PurchaseOrderService
 
     public static function cleanBasis(?string $basis): string
     {
-        return $basis === self::BASIS_CHOSEN ? self::BASIS_CHOSEN : self::BASIS_LOWEST;
+        return $basis === self::BASIS_LOWEST ? self::BASIS_LOWEST : self::BASIS_CHOSEN;
     }
 
     /**
@@ -97,8 +97,7 @@ class PurchaseOrderService
 
     /**
      * Active draft / checked POs of this statement that go to a supplier who is NOT the lowest
-     * on some of their lines (made before the lowest-price rule, or on the old "as chosen"
-     * basis). Each entry names the better supplier and how many lines it concerns.
+     * on some of their lines and was not the supplier chosen on the CS for that line. Each entry names the better supplier and how many lines it concerns.
      *
      * @return array<int, array{supplier: string, lines: int}> keyed by purchase order id
      */
@@ -113,6 +112,11 @@ class PurchaseOrderService
 
             foreach ($po->items as $line) {
                 $csItem = $itemsById->get($line->gs_cs_item_id);
+                // A supplier the committee chose on purpose is not a mistake, even if dearer.
+                if ($csItem && (int) $csItem->selected_supplier_id === (int) $po->gs_cs_supplier_id) {
+                    continue;
+                }
+
                 $best = $csItem ? $this->orderingQuote($csItem, self::BASIS_LOWEST) : null;
 
                 if ($best && (int) $best->gs_cs_supplier_id !== (int) $po->gs_cs_supplier_id

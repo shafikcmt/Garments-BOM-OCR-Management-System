@@ -105,20 +105,27 @@
                     <td>{{ $item->specification }}</td>
                     <td>{{ $item->current_supplier }}</td>
                     @php
-                        // The lowest quoted unit price for this item; a tie marks each.
+                        // The cell that is highlighted is the supplier CHOSEN for this item (the lowest
+                        // price by default, or the one the committee picked by hand). An item with no
+                        // choice saved yet falls back to the lowest price.
                         $prices = $suppliers->map(fn ($s) => $item->quoteFor($s->id)?->unit_price)->filter(fn ($p) => $p !== null && (float) $p > 0);
                         $lowest = $prices->isNotEmpty() ? (float) $prices->min() : null;
+                        $chosenId = $item->selected_supplier_id && $suppliers->contains('id', (int) $item->selected_supplier_id) ? (int) $item->selected_supplier_id : null;
+                        $chosenPrice = $chosenId ? $item->quoteFor($chosenId)?->unit_price : null;
+                        $manualPick = $chosenId && $lowest !== null && $chosenPrice !== null && (float) $chosenPrice - $lowest > 0.00001;
                     @endphp
                     @foreach($suppliers as $s)
                         @php
                             $quote = $item->quoteFor($s->id);
-                            $isLowest = $lowest !== null && $quote?->unit_price !== null && abs((float) $quote->unit_price - $lowest) < 0.00001;
+                            $isLowest = $chosenId
+                                ? $chosenId === (int) $s->id && $quote?->unit_price !== null
+                                : ($lowest !== null && $quote?->unit_price !== null && abs((float) $quote->unit_price - $lowest) < 0.00001);
                         @endphp
                         <td>{{ $quote?->specification }}</td>
                         <td class="num {{ $isLowest ? 'lowest' : '' }}">{{ $quote?->unit_price !== null ? $fmt($quote->unit_price) : '' }}</td>
                         <td class="num">{{ $quote?->unit_price !== null ? $fmt($item->qty * $quote->unit_price) : '' }}</td>
                     @endforeach
-                    <td>{{ $item->remarks }}</td>
+                    <td>{{ $item->remarks }}@if($manualPick)<div class="muted" style="font-size:8px;">Chosen manually, not the lowest price.</div>@endif</td>
                 </tr>
             @endforeach
             <tr class="tot">
@@ -156,7 +163,7 @@
                  the sides: the chosen total, then the recommendation. --}}
             <tr>
                 <td colspan="{{ 7 + 3 * $suppliers->count() }}" class="num">Total of the suppliers chosen: <strong>{{ $fmt($cs->chosenTotal()) }}</strong>
-                    <span class="muted">(lowest unit price highlighted; * = recommended supplier)</span></td>
+                    <span class="muted">(highlighted = chosen supplier, the lowest price unless picked by hand; * = recommended supplier)</span></td>
             </tr>
             <tr>
                 <td colspan="{{ 7 + 3 * $suppliers->count() }}" style="vertical-align:top;height:46px;padding:6px 8px;">

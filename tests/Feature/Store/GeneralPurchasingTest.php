@@ -925,6 +925,24 @@ it('highlights only the lowest unit price cell, and prints a supplier comment ab
         ->toContain('class="terms note">N.B. The model offered does not match the sample.</td>');
 });
 
+it('highlights the chosen supplier: one cell on a tie, and the manual pick when it is not the lowest', function () {
+    $sheet = gpApproved([['P/M Needle DBX1-FFG-16', 200], ['O/L Needle DCX27-FFG-16', 300]]);
+    $payload = gpPayload($sheet->items, [[88, 88], [140, 145]]);
+
+    test()->actingAs(gpUser(['store.purchase_cs.create'], 'Maker'))->post(route('store.purchasing.cs.store'), $payload + ['action' => 'submit'])->assertSessionHasNoErrors();
+    $cs = GsComparativeStatement::latest('id')->firstOrFail()->load(['items.quotes', 'suppliers']);
+
+    // Line 1 ties at 88: only the chosen supplier's cell is green.
+    $cs->items[0]->update(['selected_supplier_id' => $cs->suppliers[1]->id]);
+    // Line 2: the committee picks the dearer supplier (145) by hand.
+    $cs->items[1]->update(['selected_supplier_id' => $cs->suppliers[1]->id]);
+
+    $html = view('store.purchasing._cs-sheet', ['cs' => $cs->fresh(['items.quotes', 'suppliers'])])->render();
+    expect(substr_count($html, 'class="num lowest"'))->toBe(2)
+        ->and($html)->toContain('class="num lowest">145<')->not->toContain('class="num lowest">140<')
+        ->toContain('Chosen manually, not the lowest price.');
+});
+
 it('saves Terms of Delivery (up to 5 lines) and Remarks one line per box, and prints them in their boxes', function () {
     $cs = gpApprovedCs();
     $maker = gpUser();
