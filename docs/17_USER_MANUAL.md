@@ -1243,6 +1243,8 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 
 **Adding a supplier in General Stock (Store).** On **General Stock, Setup, Suppliers**, fill the name (and contact person, phone, email and address if you have them). Open **Bank details (optional)** to enter the bank name, branch, account name, account number, routing number and SWIFT code, then press **Add Supplier**.
 
+**Seeing what was bought from a supplier (Supply Chain General).** On **General Stock Purchasing, Suppliers**, press **View** on a row (or the number under **Purchases**). The supplier page shows the contact and bank details and the full purchase history: item, GRN no, challan no, challan date, quantity, rate and amount, with the totals on top. It is read-only; use **Edit** on the list to correct the details.
+
 **Editing a supplier in General Stock (Store).** Open **General Stock, Setup, Suppliers**. Press **Edit** on a row: one dialog opens with the name, contact person, phone, email, address, bank details and the **Active** switch, all filled in. Change what you need and press **Save Supplier**. Press **View** to see the supplier page: contact and bank details are shown as a clean read-only card, with **Edit** beside them, next to the full purchase history (GRN, challan, quantity, rate and amount).
 
 **Suppliers typed on a Comparative Statement are saved.** When you type a supplier's name, phone or address on a Comparative Statement and save, the supplier is added to this list automatically. Next time, choose it under **From supplier list**. If the name is already in the list (capital or small letters do not matter), that supplier is used and any empty phone or address is filled from the sheet; details already saved are not overwritten.

@@ -647,6 +647,7 @@ Route::prefix('store/purchasing')
         // Suppliers: the General Stock supplier list, kept by the purchasing desk.
         Route::middleware('role_or_perm:admin|management|store.purchase_cs.view')->group(function () {
             Route::get('/suppliers', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'index'])->name('suppliers.index');
+            Route::get('/suppliers/{supplier}', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'show'])->whereNumber('supplier')->name('suppliers.show');
             Route::post('/suppliers', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'store'])->name('suppliers.store');
             Route::put('/suppliers/{supplier}', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'update'])->name('suppliers.update');
         });

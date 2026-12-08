@@ -61,6 +61,28 @@ class GeneralStockSupplier extends Model
         return $query->where('is_active', true)->orderBy('name');
     }
 
+    /**
+     * Every receiving recorded against this supplier, newest first, with its totals.
+     * Shared by the Store and the Purchasing supplier pages.
+     *
+     * @return array{0: \Illuminate\Support\Collection, 1: array<string, mixed>}
+     */
+    public function purchaseHistory(): array
+    {
+        $purchases = $this->purchases()
+            ->with('stockItem:id,name,uom')
+            ->orderByDesc('purchase_date')
+            ->orderByDesc('id')
+            ->get();
+
+        return [$purchases, [
+            'lines' => $purchases->count(),
+            'deliveries' => $purchases->pluck('rv_no')->filter()->unique()->count(),
+            'total' => $purchases->sum(fn ($p) => (float) $p->qty * (float) $p->unit_price),
+            'last_date' => optional($purchases->first())->purchase_date,
+        ]];
+    }
+
     /** Everything the shared Edit Supplier dialog fills in, as one array for a data attribute. */
     public function editPayload(): array
     {

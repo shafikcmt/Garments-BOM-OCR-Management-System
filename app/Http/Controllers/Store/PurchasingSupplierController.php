@@ -35,6 +35,22 @@ class PurchasingSupplierController extends Controller
         return view('store.purchasing.suppliers', ['suppliers' => $suppliers, 'q' => $q]);
     }
 
+    /** One supplier: contact details and everything bought from it (read-only). */
+    public function show(GeneralStockSupplier $supplier)
+    {
+        [$purchases, $summary] = $supplier->purchaseHistory();
+
+        return view('store.stock.supplier-detail', [
+            'supplier' => $supplier,
+            'purchases' => $purchases,
+            'summary' => $summary,
+            'canEdit' => false,
+            'backUrl' => route('store.purchasing.suppliers.index'),
+            'backLabel' => 'Suppliers',
+            'crumbs' => [['label' => 'General Stock'], ['label' => 'Purchasing'], ['label' => 'Suppliers', 'url' => route('store.purchasing.suppliers.index')]],
+        ]);
+    }
+
     public function store(Request $request)
     {
         $data = $this->validated($request);

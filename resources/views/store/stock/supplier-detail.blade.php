@@ -11,9 +11,7 @@
 @section('content')
 <div class="container-fluid gx-stock-scope">
     <x-breadcrumb :items="[
-        ['label' => 'Store', 'url' => route('store.dashboard')],
-        ['label' => 'General Stock'],
-        ['label' => 'Master Setup', 'url' => route('store.stock.setup', ['tab' => 'suppliers'])],
+        ...($crumbs ?? [['label' => 'Store', 'url' => route('store.dashboard')], ['label' => 'General Stock'], ['label' => 'Master Setup', 'url' => route('store.stock.setup', ['tab' => 'suppliers'])]]),
         ['label' => $supplier->name],
     ]" />
 
@@ -40,8 +38,8 @@
                     <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#supplierEditModal"
                             data-supplier="{{ json_encode($supplier->editPayload()) }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit Supplier</button>
                 @endif
-                <a href="{{ route('store.stock.setup', ['tab' => 'suppliers']) }}" class="btn btn-outline-secondary">
-                    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Suppliers
+                <a href="{{ $backUrl ?? route('store.stock.setup', ['tab' => 'suppliers']) }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to {{ $backLabel ?? 'Suppliers' }}
                 </a>
             </div>
         </div>

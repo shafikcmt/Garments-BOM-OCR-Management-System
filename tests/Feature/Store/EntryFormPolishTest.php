@@ -113,3 +113,17 @@ it('opens one full Edit Supplier dialog from the list and shows the supplier pag
 
     expect($supplier->fresh())->email->toBe('ak@example.com')->bank_account_number->toBe('123456')->contact_person->toBe('Raj');
 });
+
+it('lets Supply Chain General open a supplier page with its purchase history', function () {
+    $admin = User::factory()->create(['status' => 1]);
+    Spatie\Permission\Models\Role::findOrCreate('admin', 'web');
+    $admin->assignRole('admin');
+    $supplier = GeneralStockSupplier::create(['name' => 'Iqbal Traders', 'phone' => '0171', 'bank_name' => 'City Bank']);
+
+    $list = $this->actingAs($admin)->get(route('store.purchasing.suppliers.index'))->assertOk()->getContent();
+    expect($list)->toContain(route('store.purchasing.suppliers.show', $supplier));
+
+    $this->actingAs($admin)->get(route('store.purchasing.suppliers.show', $supplier))->assertOk()
+        ->assertSee('Iqbal Traders')->assertSee('Purchase History')->assertSee('City Bank')
+        ->assertSee('Back to Suppliers')->assertDontSee('Edit Supplier');
+});

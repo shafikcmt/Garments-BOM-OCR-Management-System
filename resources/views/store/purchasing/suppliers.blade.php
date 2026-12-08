@@ -50,9 +50,10 @@
                                 <td>{{ $s->contact_person ?: '—' }}</td>
                                 <td>{{ $s->phone ?: '—' }}</td>
                                 <td class="small">{{ $s->address ?: '—' }}</td>
-                                <td class="text-end">{{ number_format($s->purchases_count) }}</td>
+                                <td class="text-end">@if($s->purchases_count)<a href="{{ route('store.purchasing.suppliers.show', $s) }}" class="text-decoration-none fw-semibold">{{ number_format($s->purchases_count) }}</a>@else 0 @endif</td>
                                 <td><span class="badge {{ $s->is_active ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary-emphasis' }}">{{ $s->is_active ? 'Active' : 'Inactive' }}</span></td>
                                 <td class="text-end text-nowrap">
+                                    <a href="{{ route('store.purchasing.suppliers.show', $s) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#supplierModal"
                                             data-supplier-edit data-action="{{ route('store.purchasing.suppliers.update', $s) }}"
                                             data-name="{{ $s->name }}" data-contact="{{ $s->contact_person }}" data-phone="{{ $s->phone }}"
