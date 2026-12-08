@@ -39,6 +39,8 @@
     /* The closing block (chosen total, recommendation, sign-off boxes) is never split from itself,
        so the sign-off boxes cannot land alone on a page of their own. */
     .cs-sheet .keep { page-break-inside: avoid; }
+    .cs-sheet tr.blk { page-break-inside: avoid; }
+    .cs-sheet tr.blk > td { padding: 0; border: 0; }
     .cs-sheet tr.spacer td { padding: 0; border: 0; height: 0; line-height: 0; font-size: 0; }
     .cs-sheet tr.nt td { border-top: 0; }
     .cs-sheet .join tr:first-child td { border-top: 0; }
@@ -136,11 +138,11 @@
             @foreach($headItems as $i => $item)
                 @include('store.purchasing._cs-item-row', ['item' => $item, 'i' => $i, 'noTop' => false])
             @endforeach
-        </tbody>
-    </table>
-
-    {{-- The last few items travel with the totals, the recommendation and the sign-off boxes, so those never
-         print alone on a page of their own: when the closing block does not fit, these items go with it. --}}
+            {{-- The last few items, the totals, the recommendation and the sign-off boxes are ONE table row: a
+                 row is never split across pages, so these never print alone, and because it is still the same
+                 table the column headings repeat on every page. --}}
+            <tr class="blk">
+                <td colspan="{{ 6 + 3 * $nSup + 1 }}">
     <div class="keep">
     <table class="join">
         <tbody>
@@ -225,4 +227,8 @@
         <div class="box" style="margin-top:8px;"><strong>Approver note:</strong> {!! nl2br(e($cs->approver_note)) !!}</div>
     @endif
     </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
 </div>
