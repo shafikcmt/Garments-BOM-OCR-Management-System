@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\RequisitionSignatureSettingController;
 use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\EmailTemplateController;
 use App\Http\Controllers\Admin\PraApproverController;
+use App\Http\Controllers\SupplyChain\PaymentRequestController as AdminPaymentRequestController;
 
 /*
  * User Management is the one admin screen a Department Admin can also reach,
@@ -142,6 +143,9 @@ Route::prefix('admin')
         Route::delete('/departments/sections/{section}', [DepartmentController::class, 'detachSection'])->name('departments.sections.detach');
 
         Route::get('/workspace', [DashboardController::class, 'workspace'])->name('workspace');
+
+        // Remove a leftover (draft / cancelled / rejected) PRA, e.g. after test data was deleted.
+        Route::delete('/payment-requests/{paymentRequest}', [AdminPaymentRequestController::class, 'destroy'])->name('payment_requests.destroy');
 
         // PRA approver pool management + approval history + notification toggle
         Route::get('/pra-approvers', [PraApproverController::class, 'index'])->name('pra-approvers.index');

@@ -855,6 +855,28 @@ class PaymentRequestController extends Controller
     }
 
     /** Cancel a whole PRA: every line comes off it and it is closed. */
+    /**
+     * Admin only: permanently delete a PRA that never reached payment
+     * (draft / cancelled / rejected). Its lines, approvals and stage rows go
+     * with it; the Workspace rows are untouched.
+     */
+    public function destroy(PaymentRequest $paymentRequest)
+    {
+        abort_if(! auth()->user()?->hasRole('admin'), 403);
+
+        if (! $paymentRequest->canBeDeleted()) {
+            return back()->with('warning', 'Only a Draft, Cancelled or Rejected PRA can be deleted. Cancel this PRA first.');
+        }
+
+        $no = $paymentRequest->request_no;
+
+        DB::transaction(fn () => $paymentRequest->delete());
+
+        \Illuminate\Support\Facades\Log::info('PRA deleted by admin', ['request_no' => $no, 'user_id' => auth()->id()]);
+
+        return redirect()->route('supply_chain.payment_requests.index')->with('success', "Payment request {$no} deleted.");
+    }
+
     public function cancel(Request $request, PaymentRequest $paymentRequest)
     {
         abort_if(! auth()->user()?->hasRole('supply_chain'), 403);

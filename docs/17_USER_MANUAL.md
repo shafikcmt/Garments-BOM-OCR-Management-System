@@ -1445,3 +1445,13 @@ IT staff who prefer code can switch on **Advanced: edit HTML code**.
 ## 10. Not built yet
 
 Fully automatic BOM (the Consumption Master only proposes), the rest of TnA (mobile app, tasks at PO level), planning, commercial (LC / export documents) extensions, shipment documents, SAP FICO-style accounting, HR. These will be added to this manual as they are delivered.
+
+
+## Deleting a leftover Payment Request (Admin only)
+
+Use this when a Payment Request (PRA) is left behind after test data was removed.
+
+1. Open Supply Chain > Payment Request > Payment Request List.
+2. Find the PRA. Admin sees a red **Delete** button on a Draft, Cancelled or Rejected PRA.
+3. Click **Delete** and confirm. The PRA, its lines and its approval history are removed. This cannot be undone.
+4. A PRA that is in approval, approved or completed has no Delete button. Cancel it first, then delete it.
