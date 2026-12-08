@@ -1446,6 +1446,16 @@ IT staff who prefer code can switch on **Advanced: edit HTML code**.
 
 Fully automatic BOM (the Consumption Master only proposes), the rest of TnA (mobile app, tasks at PO level), planning, commercial (LC / export documents) extensions, shipment documents, SAP FICO-style accounting, HR. These will be added to this manual as they are delivered.
 
+
 **If a new user is not saved (Admin, Users, Create User).** When something is missing or wrong (for example the password is blank, the email is already used, or the department or role is not chosen), the same page opens again with a red box at the top, "The user was not saved", listing each problem, and the field concerned is marked in red with its message. Fix the points listed and press **Save User** again. Nothing is created until the form is accepted.
 
 **Buyer Access when creating a user.** The **Buyer Access** choice (All buyers / Specific buyers) appears on Create User only for **Merchandising** and **Supply Chain** users. For every other department (Accounts, Commercial, Store and so on) there is no such choice and none is needed: the user is created with access to **all buyers**.
+
+## Deleting a leftover Payment Request (Admin only)
+
+Use this when a Payment Request (PRA) is left behind after test data was removed.
+
+1. Open Supply Chain > Payment Request > Payment Request List.
+2. Find the PRA. Admin sees a red **Delete** button on a Draft, Cancelled or Rejected PRA.
+3. Click **Delete** and confirm. The PRA, its lines and its approval history are removed. This cannot be undone.
+4. A PRA that is in approval, approved or completed has no Delete button. Cancel it first, then delete it.

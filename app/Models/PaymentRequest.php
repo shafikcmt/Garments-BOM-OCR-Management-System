@@ -104,6 +104,15 @@ class PaymentRequest extends Model
     }
 
     /**
+     * Admin may permanently delete only a PRA that never reached payment:
+     * a preview/draft, or one that was cancelled or rejected.
+     */
+    public function canBeDeleted(): bool
+    {
+        return in_array($this->status, ['preview', 'draft', self::STATUS_CANCELLED, self::STATUS_REJECTED], true);
+    }
+
+    /**
      * Why lines cannot be taken off this PRA, or null when they can.
      *
      * Departmental PRAs only (the 19 legacy ones keep their behaviour), and not

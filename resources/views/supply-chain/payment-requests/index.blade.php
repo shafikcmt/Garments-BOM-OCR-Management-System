@@ -473,6 +473,13 @@
                                     <a href="{{ route('supply_chain.payment_requests.download_excel', $paymentRequest) }}" class="btn btn-sm btn-outline-success rounded-pill px-3" title="Download Excel">
                                         <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel
                                     </a>
+                                    @if(auth()->user()->hasRole('admin') && $paymentRequest->canBeDeleted())
+                                        <form method="POST" action="{{ route('admin.payment_requests.destroy', $paymentRequest) }}" onsubmit="return confirm('Delete {{ $paymentRequest->request_no }} permanently? This cannot be undone.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
