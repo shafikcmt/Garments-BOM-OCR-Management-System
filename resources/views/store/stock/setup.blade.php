@@ -132,6 +132,19 @@
 
                                         <label class="form-label" for="address-{{ $key }}">Address</label>
                                         <textarea id="address-{{ $key }}" name="address" rows="2" class="form-control mb-3" maxlength="1000"></textarea>
+
+                                        <details class="mb-3 gx-bank-add" @if($errors->hasAny(['bank_name','bank_branch','bank_account_name','bank_account_number','bank_routing_number','bank_swift_code'])) open @endif>
+                                            <summary class="fw-semibold small"><i class="bi bi-bank me-1" aria-hidden="true"></i>Bank details (optional)</summary>
+                                            <div class="row g-2 mt-1">
+                                                @foreach(['bank_name' => ['Bank name', 255], 'bank_branch' => ['Branch', 255], 'bank_account_name' => ['Account name', 255],
+                                                          'bank_account_number' => ['Account number', 100], 'bank_routing_number' => ['Routing number', 100], 'bank_swift_code' => ['SWIFT code', 50]] as $f => [$label, $max])
+                                                    <div class="{{ in_array($f, ['bank_name', 'bank_branch', 'bank_account_name']) ? 'col-12' : 'col-12 col-sm-6' }}">
+                                                        <label class="form-label" for="{{ $f }}-{{ $key }}">{{ $label }}</label>
+                                                        <input id="{{ $f }}-{{ $key }}" name="{{ $f }}" class="form-control" maxlength="{{ $max }}" value="{{ old($f) }}">
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </details>
                                     @endif
 
                                     {{-- Suppliers has no remarks column. --}}

@@ -103,6 +103,10 @@ it('opens one full Edit Supplier dialog from the list and shows the supplier pag
         ->and(substr_count($page, 'Bank Details'))->toBe(1)
         ->and($page)->not->toContain('Save Details');
 
+    expect($list)->toContain('Bank details (optional)')->toContain('name="bank_account_number"');
+    $this->actingAs($admin)->post(route('store.stock.purchase-setup.store'), ['name' => 'New Bank Supplier', 'bank_name' => 'BRAC Bank', 'bank_account_number' => '999'])->assertSessionHasNoErrors();
+    expect(GeneralStockSupplier::where('name', 'New Bank Supplier')->first())->bank_name->toBe('BRAC Bank')->bank_account_number->toBe('999');
+
     $this->actingAs($admin)->put(route('store.stock.purchase-setup.update', $supplier->id), [
         'name' => 'A.K Electric House', 'email' => 'ak@example.com', 'bank_account_number' => '123456', 'is_active' => 1,
     ])->assertSessionHasNoErrors();
