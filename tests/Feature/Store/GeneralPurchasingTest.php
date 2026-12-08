@@ -1005,7 +1005,7 @@ it('highlights the chosen supplier: one cell on a tie, and the manual pick when 
     $html = view('store.purchasing._cs-sheet', ['cs' => $cs->fresh(['items.quotes', 'suppliers'])])->render();
     expect(substr_count($html, 'class="num lowest"'))->toBe(2)
         ->and($html)->toContain('class="num lowest">145<')->not->toContain('class="num lowest">140<')
-        ->toContain('Chosen manually, not the lowest price.');
+        ->not->toContain('Chosen manually');
 });
 
 it('saves Terms of Delivery (up to 5 lines) and Remarks one line per box, and prints them in their boxes', function () {

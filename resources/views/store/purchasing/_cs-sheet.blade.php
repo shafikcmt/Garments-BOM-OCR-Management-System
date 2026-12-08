@@ -137,8 +137,6 @@
                         $prices = $suppliers->map(fn ($s) => $item->quoteFor($s->id)?->unit_price)->filter(fn ($p) => $p !== null && (float) $p > 0);
                         $lowest = $prices->isNotEmpty() ? (float) $prices->min() : null;
                         $chosenId = $item->selected_supplier_id && $suppliers->contains('id', (int) $item->selected_supplier_id) ? (int) $item->selected_supplier_id : null;
-                        $chosenPrice = $chosenId ? $item->quoteFor($chosenId)?->unit_price : null;
-                        $manualPick = $chosenId && $lowest !== null && $chosenPrice !== null && (float) $chosenPrice - $lowest > 0.00001;
                     @endphp
                     @foreach($suppliers as $s)
                         @php
@@ -151,7 +149,7 @@
                         <td class="num {{ $isLowest ? 'lowest' : '' }}">{{ $quote?->unit_price !== null ? $fmt($quote->unit_price) : '' }}</td>
                         <td class="num">{{ $quote?->unit_price !== null ? $fmt($item->qty * $quote->unit_price) : '' }}</td>
                     @endforeach
-                    <td>{{ $item->remarks }}@if($manualPick)<div class="muted" style="font-size:{{ $compact ? 6.5 : 8 }}px;">Chosen manually, not the lowest price.</div>@endif</td>
+                    <td>{{ $item->remarks }}</td>
                 </tr>
             @endforeach
             <tr class="tot">
