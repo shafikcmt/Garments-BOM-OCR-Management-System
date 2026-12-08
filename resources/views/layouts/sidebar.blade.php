@@ -272,6 +272,7 @@
                             @if(\App\Http\Controllers\Store\DepartmentStockController::canOpen(auth()->user()))
                             <a href="{{ route('store.stock.department-stock') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.department-stock') ? 'is-active' : '' }}">Department Stock</a>
                             @endif
+                            <a href="{{ route('store.stock.pos.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.pos.*') ? 'is-active' : '' }}">PO List</a>
                             <a href="{{ route('store.stock.purchases.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.purchases.*') ? 'is-active' : '' }}">Receiving</a>
                             <a href="{{ route('store.stock.issues.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.issues.*') ? 'is-active' : '' }}">Issues</a>
                             <a href="{{ route('store.stock.ledger') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.ledger*') ? 'is-active' : '' }}">Stock Report</a>
@@ -589,6 +590,11 @@
                     @endif
                     @include('layouts._department-stock-nav-item')
                     @if($seeGsReceiving)
+                    <li class="sidebar-item">
+                        <a href="{{ route('store.stock.pos.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.stock.pos.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span><span class="sidebar-link-text">PO List</span></span>
+                        </a>
+                    </li>
                     <li class="sidebar-item">
                         <a href="{{ route('store.stock.purchases.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.stock.purchases.*') ? 'is-active' : '' }}">
                             <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-truck" aria-hidden="true"></i></span><span class="sidebar-link-text">Receiving</span></span>

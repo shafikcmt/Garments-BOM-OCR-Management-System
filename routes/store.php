@@ -194,6 +194,12 @@ Route::prefix('store')
 
         // --- Module A: General Stock (non-BOM) ---
         Route::prefix('stock')->middleware($generalStock)->name('stock.')->group(function () use ($secStockReport, $secSetup, $secItems, $secReceiving, $secIssues, $secRequisition, $act) {
+            // PO List: read-only view of issued purchase orders for Store (no edit / delete).
+            Route::middleware($secReceiving)->group(function () {
+                Route::get('/pos', [\App\Http\Controllers\Store\StockPurchaseOrderListController::class, 'index'])->name('pos.index');
+                Route::get('/pos/{order}', [\App\Http\Controllers\Store\StockPurchaseOrderListController::class, 'show'])->whereNumber('order')->name('pos.show');
+            });
+
             // Consumable Stock Report. PDF/Excel take the same query string as
             // the screen, so a download always matches what was previewed.
             Route::middleware($secStockReport)->group(function () {
