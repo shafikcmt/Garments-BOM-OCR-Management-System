@@ -1340,3 +1340,27 @@ it('lists CS Signatures under Requisition Setup in the Admin menu', function () 
     expect(substr_count($setup, route('admin.cs-signatures.edit')))->toBeGreaterThanOrEqual(1)
         ->and(strpos($setup, route('admin.cs-signatures.edit')))->toBeLessThan(strpos($setup, route('store.stock.requisitions.window.edit')));
 });
+
+it('downloads the Comparative Statement as Excel, with the chosen price shaded and totals as numbers', function () {
+    $sheet = gpApproved([['P/M Needle DBX1-FFG-16', 200], ['O/L Needle DCX27-FFG-16', 300]]);
+    $payload = gpPayload($sheet->items, [[88, 85], [140, 145]]);
+
+    test()->actingAs(gpUser(['store.purchase_cs.create'], 'Maker'))->post(route('store.purchasing.cs.store'), $payload + ['action' => 'submit'])->assertSessionHasNoErrors();
+    $cs = GsComparativeStatement::latest('id')->firstOrFail();
+
+    $response = test()->actingAs(gpAdmin())->get(route('store.purchasing.cs.excel', $cs))->assertOk();
+    expect($response->headers->get('content-disposition'))->toContain('.xlsx');
+
+    ob_start();
+    $response->sendContent();
+    $bytes = ob_get_clean();
+    $file = tempnam(sys_get_temp_dir(), 'cs').'.xlsx';
+    file_put_contents($file, $bytes);
+    $ws = \PhpOffice\PhpSpreadsheet\IOFactory::load($file)->getActiveSheet();
+    unlink($file);
+
+    expect($ws->getCell('B8')->getValue())->toBe('P/M Needle DBX1-FFG-16')
+        ->and((float) $ws->getCell('D8')->getValue())->toBe(200.0)
+        ->and((float) $ws->getCell('H8')->getValue())->toBe(88.0)
+        ->and((float) $ws->getCell('I8')->getValue())->toBe(17600.0);
+});

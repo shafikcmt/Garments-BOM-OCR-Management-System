@@ -13,11 +13,16 @@
     // Column widths (percent of the sheet). Numbers need little room; a supplier's name and the
     // "current supplier" text need more, so they stay on one line and the rows stay low.
     $nSup = max(1, $suppliers->count());
-    $fixed = ['sl' => 3, 'item' => 15, 'uom' => 4, 'qty' => 4, 'spec' => 7, 'current' => 12, 'remarks' => 6];
+    // $compact (the PDF only): smaller type and tighter cells, so fewer pages are used and a name
+    // wraps less often; the screen keeps the larger type.
+    $compact = $compact ?? false;
+    $fixed = $compact
+        ? ['sl' => 2.5, 'item' => 17, 'uom' => 3.5, 'qty' => 3.5, 'spec' => 6.5, 'current' => 13, 'remarks' => 5.5]
+        : ['sl' => 3, 'item' => 15, 'uom' => 4, 'qty' => 4, 'spec' => 7, 'current' => 12, 'remarks' => 6];
     $group = (100 - array_sum($fixed)) / $nSup;
-    $wPrice = max(4.4, round($group * 0.22, 1));
-    $wTotal = max(5.4, round($group * 0.30, 1));
-    $wSpec = max(4.5, round($group - $wPrice - $wTotal, 1));
+    $wPrice = max($compact ? 3.8 : 4.4, round($group * 0.22, 1));
+    $wTotal = max($compact ? 4.6 : 5.4, round($group * 0.30, 1));
+    $wSpec = max(4, round($group - $wPrice - $wTotal, 1));
 @endphp
 <style>
     .cs-sheet { font-family: DejaVu Sans, Arial, sans-serif; font-size: 9px; color: #111; width: 100%; }
@@ -48,6 +53,14 @@
     .cs-sheet .sig .line { display: inline-block; border-top: 1px solid #111; padding: 3px 2px 0; font-weight: bold; }
     .cs-sheet .sig .who { font-size: 8px; min-height: 22px; }
     .cs-sheet .muted { color: #666; }
+    @if($compact)
+    /* PDF: 7px body type (6.5px for the supplier terms), tight cells, one line per row where it fits. */
+    .cs-sheet { font-size: 7px; }
+    .cs-sheet td, .cs-sheet th { padding: 1.5px 3px; line-height: 1.15; }
+    .cs-sheet .terms { font-size: 6.5px; line-height: 1.3; }
+    .cs-sheet .ctrl td { font-size: 7px; padding: 1px 4px; }
+    .cs-sheet .sig .who { font-size: 7px; }
+    @endif
 </style>
 <div class="cs-sheet">
     <table class="nb" style="margin-bottom:6px;">
@@ -138,7 +151,7 @@
                         <td class="num {{ $isLowest ? 'lowest' : '' }}">{{ $quote?->unit_price !== null ? $fmt($quote->unit_price) : '' }}</td>
                         <td class="num">{{ $quote?->unit_price !== null ? $fmt($item->qty * $quote->unit_price) : '' }}</td>
                     @endforeach
-                    <td>{{ $item->remarks }}@if($manualPick)<div class="muted" style="font-size:8px;">Chosen manually, not the lowest price.</div>@endif</td>
+                    <td>{{ $item->remarks }}@if($manualPick)<div class="muted" style="font-size:{{ $compact ? 6.5 : 8 }}px;">Chosen manually, not the lowest price.</div>@endif</td>
                 </tr>
             @endforeach
             <tr class="tot">

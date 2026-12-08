@@ -261,6 +261,12 @@ class ComparativeStatementController extends Controller
             ->stream('CS-'.str_replace(['/', '\\'], '-', $cs->cs_no).'.pdf');
     }
 
+    /** The statement as an Excel file, laid out like the printed form. */
+    public function excel(GsComparativeStatement $cs)
+    {
+        return \App\Support\CsXlsx::download($cs);
+    }
+
     /**
      * A monthly statement can carry 500+ items with several fields each, more than
      * PHP's max_input_vars would let through a normal form post. The form therefore

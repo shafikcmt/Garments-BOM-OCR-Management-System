@@ -18,6 +18,9 @@
             <a href="{{ route('store.purchasing.cs.pdf', $cs) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                 <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
             </a>
+            <a href="{{ route('store.purchasing.cs.excel', $cs) }}" class="btn btn-outline-success">
+                <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel
+            </a>
             @if(in_array('edit', $allowed, true))
                 <a href="{{ route('store.purchasing.cs.edit', $cs) }}" class="btn btn-outline-primary">
                     <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit

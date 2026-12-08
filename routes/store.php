@@ -642,6 +642,7 @@ Route::prefix('store/purchasing')
             Route::post('/cs/{cs}/cancel', [ComparativeStatementController::class, 'cancel'])->name('cs.cancel');
             Route::delete('/cs/{cs}', [ComparativeStatementController::class, 'destroy'])->name('cs.destroy');
             Route::get('/cs/{cs}/pdf', [ComparativeStatementController::class, 'pdf'])->name('cs.pdf');
+            Route::get('/cs/{cs}/excel', [ComparativeStatementController::class, 'excel'])->name('cs.excel');
         });
 
         // Suppliers: the General Stock supplier list, kept by the purchasing desk.
