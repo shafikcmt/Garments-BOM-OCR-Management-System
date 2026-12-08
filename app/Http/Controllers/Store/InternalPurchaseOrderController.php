@@ -47,16 +47,71 @@ class InternalPurchaseOrderController extends Controller
         ]);
     }
 
+    /**
+     * STEP BEFORE GENERATING: show the purchase orders exactly as they would be made, with
+     * the numbers and the printed layout, and write nothing. Generate is a second, deliberate
+     * press on the preview screen.
+     */
+    public function previewFromStatement(Request $request, GsComparativeStatement $cs)
+    {
+        abort_unless($request->user()->can('store.purchase_po.create'), 403);
+
+        $data = $request->validate([
+            'supplier' => ['nullable', 'integer'],
+            'basis' => ['nullable', 'string', 'in:lowest,chosen'],
+            'qty' => ['nullable', 'array'],
+            'qty.*' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+        ]);
+
+        $orders = $this->service->previewFromStatement(
+            $cs, $request->user(),
+            isset($data['supplier']) ? (int) $data['supplier'] : null,
+            (array) ($data['qty'] ?? []),
+            \App\Services\PurchaseOrderService::cleanBasis($data['basis'] ?? null)
+        );
+
+        return view('store.purchasing.po-preview', [
+            'cs' => $cs,
+            'orders' => $orders,
+            'carry' => [
+                'supplier' => $data['supplier'] ?? null,
+                'basis' => \App\Services\PurchaseOrderService::cleanBasis($data['basis'] ?? null),
+                'qty' => (array) ($data['qty'] ?? []),
+            ],
+        ]);
+    }
+
+    /**
+     * Cancel a draft / checked PO that is not on the lowest price and send the user back to the
+     * statement, where its items are to be ordered again (Preview Purchase Order).
+     */
+    public function replaceNotLowest(Request $request, GsPurchaseOrder $order)
+    {
+        abort_unless(isset($this->service->allowed($order, $request->user())['cancel']), 403);
+        abort_unless(in_array($order->status, [GsPurchaseOrder::STATUS_DRAFT, GsPurchaseOrder::STATUS_CHECKED], true), 422, 'Only a draft or checked PO can be replaced.');
+
+        $this->service->cancel($order, 'Replaced: another supplier has the lowest price.');
+
+        return redirect()->route('store.purchasing.cs.show', $order->gs_comparative_statement_id)
+            ->with('success', $order->po_no . ' was cancelled. Its items are back in the order list: press Preview Purchase Order to order them from the lowest price.');
+    }
+
     /** One draft PO per supplier chosen on the approved CS. */
     public function storeFromStatement(Request $request, GsComparativeStatement $cs)
     {
         abort_unless($request->user()->can('store.purchase_po.create'), 403);
 
-        $supplierId = $request->validate(['supplier' => ['nullable', 'integer']])['supplier'] ?? null;
-        $orders = $this->service->createFromStatement($cs, $request->user(), $supplierId !== null ? (int) $supplierId : null);
+        $data = $request->validate([
+            'supplier' => ['nullable', 'integer'],
+            'basis' => ['nullable', 'string', 'in:lowest,chosen'],
+            'qty' => ['nullable', 'array'],
+            'qty.*' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+        ]);
+        $supplierId = $data['supplier'] ?? null;
+        $orders = $this->service->createFromStatement($cs, $request->user(), $supplierId !== null ? (int) $supplierId : null, (array) ($data['qty'] ?? []), \App\Services\PurchaseOrderService::cleanBasis($data['basis'] ?? null));
 
         return $orders->count() === 1
-            ? redirect()->route('store.purchasing.po.show', $orders->first())->with('success', $orders->first()->po_no.' created as a draft. It needs to be checked, then authorised.')
+            ? redirect()->route('store.purchasing.po.show', $orders->first())->with('success', $orders->first()->po_no.($orders->first()->status === 'checked' ? ' created and checked. It now needs to be authorised.' : ' created as a draft. It needs to be checked, then authorised.'))
             : redirect()->route('store.purchasing.po.index', ['search' => $cs->cs_no])->with('success', $orders->count().' purchase orders created as drafts, one per supplier.');
     }
 
@@ -83,6 +138,14 @@ class InternalPurchaseOrderController extends Controller
     {
         abort_unless(isset($this->service->allowed($order, $request->user())['edit']), 403, 'This purchase order can no longer be edited.');
 
+        // The edit form posts Terms of Delivery and Remarks one line per box.
+        foreach (['delivery_lines' => 'delivery_terms', 'remark_lines' => 'remarks'] as $lines => $field) {
+            if (is_array($request->input($lines))) {
+                $kept = array_values(array_filter(array_map(fn ($l) => trim((string) $l), $request->input($lines)), fn ($l) => $l !== ''));
+                $request->merge([$field => $kept === [] ? null : implode("\n", $kept)]);
+            }
+        }
+
         $data = $request->validate([
             'po_date' => ['required', 'date'],
             'reference_no' => ['nullable', 'string', 'max:100'],
@@ -95,9 +158,24 @@ class InternalPurchaseOrderController extends Controller
             'remarks' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        // Terms of Delivery print in a fixed box: five lines at most.
+        $deliveryLines = array_filter(preg_split('/\r\n|\r|\n/', (string) ($data['delivery_terms'] ?? '')), fn ($l) => trim($l) !== '');
+        if (count($deliveryLines) > 5) {
+            return back()->withInput()->withErrors(['delivery_terms' => 'Terms of delivery can have up to 5 lines.']);
+        }
+
         $this->service->update($order, $data);
 
         return redirect()->route('store.purchasing.po.show', $order)->with('success', $order->po_no.' saved.');
+    }
+
+    public function updateReference(Request $request, GsPurchaseOrder $order)
+    {
+        abort_unless(isset($this->service->allowed($order, $request->user())['reference']), 403, 'You cannot change this purchase order.');
+        $data = $request->validate(['reference_no' => ['nullable', 'string', 'max:100']]);
+        $this->service->updateReference($order, $data['reference_no'] ?? null);
+
+        return back()->with('success', $order->po_no.': Reference No. saved.');
     }
 
     public function check(Request $request, GsPurchaseOrder $order)
@@ -131,6 +209,27 @@ class InternalPurchaseOrderController extends Controller
         $this->service->cancel($order, $reason);
 
         return back()->with('success', $order->po_no.' cancelled.');
+    }
+
+    /** The same PO as an Excel file. */
+    public function excel(GsPurchaseOrder $order)
+    {
+        $book = app(\App\Services\PurchaseOrderExcel::class)->build($order);
+        $name = 'PO-'.str_replace(['/', '\\'], '-', $order->po_no).'.xlsx';
+
+        return response()->streamDownload(function () use ($book) {
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save('php://output');
+        }, $name, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    /** Admin only: remove a PO for good (test data). See PurchaseOrderService::delete(). */
+    public function destroy(Request $request, GsPurchaseOrder $order)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403, 'Only Admin can delete a purchase order.');
+
+        $this->service->delete($order);
+
+        return redirect()->route('store.purchasing.po.index')->with('success', $order->po_no.' deleted.');
     }
 
     /** The printed PO: A4 portrait. Only an authorised PO prints as final; a draft or checked one is marked. */

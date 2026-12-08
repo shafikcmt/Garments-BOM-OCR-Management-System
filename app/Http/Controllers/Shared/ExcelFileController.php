@@ -117,6 +117,8 @@ class ExcelFileController extends Controller
         }
 
         foreach ($columnFilters as $filterKey => $filterValue) {
+            // The search box is plain "contains" search: one term, no comma splitting.
+            // Choosing several values is done with the tick-list (pick[] below).
             if ($filterKey === '__row') {
                 $rowsQuery->whereLike('row_number', '%' . $filterValue . '%');
                 continue;
@@ -134,10 +136,55 @@ class ExcelFileController extends Controller
             });
         }
 
+        // TICKED VALUES (the tick-list under a column's search box): header id => values.
+        // A row matches a column when its value EXACTLY equals one of the ticked values (OR),
+        // and every column's ticks and every search term must hold together (AND).
+        $pickValues = collect((array) request()->query('pick', []))
+            ->mapWithKeys(fn ($values, $headerId) => [(int) $headerId => collect((array) $values)
+                ->filter(fn ($v) => is_string($v) && trim($v) !== '')
+                ->map(fn ($v) => trim($v))
+                ->unique()->take(300)->values()->all()])
+            ->filter(fn ($values, $headerId) => $values !== [] && in_array($headerId, $visibleHeaderIds, true))
+            ->all();
+
+        foreach ($pickValues as $headerId => $values) {
+            $rowsQuery->whereHas('cells', function ($cellQuery) use ($headerId, $values) {
+                $cellQuery->where('header_id', $headerId)
+                    ->whereRaw('TRIM(value) in (' . implode(',', array_fill(0, count($values), '?')) . ')', $values);
+            });
+        }
+
         // Every row the current filter matches, not just the page. Rows off the
         // page have no checkbox to tick, so "select all matching" has to be fed
         // ids directly. Ids only — a few hundred integers.
         $allMatchingRowIds = (clone $rowsQuery)->orderBy('row_number')->pluck('id')->all();
+
+        // Totals of the money columns (PI Amount, Budget Amount) over every row the search /
+        // filter / ticks match, all pages, shown under the column title. Only while something
+        // is filtered; an unfiltered sheet shows none. Commas and spaces in the text are ignored.
+        $piAmountHeaderIds = array_values(array_intersect($this->headerIdsForCanonical('pi_amount'), $visibleHeaderIds));
+        $budgetAmountHeaderIds = array_values(array_intersect($this->headerIdsForCanonical('budget_amount'), $visibleHeaderIds));
+        $filteredRowCount = count($allMatchingRowIds);
+        $columnTotals = [];
+        $isFiltered = $globalSearch !== '' || $columnFilters !== [] || $pickValues !== [];
+        // Who may change the PI Amount decimals from the column header: Admin and the
+        // owner role of the PI Amount column (Supply Chain).
+        $canSetPiDecimals = $this->mayChoosePiDecimals($user) && ! $isFileLockedForUser;
+        $piDecimals = \App\Support\PaymentRequestSettings::piDecimals();
+
+        if ($isFiltered) {
+            foreach (array_merge($piAmountHeaderIds, $budgetAmountHeaderIds) as $sumHeaderId) {
+                $columnTotals[$sumHeaderId] = round(
+                    ExcelCell::query()
+                        ->whereIn('row_id', $allMatchingRowIds)
+                        ->where('header_id', $sumHeaderId)
+                        ->whereNotNull('value')
+                        ->pluck('value')
+                        ->sum(fn ($value) => (float) preg_replace('/[^0-9.\-]/', '', (string) $value)),
+                    2
+                );
+            }
+        }
 
         // The exact-match style group, computed INDEPENDENTLY of the substring
         // filter above. The screen keeps showing what the merchant filtered —
@@ -182,6 +229,7 @@ class ExcelFileController extends Controller
 
         $lockedRowInfo = $this->poLockedRowInfoForUser($rows->getCollection(), $user);
         $lockedRowIds = $lockedRowInfo->keys()->flip();
+        $praCellLocks = $this->praCellLocksForUser($rows->getCollection()->pluck('id')->all(), $user);
 
         if (request('notification')) {
             AppNotification::where('id', request('notification'))
@@ -274,7 +322,17 @@ class ExcelFileController extends Controller
             ? $activityService->forRole($myDepartmentRole, $excelFile)
             : null;
 
+        // Admin-managed dropdown lists for the columns that have one (Excel Header
+        // Control > Dropdown options), keyed by list name.
+        $optionLists = $headers
+            ->pluck('options_source')
+            ->filter()
+            ->unique()
+            ->mapWithKeys(fn ($source) => [$source => \App\Models\SupplierOption::names($source)])
+            ->all();
+
         return view('shared.excel-files.show', compact(
+            'optionLists',
             'excelFile',
             'headers',
             'showAllColumns',
@@ -297,6 +355,7 @@ class ExcelFileController extends Controller
             'highlightedCellKeys',
             'lockedRowIds',
             'lockedRowInfo',
+            'praCellLocks',
             'isFileLockedForUser',
             'isBuyerLockedForUser',
             'fileLockInfo',
@@ -305,6 +364,12 @@ class ExcelFileController extends Controller
             'piPraDates',
             'duplicateNeedsUpdateHeaderIds',
             'allMatchingRowIds',
+            'piAmountHeaderIds',
+            'canSetPiDecimals',
+            'piDecimals',
+            'columnTotals',
+            'pickValues',
+            'filteredRowCount',
             'styleMatchValues',
             'styleMatchRowIds',
             'styleMatchHeaderIds',
@@ -449,6 +514,145 @@ class ExcelFileController extends Controller
 
         return $orderInfo;
     }
+   /**
+     * Vendor master defaults for the Workspace: the Delivery Term (incoterm),
+     * Payment Term and Ship Mode kept on the vendor, so choosing a vendor on a
+     * row can fill those columns. Empty strings when the vendor is unknown.
+     */
+    public function supplierDefaults(Request $request)
+    {
+        $name = trim((string) $request->query('name', ''));
+        $empty = ['found' => false, 'incoterm' => '', 'payment_term' => '', 'ship_mode' => ''];
+
+        if ($name === '') {
+            return response()->json($empty);
+        }
+
+        $escaped = addcslashes($name, '%_\\');
+
+        $supplier = \App\Models\Supplier::query()
+            ->selectable()
+            ->where(fn ($q) => $q->whereLike('supplier_name', $escaped)->orWhereLike('legal_name', $escaped)->orWhereLike('supplier_code', $escaped))
+            ->first();
+
+        if (! $supplier) {
+            return response()->json($empty);
+        }
+
+        return response()->json([
+            'found' => true,
+            'incoterm' => (string) $supplier->incoterm,
+            'payment_term' => (string) $supplier->default_payment_terms,
+            'ship_mode' => (string) $supplier->ship_mode,
+        ]);
+    }
+
+    /** Admin, or a user holding the owner role of the PI Amount column. */
+    private function mayChoosePiDecimals(User $user): bool
+    {
+        if ($user->hasRole('admin')) {
+            return true;
+        }
+
+        $owners = ExcelHeader::with('ownerRole')
+            ->whereIn('id', $this->headerIdsForCanonical('pi_amount'))
+            ->get()
+            ->map(fn ($header) => optional($header->ownerRole)->name)
+            ->filter()
+            ->unique();
+
+        return $owners->contains(fn ($role) => $user->hasRole($role));
+    }
+
+    /**
+     * Set how many decimals PI Amount is cut to for the SELECTED rows only, then
+     * recalculate just those rows. Every other row keeps the amount it has.
+     * "default" clears the row's own setting. Rows a PRA already uses, and PO-locked
+     * rows, are left alone and counted in the message.
+     */
+    public function setRowPiDecimals(Request $request, ExcelFile $excelFile)
+    {
+        $user = auth()->user();
+        abort_unless($this->mayChoosePiDecimals($user), 403);
+
+        $back = redirect()->back();
+
+        if ($excelFile->isLockedForUser($user) || $excelFile->isBuyerLockedForUser($user)) {
+            return $back->with('warning', 'This file is locked for you, so PI Amount cannot be changed.');
+        }
+
+        $data = $request->validate([
+            'row_ids' => ['required', 'array', 'min:1', 'max:500'],
+            'row_ids.*' => ['integer'],
+            'decimals' => ['required', 'string', 'in:default,0,1,2,3,4,5,6'],
+        ]);
+
+        $rowIds = $excelFile->rows()->whereIn('id', $data['row_ids'])->pluck('id')->all();
+        $locked = collect($this->poLockedRowInfoForUser($excelFile->rows()->whereIn('id', $rowIds)->with('cells')->get(), $user)->keys())
+            ->merge(collect($this->praCellLocksForUser($rowIds, $user))->filter(fn ($l) => $l['phase'] === \App\Support\PraDataLock::PHASE_APPROVED)->keys())
+            ->map(fn ($id) => (int) $id)->unique()->values();
+        $target = array_values(array_diff($rowIds, $locked->all()));
+
+        if ($target === []) {
+            return $back->with('warning', 'None of the selected rows can be changed (they are locked or already on an approved PRA).');
+        }
+
+        $decimals = $data['decimals'] === 'default' ? null : (int) $data['decimals'];
+        \App\Models\ExcelRow::query()->whereIn('id', $target)->update(['pi_decimals' => $decimals]);
+
+        // Recalculate only the chosen rows: everyone else is passed as "skip".
+        $skip = $excelFile->rows()->whereNotIn('id', $target)->pluck('id')->all();
+        DB::transaction(fn () => $this->recalculateFile($excelFile, $user->id, $skip));
+
+        return $back->with('success', count($target) . ' row(s) now use '
+            . ($decimals === null ? 'the default number of' : $decimals) . ' decimals for PI Amount.'
+            . ($locked->isNotEmpty() ? ' ' . $locked->count() . ' locked row(s) were not changed.' : ''));
+    }
+
+    /**
+     * The distinct values a Workspace column holds in this file, for the tick-list
+     * under a column's search box. Read-only; only columns this user may view.
+     * Ticks are sent as separate pick[] values, so a value with a comma is fine.
+     */
+    public function columnValues(Request $request, ExcelFile $excelFile)
+    {
+        $data = $request->validate([
+            'header_id' => ['required', 'integer'],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $header = ExcelHeader::with(['ownerRole', 'editorRoles:id'])
+            ->where('is_active', true)
+            ->find((int) $data['header_id']);
+
+        abort_if(! $header || ! $this->canViewHeader($header, $this->getRoleIds()), 404);
+
+        $needle = trim((string) ($data['q'] ?? ''));
+        $limit = 300;
+
+        $query = ExcelCell::query()
+            ->whereIn('row_id', $excelFile->rows()->select('id'))
+            ->where('header_id', $header->id)
+            ->whereNotNull('value')
+            ->whereRaw("TRIM(value) <> ''");
+
+        if ($needle !== '') {
+            $query->whereLike('value', '%' . $needle . '%');
+        }
+
+        $values = $query->pluck('value')
+            ->map(fn ($value) => trim((string) $value))
+            ->filter(fn ($value) => $value !== '')
+            ->unique()
+            ->sort(SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+
+        return response()->json([
+            'values' => $values->take($limit)->all(),
+            'truncated' => $values->count() > $limit,
+        ]);
+    }
+
    public function update(Request $request, ExcelFile $excelFile)
     {
         $user = auth()->user();
@@ -533,8 +737,12 @@ class ExcelFileController extends Controller
             $user
         );
         $lockedRowIds = $lockedRowInfo->keys()->flip();
+        // Rows a PRA already uses: their quantity (and, once approved, rate and
+        // amount) cells are refused below, and the user is told which PRA holds them.
+        $praCellLocks = $this->praCellLocksForUser($submittedRowIds->all(), $user);
+        $praBlocked = [];
 
-        DB::transaction(function () use ($request, $excelFile, $user, $editableHeaderIds, $validRowIds,$rowLookup,$headerLookup,$batchId,&$changedCells,$lockedRowIds) {
+        DB::transaction(function () use ($request, $excelFile, $user, $editableHeaderIds, $validRowIds,$rowLookup,$headerLookup,$batchId,&$changedCells,$lockedRowIds,$praCellLocks,&$praBlocked) {
             foreach ((array) $request->input('cells', []) as $rowId => $rowCells) {
                 $rowId = (int) $rowId;
 
@@ -544,6 +752,15 @@ class ExcelFileController extends Controller
 
                 foreach ((array) $rowCells as $headerId => $newValue) {
                     if (! $editableHeaderIds->has((int) $headerId)) {
+                        continue;
+                    }
+
+                    if (isset($praCellLocks[$rowId]) && in_array((int) $headerId, $praCellLocks[$rowId]['header_ids'], true)) {
+                        $existing = ExcelCell::where('row_id', $rowId)->where('header_id', $headerId)->value('value');
+                        $incoming = is_string($newValue) ? trim($newValue) : $newValue;
+                        if ((string) $existing !== (string) ($incoming === '' ? null : $incoming)) {
+                            $praBlocked[$rowId] = $praCellLocks[$rowId]['pra_no'];
+                        }
                         continue;
                     }
 
@@ -677,6 +894,13 @@ class ExcelFileController extends Controller
 
         if ($lockedRowIds->isNotEmpty()) {
             $redirect->with('warning', $lockedRowIds->count() . ' locked PO row(s) were skipped. Unlock the PO in Admin PO Control or change the lock scope before editing.');
+        }
+
+        if ($praBlocked !== []) {
+            $lines = collect($praBlocked)
+                ->map(fn ($praNo, $rowId) => 'row ' . ($rowLookup[$rowId] ?? $rowId) . ' (' . $praNo . ')')
+                ->implode(', ');
+            $redirect->with('warning', 'Not allowed: a Payment Request Approval already exists for ' . $lines . '. Quantity, PI Rate and PI Amount of these rows cannot be changed now. Ask Supply Chain to remove the line from the PRA first.');
         }
 
         if ($attemptedSyncedWrite) {
@@ -1970,6 +2194,158 @@ class ExcelFileController extends Controller
     }
 
     /**
+     * Download the workspace as it is NOW: every row, with the data every
+     * department has entered since the upload (Supply Chain, Store, Accounts ...),
+     * not just what the merchant uploaded. The "Original" button keeps giving
+     * back the uploaded file untouched.
+     *
+     * SAME GATES AS download(): the admin lock excuses an admin, the buyer lock
+     * excuses nobody. SAME COLUMNS AS THE SCREEN: only the columns this user is
+     * allowed to view, and the buyer's hidden columns stay out unless the user
+     * switched on "Show all columns" - taking a file away must never reveal more
+     * than the sheet already shows this person. All rows are exported, whatever
+     * search or filter is active on screen.
+     */
+    public function downloadUpdated(ExcelFile $excelFile)
+    {
+        $user = auth()->user();
+
+        if ($excelFile->isLockedForUser($user) && ! $user->hasRole('admin')) {
+            abort(403, 'This file is locked for you.');
+        }
+
+        if ($excelFile->isBuyerLockedForUser($user)) {
+            abort(403, 'This file belongs to another buyer. Only its own buyer team can download it.');
+        }
+
+        DB::disableQueryLog();
+        @set_time_limit(300);
+        @ini_set('memory_limit', '768M');
+
+        $roleIds = $this->getRoleIds();
+
+        $headers = ExcelHeader::with(['ownerRole', 'editorRoles:id'])
+            ->where('is_active', true)
+            ->orderBy('position')
+            ->get()
+            ->filter(fn ($header) => $this->canViewHeader($header, $roleIds))
+            ->values();
+
+        $showAllColumns = (bool) session('workspace_all_columns.' . $excelFile->id, false);
+        $hiddenForBuyer = $excelFile->buyer_id
+            ? DB::table('buyer_hidden_headers')->where('buyer_id', $excelFile->buyer_id)->pluck('excel_header_id')->map(fn ($id) => (int) $id)->all()
+            : [];
+
+        if (! $showAllColumns && $hiddenForBuyer !== []) {
+            $headers = $headers->reject(fn ($header) => in_array((int) $header->id, $hiddenForBuyer, true))->values();
+        }
+
+        $headerIds = $headers->pluck('id')->all();
+        $baseName = pathinfo((string) ($excelFile->original_file_name ?: $excelFile->file_name ?: 'workspace'), PATHINFO_FILENAME);
+        $fileName = preg_replace('/[^A-Za-z0-9._ -]+/', '_', $baseName) . '_UPDATED_' . now()->format('Ymd_His');
+
+        // Rows in chunks, each with only the visible columns' cells, so a large
+        // file does not load every cell of every row at once.
+        $eachRow = function (callable $callback) use ($excelFile, $headerIds) {
+            $excelFile->rows()
+                ->orderBy('row_number')
+                ->with(['cells' => fn ($cells) => $cells->whereIn('header_id', $headerIds ?: [0])])
+                ->chunk(300, function ($rows) use ($callback) {
+                    foreach ($rows as $row) {
+                        $callback($row);
+                    }
+                });
+        };
+
+        if (! class_exists('PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
+            return response()->streamDownload(function () use ($headers, $headerIds, $eachRow) {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, array_merge(['Row'], $headers->pluck('header_name')->all()));
+                $eachRow(function ($row) use ($out, $headerIds) {
+                    $byHeader = $row->cells->keyBy('header_id');
+                    fputcsv($out, array_merge([$row->row_number], array_map(fn ($id) => (string) ($byHeader->get($id)->value ?? ''), $headerIds)));
+                });
+                fclose($out);
+            }, $fileName . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Workspace');
+
+        $columnCount = $headers->count() + 1;
+        $lastColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnCount);
+
+        // Heading row: Row # then every visible column, with the owning department
+        // under its name so it is clear who fills each column.
+        $sheet->setCellValue('A1', 'Row');
+        foreach ($headers as $index => $header) {
+            $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 2);
+            $department = $header->ownerRole?->name ? ucwords(str_replace('_', ' ', $header->ownerRole->name)) : '';
+            $sheet->setCellValue($column . '1', $header->header_name . ($department !== '' ? "\n(" . $department . ')' : ''));
+            $sheet->getColumnDimension($column)->setWidth(max(14, min(34, mb_strlen((string) $header->header_name) + 4)));
+        }
+        $sheet->getColumnDimension('A')->setWidth(8);
+
+        $sheet->getStyle('A1:' . $lastColumn . '1')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 10, 'color' => ['argb' => 'FF000B6F']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFE3EBF8']],
+            'alignment' => ['wrapText' => true, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER, 'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['argb' => 'FF8EA0D4']]],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(42);
+
+        $excelRow = 2;
+        $dateColumns = [];
+        $eachRow(function ($row) use ($sheet, $headers, &$excelRow, &$dateColumns) {
+            $byHeader = $row->cells->keyBy('header_id');
+            $sheet->setCellValue('A' . $excelRow, (int) $row->row_number);
+
+            foreach ($headers as $index => $header) {
+                $value = trim((string) ($byHeader->get($header->id)->value ?? ''));
+
+                if ($value === '') {
+                    continue;
+                }
+
+                $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 2);
+
+                if ($header->field_type === 'number' && is_numeric(str_replace(',', '', $value))) {
+                    $sheet->setCellValueExplicit($column . $excelRow, (float) str_replace(',', '', $value), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+                } elseif ($header->field_type === 'date' && ($date = $this->asDate($value))) {
+                    $sheet->setCellValue($column . $excelRow, \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel($date->copy()->startOfDay()->toDateTime()));
+                    $dateColumns[$column] = true;
+                } else {
+                    $sheet->setCellValueExplicit($column . $excelRow, $value, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                }
+            }
+
+            $excelRow++;
+        });
+
+        $lastRow = max(2, $excelRow - 1);
+
+        foreach (array_keys($dateColumns) as $column) {
+            $sheet->getStyle($column . '2:' . $column . $lastRow)->getNumberFormat()->setFormatCode('dd-mmm-yy');
+        }
+
+        $sheet->getStyle('A2:' . $lastColumn . $lastRow)->applyFromArray([
+            'font' => ['size' => 9],
+            'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['argb' => 'FFE4E7EF']]],
+        ]);
+        $sheet->freezePane('B2');
+        $sheet->setAutoFilter('A1:' . $lastColumn . $lastRow);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'workspace_updated_');
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save($tmp);
+        $spreadsheet->disconnectWorksheets();
+
+        return response()->download($tmp, $fileName . '.xlsx')->deleteFileAfterSend(true);
+    }
+
+    /**
      * Delete the file, its rows and its stored original.
      *
      * THE LOCK CHECKS BELOW ARE THE POINT. This method used to gate on ROLE
@@ -2123,7 +2499,9 @@ class ExcelFileController extends Controller
                 $query->where('name', 'merchant');
             })
             ->get()
-            ->reject(fn (User $user) => $excelFile->isBuyerLockedForUser($user));
+            ->reject(fn (User $user) => $excelFile->isBuyerLockedForUser($user))
+            // Only people who can open the Workspace hear about its files.
+            ->filter(fn (User $user) => $user->canOpenWorkspace());
 
         foreach ($users as $user) {
             $notification = AppNotification::create([
@@ -2408,7 +2786,20 @@ class ExcelFileController extends Controller
                 ? 'Waiting for PO'
                 : (blank($materialPiNumber) ? 'PI Pending' : 'PI Received');
 
-            $piAmount = $piRate * $materialsOrdered;
+            // PP Qty is NOT billed by default (PI Amount = rate x Materials Ordered);
+            // it is added only when the PP Qty Free column says No / Billed. Same rule
+            // as App\Support\PpQty and the Workspace screen.
+            $chargeablePpQty = \App\Support\PpQty::chargeable(
+                $this->valAny($cellMap, $headerIdByKey, ['pp_qty', 'p_p_qty', 'pp_quantity']),
+                $this->valAny($cellMap, $headerIdByKey, ['pp_qty_free', 'pp_free', 'free_pp_qty']),
+            );
+            // Cut to whole cents (not rounded up), the way the supplier's proforma invoice
+            // prints each line, so the sheet total matches the invoice.
+            // A row can carry its own precision (set from the Workspace); otherwise the default.
+            $piAmount = \App\Support\Money::floorTo(
+                $piRate * ($materialsOrdered + $chargeablePpQty),
+                $row->pi_decimals !== null ? (int) $row->pi_decimals : \App\Support\PaymentRequestSettings::piDecimals()
+            );
 
             $paymentReqdDate = $committedExMill ? $committedExMill->copy()->subDays(7) : null;
 
@@ -3045,6 +3436,48 @@ class ExcelFileController extends Controller
             'locked_by' => optional($excelFile->lockedBy)->name,
             'locked_at' => optional($excelFile->locked_at)->format('Y-m-d H:i'),
         ];
+    }
+
+    /**
+     * Cells of rows that a Payment Request Approval already uses, per row:
+     * which PRA holds it and which header ids are frozen. Empty for admin and
+     * when Admin has switched the rules off. See App\Support\PraDataLock.
+     *
+     * @return array<int, array{pra_no:string,phase:string,header_ids:array<int,int>}>
+     */
+    private function praCellLocksForUser(array $rowIds, User $user): array
+    {
+        if ($user->hasRole('admin')) {
+            return [];
+        }
+
+        $locks = \App\Support\PraDataLock::forRows($rowIds);
+
+        if ($locks === []) {
+            return [];
+        }
+
+        $headerIdsByKey = [];
+        foreach (ExcelHeader::where('is_active', true)->get(['id', 'header_name', 'header_key', 'formula_key']) as $header) {
+            foreach ([$header->header_key, $header->formula_key, $header->header_name] as $raw) {
+                $key = $this->normalizeHeaderKey($raw);
+                if ($key) {
+                    $headerIdsByKey[$key][] = (int) $header->id;
+                }
+            }
+        }
+
+        return collect($locks)->map(function (array $lock) use ($headerIdsByKey) {
+            $ids = [];
+            foreach ($lock['keys'] as $key) {
+                $normalised = $this->normalizeHeaderKey($key);
+                foreach ($headerIdsByKey[$normalised] ?? [] as $id) {
+                    $ids[$id] = $id;
+                }
+            }
+
+            return ['pra_no' => $lock['pra_no'], 'phase' => $lock['phase'], 'header_ids' => array_values($ids)];
+        })->all();
     }
 
     private function poLockedRowInfoForUser($rows, User $user)

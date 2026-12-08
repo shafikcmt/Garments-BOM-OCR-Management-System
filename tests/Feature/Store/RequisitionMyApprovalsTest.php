@@ -132,18 +132,26 @@ it('gives Admin and Management a read-only All Pending tab and nobody else', fun
         // Nothing for them to approve...
         $this->actingAs($viewer)->get(route('store.stock.requisitions.my-approvals'))
             ->assertOk()->assertSee('All Pending')->assertSee('Nothing is waiting for you.');
-
-        // ...but everything pending is listed, with where it waits.
-        $all = $this->actingAs($viewer)->get(route('store.stock.requisitions.my-approvals', ['tab' => 'all']))
-            ->assertOk()
-            ->assertSee($sheet->requisition_no)
-            ->assertSee('Waiting at')
-            ->assertSee('Cutting Head')
-            ->assertSee('Today');
-
-        // Read only: a View link, never Review / Approve.
-        $all->assertSee('View')->assertDontSee('Review');
     }
+
+    // ...Admin sees everything pending, with where it waits. Management, like the Store, is shown a
+    // sheet only once it has reached them: not while it is still with the section head.
+    $all = $this->actingAs($admin)->get(route('store.stock.requisitions.my-approvals', ['tab' => 'all']))
+        ->assertOk()
+        ->assertSee($sheet->requisition_no)
+        ->assertSee('Waiting at')
+        ->assertSee('Cutting Head')
+        ->assertSee('Today');
+
+    // Read only: a View link, never Review / Approve.
+    $all->assertSee('View')->assertDontSee('Review');
+
+    $this->actingAs($management)->get(route('store.stock.requisitions.my-approvals', ['tab' => 'all']))
+        ->assertOk()->assertDontSee($sheet->requisition_no);
+
+    $this->actingAs($head)->post(route('store.stock.requisitions.stage-approve', $sheet))->assertSessionHasNoErrors();
+    $this->actingAs($management)->get(route('store.stock.requisitions.my-approvals', ['tab' => 'all']))
+        ->assertOk()->assertSee($sheet->requisition_no)->assertSee('Store team');
 
     // The head has no All Pending tab; asking for it still shows only their own list.
     $this->actingAs($head)->get(route('store.stock.requisitions.my-approvals', ['tab' => 'all']))

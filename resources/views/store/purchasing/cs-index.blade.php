@@ -2,6 +2,7 @@
 
 @section('title', 'General Stock — Comparative Statements')
 
+@php($isAdmin = auth()->user()?->hasRole('admin') ?? false)
 @section('content')
 <div class="container-fluid gx-stock-scope">
     <x-breadcrumb :items="[['label' => 'General Stock'], ['label' => 'Purchasing'], ['label' => 'Comparative Statements']]" />
@@ -56,7 +57,7 @@
                             <th style="min-width:260px;">Suppliers compared</th>
                             <th style="min-width:150px;">Made by</th>
                             <th style="min-width:170px;">Status</th>
-                            <th style="min-width:100px;"></th>
+                            <th style="min-width:{{ $isAdmin ? 190 : 100 }}px;"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -68,8 +69,16 @@
                                 <td>{{ $cs->suppliers->pluck('name')->implode(', ') }}</td>
                                 <td>{{ $cs->creator?->name }}</td>
                                 <td>@include('store.purchasing._badge', ['status' => $cs->status, 'label' => $cs->statusLabel()])</td>
-                                <td class="text-end">
+                                <td class="text-end text-nowrap">
                                     <a href="{{ route('store.purchasing.cs.show', $cs) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
+                                    @if($isAdmin)
+                                        @include('store.purchasing._delete-modal', [
+                                            'id' => 'deleteCs'.$cs->id,
+                                            'action' => route('store.purchasing.cs.destroy', $cs),
+                                            'title' => 'Delete '.$cs->cs_no,
+                                            'what' => 'This permanently removes '.$cs->cs_no.' and its '.$cs->items_count.' item(s). The items go back on the To Purchase list. A Comparative Statement that has a purchase order cannot be deleted until that PO is deleted.',
+                                        ])
+                                    @endif
                                 </td>
                             </tr>
                         @empty

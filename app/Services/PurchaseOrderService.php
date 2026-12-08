@@ -36,13 +36,51 @@ class PurchaseOrderService
     {
     }
 
+    /** Order from whoever quoted the lowest price on each line (the default)... */
+    public const BASIS_LOWEST = 'lowest';
+
+    /** ...or from the supplier the committee chose on the Comparative Statement. */
+    public const BASIS_CHOSEN = 'chosen';
+
+    public static function cleanBasis(?string $basis): string
+    {
+        return $basis === self::BASIS_LOWEST ? self::BASIS_LOWEST : self::BASIS_CHOSEN;
+    }
+
     /**
-     * The items still to order, grouped by the supplier chosen for them: the
-     * lines with a priced chosen supplier and no live PO yet.
+     * The quote a line is ordered on, or null when nobody gave a usable price.
+     *
+     * A price that is blank or 0 means "did not quote", so that supplier is IGNORED for
+     * the line: it can neither win it nor get a purchase order for it. On the lowest-price
+     * basis the cheapest real quote wins (the chosen supplier on a tie); on the chosen
+     * basis it is the committee's supplier, and only if that supplier really quoted.
+     */
+    public function orderingQuote(GsCsItem $item, string $basis = self::BASIS_LOWEST): ?\App\Models\GsCsQuote
+    {
+        $real = $item->quotes->filter(fn ($q) => $q->unit_price !== null && (float) $q->unit_price > 0);
+
+        if ($real->isEmpty()) {
+            return null;
+        }
+
+        if ($basis === self::BASIS_CHOSEN) {
+            return $real->firstWhere('gs_cs_supplier_id', (int) $item->selected_supplier_id);
+        }
+
+        $lowest = $real->min(fn ($q) => (float) $q->unit_price);
+        $ties = $real->filter(fn ($q) => (float) $q->unit_price === (float) $lowest);
+
+        return $ties->firstWhere('gs_cs_supplier_id', (int) $item->selected_supplier_id)
+            ?? $ties->sortBy('gs_cs_supplier_id')->first();
+    }
+
+    /**
+     * The items still to order, grouped by the supplier each is ordered from: the lines
+     * with a usable price and no live PO yet.
      *
      * @return Collection<int|string, Collection<int, GsCsItem>> supplier id => items
      */
-    private function pendingGroups(GsComparativeStatement $cs): Collection
+    private function pendingGroups(GsComparativeStatement $cs, string $basis = self::BASIS_LOWEST): Collection
     {
         $cs->loadMissing(['items.quotes', 'suppliers']);
 
@@ -53,8 +91,81 @@ class PurchaseOrderService
             ->all();
 
         return $cs->items
-            ->reject(fn (GsCsItem $i) => in_array($i->id, $taken, true) || ! $i->selectedQuote() || $i->selectedQuote()->unit_price === null)
-            ->groupBy('selected_supplier_id');
+            ->reject(fn (GsCsItem $i) => in_array($i->id, $taken, true) || ! $this->orderingQuote($i, $basis))
+            ->groupBy(fn (GsCsItem $i) => (int) $this->orderingQuote($i, $basis)->gs_cs_supplier_id);
+    }
+
+    /**
+     * Active draft / checked POs of this statement that go to a supplier who is NOT the lowest
+     * on some of their lines and was not the supplier chosen on the CS for that line. Each entry names the better supplier and how many lines it concerns.
+     *
+     * @return array<int, array{supplier: string, lines: int}> keyed by purchase order id
+     */
+    public function notLowestOrders(GsComparativeStatement $cs): array
+    {
+        $cs->loadMissing(['items.quotes', 'suppliers', 'purchaseOrders.items']);
+        $itemsById = $cs->items->keyBy('id');
+        $found = [];
+
+        foreach ($cs->purchaseOrders->whereIn('status', [GsPurchaseOrder::STATUS_DRAFT, GsPurchaseOrder::STATUS_CHECKED]) as $po) {
+            $better = collect();
+
+            foreach ($po->items as $line) {
+                $csItem = $itemsById->get($line->gs_cs_item_id);
+                // A supplier the committee chose on purpose is not a mistake, even if dearer.
+                if ($csItem && (int) $csItem->selected_supplier_id === (int) $po->gs_cs_supplier_id) {
+                    continue;
+                }
+
+                $best = $csItem ? $this->orderingQuote($csItem, self::BASIS_LOWEST) : null;
+
+                if ($best && (int) $best->gs_cs_supplier_id !== (int) $po->gs_cs_supplier_id
+                    && (float) $best->unit_price < (float) $line->rate - 0.00005) {
+                    $better->push((int) $best->gs_cs_supplier_id);
+                }
+            }
+
+            if ($better->isNotEmpty()) {
+                $topId = $better->countBy()->sortDesc()->keys()->first();
+                $found[$po->id] = [
+                    'supplier' => (string) ($cs->suppliers->firstWhere('id', $topId)?->name ?? 'another supplier'),
+                    'lines' => $better->count(),
+                ];
+            }
+        }
+
+        return $found;
+    }
+
+    /** Lines still untaken that nobody priced, so no PO can be made for them. @return Collection<int, GsCsItem> */
+    public function unpricedLines(GsComparativeStatement $cs, string $basis = self::BASIS_LOWEST): Collection
+    {
+        $cs->loadMissing(['items.quotes']);
+
+        $taken = GsPurchaseOrderItem::query()
+            ->whereIn('gs_cs_item_id', $cs->items->pluck('id'))
+            ->whereHas('order', fn ($q) => $q->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED))
+            ->pluck('gs_cs_item_id')->all();
+
+        return $cs->items->reject(fn (GsCsItem $i) => in_array($i->id, $taken, true) || $this->orderingQuote($i, $basis))->values();
+    }
+
+    /**
+     * The lines still to order (priced, supplier chosen, no live PO yet), flat, for the
+     * "quantity to order" step before the POs are made.
+     *
+     * @return Collection<int, GsCsItem>
+     */
+    public function pendingLines(GsComparativeStatement $cs, string $basis = self::BASIS_LOWEST): Collection
+    {
+        return $this->pendingGroups($cs, $basis)->flatten(1)
+            ->each(function (GsCsItem $i) use ($basis) {
+                $q = $this->orderingQuote($i, $basis);
+                // Not saved: what the screen shows for this line under the chosen basis.
+                $i->setAttribute('order_supplier_id', (int) $q->gs_cs_supplier_id);
+                $i->setAttribute('order_rate', (float) $q->unit_price);
+            })
+            ->sortBy('sort_order')->values();
     }
 
     /**
@@ -63,22 +174,26 @@ class PurchaseOrderService
      *
      * @return Collection<int, array{supplier: \App\Models\GsCsSupplier, items: int, amount: float, orders: list<string>}>
      */
-    public function plan(GsComparativeStatement $cs): Collection
+    public function plan(GsComparativeStatement $cs, string $basis = self::BASIS_LOWEST): Collection
     {
         $cs->loadMissing(['items.quotes', 'suppliers', 'purchaseOrders']);
-        $pending = $this->pendingGroups($cs);
+        $pending = $this->pendingGroups($cs, $basis);
 
-        return $cs->items->pluck('selected_supplier_id')->filter()->unique()->values()
-            ->map(function ($supplierId) use ($cs, $pending) {
-                $items = $pending->get($supplierId, collect());
+        // Every supplier that has, or already had, a line on this basis.
+        $supplierIds = $pending->keys()
+            ->merge($cs->purchaseOrders->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED)->pluck('gs_cs_supplier_id'))
+            ->filter()->unique()->values();
 
-                return [
-                    'supplier' => $cs->suppliers->firstWhere('id', (int) $supplierId),
-                    'items' => $items->count(),
-                    'amount' => round((float) $items->sum(fn (GsCsItem $i) => (float) $i->qty * (float) $i->selectedQuote()->unit_price), 2),
-                    'orders' => $cs->purchaseOrders->where('gs_cs_supplier_id', (int) $supplierId)->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED)->pluck('po_no')->values()->all(),
-                ];
-            })->filter(fn ($row) => $row['supplier'])->values();
+        return $supplierIds->map(function ($supplierId) use ($cs, $pending, $basis) {
+            $items = $pending->get((int) $supplierId, collect());
+
+            return [
+                'supplier' => $cs->suppliers->firstWhere('id', (int) $supplierId),
+                'items' => $items->count(),
+                'amount' => round((float) $items->sum(fn (GsCsItem $i) => (float) $i->qty * (float) $this->orderingQuote($i, $basis)->unit_price), 2),
+                'orders' => $cs->purchaseOrders->where('gs_cs_supplier_id', (int) $supplierId)->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED)->pluck('po_no')->values()->all(),
+            ];
+        })->filter(fn ($row) => $row['supplier'])->values();
     }
 
     /**
@@ -87,7 +202,43 @@ class PurchaseOrderService
      * @param  int|null  $supplierId  a supplier of this statement (gs_cs_suppliers.id); null = every chosen supplier
      * @return Collection<int, GsPurchaseOrder> the draft POs created
      */
-    public function createFromStatement(GsComparativeStatement $cs, User $user, ?int $supplierId = null): Collection
+    public function createFromStatement(GsComparativeStatement $cs, User $user, ?int $supplierId = null, array $qtyOverrides = [], string $basis = self::BASIS_LOWEST): Collection
+    {
+        $built = $this->buildOrders($cs, $user, $supplierId, $qtyOverrides, $basis);
+
+        return DB::transaction(function () use ($built, $user) {
+            return $built->map(function (GsPurchaseOrder $po) use ($user) {
+                $lines = $po->items;
+
+                $po->po_no = $poNo = $this->numbers->nextPo(now(), ['supplier' => $po->supplier_name, 'user' => $user->name]);
+                // An old-style number (PO-26-27/T-080) carries its own reference, T-080. The
+                // standard NOV-26-KTC-SS-009 has none: the maker types the supplier's reference.
+                $po->reference_no = str_contains($poNo, '/') ? substr($poNo, strrpos($poNo, '/') + 1) : null;
+                $po->save();
+                $po->items()->saveMany($lines);
+
+                return $po;
+            });
+        });
+    }
+
+    /**
+     * The purchase orders createFromStatement() WOULD make, built in memory with the same
+     * rules and NOTHING saved: no PO number is used up and no row is written. This is what
+     * the preview screen shows, so what is previewed is exactly what is generated.
+     *
+     * @return Collection<int, GsPurchaseOrder> each with its lines loaded as the `items` relation
+     */
+    public function previewFromStatement(GsComparativeStatement $cs, User $user, ?int $supplierId = null, array $qtyOverrides = [], string $basis = self::BASIS_LOWEST): Collection
+    {
+        return $this->buildOrders($cs, $user, $supplierId, $qtyOverrides, $basis)->each(function (GsPurchaseOrder $po) {
+            $po->po_no = 'To be assigned';
+            $po->reference_no = null;
+        });
+    }
+
+    /** @return Collection<int, GsPurchaseOrder> unsaved, in supplier order, each with unsaved `items` */
+    private function buildOrders(GsComparativeStatement $cs, User $user, ?int $supplierId, array $qtyOverrides, string $basis): Collection
     {
         if (! $cs->isApproved()) {
             throw ValidationException::withMessages(['cs' => 'A purchase order can only be made from an approved Comparative Statement.']);
@@ -95,7 +246,7 @@ class PurchaseOrderService
 
         $cs->load(['items.quotes', 'suppliers']);
 
-        $groups = $this->pendingGroups($cs);
+        $groups = $this->pendingGroups($cs, $basis);
         if ($supplierId !== null) {
             if (! $cs->suppliers->contains('id', $supplierId)) {
                 throw ValidationException::withMessages(['cs' => 'That supplier is not on this Comparative Statement.']);
@@ -109,66 +260,99 @@ class PurchaseOrderService
                 : 'Every item of this Comparative Statement already has a purchase order.']);
         }
 
-        $defaults = (array) config('purchasing.po_defaults');
+        // Quantity to order per line, chosen on the CS page before the POs are made. A line
+        // left out keeps its approved quantity; 0 leaves that line out of this PO.
+        $qtyOverrides = collect($qtyOverrides)
+            ->mapWithKeys(fn ($qty, $id) => [(int) $id => is_numeric($qty) ? round((float) $qty, 4) : null])
+            ->filter(fn ($qty) => $qty !== null);
 
-        return DB::transaction(function () use ($cs, $user, $groups, $defaults) {
-            $orders = collect();
+        foreach ($qtyOverrides as $id => $qty) {
+            if ($qty < 0) {
+                throw ValidationException::withMessages(['cs' => 'A quantity to order cannot be negative.']);
+            }
+        }
 
-            foreach ($groups as $supplierId => $items) {
-                $supplier = $cs->suppliers->firstWhere('id', (int) $supplierId);
+        $groups = $groups
+            ->map(fn ($items) => $items->filter(fn (GsCsItem $i) => (float) ($qtyOverrides[$i->id] ?? $i->qty) > 0)->values())
+            ->filter(fn ($items) => $items->isNotEmpty());
 
-                $po = GsPurchaseOrder::create([
-                    'po_no' => $poNo = $this->numbers->nextPo(now()),
-                    // PO-26-27/T-080 carries its own reference: T-080.
-                    'reference_no' => str_contains($poNo, '/') ? substr($poNo, strrpos($poNo, '/') + 1) : null,
-                    'po_date' => now()->toDateString(),
-                    'status' => GsPurchaseOrder::STATUS_DRAFT,
-                    'gs_comparative_statement_id' => $cs->id,
-                    'gs_cs_supplier_id' => $supplier?->id,
-                    'general_stock_supplier_id' => $supplier?->general_stock_supplier_id,
-                    'supplier_name' => $supplier?->name ?? '—',
-                    'supplier_address' => $supplier?->address,
-                    'supplier_phone' => $supplier?->phone,
-                    'bin_number' => $defaults['bin_number'] ?? null,
-                    'invoice_to' => $defaults['invoice_to'] ?? null,
-                    'consignee' => $defaults['consignee'] ?? null,
-                    'dispatched_through' => $defaults['dispatched_through'] ?? null,
-                    'destination' => $defaults['destination'] ?? null,
-                    'payment_terms' => filled($supplier?->terms) ? $supplier->terms : ($defaults['payment_terms'] ?? null),
-                    'delivery_terms' => $defaults['delivery_terms'] ?? null,
-                    'remarks' => $defaults['remarks'] ?? null,
-                    'created_by' => $user->id,
-                ]);
+        if ($groups->isEmpty()) {
+            throw ValidationException::withMessages(['cs' => 'Every quantity to order is 0, so there is nothing to order.']);
+        }
 
-                $total = 0.0;
+        // Config values, overridden by what Admin / a department head saved on the PO Setup screen.
+        $defaults = \App\Support\PurchasingSettings::poDefaults() + (array) config('purchasing.po_defaults');
 
-                foreach ($items->values() as $i => $item) {
-                    /** @var GsCsItem $item */
-                    $rate = (float) $item->selectedQuote()->unit_price;
-                    $amount = round((float) $item->qty * $rate, 4);
-                    $total += $amount;
+        $orders = collect();
 
-                    $po->items()->create([
-                        'gs_cs_item_id' => $item->id,
-                        'purchase_requisition_item_id' => $item->purchase_requisition_item_id,
-                        'stock_item_id' => $item->stock_item_id,
-                        'item_name' => $item->item_name,
-                        'uom' => $item->uom,
-                        'qty' => $item->qty,
-                        'rate' => $rate,
-                        'amount' => $amount,
-                        'due_on' => $defaults['due_on'] ?? null,
-                        'remarks' => $item->remarks,
-                        'sort_order' => $i,
-                    ]);
-                }
+        foreach ($groups as $groupSupplierId => $items) {
+            $supplier = $cs->suppliers->firstWhere('id', (int) $groupSupplierId);
 
-                $po->update(['total_amount' => round($total, 2)]);
-                $orders->push($po);
+            $po = new GsPurchaseOrder([
+                'po_date' => now()->toDateString(),
+                'status' => GsPurchaseOrder::STATUS_DRAFT,
+                'gs_comparative_statement_id' => $cs->id,
+                'gs_cs_supplier_id' => $supplier?->id,
+                'general_stock_supplier_id' => $supplier?->general_stock_supplier_id,
+                'supplier_name' => $supplier?->name ?? '—',
+                'supplier_address' => $supplier?->address,
+                'supplier_phone' => $supplier?->phone,
+                'bin_number' => $defaults['bin_number'] ?? null,
+                'invoice_to' => $defaults['invoice_to'] ?? null,
+                'consignee' => $defaults['consignee'] ?? null,
+                'dispatched_through' => $defaults['dispatched_through'] ?? null,
+                'destination' => $defaults['destination'] ?? null,
+                'payment_terms' => filled($supplier?->terms) ? $supplier->terms : ($defaults['payment_terms'] ?? null),
+                'delivery_terms' => $defaults['delivery_terms'] ?? null,
+                'remarks' => $defaults['remarks'] ?? null,
+                'created_by' => $user->id,
+            ]);
+
+            $total = 0.0;
+            $lines = collect();
+
+            foreach ($items->values() as $i => $item) {
+                /** @var GsCsItem $item */
+                $rate = (float) $this->orderingQuote($item, $basis)->unit_price;
+                $orderQty = (float) ($qtyOverrides[$item->id] ?? $item->qty);
+                $amount = round($orderQty * $rate, 4);
+                $total += $amount;
+
+                $lines->push(new GsPurchaseOrderItem([
+                    'gs_cs_item_id' => $item->id,
+                    'purchase_requisition_item_id' => $item->purchase_requisition_item_id,
+                    'stock_item_id' => $item->stock_item_id,
+                    'item_name' => $item->item_name,
+                    'uom' => $item->uom,
+                    'qty' => $orderQty,
+                    'rate' => $rate,
+                    'amount' => $amount,
+                    'due_on' => $defaults['due_on'] ?? null,
+                    'remarks' => $item->remarks,
+                    'sort_order' => $i,
+                ]));
             }
 
-            return $orders;
-        });
+            // A designated PO Checker who makes the PO has done the check by making it:
+            // it goes straight to the Authorise step. Admin and everyone else still need a separate checker.
+            if ($this->makerIsChecker($user)) {
+                $po->status = GsPurchaseOrder::STATUS_CHECKED;
+                $po->checked_by = $user->id;
+                $po->checked_at = now();
+            }
+
+            $po->total_amount = round($total, 2);
+            $po->setRelation('items', $lines);
+            $orders->push($po);
+        }
+
+        return $orders;
+    }
+
+    /** True for a user holding the Internal PO: Check grant (Admin is left out, so Admin keeps the usual two-person control). */
+    private function makerIsChecker(User $user): bool
+    {
+        return ! $user->hasRole('admin') && $user->can('store.purchase_po.review');
     }
 
     /**
@@ -191,6 +375,18 @@ class PurchaseOrderService
         });
 
         return $po->fresh('items');
+    }
+
+    /** Change only the Reference No. — allowed at any status but Cancelled. */
+    public function updateReference(GsPurchaseOrder $po, ?string $reference): GsPurchaseOrder
+    {
+        if ($po->status === GsPurchaseOrder::STATUS_CANCELLED) {
+            throw ValidationException::withMessages(['reference_no' => 'A cancelled purchase order cannot be changed.']);
+        }
+
+        $po->update(['reference_no' => filled($reference) ? trim($reference) : null]);
+
+        return $po;
     }
 
     /** Draft -> Checked: the Checked By box (approval point 1 of 2). */
@@ -269,6 +465,26 @@ class PurchaseOrderService
         return $po;
     }
 
+    /**
+     * Remove a PO for good (Admin, test data). Refused once Store has received
+     * goods against it, because those receivings and the stock they added belong
+     * to it. The requisitions it had covered are re-read so they fall back from
+     * "Purchase Action Taken" when nothing else covers them; its CS stays.
+     */
+    public function delete(GsPurchaseOrder $po): void
+    {
+        if ($po->receivings()->exists()) {
+            throw ValidationException::withMessages(['po' => $po->po_no.' has goods received against it, so it cannot be deleted. Remove the receivings first.']);
+        }
+
+        DB::transaction(function () use ($po) {
+            // Read as cancelled, so its quantities no longer count as ordered.
+            $po->forceFill(['status' => GsPurchaseOrder::STATUS_CANCELLED])->save();
+            $this->syncRequisitions($po);
+            $po->delete();
+        });
+    }
+
     /** @return array<string, bool> what this user may do to this PO now */
     public function allowed(GsPurchaseOrder $po, ?User $user): array
     {
@@ -278,6 +494,9 @@ class PurchaseOrderService
 
         return array_filter([
             'edit' => $po->isDraft() && $user->can('store.purchase_po.create'),
+            // Reference No. alone stays editable after the PO is checked or
+            // issued (a supplier's quotation ref often comes later); not once cancelled.
+            'reference' => $po->status !== GsPurchaseOrder::STATUS_CANCELLED && $user->can('store.purchase_po.create'),
             'check' => $po->isDraft() && $user->can('store.purchase_po.review') && (int) $po->created_by !== (int) $user->id,
             'send_back' => $po->status === GsPurchaseOrder::STATUS_CHECKED
                 && ($user->can('store.purchase_po.review') || $user->can('store.purchase_po.approve')),

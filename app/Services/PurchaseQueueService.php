@@ -28,13 +28,13 @@ class PurchaseQueueService
     ];
 
     /**
-     * @param  array{requisition?: int|null, type?: string|null, q?: string|null, category?: string|null}  $filters
+     * @param  array{requisition?: int|null, section?: int|null, type?: string|null, q?: string|null, category?: string|null}  $filters
      * @return Collection<int, PurchaseRequisitionItem> each with ->outstanding_qty and ->requisition loaded
      */
     public function lines(array $filters = []): Collection
     {
         $items = PurchaseRequisitionItem::query()
-            ->with(['requisition:id,requisition_no,requisition_date,level,requisition_type,status,department_role,approved_at', 'stockItem:id,name,uom,sku,category', 'itemCategory'])
+            ->with(['requisition:id,requisition_no,requisition_date,level,requisition_type,status,department_role,approved_at,indent_section_id,created_by', 'requisition.indentSection:id,name', 'stockItem:id,name,uom,sku,category', 'itemCategory'])
             ->where('to_be_procured_qty', '>', 0)
             ->whereHas('requisition', fn ($q) => $this->approvedSheets($q, $filters))
             ->orderBy('purchase_requisition_id')
@@ -43,7 +43,8 @@ class PurchaseQueueService
             ->get();
 
         $covered = $this->coveredQty($items->pluck('id')->all());
-        $needle = mb_strtolower(trim((string) ($filters['q'] ?? '')));
+        // Several words separated by a comma find any of them: "chemical, tape".
+        $needles = collect(explode(',', mb_strtolower((string) ($filters['q'] ?? ''))))->map(fn ($t) => trim($t))->filter()->values();
 
         return $items
             ->each(fn (PurchaseRequisitionItem $i) => $i->setAttribute(
@@ -53,10 +54,13 @@ class PurchaseQueueService
             ->filter(fn (PurchaseRequisitionItem $i) => $i->outstanding_qty > 0)
             ->each(fn (PurchaseRequisitionItem $i) => $i->setAttribute('category_name', self::categoryOf($i)))
             ->when(! empty($filters['category']), fn (Collection $c) => $c->filter(fn (PurchaseRequisitionItem $i) => $i->category_name === $filters['category']))
-            ->when($needle !== '', fn (Collection $c) => $c->filter(fn (PurchaseRequisitionItem $i) => str_contains(
-                mb_strtolower($i->displayName().' '.($i->specification ?? '').' '.($i->requisition?->requisition_no ?? '')),
-                $needle
-            )))
+            ->when($needles->isNotEmpty(), function (Collection $c) use ($needles) {
+                return $c->filter(function (PurchaseRequisitionItem $i) use ($needles) {
+                    $hay = mb_strtolower($i->displayName().' '.($i->specification ?? '').' '.($i->requisition?->requisition_no ?? ''));
+
+                    return $needles->contains(fn ($n) => str_contains($hay, $n));
+                });
+            })
             ->values();
     }
 
@@ -115,6 +119,10 @@ class PurchaseQueueService
 
         if (! empty($filters['requisition'])) {
             $query->where('id', (int) $filters['requisition']);
+        }
+
+        if (! empty($filters['section'])) {
+            $query->where('indent_section_id', (int) $filters['section']);
         }
 
         if (($filters['type'] ?? null) === 'individual') {

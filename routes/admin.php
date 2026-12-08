@@ -94,6 +94,25 @@ Route::prefix('admin')
         Route::get('/alert-settings', [AlertSettingController::class, 'edit'])->name('alert-settings.edit');
         Route::put('/alert-settings', [AlertSettingController::class, 'update'])->name('alert-settings.update');
 
+        // The steps and signature boxes of a departmental PRA (how many, order, who for, box titles).
+        Route::get('/pra-steps', [\App\Http\Controllers\Admin\PraStepController::class, 'index'])->name('pra-steps.index');
+        Route::post('/pra-steps', [\App\Http\Controllers\Admin\PraStepController::class, 'store'])->name('pra-steps.store');
+        Route::post('/pra-steps/prepared-box', [\App\Http\Controllers\Admin\PraStepController::class, 'savePrepared'])->name('pra-steps.prepared');
+        Route::post('/pra-steps/data-locks', [\App\Http\Controllers\Admin\PraStepController::class, 'saveDataLocks'])->name('pra-steps.data-locks');
+        Route::put('/pra-steps/{praStep}', [\App\Http\Controllers\Admin\PraStepController::class, 'update'])->name('pra-steps.update');
+        Route::post('/pra-steps/{praStep}/move', [\App\Http\Controllers\Admin\PraStepController::class, 'move'])->name('pra-steps.move');
+        Route::post('/pra-steps/{praStep}/toggle', [\App\Http\Controllers\Admin\PraStepController::class, 'toggle'])->name('pra-steps.toggle');
+
+        // Admin correction: send PRAs that are part-way through back to an earlier step.
+        Route::get('/pra-send-back', [\App\Http\Controllers\Admin\PraSendBackController::class, 'index'])->name('pra-send-back.index');
+        Route::post('/pra-send-back', [\App\Http\Controllers\Admin\PraSendBackController::class, 'store'])->name('pra-send-back.store');
+
+        // Who approves each step of a departmental PRA (per step, per buyer).
+        Route::get('/pra-routing', [\App\Http\Controllers\Admin\PraRoutingController::class, 'index'])->name('pra-routing.index');
+        Route::post('/pra-routing/{sequence}', [\App\Http\Controllers\Admin\PraRoutingController::class, 'saveStep'])->whereNumber('sequence')->name('pra-routing.save');
+        Route::post('/pra-routing/{sequence}/buyer', [\App\Http\Controllers\Admin\PraRoutingController::class, 'saveBuyer'])->whereNumber('sequence')->name('pra-routing.save_buyer');
+        Route::delete('/pra-routing/{sequence}/buyer/{buyer}', [\App\Http\Controllers\Admin\PraRoutingController::class, 'removeBuyer'])->whereNumber('sequence')->name('pra-routing.remove_buyer');
+
         Route::get('/payment-settings', [PaymentSettingController::class, 'edit'])->name('payment-settings.edit');
         Route::post('/payment-settings', [PaymentSettingController::class, 'update'])->name('payment-settings.update');
 
@@ -130,7 +149,6 @@ Route::prefix('admin')
         Route::patch('/pra-approvers/{praApprover}', [PraApproverController::class, 'update'])->name('pra-approvers.update');
         Route::patch('/pra-approvers/{praApprover}/checker', [PraApproverController::class, 'toggleChecker'])->name('pra-approvers.checker');
         Route::delete('/pra-approvers/{praApprover}', [PraApproverController::class, 'destroy'])->name('pra-approvers.destroy');
-        Route::put('/pra-approvers/settings', [PraApproverController::class, 'updateSettings'])->name('pra-approvers.settings');
         Route::get('/pra-approvals/history', [PraApproverController::class, 'history'])->name('pra-approvals.history');
     });
 

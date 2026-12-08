@@ -1,8 +1,8 @@
 @php
     $isAdminMerch = request()->routeIs('merchant.status.*') || request()->routeIs('merchant.ocr.*') || request()->routeIs('merchant.samples.*') || request()->routeIs('merchant.inquiries.*') || request()->routeIs('merchant.meetings.*') || request()->routeIs('merchant.analytics.*') || request()->routeIs('merchant.consumption.*') || request()->routeIs('merchant.costing_templates.*') || request()->routeIs('merchant.reports.*');
-    $isAdminSupply = request()->routeIs('store.purchasing.*') || request()->routeIs('admin.cs-signatures.*') || request()->routeIs('supply_chain.supplier_delivery') || request()->routeIs('supply_chain.reports.*');
+    $isAdminSupply = request()->routeIs('store.purchasing.*') || request()->routeIs('supply_chain.supplier_delivery') || request()->routeIs('supply_chain.reports.*');
     $isAdminCommercial = request()->routeIs('commercial.shipments.*') || request()->routeIs('commercial.reports.*');
-    $isAdminRequisitionSetup = request()->routeIs('admin.departments.*') || request()->routeIs('admin.requisition-signatures.*') || request()->routeIs('store.stock.requisitions.window.*') || request()->routeIs('admin.item-sku.*');
+    $isAdminRequisitionSetup = request()->routeIs('admin.departments.*') || request()->routeIs('admin.requisition-signatures.*') || request()->routeIs('admin.cs-signatures.*') || request()->routeIs('store.stock.requisitions.window.*') || request()->routeIs('admin.item-sku.*') || request()->routeIs('store.purchasing.po.settings*');
     $isMerchDesk = request()->routeIs('merchant.inquiries.*') || request()->routeIs('merchant.samples.*') || request()->routeIs('merchant.meetings.*');
     $isMerchCosting = request()->routeIs('merchant.consumption.*') || request()->routeIs('merchant.costing_templates.*') || request()->routeIs('merchant.vendors.*');
     $isMerchReports = request()->routeIs('merchant.status.*') || request()->routeIs('merchant.reports.*') || request()->routeIs('merchant.analytics.*') || request()->routeIs('merchant.ocr.*') || request()->routeIs('store.reports.*');
@@ -10,7 +10,7 @@
     $isAdminWorkspace = request()->routeIs('admin.workspace') || request()->routeIs('uploaded-files.*') || request()->routeIs('admin.headers.*') || request()->routeIs('admin.unmapped.*');
     $isAdminUserRole = request()->routeIs('admin.users.*') || request()->routeIs('admin.roles.*');
     $isAdminBookingSettings = request()->routeIs('admin.suppliers.*') || request()->routeIs('admin.supplier-options.*') || request()->routeIs('admin.buyers.*') || request()->routeIs('admin.booking-delivery-destinations.*') || request()->routeIs('admin.booking-instructions.*') || request()->routeIs('admin.po-generate-control.*');
-    $isAdminSettings = request()->routeIs('admin.alert-settings.*') || request()->routeIs('admin.payment-settings.*') || request()->routeIs('admin.email-templates.*') || request()->routeIs('admin.pra-approvers.*') || request()->routeIs('admin.pra-approvals.*');
+    $isAdminSettings = request()->routeIs('admin.alert-settings.*') || request()->routeIs('admin.payment-settings.*') || request()->routeIs('admin.email-templates.*') || request()->routeIs('admin.pra-approvers.*') || request()->routeIs('admin.pra-approvals.*') || request()->routeIs('admin.pra-routing.*') || request()->routeIs('admin.pra-steps.*');
     // Store screens Admin shares with the store role: Bulk Issuing corrections,
     // reports, and the General Stock purchase / setup screens Admin owns the
     // edit and delete rights for. Store's own sidebar block lists these
@@ -124,7 +124,9 @@
     // Only Admin is excluded: its own Store group already lists these screens. Every
     // other role (Merchant, Account, Commercial, Supply Chain, Management) has a block of
     // its own that does NOT, so a person given a purchasing right there needs this section.
-    $seePurchasing = ! ($storeUser?->hasRole('admin') ?? false) && ($seePurchaseCs || $seePurchasePo);
+    $seeBillTracker = $storeUser?->can('store.bill_tracker.view') ?? false;
+    $seeReqTracker = $storeUser?->can('store.req_tracker.view') ?? false;
+    $seePurchasing = ! ($storeUser?->hasRole('admin') ?? false) && ($seePurchaseCs || $seePurchasePo || $seeBillTracker || $seeReqTracker);
 
     // What is waiting on THIS person, shown as a badge so nobody has to open each list.
     $csWaiting = 0;
@@ -219,10 +221,14 @@
                             <span class="sidebar-submenu-rail"></span>
                             <a href="{{ route('store.purchasing.queue') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.queue') ? 'is-active' : '' }}">To Purchase</a>
                             <a href="{{ route('store.purchasing.cs.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.cs.*') ? 'is-active' : '' }}">Comparative Statement</a>
-                            <a href="{{ route('store.purchasing.po.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.po.*') ? 'is-active' : '' }}">Internal PO</a>
+                            <a href="{{ route('store.purchasing.po.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.po.*') && ! request()->routeIs('store.purchasing.po.settings*') ? 'is-active' : '' }}">Internal PO</a>
+                            <a href="{{ route('store.purchasing.suppliers.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.suppliers.*') ? 'is-active' : '' }}">Suppliers</a>
+                            <a href="{{ route('store.purchasing.bills.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.bills.*') ? 'is-active' : '' }}">Bill Tracker</a>
+                            <a href="{{ route('store.purchasing.tracker.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.tracker.*') ? 'is-active' : '' }}">Requisition Tracker</a>
                             <a href="{{ route('supply_chain.supplier_delivery') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.supplier_delivery') ? 'is-active' : '' }}">Supplier Delivery</a>
                             <a href="{{ route('supply_chain.reports.index') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.reports.*') ? 'is-active' : '' }}">Supply Chain Reports</a>
                             <a href="{{ route('admin.cs-signatures.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.cs-signatures.*') ? 'is-active' : '' }}">CS Signatures</a>
+                            <a href="{{ route('store.purchasing.po.settings') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.po.settings*') ? 'is-active' : '' }}">PO Format &amp; Approvers</a>
                         </div>
                     </li>
 
@@ -263,6 +269,9 @@
                             {{-- Named in full to keep it distinct from the
                                  material Requisitions under Buyer/Style Stock. --}}
                             <a href="{{ route('store.stock.requisitions.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.requisitions.*') && ! request()->routeIs('store.stock.requisitions.my-approvals') ? 'is-active' : '' }}">Purchase Requisition</a>
+                            @if(\App\Http\Controllers\Store\DepartmentStockController::canOpen(auth()->user()))
+                            <a href="{{ route('store.stock.department-stock') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.department-stock') ? 'is-active' : '' }}">Department Stock</a>
+                            @endif
                             <a href="{{ route('store.stock.purchases.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.purchases.*') ? 'is-active' : '' }}">Receiving</a>
                             <a href="{{ route('store.stock.issues.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.issues.*') ? 'is-active' : '' }}">Issues</a>
                             <a href="{{ route('store.stock.ledger') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.ledger*') ? 'is-active' : '' }}">Stock Report</a>
@@ -342,8 +351,10 @@
                             <span class="sidebar-submenu-rail"></span>
                             <a href="{{ route('admin.departments.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.departments.*') ? 'is-active' : '' }}">Departments</a>
                             <a href="{{ route('admin.requisition-signatures.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.requisition-signatures.*') ? 'is-active' : '' }}">Requisition Signatures</a>
+                            <a href="{{ route('admin.cs-signatures.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.cs-signatures.*') ? 'is-active' : '' }}">CS Signatures</a>
                             <a href="{{ route('store.stock.requisitions.window.edit') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.requisitions.window.*') ? 'is-active' : '' }}">Monthly Requisition Window</a>
                             <a href="{{ route('admin.item-sku.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.item-sku.*') ? 'is-active' : '' }}">Item SKU</a>
+                            <a href="{{ route('store.purchasing.po.settings') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.po.settings*') ? 'is-active' : '' }}">PO Format &amp; Approvers</a>
                         </div>
                     </li>
 
@@ -359,7 +370,26 @@
                             <span class="sidebar-submenu-rail"></span>
                             <a href="{{ route('admin.alert-settings.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.alert-settings.*') ? 'is-active' : '' }}">Alert Settings</a>
                             <a href="{{ route('admin.payment-settings.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.payment-settings.*') ? 'is-active' : '' }}">PI / PRA Settings</a>
-                            <a href="{{ route('admin.pra-approvers.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-approvers.*') || request()->routeIs('admin.pra-approvals.*') ? 'is-active' : '' }}">PRA Approvers</a>
+                            @php
+                                // The approver pool belongs to the OLD check-and-approve process. It is
+                                // listed only while it can matter: somebody is in the pool, new PRAs
+                                // are set to use the old process, or an old-process PRA is still open.
+                                try {
+                                    $showPraPool = \App\Models\PraApprover::where('is_active', true)->exists()
+                                        || ! \App\Support\PaymentRequestSettings::departmentalFlowEnabled()
+                                        || \App\Models\PaymentRequest::where('flow_version', \App\Models\PaymentRequest::FLOW_LEGACY)
+                                            ->whereIn('status', ['pending_check', 'pending_approval', 'rejected'])->exists()
+                                        || request()->routeIs('admin.pra-approvers.*');
+                                } catch (\Throwable $e) {
+                                    $showPraPool = true;
+                                }
+                            @endphp
+                            @if($showPraPool)
+                                <a href="{{ route('admin.pra-approvers.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-approvers.*') ? 'is-active' : '' }}">PRA Approvers</a>
+                            @endif
+                            <a href="{{ route('admin.pra-steps.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-steps.*') || request()->routeIs('admin.pra-approvals.*') ? 'is-active' : '' }}">PRA Approval Steps</a>
+                            {{-- Who approves each step, for all buyers or one buyer: its own menu entry. --}}
+                            <a href="{{ route('admin.pra-routing.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-routing.*') ? 'is-active' : '' }}">PRA Approval Routing</a>
                             <a href="{{ route('admin.email-templates.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.email-templates.*') ? 'is-active' : '' }}">Email Templates</a>
                         </div>
                     </li>
@@ -440,6 +470,7 @@
                     </li>
 
                     @include('layouts._requisition-nav-item')
+                    @include('layouts._department-stock-nav-item')
                 </ul>
             </div>
             @endrole
@@ -461,11 +492,22 @@
                         </a>
                     </li>
                     <li class="sidebar-item">
+                        <a href="{{ route('account.tracker') }}" class="sidebar-nav-link {{ request()->routeIs('account.tracker*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-table" aria-hidden="true"></i></span><span class="sidebar-link-text">Payment Tracker</span></span>
+                        </a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="{{ route('account.b2b') }}" class="sidebar-nav-link {{ request()->routeIs('account.b2b*') || request()->routeIs('account.contracts.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-bar-chart-steps" aria-hidden="true"></i></span><span class="sidebar-link-text">B2B Limit</span></span>
+                        </a>
+                    </li>
+                    <li class="sidebar-item">
                         <a href="{{ route('account.workspace') }}" class="sidebar-nav-link {{ request()->routeIs('account.workspace') || request()->routeIs('uploaded-files.*') ? 'is-active' : '' }}">
                             <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-layout-text-window-reverse" aria-hidden="true"></i></span><span class="sidebar-link-text">Workspace</span></span>
                         </a>
                     </li>
                     @include('layouts._requisition-nav-item')
+                    @include('layouts._department-stock-nav-item')
                 </ul>
             </div>
             @endrole
@@ -497,6 +539,7 @@
                         </a>
                     </li>
                     @include('layouts._requisition-nav-item')
+                    @include('layouts._department-stock-nav-item')
                 </ul>
             </div>
             @endrole
@@ -544,6 +587,7 @@
                         </a>
                     </li>
                     @endif
+                    @include('layouts._department-stock-nav-item')
                     @if($seeGsReceiving)
                     <li class="sidebar-item">
                         <a href="{{ route('store.stock.purchases.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.stock.purchases.*') ? 'is-active' : '' }}">
@@ -640,7 +684,7 @@
                 $showCs = $seePurchaseCs && (! $purchasingForApprovalOnly || $csWaiting > 0 || request()->routeIs('store.purchasing.cs.*'));
                 $showPo = $seePurchasePo && (! $purchasingForApprovalOnly || $poWaiting > 0 || request()->routeIs('store.purchasing.po.*'));
             @endphp
-            @if($seePurchasing && ($showCs || $showPo))
+            @if($seePurchasing && ($showCs || $showPo || $seeBillTracker || $seeReqTracker))
             <div class="sidebar-section">
                 <div class="sidebar-section-label">{{ $purchasingForApprovalOnly ? 'Waiting for Approval' : 'General Stock Purchasing' }}</div>
                 <ul class="sidebar-list">
@@ -664,6 +708,27 @@
                         <a href="{{ route('store.purchasing.po.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.purchasing.po.*') ? 'is-active' : '' }}">
                             <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span><span class="sidebar-link-text">Internal PO</span></span>
                             @if($poWaiting > 0)<span class="badge rounded-pill bg-danger">{{ $poWaiting > 99 ? '99+' : $poWaiting }}</span>@endif
+                        </a>
+                    </li>
+                    @endif
+                    @if($seePurchaseCs && ! $purchasingForApprovalOnly)
+                    <li class="sidebar-item">
+                        <a href="{{ route('store.purchasing.suppliers.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.purchasing.suppliers.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-shop" aria-hidden="true"></i></span><span class="sidebar-link-text">Suppliers</span></span>
+                        </a>
+                    </li>
+                    @endif
+                    @if($seeBillTracker && ! $purchasingForApprovalOnly)
+                    <li class="sidebar-item">
+                        <a href="{{ route('store.purchasing.bills.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.purchasing.bills.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i></span><span class="sidebar-link-text">Bill Tracker</span></span>
+                        </a>
+                    </li>
+                    @endif
+                    @if($seeReqTracker && ! $purchasingForApprovalOnly)
+                    <li class="sidebar-item">
+                        <a href="{{ route('store.purchasing.tracker.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.purchasing.tracker.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-table" aria-hidden="true"></i></span><span class="sidebar-link-text">Requisition Tracker</span></span>
                         </a>
                     </li>
                     @endif
@@ -744,6 +809,7 @@
                         </a>
                     </li>
                     @include('layouts._requisition-nav-item')
+                    @include('layouts._department-stock-nav-item')
                 </ul>
             </div>
             @endrole
@@ -887,10 +953,18 @@
                                    ->whereHas('approvals', fn ($a) => $a->where('approver_id', $praUid)->where('stage', 'approve')->where('status', 'pending'));
                             });
                         })->count();
+                    // The OLD check-and-approve queue is shown only to someone who has (or ever
+                    // had) a PRA on that flow. Everybody else would see two entries both
+                    // called "PRA Approvals" - this one and the departmental queue below -
+                    // for a flow that no new PRA uses.
+                    $showLegacyPraQueue = $praPendingCount > 0
+                        || \App\Models\PraApproval::where('approver_id', $praUid)->where('sequence', \App\Models\PraApproval::SEQUENCE_LEGACY)->exists();
                 @endphp
+                @if($showLegacyPraQueue || auth()->user()->hasRole('admin'))
                 <div class="sidebar-section">
                     <div class="sidebar-section-label">Approvals</div>
                     <ul class="sidebar-list">
+                        @if($showLegacyPraQueue)
                         <li class="sidebar-item">
                             <a href="{{ route('pra_approvals.index') }}" class="sidebar-nav-link {{ request()->routeIs('pra_approvals.*') ? 'is-active' : '' }}">
                                 <span class="sidebar-link-main">
@@ -902,6 +976,7 @@
                                 @endif
                             </a>
                         </li>
+                        @endif
                         {{-- The admin's oversight of the departmental chain: every
                              flow-2 PRA, read-only. Admin has no step of its own,
                              so it gets this list and not the My Step queue. --}}
@@ -917,6 +992,7 @@
                         @endrole
                     </ul>
                 </div>
+                @endif
             @endcan
 
             {{-- The same oversight link for an admin who does not hold approve-pra
@@ -943,20 +1019,25 @@
                  imply they are one list. Admin is excluded because it holds both
                  permissions and would otherwise see two inboxes.
 
-                 The count deliberately asks only how many departmental PRAs are
-                 mid-chain, not how many are THIS user's — per-record eligibility
-                 needs PraStageResolver, which is far too much work for a badge
-                 rendered on every page. The queue itself is exact. --}}
+                 The badge is PraQueueCount: exactly the PRAs waiting on this user
+                 (the same test as the queue), cached for 30 seconds per user so
+                 it is cheap on every page. --}}
             @if(auth()->user() && ! auth()->user()->hasRole('admin') && auth()->user()->can('pra.departmental.act'))
                 <div class="sidebar-section">
                     <div class="sidebar-section-label">Approvals</div>
                     <ul class="sidebar-list">
                         <li class="sidebar-item">
+                            @php $praQueueCount = \App\Support\PraQueueCount::forUser(auth()->user()); @endphp
                             <a href="{{ route('pra_departmental.index') }}" class="sidebar-nav-link {{ request()->routeIs('pra_departmental.*') ? 'is-active' : '' }}">
                                 <span class="sidebar-link-main">
                                     <span class="sidebar-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
                                     <span class="sidebar-link-text">PRA Approvals</span>
                                 </span>
+                                {{-- Same badge as the other approval queues: how many PRAs are
+                                     waiting on this person at their step. --}}
+                                @if($praQueueCount > 0)
+                                    <span class="badge rounded-pill bg-danger">{{ $praQueueCount > 99 ? '99+' : $praQueueCount }}</span>
+                                @endif
                             </a>
                         </li>
                     </ul>

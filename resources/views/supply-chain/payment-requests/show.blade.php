@@ -4,6 +4,14 @@
 @php
     $approvalRows = collect($approvalRows ?? []);
     $isPreview = (bool) ($isPreview ?? false);
+    // A read-only print view of several existing PRAs as one sheet: laid out like
+    // the create preview, but nothing can be created from it.
+    $isCombined = (bool) ($isCombined ?? false);
+    // Taking lines (e.g. one vendor's) off a saved PRA, or cancelling it. Any Supply
+    // Chain user who can see the PRA may; the PRA must still be changeable.
+    $canChangeLines = ! $isPreview && ! $isCombined && $paymentRequest->exists
+        && auth()->user()?->hasRole('supply_chain')
+        && $paymentRequest->linesCannotChangeReason() === null;
     $budgetCheck = $budgetCheck ?? ['exceeded' => false, 'lines' => []];
     $canOverrideBudget = (bool) ($canOverrideBudget ?? false);
     $bookingPoIds = collect($bookingPoIds ?? [])->filter()->unique()->values();
@@ -71,7 +79,7 @@
     .pra-date { font-size:13px; font-weight:700; text-align:right; color:#000b6f; }
     .pra-date-value { font-weight:800; white-space:nowrap; margin-left:6px; }
     .pra-check-box { border:1px solid #4a5cb2; border-radius:3px; min-height:102px; padding:15px 16px; font-size:13px; color:#000b6f; }
-    .pra-mini-box { display:inline-block; width:16px; height:16px; border:1px solid #91a1d0; vertical-align:middle; margin:0 7px 0 18px; }
+    .pra-mini-box { display:inline-block; width:16px; height:16px; text-align:center; font-size:14px; line-height:15px; font-weight:700; color:#000b6f; border:1px solid #91a1d0; vertical-align:middle; margin:0 7px 0 18px; }
     .pra-info { font-size:13px; line-height:2.05; font-weight:700; color:#000b6f; }
     .pra-note { font-size:12px; line-height:1.45; font-weight:700; color:#000b6f; }
     .pra-total { font-size:18px; font-weight:800; text-align:right; color:#000b6f; margin-bottom:10px; }
@@ -95,12 +103,13 @@
          flat 1% off everything: the free-text columns wrap when squeezed, and a
          wrapped cell makes the whole row taller, which is what costs pages in
          print. See the fuller note in approval_pdf.blade.php. --}}
-    .c-vendor { width:14%; } .c-style { width:8%; } .c-pcd { width:7%; } .c-term { width:10%; } .c-po { width:10%; }
-    .c-pi { width:10%; } .c-type { width:9%; } .c-cship { width:7%; } .c-exmill { width:7%; }
-    .c-budget { width:8%; } .c-amount { width:10%; }
+    .c-vendor { width:12%; } .c-style { width:8%; } .c-pcd { width:7%; } .c-term { width:9%; } .c-po { width:9%; }
+    .c-pi { width:9%; } .c-type { width:8%; } .c-cship { width:7%; } .c-exmill { width:7%; }
+    .c-budget { width:7%; } .c-amount { width:9%; } .c-saving { width:8%; }
     .pra-sign-area { margin-top:52px; color:#000b6f; }
-    .pra-sign-title { font-size:13px; font-weight:800; margin-bottom:30px; }
-    .pra-sign-text { font-size:13px; margin-bottom:30px; }
+    .pra-sign-title { font-size:13px; font-weight:800; margin-bottom:10px; }
+    .pra-sign-text { font-size:13px; height:64px; margin-bottom:0; display:flex; align-items:flex-end; padding-bottom:6px; }
+    .pra-sign-space { height:64px; display:flex; align-items:flex-end; }
     .pra-sign-line { border-bottom:1px solid #000b6f; height:1px; }
     .pra-sign-sep { border-left:1px solid #8d9bd3; }
     .pra-sign-img { max-height:54px; max-width:100%; object-fit:contain; display:block; margin-bottom:6px; }
@@ -137,8 +146,9 @@
         .pra-check-box .mb-3 { margin-bottom:.5rem !important; }
         .pra-total { font-size:13px; margin-bottom:6px; }
         .pra-sign-area { margin-top:22px; }
-        .pra-sign-title { font-size:10.5px; margin-bottom:16px; }
-        .pra-sign-text { font-size:10.5px; margin-bottom:16px; }
+        .pra-sign-title { font-size:10.5px; margin-bottom:6px; }
+        .pra-sign-text { font-size:10.5px; height:44px; margin-bottom:0; padding-bottom:4px; }
+        .pra-sign-space { height:44px; }
         .pra-sign-img { max-height:38px; }
         .pra-sign-meta { font-size:9.5px; }
 
@@ -157,13 +167,25 @@
             <div class="pra-toolbar-card d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <a href="{{ route('supply_chain.payment_requests.index') }}" class="pra-back-btn">← Back</a>
-                    @if($isPreview)
+                    @if($isCombined)
+                        <span class="pra-preview-badge"><i class="bi bi-eye" aria-hidden="true"></i> Combined View</span>
+                        <span class="pra-preview-help">Several PRAs on one sheet for printing. Nothing is created or changed.</span>
+                    @elseif($isPreview)
                         <span class="pra-preview-badge"><i class="bi bi-eye" aria-hidden="true"></i> Preview Mode</span>
                         <span class="pra-preview-help">Review the Payment Required Date, then click Create PRA to generate the approval.</span>
+                        @if(($vendorCount ?? 1) > 1)
+                            <span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle">Multi Vendor PRA &middot; {{ $vendorCount }} vendors</span>
+                        @endif
                     @endif
                 </div>
 
-                @if($isPreview)
+                @if($isCombined)
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" onclick="window.print()" class="btn btn-outline-primary rounded-pill"><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</button>
+                        <a href="{{ route('supply_chain.payment_requests.combined_pdf', ['ids' => $combinedIdsList]) }}" target="_blank" rel="noopener" class="btn btn-outline-danger rounded-pill"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF Preview</a>
+                        <a href="{{ route('supply_chain.payment_requests.combined_excel', ['ids' => $combinedIdsList]) }}" class="btn btn-success rounded-pill"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel Download</a>
+                    </div>
+                @elseif($isPreview)
                     <div class="pra-date-panel">
                         <div>
                             <label for="paymentRequiredPreviewDate">Payment Require Date</label>
@@ -197,6 +219,14 @@
                         <button type="button" onclick="window.print()" class="btn btn-outline-primary rounded-pill">Print</button>
                         <a href="{{ route('supply_chain.payment_requests.download_pdf', $paymentRequest) }}" target="_blank" rel="noopener" class="btn btn-outline-danger rounded-pill">PDF Preview</a>
                         <a href="{{ route('supply_chain.payment_requests.download_excel', $paymentRequest) }}" class="btn btn-success rounded-pill">Excel Download</a>
+                        @if($canChangeLines)
+                            <button type="button" class="btn btn-outline-warning rounded-pill" data-bs-toggle="modal" data-bs-target="#manageLinesModal">
+                                <i class="bi bi-scissors me-1" aria-hidden="true"></i>Manage Lines
+                            </button>
+                            <button type="button" class="btn btn-outline-danger rounded-pill" data-bs-toggle="modal" data-bs-target="#cancelPraModal">
+                                <i class="bi bi-x-octagon me-1" aria-hidden="true"></i>Cancel PRA
+                            </button>
+                        @endif
                         <button type="button" class="btn btn-primary rounded-pill" data-bs-toggle="modal" data-bs-target="#sendEmailModal" title="Email this PRA as a PDF attachment">
                             <i class="bi bi-envelope me-1" aria-hidden="true"></i> Send Email
                         </button>
@@ -204,6 +234,54 @@
                 @endif
             </div>
         </div>
+
+        @if($isPreview && ($ppLines ?? collect())->isNotEmpty())
+            {{-- PP QTY BILLING. PP Qty is normally billed with the booking qty;
+                 a supplier/buyer may provide it free. The creator decides per
+                 line here, the preview re-prices, and Create PRA saves it. --}}
+            <div class="mx-auto mb-3 pra-no-print" style="max-width:1120px;">
+                <form method="GET" action="{{ route('supply_chain.payment_requests.preview') }}" id="ppChoiceForm" class="card border-0 shadow-sm rounded-3">
+                    @foreach($bookingPoIds as $bookingPoId)
+                        <input type="hidden" name="booking_po_ids[]" value="{{ $bookingPoId }}">
+                    @endforeach
+                    <input type="hidden" name="payment_required_date" id="ppChoiceDate" value="{{ $paymentRequiredInput }}">
+                    @if(! empty($praMode))<input type="hidden" name="pra_mode" value="{{ $praMode }}">@endif
+                    <div class="card-body p-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <div class="fw-bold"><i class="bi bi-calculator me-1" aria-hidden="true"></i> PP Qty billing</div>
+                            <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Update amount</button>
+                        </div>
+                        <div class="small text-muted mb-2">PI Amount is PI Rate &times; Materials Ordered, the same as the Workspace. PP Qty is <strong>Free</strong> (not added) unless you choose <strong>Billed</strong> for a line.</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead>
+                                    <tr><th>PO No.</th><th>Style</th><th>Item</th><th class="text-end">Booking Qty</th><th class="text-end">PP Qty</th><th class="text-end">PI Rate</th><th>PP billing</th><th class="text-end">PI Amt (USD)</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($ppLines as $pp)
+                                        <tr>
+                                            <td>{{ $pp['po_no'] ?: '-' }}</td>
+                                            <td>{{ $pp['style'] ?: '-' }}</td>
+                                            <td>{{ \Illuminate\Support\Str::limit($pp['item'] ?: '-', 40) }}</td>
+                                            <td class="text-end">{{ number_format($pp['qty'], 2) }}</td>
+                                            <td class="text-end">{{ number_format($pp['pp_qty'], 2) }}</td>
+                                            <td class="text-end">{{ number_format($pp['rate'], 4) }}</td>
+                                            <td>
+                                                <select name="pp_free[{{ $pp['key'] }}]" class="form-select form-select-sm" style="min-width:110px;" aria-label="PP Qty billing">
+                                                    <option value="0" {{ ! $pp['free'] ? 'selected' : '' }}>Billed</option>
+                                                    <option value="1" {{ $pp['free'] ? 'selected' : '' }}>Free</option>
+                                                </select>
+                                            </td>
+                                            <td class="text-end fw-semibold">$ {{ number_format($pp['amount'], 2) }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        @endif
 
         @if($isPreview && !empty($budgetCheck['lines']))
             @php $money2 = fn ($v) => number_format((float) $v, 2); @endphp
@@ -253,7 +331,7 @@
                 </div>
                 <div class="col-6 pt-1">
                     <div class="pra-title">Payment Request Approval</div>
-                    <div class="pra-request-no">{{ $isPreview ? 'Preview - PR number will generate after Create' : $paymentRequest->request_no }}</div>
+                    <div class="pra-request-no">{{ $isCombined ? 'Combined: ' . implode(' + ', data_get($paymentRequest->data, 'combined_from', [])) : ($isPreview ? 'Preview - PR number will generate after Create' : $paymentRequest->request_no) }}</div>
                 </div>
                 <div class="col-3">
                     <div class="pra-date mb-3">Date:&nbsp;&nbsp; {{ optional($paymentRequest->created_at)->format('jS M-Y') }}</div>
@@ -268,6 +346,7 @@
                     <div class="pra-info mt-3">
                         <div>Buyer <span class="d-inline-block mx-4">:</span> {{ $list($summary['buyers'] ?? [], $paymentRequest->buyer_name ?: '-') }}</div>
                         <div>Season <span class="d-inline-block mx-3">:</span> {{ $list($summary['seasons'] ?? [], $paymentRequest->season_name ?: '-') }}</div>
+                        <div>Sales Contract <span class="d-inline-block mx-2">:</span> {{ $list($summary['sales_contracts'] ?? [], '-') }}</div>
                     </div>
                     <div class="pra-note mt-3">
                         * Buyer nominated supplier.<br>
@@ -278,7 +357,7 @@
                     <div class="pra-check-box">
                         <div class="fw-bold mb-3">
                             OCR Checked:
-                            <span class="pra-mini-box">{{ $ocrCheck ? '×' : '' }}</span> Yes
+                            <span class="pra-mini-box">{{ $ocrCheck ? '✓' : '' }}</span> Yes
                             <span class="pra-mini-box"></span> No
                         </div>
                         <div class="mb-3">Checker Name <span class="mx-3">:</span>
@@ -323,8 +402,13 @@
                             {{-- The line's allocated budget, right-aligned beside
                                  PI Amt so the two money columns read down their
                                  decimal points together. --}}
-                            <th class="c-budget text-end">Budget</th>
+                            {{-- PI Amt, then the line's Budget, then the Saving
+                                 (Budget - PI Amt). The money columns sit together
+                                 at the right so they read down their decimal
+                                 points as one block. --}}
                             <th class="c-amount text-end">PI Amt (USD)</th>
+                            <th class="c-budget text-end">Budget</th>
+                            <th class="c-saving text-end">Saving</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -347,58 +431,63 @@
                                 <td class="text-center">{{ $row['vendor_name'] ?: '-' }}</td>
                                 <td class="text-center">{{ $row['material_po_number'] ?: '-' }}</td>
                                 <td class="text-center">{{ $row['material_pi_number'] ?: '-' }}</td>
-                                <td class="text-center">{{ $row['material_type'] ?: '-' }}</td>
+                                {{-- Item Name prints once per run of rows sharing it (like Style). --}}
+                                @if(($row['item_rowspan'] ?? 1) > 0)
+                                    <td class="text-center pra-style-cell" style="font-weight:400;" rowspan="{{ $row['item_rowspan'] ?? 1 }}">{{ $row['material_type'] ?: '-' }}</td>
+                                @endif
                                 <td class="text-center">{{ $row['payment_term'] ?: '-' }}</td>
                                 <td class="text-center">{{ $row['committed_ex_mill'] ?: '-' }}</td>
                                 {{-- null means the sheet recorded no budget for
                                      this line, which prints "-" like any other
                                      empty cell. It must not become $0.00. --}}
-                                <td class="text-end">{{ isset($row['budget']) ? '$ ' . $money($row['budget']) : '-' }}</td>
                                 <td class="text-end fw-bold">$ {{ $money($row['pi_amount'] ?? 0) }}</td>
+                                <td class="text-end">{{ isset($row['budget']) ? '$ ' . $money($row['budget']) : '-' }}</td>
+                                @php $rowSaving = isset($row['budget']) ? (float) $row['budget'] - (float) ($row['pi_amount'] ?? 0) : null; @endphp
+                                <td class="text-end fw-semibold {{ $rowSaving !== null && $rowSaving < 0 ? 'text-danger' : '' }}">{{ $rowSaving === null ? '-' : ($rowSaving < 0 ? '-$ ' . $money(abs($rowSaving)) : '$ ' . $money($rowSaving)) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="11" class="text-center py-5 text-muted">No payment request item found.</td></tr>
+                            <tr><td colspan="12" class="text-center py-5 text-muted">No payment request item found.</td></tr>
                         @endforelse
                     </tbody>
                     <tfoot>
-                        {{-- No Budget total: the column is filled on only some rows,
-                             so a partial sum would read as a real ceiling and make a
-                             normal PRA look wildly over budget. The cell stays blank. --}}
+                        {{-- Budget and Saving totals only when EVERY line has a
+                             budget: the column is filled on only some rows, so a
+                             partial sum would read as a real ceiling and make a
+                             normal PRA look wildly over budget. Otherwise blank. --}}
+                        @php $budgetDone = (bool) ($summary['budget_complete'] ?? false); $savingSum = (float) ($summary['saving_sum'] ?? 0); @endphp
                         <tr>
-                            <td colspan="10">Grand Total</td>
+                            <td colspan="9">Grand Total</td>
                             <td class="text-end">$ {{ $money($summary['total_pi_amount'] ?? 0) }}</td>
+                            <td class="text-end">{{ $budgetDone ? '$ ' . $money($summary['budget_sum'] ?? 0) : '' }}</td>
+                            <td class="text-end {{ $budgetDone && $savingSum < 0 ? 'text-danger' : '' }}">{{ $budgetDone ? ($savingSum < 0 ? '-$ ' . $money(abs($savingSum)) : '$ ' . $money($savingSum)) : '' }}</td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
 
-            @php $signCol = count($signatureBlocks) === 4 ? 'col-3' : 'col-4'; @endphp
-            <div class="row g-0 pra-sign-area">
+            {{-- As many boxes as Admin set up, equal width (a grid, not fixed columns). --}}
+            <div class="pra-sign-area" style="display:grid;grid-template-columns:repeat({{ max(1, count($signatureBlocks)) }}, minmax(0, 1fr));">
                 @foreach($signatureBlocks as $i => $sign)
-                    <div class="{{ $signCol }} {{ $i === 0 ? 'pe-4' : ($loop->last ? 'ps-4 pra-sign-sep' : 'px-4 pra-sign-sep') }}">
+                    <div class="{{ $i === 0 ? 'pe-3' : ($loop->last ? 'ps-3 pra-sign-sep' : 'px-3 pra-sign-sep') }}">
                         <div class="pra-sign-title">{{ $sign['title'] }}</div>
                         @if($sign['src'])
-                            <img src="{{ $sign['src'] }}" alt="{{ $sign['title'] }} signature" class="pra-sign-img">
+                            <div class="pra-sign-space"><img src="{{ $sign['src'] }}" alt="{{ $sign['title'] }} signature" class="pra-sign-img"></div>
                             <div class="pra-sign-line"></div>
                             <div class="pra-sign-meta">
-                                @if($sign['name'])<div class="pra-sign-name">{{ $sign['name'] }}</div>@endif
                                 @if($sign['designation'])<div>{{ $sign['designation'] }}</div>@endif
                                 <div>Signature &amp; Date</div>
                             </div>
                         @elseif(!empty($sign['pending']))
                             {{-- Named but unsigned. The caption is what keeps a
                                  name on a signature line from reading as one. --}}
-                            <div class="pra-sign-text">{{ $sign['name'] ?: '' }}</div>
+                            <div class="pra-sign-text">&nbsp;</div>
                             <div class="pra-sign-line"></div>
                             <div class="pra-sign-meta">
                                 @if($sign['designation'])<div>{{ $sign['designation'] }}</div>@endif
-                                <div class="fst-italic text-muted">Pending approval</div>
+                                <div>Signature &amp; Date</div>
                             </div>
                         @elseif(!empty($sign['dynamic']) && ($sign['name'] || $sign['date']))
-                            <div class="pra-sign-text">
-                                <span class="pra-sign-name">{{ $sign['name'] }}</span>
-                                @if($sign['date']) — {{ $sign['date'] }}@endif
-                            </div>
+                            <div class="pra-sign-text">&nbsp;</div>
                             <div class="pra-sign-line"></div>
                             <div class="pra-sign-meta">
                                 @if($sign['designation'])<div>{{ $sign['designation'] }}</div>@endif
@@ -419,7 +508,7 @@
             @endif
         </div>
 
-        @if($isPreview)
+        @if($isPreview && ! $isCombined)
             {{-- Create PRA + send for approval --}}
             <div class="modal fade" id="createPraModal" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered">
@@ -430,6 +519,10 @@
                                 <input type="hidden" name="booking_po_ids[]" value="{{ $bookingPoId }}">
                             @endforeach
                             <input type="hidden" name="payment_required_date" id="paymentRequiredCreateDate" value="{{ $paymentRequiredInput }}">
+                            @if(! empty($praMode))<input type="hidden" name="pra_mode" value="{{ $praMode }}">@endif
+                            @foreach(($ppLines ?? collect()) as $pp)
+                                <input type="hidden" name="pp_free[{{ $pp['key'] }}]" value="{{ $pp['free'] ? '1' : '0' }}">
+                            @endforeach
                             <div class="modal-header">
                                 <h5 class="modal-title"><i class="bi bi-check2-circle text-success me-1" aria-hidden="true"></i> Create Payment Request Approval</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -462,10 +555,14 @@
                                 @if($createOnDepartmentalFlow ?? false)
                                     <div class="alert alert-info small mb-3">
                                         <div class="fw-semibold mb-1">Reviewers are assigned automatically</div>
-                                        This PRA follows the departmental approval chain:
-                                        Merchant Team &rarr; Merchant Head &rarr; Accounts Team &rarr;
-                                        Accounts Head &rarr; Commercial Head. Each step is routed to the
-                                        right department for you.
+                                        @php
+                                            $chainResolver = app(\App\Services\PraStageResolver::class);
+                                            $chainLabels = collect($chainResolver->sequences())->map(fn ($seq) => $chainResolver->definitionFor($seq)['label'])->all();
+                                            $firstStepLabel = $chainLabels[0] ?? 'the first step';
+                                        @endphp
+                                        This PRA follows the approval chain:
+                                        {{ implode(' → ', $chainLabels) }}.
+                                        Each step is routed to the right people for you.
                                     </div>
 
                                     {{-- THE OPTIONAL PRIMARY ASSIGNEE for the first step.
@@ -479,18 +576,18 @@
                                          first and tells them personally. --}}
                                     @php $assignees = $stepTwoAssignees ?? null; @endphp
                                     <label for="assigneeStep2" class="form-label fw-semibold mb-1">
-                                        Assign Merchant Team Check to
+                                        Assign {{ $firstStepLabel ?? 'the first step' }} to
                                         <span class="text-muted small fw-normal">(optional)</span>
                                     </label>
                                     @if($assignees && $assignees->isActionable())
                                         <select name="assignee_step2" id="assigneeStep2" class="form-select js-searchable">
-                                            <option value="">— Automatic (any eligible Merchant Team member) —</option>
+                                            <option value="">— Automatic (anyone eligible for this step) —</option>
                                             @foreach($assignees->users as $person)
                                                 <option value="{{ $person->id }}" {{ (string) old('assignee_step2') === (string) $person->id ? 'selected' : '' }}>{{ $person->name }}</option>
                                             @endforeach
                                         </select>
                                         <div class="form-text">
-                                            The whole Merchant team can still see and act on this PRA. The person you name is
+                                            Everyone eligible for this step can still see and act on this PRA. The person you name is
                                             shown as the primary assignee and notified directly.
                                         </div>
                                     @elseif($assignees)
@@ -554,12 +651,17 @@
                  separate card, chosen by flow. --}}
             @if($paymentRequest->isDepartmentalFlow())
                 @php
-                    $steps = [
-                        2 => 'Merchant Team Check', 3 => 'Merchant Head Approval',
-                        4 => 'Accounts Team Check', 5 => 'Accounts Head Approval',
-                        6 => 'Commercial Head Completion',
-                    ];
+                    // The ACTIVE chain, plus any step switched off since that this PRA
+                    // already has a decision at (so its history still shows).
+                    $stepResolver = app(\App\Services\PraStageResolver::class);
                     $decisionBySeq = $departmentalDecisions->keyBy('sequence');
+                    $steps = collect($stepResolver->sequences())
+                        ->merge($decisionBySeq->keys())
+                        ->unique()
+                        ->filter(fn ($seq) => isset($stepResolver->steps()[$seq]))
+                        ->sortBy(fn ($seq) => $stepResolver->steps()[$seq]['position'])
+                        ->mapWithKeys(fn ($seq) => [$seq => $stepResolver->steps()[$seq]['label']])
+                        ->all();
                     $isCreator = auth()->id() === $paymentRequest->created_by;
                     // Who each step is pointed at right now — the live assignment
                     // for steps still ahead, the snapshot for steps already taken.
@@ -572,7 +674,7 @@
                                 <h6 class="fw-bold mb-0"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Approval Progress</h6>
                                 <span class="badge rounded-pill {{ $paymentRequest->status === 'completed' ? 'bg-success-subtle text-success' : ($paymentRequest->status === 'rejected' ? 'bg-danger-subtle text-danger' : 'bg-warning-subtle text-warning-emphasis') }}">
                                     @if($departmentalStage)
-                                        Step {{ $departmentalStage->sequence }} — {{ $departmentalStage->label }}
+                                        Step {{ app(\App\Services\PraStageResolver::class)->ordinal($departmentalStage->sequence) }} — {{ $departmentalStage->label }}
                                     @else
                                         {{ ucfirst(str_replace('_', ' ', $paymentRequest->status)) }}
                                     @endif
@@ -580,7 +682,12 @@
                             </div>
 
                             @if($departmentalStage && ! $departmentalStage->isActionable())
-                                <div class="alert alert-warning border-0 small">{{ $departmentalStage->problem() }}</div>
+                                <div class="alert alert-warning border-0 small">
+                                    {{ $departmentalStage->problem() }}
+                                    @if(auth()->user()?->hasRole('admin') && \Illuminate\Support\Facades\Route::has('admin.pra-routing.index'))
+                                        <a href="{{ route('admin.pra-routing.index') }}" class="alert-link ms-1">Open PRA Approval Routing</a>
+                                    @endif
+                                </div>
                             @endif
 
                             <div class="row g-2">
@@ -596,7 +703,7 @@
                                     <div class="col-12 col-md-6 col-xl-4">
                                         <div class="d-flex justify-content-between align-items-start gap-2 border rounded-3 px-3 py-2">
                                             <div class="min-w-0">
-                                                <div class="fw-semibold small text-slate-900">{{ $seq }}. {{ $label }}</div>
+                                                <div class="fw-semibold small text-slate-900">{{ $loop->iteration }}. {{ $label }}</div>
                                                 <div class="small text-muted">{{ optional($decision?->approver)->name ?? '—' }}</div>
                                                 @if($assignedName)
                                                     <div class="small text-muted"><i class="bi bi-person-check me-1" aria-hidden="true"></i>Assigned to {{ $assignedName }}</div>
@@ -677,6 +784,7 @@
 
             <div class="mx-auto mt-3 pra-no-print" style="max-width:1120px;">
                 @include('partials.pra-documents')
+                @include('partials.pra-removed-lines')
                 @if($emailLogs->isEmpty())
                     <div class="card border-0 shadow-sm rounded-3">
                         <div class="card-body p-4">
@@ -697,6 +805,155 @@
         @endunless
     </div>
 </div>
+
+@if($canChangeLines)
+    @php
+        // Whether removing lines will send the PRA back to step 2: somebody already acted.
+        $willRestart = $paymentRequest->current_sequence !== null && ($departmentalDecisions ?? collect())->isNotEmpty();
+        $vendorGroups = $paymentRequest->items->groupBy(fn ($item) => $item->supplier_name ?: '-');
+    @endphp
+    <div class="modal fade" id="manageLinesModal" tabindex="-1" aria-labelledby="manageLinesTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content ml-modal">
+                <form method="POST" action="{{ route('supply_chain.payment_requests.remove_lines', $paymentRequest) }}" id="manageLinesForm" class="d-flex flex-column" style="min-height:0;overflow:hidden;">
+                    @csrf
+                    <div class="modal-header ml-head">
+                        <div>
+                            <h5 class="modal-title mb-0" id="manageLinesTitle"><i class="bi bi-scissors me-1" aria-hidden="true"></i> Remove lines</h5>
+                            <div class="small text-muted">{{ $paymentRequest->request_no }} &middot; {{ $paymentRequest->items->count() }} line(s) &middot; {{ $vendorGroups->count() }} vendor(s) &middot; $ {{ number_format((float) $paymentRequest->total_pi_amount, 2) }}</div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+
+                    <div class="modal-body ml-body">
+                        <div class="ml-note">
+                            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                            Tick a vendor to take all of its lines off this PRA, or open it and tick single lines. Removed lines go back to the
+                            <strong>Pending PI Payment</strong> list and can be raised in a new PRA.
+                        </div>
+                        @if($willRestart)
+                            <div class="ml-warn">
+                                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                                This PRA has already been checked or approved. Removing lines changes the document, so it
+                                <strong>starts again at step 2</strong> and everyone approves it again.
+                            </div>
+                        @endif
+
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="small fw-semibold text-muted text-uppercase" style="letter-spacing:.06em;">Vendors</div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" id="mlSelectAll">Select all</button>
+                                <span class="text-muted">&middot;</span>
+                                <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" id="mlClear">Clear</button>
+                            </div>
+                        </div>
+
+                        @foreach($vendorGroups as $vendorName => $vendorItems)
+                            @php $vendorKey = md5((string) $vendorName); @endphp
+                            <div class="ml-vendor" data-vendor="{{ $vendorKey }}">
+                                <div class="ml-vendor-head">
+                                    <label class="ml-check mb-0">
+                                        <input type="checkbox" class="form-check-input js-vendor-all" data-vendor="{{ $vendorKey }}" aria-label="Select all lines of {{ $vendorName }}">
+                                        <span class="ml-vendor-name">{{ $vendorName }}</span>
+                                    </label>
+                                    <span class="ml-vendor-meta">
+                                        <span class="ml-count" data-count-for="{{ $vendorKey }}">0 / {{ $vendorItems->count() }}</span>
+                                        <span class="ml-amount">$ {{ number_format((float) $vendorItems->sum('pi_amount'), 2) }}</span>
+                                    </span>
+                                    <button type="button" class="btn btn-sm btn-light ml-toggle" data-bs-toggle="collapse" data-bs-target="#mlLines{{ $loop->index }}" aria-expanded="false" aria-controls="mlLines{{ $loop->index }}">
+                                        <span class="ml-toggle-text">Lines</span> <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                                <div class="collapse" id="mlLines{{ $loop->index }}">
+                                    <div class="ml-lines">
+                                        @foreach($vendorItems as $item)
+                                            <label class="ml-line">
+                                                <input type="checkbox" class="form-check-input js-line" name="item_ids[]" value="{{ $item->id }}" data-vendor="{{ $vendorKey }}" data-amount="{{ (float) $item->pi_amount }}">
+                                                <span class="ml-line-text">
+                                                    <span class="ml-line-title">{{ $item->material_description ?: ($item->material_type ?: '-') }}</span>
+                                                    <span class="ml-line-sub">{{ $item->style_name ?: '-' }} &middot; {{ $item->po_no ?: '-' }} / {{ $item->pi_number ?: '-' }}</span>
+                                                </span>
+                                                <span class="ml-line-amount">$ {{ number_format((float) $item->pi_amount, 2) }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    {{-- The reason and the action stay in view while the list scrolls. --}}
+                    <div class="modal-footer ml-foot">
+                        <div class="w-100">
+                            <label for="manageLinesReason" class="form-label small fw-semibold mb-1">Reason <span class="text-danger">*</span></label>
+                            <textarea name="reason" id="manageLinesReason" rows="2" class="form-control form-control-sm" maxlength="1000" required placeholder="Why are these lines being removed? (for example: order cancelled by vendor)"></textarea>
+                        </div>
+                        <div class="w-100 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div class="ml-summary" id="manageLinesSummary">Nothing ticked.</div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-danger" id="manageLinesSubmit" disabled><i class="bi bi-scissors me-1" aria-hidden="true"></i>Remove selected lines</button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <style>
+        .ml-modal { border-radius: var(--gx-radius); overflow: hidden; }
+        .ml-head { background: #f7f9fd; }
+        .ml-body { background: #fbfcff; }
+        .ml-note { font-size: 12.5px; color: #4b5778; background: #eef3ff; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+        .ml-warn { font-size: 12.5px; color: #7a4b00; background: #fff3cd; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+        .ml-vendor { border: 1px solid #e3e8f4; border-radius: 14px; background: #fff; margin-bottom: 8px; overflow: hidden; }
+        .ml-vendor.is-picked { border-color: #f1a9a9; box-shadow: 0 0 0 2px #fde8e8; }
+        .ml-vendor-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+        .ml-check { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; cursor: pointer; }
+        .ml-vendor-name { font-weight: 700; color: #0f1b4d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ml-vendor-meta { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; font-size: 12px; }
+        .ml-count { background: #f1f3f8; color: #4b5778; border-radius: 999px; padding: 2px 9px; font-weight: 600; }
+        .ml-vendor.is-picked .ml-count { background: #fde8e8; color: #b42318; }
+        .ml-amount { font-weight: 700; color: #0f1b4d; min-width: 78px; text-align: right; }
+        .ml-toggle { font-size: 12px; padding: 2px 10px; }
+        .ml-toggle i { transition: transform .15s ease; }
+        .ml-toggle[aria-expanded="true"] i { transform: rotate(180deg); }
+        .ml-lines { border-top: 1px solid #eef1f8; max-height: 240px; overflow-y: auto; background: #fbfcff; }
+        .ml-line { display: flex; align-items: center; gap: 10px; padding: 8px 14px; margin: 0; cursor: pointer; border-bottom: 1px solid #f0f2f8; }
+        .ml-line:last-child { border-bottom: 0; }
+        .ml-line:hover { background: #f4f7ff; }
+        .ml-line-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+        .ml-line-title { font-size: 13px; color: #1f2a4d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ml-line-sub { font-size: 11.5px; color: #6b7691; }
+        .ml-line-amount { font-size: 13px; font-weight: 700; color: #0f1b4d; white-space: nowrap; }
+        .ml-foot { flex-direction: column; align-items: stretch; gap: 10px; background: #fff; border-top: 1px solid #e3e8f4; }
+        .ml-summary { font-size: 12.5px; color: #4b5778; font-weight: 600; }
+        .ml-summary.is-active { color: #b42318; }
+    </style>
+
+    <div class="modal fade" id="cancelPraModal" tabindex="-1" aria-labelledby="cancelPraTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius:var(--gx-radius);">
+                <form method="POST" action="{{ route('supply_chain.payment_requests.cancel', $paymentRequest) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="cancelPraTitle"><i class="bi bi-x-octagon text-danger me-1" aria-hidden="true"></i> Cancel {{ $paymentRequest->request_no }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted">All {{ $paymentRequest->items->count() }} line(s) come off this PRA, which is then closed as <strong>Cancelled</strong>. The lines go back to the Pending PI Payment list and can be raised again.</p>
+                        <label for="cancelPraReason" class="form-label fw-semibold mb-1">Reason <span class="text-danger">*</span></label>
+                        <textarea name="reason" id="cancelPraReason" rows="2" class="form-control" maxlength="1000" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Keep PRA</button>
+                        <button type="submit" class="btn btn-danger"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i>Cancel PRA</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+@endif
 
 @unless($isPreview)
 <div class="modal fade" id="sendEmailModal" tabindex="-1" aria-labelledby="sendEmailModalLabel" aria-hidden="true">
@@ -769,6 +1026,60 @@
 @endsection
 
 @section('scripts')
+@if($canChangeLines ?? false)
+<script>
+    // Manage Lines: ticking a vendor ticks its lines; each vendor shows "picked / total";
+    // the footer summary says what would be removed and the new total.
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.getElementById('manageLinesForm');
+        if (!form) return;
+
+        const lines = Array.from(form.querySelectorAll('.js-line'));
+        const vendors = Array.from(form.querySelectorAll('.js-vendor-all'));
+        const summary = document.getElementById('manageLinesSummary');
+        const submit = document.getElementById('manageLinesSubmit');
+        const total = lines.reduce(function (sum, c) { return sum + Number(c.dataset.amount || 0); }, 0);
+        const money = function (n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+
+        const refresh = function () {
+            const picked = lines.filter(function (c) { return c.checked; });
+            const removed = picked.reduce(function (sum, c) { return sum + Number(c.dataset.amount || 0); }, 0);
+
+            vendors.forEach(function (box) {
+                const mine = lines.filter(function (c) { return c.dataset.vendor === box.dataset.vendor; });
+                const mineOn = mine.filter(function (c) { return c.checked; }).length;
+                box.checked = mine.length > 0 && mineOn === mine.length;
+                box.indeterminate = mineOn > 0 && mineOn < mine.length;
+
+                const counter = form.querySelector('[data-count-for="' + box.dataset.vendor + '"]');
+                if (counter) counter.textContent = mineOn + ' / ' + mine.length;
+                const card = form.querySelector('.ml-vendor[data-vendor="' + box.dataset.vendor + '"]');
+                if (card) card.classList.toggle('is-picked', mineOn > 0);
+            });
+
+            submit.disabled = picked.length === 0;
+            summary.classList.toggle('is-active', picked.length > 0);
+            summary.textContent = picked.length === 0
+                ? 'Nothing ticked.'
+                : (picked.length === lines.length
+                    ? 'All ' + picked.length + ' lines ticked: the PRA will be cancelled.'
+                    : picked.length + ' line(s) · ' + money(removed) + ' removed · new total ' + money(total - removed));
+        };
+
+        vendors.forEach(function (box) {
+            box.addEventListener('change', function () {
+                lines.filter(function (c) { return c.dataset.vendor === box.dataset.vendor; })
+                    .forEach(function (c) { c.checked = box.checked; });
+                refresh();
+            });
+        });
+        lines.forEach(function (c) { c.addEventListener('change', refresh); });
+        document.getElementById('mlSelectAll').addEventListener('click', function () { lines.forEach(function (c) { c.checked = true; }); refresh(); });
+        document.getElementById('mlClear').addEventListener('click', function () { lines.forEach(function (c) { c.checked = false; }); refresh(); });
+        refresh();
+    });
+</script>
+@endif
 @if($isPreview && ($createOnDepartmentalFlow ?? false))
     {{-- The searchable dropdown used across the app (Bookings, Store forms).
          Loaded only on the departmental create preview: the legacy modal has no
@@ -789,6 +1100,14 @@
             previewDate.addEventListener('change', syncDate);
             previewDate.addEventListener('input', syncDate);
             syncDate();
+
+            // The PP Qty form reloads the preview, so it must carry the picked date.
+            const ppDate = document.getElementById('ppChoiceDate');
+            if (ppDate) {
+                previewDate.addEventListener('change', function () { ppDate.value = previewDate.value; });
+                previewDate.addEventListener('input', function () { ppDate.value = previewDate.value; });
+                ppDate.value = previewDate.value;
+            }
 
             // Final safety: re-sync when the Create modal opens.
             const createModal = document.getElementById('createPraModal');

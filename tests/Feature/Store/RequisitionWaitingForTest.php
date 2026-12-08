@@ -148,13 +148,15 @@ it('lets the named HR, Finance and Operation approvers open the final sheet wait
 
     $final->refresh();
 
-    // Every approver can OPEN the final sheet from the first stage (it is theirs to approve later)...
-    foreach (['store_head', 'hr', 'finance', 'operation'] as $who) {
-        $this->actingAs($this->approvers[$who])->get(route('store.stock.requisitions.show', $final))->assertOk();
+    // The final sheet is shown to each approver when it reaches them, not before...
+    $this->actingAs($this->approvers['store_head'])->get(route('store.stock.requisitions.show', $final))->assertOk();
+    foreach (['hr', 'finance', 'operation'] as $who) {
+        $this->actingAs($this->approvers[$who])->get(route('store.stock.requisitions.show', $final))->assertNotFound();
     }
 
     // ...and it is in the list of whoever it waits for, one stage at a time.
     foreach (['store_head', 'hr', 'finance', 'operation'] as $who) {
+        $this->actingAs($this->approvers[$who])->get(route('store.stock.requisitions.show', $final))->assertOk();
         expect(rwfWaiting($final->fresh(), array_values($this->approvers)))->toBe([$this->approvers[$who]->name]);
         rwfApprove($this->approvers[$who], $final);
     }

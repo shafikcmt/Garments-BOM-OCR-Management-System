@@ -22,7 +22,7 @@
                 <div>
                     <div class="app-hero-eyebrow">Admin / Settings</div>
                     <h3 class="app-hero-title mb-0">Departments</h3>
-                    <p class="app-hero-copy mb-0">Each department, its roles and head, and the sections under it. A requisition stops at the nearest head only: its section head when one is named, otherwise the department head.</p>
+                    <p class="app-hero-copy mb-0">Each department, its roles and head, and the Store's indent sections filed under it. The department head checks the department's requisitions.</p>
                 </div>
             </div>
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addDepartmentModal">
@@ -114,7 +114,7 @@
                                             <option value="{{ $department->head_user_id }}" selected>{{ $userLabel($department->head) }} (inactive)</option>
                                         @endif
                                     </select>
-                                    <div class="form-text">Checks a requisition when its section has no head. Leave blank and the sheet goes straight to Store.</div>
+                                    <div class="form-text">Checks the requisitions of every section in this department. Leave blank and the sheet goes straight to Store.</div>
                                 </div>
                                 <div class="col-6 col-md-3 col-xl-2">
                                     <label class="form-label fw-semibold" for="{{ $formId }}-order">Display order</label>
@@ -151,7 +151,7 @@
                                 <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap mb-2">
                                     <div>
                                         <div class="gx-dept-section-title mb-0">Sections</div>
-                                        <div class="form-text mt-0">A section with a head checks its own requisitions; one without sends them to the Department Head. Drag the handle to reorder.</div>
+                                        <div class="form-text mt-0">The Store's indent sections of this department. Drag the handle to reorder.</div>
                                     </div>
                                     <button type="button" class="btn btn-outline-primary btn-sm" data-add-section data-action="{{ route('admin.departments.sections.store', $department) }}" data-dept-label="{{ $department->label }}">
                                         <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Section
@@ -168,7 +168,6 @@
                                                     <th style="width:32px;"><span class="visually-hidden">Reorder</span></th>
                                                     <th style="width:36px;">#</th>
                                                     <th>Section</th>
-                                                    <th>Section Head</th>
                                                     <th style="width:190px;" class="text-end">Action</th>
                                                 </tr>
                                             </thead>
@@ -183,10 +182,9 @@
                                                             <input type="hidden" name="sections[{{ $i }}][id]" value="{{ $section->id }}" data-field="id">
                                                             <input type="hidden" name="sections[{{ $i }}][name]" value="{{ $section->name }}" data-field="name">
                                                             <input type="hidden" name="sections[{{ $i }}][head_user_id]" value="{{ $section->head_user_id ?? '' }}" data-field="head_user_id">
+                            <input type="hidden" name="sections[{{ $i }}][replace_with]" value="" data-field="replace_with">
+                            <input type="hidden" value="{{ $section->id }}" data-field="section_id">
                                                             <span class="fw-semibold" data-display="name">{{ $section->name }}</span>
-                                                        </td>
-                                                        <td>
-                                                            <span data-display="head" class="{{ $section->head ? '' : 'text-muted' }}">{{ $section->head?->name ?? 'No head — goes to Department Head' }}</span>
                                                         </td>
                                                         <td class="text-end text-nowrap">
                                                             <button type="button" class="btn btn-sm btn-outline-secondary" data-edit-section>
@@ -258,6 +256,15 @@
                     </select>
                     <div class="form-text">Optional. A role belongs to one department; one chosen here moves out of its current one. Roles are created on Admin > Roles.</div>
                 </div>
+                <div class="mt-3">
+                    <label class="form-label fw-semibold" for="newDeptSections">Sections</label>
+                    <select name="section_ids[]" id="newDeptSections" class="form-select js-searchable" multiple placeholder="Choose from the Store's indent sections…" data-chip-separator=" — now in ">
+                        @foreach($indentSections as $sec)
+                            <option value="{{ $sec->id }}">{{ $sec->name }}@if($sec->department_key) — now in {{ $departmentLabelOf($sec->department_key) }}@endif</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Optional. The Store's indent sections that belong to this department; they tie Issues and stock reports to it. A section moves here from its current department. Not in the list? Add it first in Issue Setup, Indent Section.</div>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -277,19 +284,14 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label fw-semibold" for="newSectionName">Section name</label>
-                    <input type="text" name="name" id="newSectionName" class="form-control" placeholder="e.g. Finishing" maxlength="255" required>
-                    <div class="form-text">A name already on the issue register is filed here rather than created twice.</div>
-                </div>
                 <div class="mb-0">
-                    <label class="form-label fw-semibold" for="newSectionHead">Section Head</label>
-                    <select name="head_user_id" id="newSectionHead" class="form-select js-searchable">
-                        <option value="">— No head — goes to Department Head —</option>
-                        @foreach($users as $u)
-                            <option value="{{ $u->id }}">{{ $userLabel($u) }}</option>
+                    <label class="form-label fw-semibold" for="newSectionName">Indent sections</label>
+                    <select name="section_ids[]" id="newSectionName" class="form-select js-searchable" multiple placeholder="Choose from the Store's indent sections…" data-chip-separator=" — now in ">
+                        @foreach($indentSections as $sec)
+                            <option value="{{ $sec->id }}">{{ $sec->name }}@if($sec->department_key) — now in {{ $departmentLabelOf($sec->department_key) }}@endif</option>
                         @endforeach
                     </select>
+                    <div class="form-text">The sections the Store already uses on Issues. A section moves here from its current department. The Department Head is the head of all its sections. Not in the list? Add it first in Issue Setup, Indent Section.</div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -319,15 +321,17 @@
                     <label class="form-label fw-semibold" for="editSectionName">Section name</label>
                     <input type="text" id="editSectionName" class="form-control" maxlength="255" required>
                     <div class="invalid-feedback">Give the section a name.</div>
+                    <div class="form-text">Renaming changes the name everywhere the Store uses this section.</div>
                 </div>
                 <div class="mb-0">
-                    <label class="form-label fw-semibold" for="editSectionHead">Section Head</label>
-                    <select id="editSectionHead" class="form-select js-searchable">
-                        <option value="">— No head — goes to Department Head —</option>
-                        @foreach($users as $u)
-                            <option value="{{ $u->id }}">{{ $userLabel($u) }}</option>
+                    <label class="form-label fw-semibold" for="editSectionSwap">Or use a different section</label>
+                    <select id="editSectionSwap" class="form-select js-searchable">
+                        <option value="">— Keep this section —</option>
+                        @foreach($indentSections as $sec)
+                            <option value="{{ $sec->id }}">{{ $sec->name }}@if($sec->department_key) — now in {{ $departmentLabelOf($sec->department_key) }}@endif</option>
                         @endforeach
                     </select>
+                    <div class="form-text">Pick another of the Store's sections to put in this place. This one is then released from the department.</div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -463,13 +467,12 @@
             var key = btn.closest('.gx-dept-card').getAttribute('data-dept-key');
             document.getElementById('addSectionForm').action = btn.getAttribute('data-action') + '#dept-' + key;
             document.getElementById('addSectionModalLabel').textContent = 'Add Section — ' + btn.getAttribute('data-dept-label');
-            document.getElementById('newSectionName').value = '';
-            var head = document.getElementById('newSectionHead');
-            if (head.tomselect) { head.tomselect.clear(true); } else { head.value = ''; }
+            var pick = document.getElementById('newSectionName');
+            if (pick.tomselect) { pick.tomselect.clear(true); } else { Array.prototype.forEach.call(pick.options, function (o) { o.selected = false; }); }
             bootstrap.Modal.getOrCreateInstance(addSectionModal).show();
         });
     });
-    addSectionModal.addEventListener('shown.bs.modal', function () { document.getElementById('newSectionName').focus(); });
+    addSectionModal.addEventListener('shown.bs.modal', function () { var p = document.getElementById('newSectionName'); if (p.tomselect) { p.tomselect.focus(); } });
 
     // ---- Edit Section: fill from the row, write back, submit the form ----
     var editModal = document.getElementById('editSectionModal');
@@ -484,10 +487,8 @@
             var nameInput = document.getElementById('editSectionName');
             nameInput.value = row.querySelector('[data-field="name"]').value;
             nameInput.classList.remove('is-invalid');
-
-            var head = document.getElementById('editSectionHead');
-            var headId = row.querySelector('[data-field="head_user_id"]').value;
-            if (head.tomselect) { head.tomselect.setValue(headId, true); } else { head.value = headId; }
+            var swap = document.getElementById('editSectionSwap');
+            if (swap.tomselect) { swap.tomselect.clear(true); } else { swap.value = ''; }
 
             // Other fields changed in this card but not yet saved? Say so:
             // Save Section submits the whole card.
@@ -505,16 +506,10 @@
         var name = nameInput.value.trim();
         if (!name) { nameInput.classList.add('is-invalid'); nameInput.focus(); return; }
 
-        var head = document.getElementById('editSectionHead');
-        var headId = head.value || '';
-        var headText = headId ? head.options[head.selectedIndex].textContent : '';
-
+        var swapEl = document.getElementById('editSectionSwap');
+        editing.querySelector('[data-field="replace_with"]').value = swapEl.value || '';
         editing.querySelector('[data-field="name"]').value = name;
-        editing.querySelector('[data-field="head_user_id"]').value = headId;
         editing.querySelector('[data-display="name"]').textContent = name;
-        var headCell = editing.querySelector('[data-display="head"]');
-        headCell.textContent = headId ? headText : 'No head — goes to Department Head';
-        headCell.classList.toggle('text-muted', !headId);
 
         var form = editing.closest('[data-dept-form]');
         bootstrap.Modal.getInstance(editModal).hide();

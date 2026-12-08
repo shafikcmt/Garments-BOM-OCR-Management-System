@@ -24,8 +24,12 @@ class MonthlyRequisitionWindow
     public const KEY_START_DAY = 'requisition_monthly_start_day';
     public const KEY_END_DAY = 'requisition_monthly_end_day';
     public const KEY_MESSAGE = 'requisition_monthly_message';
+    public const KEY_GRACE_DAYS = 'requisition_monthly_grace_days';
 
     public const DEFAULT_START_DAY = 20;
+
+    /** Days of the next month a draft of the month before may still be submitted. */
+    public const DEFAULT_GRACE_DAYS = 3;
 
     /** Monthly requisitions can be switched off altogether. */
     public static function enabled(): bool
@@ -68,6 +72,40 @@ class MonthlyRequisitionWindow
         return $on->day >= $first && $on->day <= $last;
     }
 
+    /**
+     * How many days into the NEXT month a Monthly draft of the month before may
+     * still be submitted (0 = none). A sheet drafted in November and left
+     * unsent when the window closed can go in on December 1st-3rd instead of
+     * being stuck until the 20th.
+     */
+    public static function graceDays(): int
+    {
+        return min(31, max(0, (int) AppSetting::get(self::KEY_GRACE_DAYS, self::DEFAULT_GRACE_DAYS)));
+    }
+
+    /**
+     * May a Monthly sheet dated $requisitionDate be submitted on $on? Inside the
+     * window as for anyone; or, in the first graceDays() days of a month, a sheet
+     * dated in the month before. The date of the sheet decides, not when the
+     * draft was started, so a sheet of the month before keeps its own month.
+     */
+    public static function isOpenFor(?CarbonInterface $requisitionDate, ?CarbonInterface $on = null): bool
+    {
+        $on ??= LocalTime::today();
+
+        if (self::isOpen($on)) {
+            return true;
+        }
+
+        if (! self::enabled() || self::graceDays() === 0 || $requisitionDate === null || $on->day > self::graceDays()) {
+            return false;
+        }
+
+        $previous = $on->copy()->startOfMonth()->subMonthNoOverflow();
+
+        return $requisitionDate->year === $previous->year && $requisitionDate->month === $previous->month;
+    }
+
     /** "20th to the end of the month" / "20th to 28th" — for messages. */
     public static function rangeText(): string
     {
@@ -83,8 +121,12 @@ class MonthlyRequisitionWindow
             return 'Monthly requisition is currently closed. If you need something now, please raise an Individual requisition.';
         }
 
+        $grace = self::graceDays() > 0
+            ? ' A sheet of the month before can still be submitted up to the '.self::ordinal(self::graceDays()).' of this month.'
+            : '';
+
         return self::customMessage()
-            ?? 'Monthly requisition is accepted from the '.self::rangeText().'. If you need it earlier, please raise an Individual requisition.';
+            ?? 'Monthly requisition is accepted from the '.self::rangeText().'.'.$grace.' If you need it earlier, please raise an Individual requisition.';
     }
 
     public static function ordinal(int $n): string

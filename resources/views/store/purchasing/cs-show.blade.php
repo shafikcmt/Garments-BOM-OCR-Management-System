@@ -18,10 +18,19 @@
             <a href="{{ route('store.purchasing.cs.pdf', $cs) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                 <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
             </a>
+            <a href="{{ route('store.purchasing.cs.excel', $cs) }}" class="btn btn-outline-success">
+                <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel
+            </a>
             @if(in_array('edit', $allowed, true))
                 <a href="{{ route('store.purchasing.cs.edit', $cs) }}" class="btn btn-outline-primary">
                     <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                 </a>
+            @endif
+            @if(in_array('reopen', $allowed, true))
+                <form method="POST" action="{{ route('store.purchasing.cs.reopen', $cs) }}" class="d-inline"
+                      onsubmit="return confirm('Edit this statement? It goes back to Draft and has to be submitted, checked and approved again.');">@csrf
+                    <button class="btn btn-outline-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit statement</button>
+                </form>
             @endif
         </x-slot:actions>
     </x-page-header>
@@ -67,8 +76,9 @@
 
             @if(in_array('make_po', $allowed, true))
                 @php($toOrder = $poPlan->where('items', '>', 0)->count())
-                <form method="POST" action="{{ route('store.purchasing.po.store', $cs) }}">@csrf
-                    <button class="btn btn-success"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>{{ $toOrder > 1 ? 'Make All Purchase Orders (' . $toOrder . ')' : 'Make Purchase Order' }}</button>
+                <form method="POST" action="{{ route('store.purchasing.po.preview', $cs) }}" data-po-form>@csrf
+                    <input type="hidden" name="basis" value="{{ $basis }}">
+                    <button class="btn btn-success"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>{{ $toOrder > 1 ? 'Preview All Purchase Orders (' . $toOrder . ')' : 'Preview Purchase Order' }}</button>
                 </form>
             @endif
 
@@ -79,8 +89,18 @@
                 </form>
             @endif
 
+            @if(auth()->user()?->hasRole('admin'))
+                <div class="ms-auto">
+                    @include('store.purchasing._delete-modal', [
+                        'id' => 'deleteCsShow',
+                        'action' => route('store.purchasing.cs.destroy', $cs),
+                        'title' => 'Delete '.$cs->cs_no,
+                        'what' => 'This permanently removes '.$cs->cs_no.'. Its items go back on the To Purchase list. It cannot be deleted while it has a purchase order.',
+                    ])
+                </div>
+            @endif
             @if(in_array('cancel', $allowed, true))
-                <form method="POST" action="{{ route('store.purchasing.cs.cancel', $cs) }}" class="d-flex flex-wrap gap-2 align-items-start ms-auto">@csrf
+                <form method="POST" action="{{ route('store.purchasing.cs.cancel', $cs) }}" class="d-flex flex-wrap gap-2 align-items-start {{ auth()->user()?->hasRole('admin') ? '' : 'ms-auto' }}">@csrf
                     <input type="text" name="reason" class="form-control @error('reason') is-invalid @enderror" style="min-width:240px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
                     <button class="btn btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel Statement</button>
                 </form>
@@ -91,6 +111,57 @@
             @endif
         </div>
     </div>
+
+    {{-- WHO THE PURCHASE ORDERS GO TO. By default each line is ordered from the supplier with the lowest
+         real price; a supplier that did not price a line (blank or 0) is ignored for it. The other
+         choice orders from the supplier the committee ticked on the CS. --}}
+    @if(in_array('make_po', $allowed, true) && ($poPlan->isNotEmpty() || ($unpricedLines ?? collect())->isNotEmpty()))
+        <div class="card gx-stock-card mb-3">
+            <div class="gx-stock-card-body d-flex flex-wrap align-items-center gap-3">
+                <div class="fw-semibold">Order from the lowest price</div>
+                <div class="small text-muted">Each item goes to the supplier with the lowest price. A supplier with no price on an item is ignored for it. You see the purchase order and check it before it is generated.</div>
+                @if(($unpricedLines ?? collect())->isNotEmpty())
+                    <div class="small text-warning w-100">{{ $unpricedLines->count() }} item(s) have no usable price on this basis and cannot be ordered: {{ $unpricedLines->pluck('item_name')->take(4)->implode(', ') }}{{ $unpricedLines->count() > 4 ? '…' : '' }}</div>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    {{-- QUANTITY TO ORDER. The approved quantities are the start; change a line here before the
+         purchase orders are made. 0 leaves a line out (it stays to be ordered later). The rate is
+         the approved one and cannot be changed. The numbers travel with whichever "Make PO"
+         button is pressed (see the script at the end). --}}
+    @if(in_array('make_po', $allowed, true) && ($pendingLines ?? collect())->isNotEmpty())
+        <div class="card gx-stock-card mb-3">
+            <div class="gx-stock-card-body">
+                <h6 class="mb-1">Quantity to order</h6>
+                <p class="small text-muted mb-2">Change a quantity before making the purchase order. The rate stays as approved. Enter 0 to leave a line out for now. Quantities you do not change are ordered as approved.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0" style="min-width:0">
+                        <thead><tr><th>Item</th><th>Supplier</th><th class="text-end">Approved qty</th><th class="text-end">Rate</th><th class="text-end" style="width:140px;">Order qty</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                        @foreach($pendingLines as $line)
+                            @php($rate = (float) $line->order_rate)
+                            @php($qtyShown = rtrim(rtrim(number_format((float) $line->qty, 4, '.', ''), '0'), '.'))
+                            <tr>
+                                <td>{{ $line->item_name }} <span class="text-muted small">{{ $line->uom }}</span></td>
+                                <td class="small">{{ $cs->suppliers->firstWhere('id', $line->order_supplier_id)?->name }}@if((int) $line->selected_supplier_id !== (int) $line->order_supplier_id && $line->selected_supplier_id) <span class="text-muted">(CS chose {{ $cs->suppliers->firstWhere('id', $line->selected_supplier_id)?->name }})</span>@endif</td>
+                                <td class="text-end">{{ $qtyShown }}</td>
+                                <td class="text-end">{{ number_format($rate, 2) }}</td>
+                                <td class="text-end">
+                                    <input type="number" step="any" min="0" class="form-control form-control-sm text-end" value="{{ $qtyShown }}"
+                                           data-order-qty="{{ $line->id }}" data-rate="{{ $rate }}" data-approved="{{ (float) $line->qty }}" aria-label="Quantity to order for {{ $line->item_name }}">
+                                </td>
+                                <td class="text-end" data-line-amount>{{ number_format((float) $line->qty * $rate, 2) }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                        <tfoot><tr><th colspan="5" class="text-end">Total to order</th><th class="text-end" id="orderQtyTotal"></th></tr></tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- Order by supplier: one PO per chosen supplier, made together or one supplier at a time. --}}
     @if($poPlan->count() > 1)
@@ -110,9 +181,10 @@
                                 <td>{{ $row['orders'] ? implode(', ', $row['orders']) : '—' }}</td>
                                 <td class="text-end">
                                     @if(in_array('make_po', $allowed, true) && $row['items'] > 0)
-                                        <form method="POST" action="{{ route('store.purchasing.po.store', $cs) }}" class="d-inline">@csrf
+                                        <form method="POST" action="{{ route('store.purchasing.po.preview', $cs) }}" class="d-inline" data-po-form>@csrf
+                                            <input type="hidden" name="basis" value="{{ $basis }}">
                                             <input type="hidden" name="supplier" value="{{ $row['supplier']->id }}">
-                                            <button class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Make PO for {{ $row['supplier']->name }}</button>
+                                            <button class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Preview PO for {{ $row['supplier']->name }}</button>
                                         </form>
                                     @elseif($row['items'] === 0)
                                         <span class="text-muted small">All ordered</span>
@@ -127,22 +199,76 @@
         </div>
     @endif
 
+    {{-- Purchase orders made from this statement: live ones in a table, cancelled ones kept out of
+         the way (history only, nothing is deleted). --}}
+    <?php
+        $livePos = $cs->purchaseOrders->where('status', '!=', \App\Models\GsPurchaseOrder::STATUS_CANCELLED)->values();
+        $cancelledPos = $cs->purchaseOrders->where('status', \App\Models\GsPurchaseOrder::STATUS_CANCELLED)->values();
+        $poBadge = fn ($status) => match ($status) {
+            'draft' => 'text-bg-secondary',
+            'checked' => 'text-bg-info',
+            'issued', 'received' => 'text-bg-success',
+            'partially_received' => 'text-bg-warning',
+            default => 'text-bg-light border',
+        };
+    ?>
     @if($cs->purchaseOrders->isNotEmpty())
         <div class="card gx-stock-card mb-3">
             <div class="gx-stock-card-body">
-                <h6 class="mb-2">Purchase orders made from this statement</h6>
-                <ul class="mb-0">
-                    @foreach($cs->purchaseOrders as $po)
-                        <li>
-                            @can('store.purchase_po.view')
-                                <a href="{{ route('store.purchasing.po.show', $po) }}">{{ $po->po_no }}</a>
-                            @else
-                                {{ $po->po_no }}
-                            @endcan
-                            &middot; {{ $po->supplier_name }} &middot; {{ $po->statusLabel() }}
-                        </li>
-                    @endforeach
-                </ul>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h6 class="mb-0">Purchase orders</h6>
+                    <span class="small text-muted">{{ $livePos->count() }} active</span>
+                </div>
+
+                @if($livePos->isNotEmpty())
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0" style="min-width:0">
+                            <thead><tr><th>PO No.</th><th>Supplier</th><th>Status</th><th class="text-end">Amount (Tk)</th><th></th></tr></thead>
+                            <tbody>
+                            @foreach($livePos as $po)
+                                <tr>
+                                    <td class="fw-semibold">{{ $po->po_no }}</td>
+                                    <td>{{ $po->supplier_name }}</td>
+                                    <td>
+                                        <span class="badge {{ $poBadge($po->status) }}">{{ $po->statusLabel() }}</span>
+                                        @if(isset($notLowest[$po->id]))
+                                            <div class="small text-warning mt-1">{{ $notLowest[$po->id]['supplier'] }} has a lower price on {{ $notLowest[$po->id]['lines'] }} of these item{{ $notLowest[$po->id]['lines'] === 1 ? '' : 's' }}.</div>
+                                        @endif
+                                    </td>
+                                    <td class="text-end">{{ number_format((float) $po->total_amount, 2) }}</td>
+                                    <td class="text-end">
+                                        @can('store.purchase_po.view')
+                                            <a href="{{ route('store.purchasing.po.show', $po) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Open</a>
+                                        @endcan
+                                        @if(isset($notLowest[$po->id]) && in_array('make_po', $allowed, true))
+                                            <form method="POST" action="{{ route('store.purchasing.po.replace', $po) }}" class="d-inline"
+                                                  onsubmit="return confirm('Cancel {{ $po->po_no }}? Its items go back to the order list so they can be ordered from the lowest price.');">@csrf
+                                                <button class="btn btn-outline-warning btn-sm"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Cancel &amp; remake</button>
+                                            </form>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <div class="small text-muted">No active purchase order. Everything made from this statement was cancelled.</div>
+                @endif
+
+                @if($cancelledPos->isNotEmpty())
+                    <details class="mt-3">
+                        <summary class="small text-muted" style="cursor:pointer;">{{ $cancelledPos->count() }} cancelled purchase order{{ $cancelledPos->count() === 1 ? '' : 's' }} (history)</summary>
+                        <div class="small text-muted mt-2">
+                            @foreach($cancelledPos as $po)
+                                <div>
+                                    @can('store.purchase_po.view')<a href="{{ route('store.purchasing.po.show', $po) }}">{{ $po->po_no }}</a>@else{{ $po->po_no }}@endcan
+                                    &middot; {{ $po->supplier_name }} &middot; cancelled
+                                </div>
+                            @endforeach
+                        </div>
+                    </details>
+                @endif
             </div>
         </div>
     @endif
@@ -212,4 +338,44 @@
         </div>
     </div>
 </div>
+@endsection
+
+@section('scripts')
+<script>
+(function () {
+    var inputs = Array.prototype.slice.call(document.querySelectorAll('[data-order-qty]'));
+    if (!inputs.length) return;
+
+    function recalc() {
+        var total = 0;
+        inputs.forEach(function (input) {
+            var qty = parseFloat(input.value);
+            var amount = (isFinite(qty) && qty > 0 ? qty : 0) * parseFloat(input.dataset.rate);
+            total += amount;
+            input.closest('tr').querySelector('[data-line-amount]').textContent = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            input.classList.toggle('border-warning', isFinite(qty) && qty !== parseFloat(input.dataset.approved));
+        });
+        document.getElementById('orderQtyTotal').textContent = total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    inputs.forEach(function (input) { input.addEventListener('input', recalc); });
+    recalc();
+
+    // Whichever "Make PO" button is pressed, the chosen quantities go with it.
+    document.querySelectorAll('form[data-po-form]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (inputs.some(function (i) { return i.value.trim() === '' || !isFinite(parseFloat(i.value)) || parseFloat(i.value) < 0; })) {
+                event.preventDefault();
+                alert('Enter a quantity (0 or more) for every line.');
+                return;
+            }
+            form.querySelectorAll('input[data-injected]').forEach(function (n) { n.remove(); });
+            inputs.forEach(function (i) {
+                var h = document.createElement('input');
+                h.type = 'hidden'; h.name = 'qty[' + i.dataset.orderQty + ']'; h.value = i.value; h.setAttribute('data-injected', '1');
+                form.appendChild(h);
+            });
+        });
+    });
+})();
+</script>
 @endsection

@@ -47,6 +47,8 @@ class DepartmentController extends Controller
         return view('admin.departments.index', [
             'departments' => $departments,
             'users' => User::query()->where('status', 1)->orderBy('name')->get(['id', 'name', 'designation']),
+            // The Store's indent sections (Issue Setup), to be filed under a department.
+            'indentSections' => IndentSection::selectable()->get(['id', 'name', 'department_key']),
             'roles' => $this->assignableRoles(),
             // role => department key, so the form can say where a role is now.
             'roleHomes' => DepartmentRole::query()->pluck('department_key', 'role_name')->all(),
@@ -60,13 +62,19 @@ class DepartmentController extends Controller
             'head_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'roles' => ['nullable', 'array'],
             'roles.*' => ['string', Rule::in(array_keys($this->assignableRoles()))],
+            'section_ids' => ['nullable', 'array'],
+            'section_ids.*' => ['integer', 'exists:indent_sections,id'],
+            'sections' => ['nullable', 'string', 'max:4000'],
+            'default_section' => ['nullable', 'boolean'],
         ], [
             'label.required' => 'Give the department a name.',
         ]);
 
         $key = $this->uniqueKey($data['label']);
+        $skipped = [];
+        $made = 0;
 
-        DB::transaction(function () use ($data, $key) {
+        DB::transaction(function () use ($data, $key, $request, &$skipped, &$made) {
             $department = Department::create([
                 'key' => $key,
                 'label' => trim($data['label']),
@@ -76,12 +84,35 @@ class DepartmentController extends Controller
             ]);
 
             $this->syncRoles($department, $data['roles'] ?? []);
+
+            // Sections are how an issue is tied to a department. The indent sections
+            // picked from the Store's list are filed under it; names typed (older
+            // form), else (when asked) one section named after the department, are
+            // created.
+            foreach ($data['section_ids'] ?? [] as $sectionId) {
+                if ($section = IndentSection::find($sectionId)) {
+                    $this->fileExisting($department, $section);
+                    $made++;
+                }
+            }
+
+            $names = $this->splitNames($data['sections'] ?? '');
+            if ($names === [] && $made === 0 && $request->boolean('default_section')) {
+                $names = [trim($data['label'])];
+            }
+
+            foreach ($names as $name) {
+                [$section, $problem] = $this->fileSection($department, $name, null);
+                $problem ? $skipped[] = $problem : $made++;
+            }
         });
 
         DepartmentRoles::refresh();
 
-        return redirect()->route('admin.departments.index')
-            ->with('success', 'Department "'.trim($data['label']).'" added.');
+        $message = 'Department "'.trim($data['label']).'" added'.($made ? ' with '.$made.' '.Str::plural('section', $made) : '').'.';
+        $redirect = redirect()->route('admin.departments.index')->with('success', $message);
+
+        return $skipped ? $redirect->with('info', 'Not added: '.implode(' ', $skipped)) : $redirect;
     }
 
     public function update(Request $request, Department $department)
@@ -97,6 +128,7 @@ class DepartmentController extends Controller
             'sections.*.id' => ['required', 'integer'],
             'sections.*.name' => ['required', 'string', 'max:255'],
             'sections.*.head_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'sections.*.replace_with' => ['nullable', 'integer', 'exists:indent_sections,id'],
         ], [
             'label.required' => 'Give the department a name.',
             'sections.*.name.required' => 'Every section needs a name.',
@@ -127,6 +159,18 @@ class DepartmentController extends Controller
                     continue;
                 }
 
+                // Edit Section can swap this row for another indent section from the
+                // Store's list: the chosen one is filed here in this row's place and
+                // this one is released (it stays on the issue register).
+                $swap = (int) ($row['replace_with'] ?? 0);
+                if ($swap > 0 && $swap !== $id && ($new = IndentSection::find($swap))) {
+                    $this->fileExisting($department, $new);
+                    IndentSection::query()->whereKey($id)->update(['department_key' => null, 'head_user_id' => null, 'sort_order' => 0, 'updated_at' => now()]);
+                    $new->forceFill(['sort_order' => ($i + 1) * 10])->save();
+
+                    continue;
+                }
+
                 IndentSection::query()->whereKey($id)->update([
                     'name' => trim($row['name']),
                     'head_user_id' => $row['head_user_id'] ?? null,
@@ -145,6 +189,46 @@ class DepartmentController extends Controller
     /** A new section under a department — a new Issue Setup row, filed here. */
     public function storeSection(Request $request, Department $department)
     {
+        // The usual way: pick indent sections from the Store's list. A section already
+        // under another department moves here (like a role), and its old head is
+        // cleared, because a head belongs to the department it was set under.
+        if ($request->has('section_ids')) {
+            $request->validate(['section_ids' => ['required', 'array', 'min:1'], 'section_ids.*' => ['integer', 'exists:indent_sections,id']], [
+                'section_ids.required' => 'Choose at least one section.',
+                'section_ids.min' => 'Choose at least one section.',
+            ]);
+
+            $made = 0;
+            foreach (IndentSection::query()->whereIn('id', $request->input('section_ids'))->get() as $section) {
+                if ($section->department_key !== $department->key) {
+                    $this->fileExisting($department, $section);
+                    $made++;
+                }
+            }
+
+            return redirect()->route('admin.departments.index')
+                ->with('success', $made.' '.Str::plural('section', $made).' added under '.$department->label.'.');
+        }
+
+        // Several at once: one name per line (or separated by commas).
+        if ($request->filled('names')) {
+            $request->validate(['names' => ['required', 'string', 'max:4000'], 'head_user_id' => ['nullable', 'integer', 'exists:users,id']]);
+            $head = $request->input('head_user_id') ?: null;
+            $names = $this->splitNames((string) $request->input('names'));
+            $made = 0;
+            $skipped = [];
+
+            foreach ($names as $name) {
+                [$section, $problem] = $this->fileSection($department, $name, count($names) === 1 ? $head : null);
+                $problem ? $skipped[] = $problem : $made++;
+            }
+
+            $redirect = redirect()->route('admin.departments.index')
+                ->with('success', $made.' '.Str::plural('section', $made).' added under '.$department->label.'.');
+
+            return $skipped ? $redirect->with('info', 'Not added: '.implode(' ', $skipped)) : $redirect;
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'head_user_id' => ['nullable', 'integer', 'exists:users,id'],
@@ -174,6 +258,56 @@ class DepartmentController extends Controller
 
         return redirect()->route('admin.departments.index')
             ->with('success', 'Section "'.$section->name.'" added under '.$department->label.'.');
+    }
+
+    /** File an indent section under a department, clearing a head set under another one. */
+    private function fileExisting(Department $department, IndentSection $section): void
+    {
+        $moved = $section->department_key !== null && $section->department_key !== $department->key;
+
+        $section->department_key = $department->key;
+        $section->head_user_id = $moved ? null : $section->head_user_id;
+        $section->sort_order = ((int) $department->sections()->max('sort_order')) + 10;
+        $section->is_active = true;
+        $section->save();
+    }
+
+    /** "Cutting, Quilting" or one name per line -> clean unique names. @return list<string> */
+    private function splitNames(string $text): array
+    {
+        return collect(preg_split('/[\r\n,;]+/', $text) ?: [])
+            ->map(fn ($n) => trim((string) $n))
+            ->filter()
+            ->unique(fn ($n) => mb_strtolower($n))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * File a section under a department: an existing issue-register row of that name is
+     * taken in, not duplicated. A name that already belongs to another department is
+     * refused (a section sits under one department).
+     *
+     * @return array{0: ?IndentSection, 1: ?string} the section, or the reason it was skipped
+     */
+    private function fileSection(Department $department, string $name, ?int $head): array
+    {
+        $existing = IndentSection::query()->whereLike('name', $name)->first();
+
+        if ($existing && $existing->department_key && $existing->department_key !== $department->key) {
+            return [null, '"'.$existing->name.'" is already a section of '.($existing->department?->label ?? 'another department').'.'];
+        }
+
+        $section = $existing ?: new IndentSection(['name' => $name, 'is_active' => true, 'created_by' => auth()->id()]);
+        $section->department_key = $department->key;
+        if ($head !== null || ! $existing) {
+            $section->head_user_id = $head;
+        }
+        $section->sort_order = ((int) $department->sections()->max('sort_order')) + 10;
+        $section->is_active = true;
+        $section->save();
+
+        return [$section, null];
     }
 
     /**

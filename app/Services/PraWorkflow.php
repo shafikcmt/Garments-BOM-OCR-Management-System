@@ -45,10 +45,12 @@ class PraWorkflow
      */
     public function start(PaymentRequest $paymentRequest): PaymentRequest
     {
+        $first = $this->resolver->firstSequence();
+
         $paymentRequest->update([
             'flow_version' => PaymentRequest::FLOW_DEPARTMENTAL,
-            'current_sequence' => PraStageResolver::FIRST_SEQUENCE,
-            'status' => $this->statusFor(PraStageResolver::FIRST_SEQUENCE),
+            'current_sequence' => $first,
+            'status' => $this->statusFor($first),
         ]);
 
         return $paymentRequest->refresh();
@@ -202,6 +204,137 @@ class PraWorkflow
     }
 
     /**
+     * Lines were taken off a PRA that is part-way through approval: close the
+     * current cycle and start again at step 2, so everyone signs the changed
+     * document. Earlier decisions stay in the audit trail.
+     *
+     * Only for a PRA that is waiting on a step. A rejected PRA needs nothing here
+     * (its creator resubmits it), and a finished one cannot be changed at all.
+     */
+    public function restartAfterChange(PaymentRequest $paymentRequest, User $user, string $note): PaymentRequest
+    {
+        $this->assertDepartmental($paymentRequest);
+
+        $stage = $this->currentStage($paymentRequest);
+
+        if ($stage === null) {
+            throw PraWorkflowException::notInProgress($paymentRequest);
+        }
+
+        DB::transaction(function () use ($paymentRequest, $user, $stage, $note) {
+            $this->recordDecision($paymentRequest, $user, $stage, PraApproval::STATUS_RESTARTED, $note);
+
+            $first = $this->resolver->firstSequence();
+
+            $paymentRequest->update([
+                'current_sequence' => $first,
+                'status' => $this->statusFor($first),
+                // The chain starts over, so the stamps of the old round must not
+                // survive and claim it was checked or approved.
+                'checked_by' => null,
+                'checked_at' => null,
+                'approved_by' => null,
+                'approved_at' => null,
+            ]);
+        });
+
+        return $paymentRequest->refresh();
+    }
+
+    /**
+     * ADMIN CORRECTION: put a PRA that is waiting on a step back onto an EARLIER
+     * (or the same) step, so that step is done properly by the right people.
+     *
+     * Used when the chain was changed under a PRA that was already moving, or a
+     * step was signed by the wrong person. A PRA never goes FORWARD this way:
+     * skipping approvals is not a correction.
+     *
+     * HISTORY IS KEPT. The current cycle is closed with a "restarted" row naming
+     * the admin and the reason, exactly as restartAfterChange() does. Decisions
+     * taken BEFORE the target step are still valid, so they are copied into the
+     * new cycle (same person, date and signature) and keep showing on the sheet.
+     * Decisions at or after the target step stay behind in the old cycle.
+     */
+    public function sendBackToStep(PaymentRequest $paymentRequest, User $admin, int $targetSequence, string $note): PaymentRequest
+    {
+        $this->assertDepartmental($paymentRequest);
+
+        $current = $this->currentStage($paymentRequest);
+
+        if ($current === null) {
+            throw PraWorkflowException::notInProgress($paymentRequest);
+        }
+
+        if (! in_array($targetSequence, $this->resolver->sequences(), true)) {
+            throw new \InvalidArgumentException('That step is not part of the approval chain.');
+        }
+
+        $targetPosition = $this->resolver->definitionFor($targetSequence)['position'];
+        $currentPosition = $this->resolver->definitionFor($current->sequence)['position'];
+
+        if ($targetPosition > $currentPosition) {
+            throw new \InvalidArgumentException('A PRA can only be sent back to an earlier step, not forward.');
+        }
+
+        DB::transaction(function () use ($paymentRequest, $admin, $current, $targetSequence, $targetPosition, $note) {
+            $closedCycle = $this->activeCycle($paymentRequest);
+
+            $this->recordDecision(
+                $paymentRequest, $admin, $current, PraApproval::STATUS_RESTARTED,
+                'Sent back to "' . $this->resolver->definitionFor($targetSequence)['label'] . '" by admin: ' . $note
+            );
+
+            $keep = $paymentRequest->approvals
+                ->where('cycle', $closedCycle)
+                ->filter(fn (PraApproval $row) => $row->isApproved()
+                    && isset($this->resolver->steps()[$row->sequence])
+                    && $this->resolver->definitionFor((int) $row->sequence)['position'] < $targetPosition);
+
+            $newCycle = $closedCycle + 1;
+
+            foreach ($keep as $row) {
+                $copy = $row->replicate();
+                $copy->cycle = $newCycle;
+                $copy->save();
+            }
+
+            $paymentRequest->load('approvals');
+
+            $paymentRequest->update([
+                'current_sequence' => $targetSequence,
+                'status' => $this->statusFor($targetSequence),
+                'approved_by' => null,
+                'approved_at' => null,
+            ] + ($targetSequence === $this->resolver->firstSequence()
+                ? ['checked_by' => null, 'checked_at' => null]
+                : []));
+        });
+
+        return $paymentRequest->refresh();
+    }
+
+    /**
+     * Close a PRA whose lines have all been taken off. It leaves the chain
+     * (no current step) and keeps its history; whatever it held is free again.
+     */
+    public function cancel(PaymentRequest $paymentRequest): PaymentRequest
+    {
+        $this->assertDepartmental($paymentRequest);
+
+        if (in_array($paymentRequest->status, [PaymentRequest::STATUS_COMPLETED, PaymentRequest::STATUS_CANCELLED], true)) {
+            throw PraWorkflowException::notInProgress($paymentRequest);
+        }
+
+        $paymentRequest->update([
+            'status' => PaymentRequest::STATUS_CANCELLED,
+            'current_sequence' => null,
+            'total_pi_amount' => 0,
+        ]);
+
+        return $paymentRequest->refresh();
+    }
+
+    /**
      * Send a rejected PRA back around: a new cycle, starting again at step 2.
      *
      * The previous cycle's rows stay exactly where they are. activeCycle() reads
@@ -215,9 +348,11 @@ class PraWorkflow
             throw PraWorkflowException::notRejected($paymentRequest);
         }
 
+        $first = $this->resolver->firstSequence();
+
         $paymentRequest->update([
-            'current_sequence' => PraStageResolver::FIRST_SEQUENCE,
-            'status' => $this->statusFor(PraStageResolver::FIRST_SEQUENCE),
+            'current_sequence' => $first,
+            'status' => $this->statusFor($first),
         ]);
 
         return $paymentRequest->refresh();
@@ -244,8 +379,10 @@ class PraWorkflow
 
         $highest = (int) $rows->max('cycle');
 
+        // A cycle is closed by a rejection, or by a restart (lines were taken off
+        // the PRA, which sends it back to step 2).
         $wasRejected = $rows->where('cycle', $highest)
-            ->contains(fn (PraApproval $row) => $row->isRejected());
+            ->contains(fn (PraApproval $row) => $row->isRejected() || $row->status === PraApproval::STATUS_RESTARTED);
 
         return $wasRejected ? $highest + 1 : $highest;
     }
@@ -384,9 +521,11 @@ class PraWorkflow
      */
     protected function legacyActorColumnsFor(int $sequence, User $user): array
     {
+        // The first step of the chain is "the check", the last approving step is "the
+        // approval" (the chain is Admin-defined, so these are found, not fixed).
         return match ($sequence) {
-            PraStageResolver::SEQ_MERCHANT_CHECK => ['checked_by' => $user->id, 'checked_at' => now()],
-            PraStageResolver::SEQ_ACCOUNTS_APPROVE => ['approved_by' => $user->id, 'approved_at' => now()],
+            $this->resolver->firstSequence() => ['checked_by' => $user->id, 'checked_at' => now()],
+            $this->resolver->lastApproveSequence() => ['approved_by' => $user->id, 'approved_at' => now()],
             default => [],
         };
     }

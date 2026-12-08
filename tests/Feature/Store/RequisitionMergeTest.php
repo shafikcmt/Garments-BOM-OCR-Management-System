@@ -300,6 +300,8 @@ it('hides stock figures from the approvers and the department on the final sheet
         'items' => [['id' => $line->id, 'stock_item_id' => $line->stock_item_id, 'qty_requested' => 5]],
     ]);
 
+    // The sheet reaches HR when the Store Head has approved it.
+    $this->actingAs($this->approvers['store_head'])->post(route('store.stock.requisitions.stage-approve', $final));
     $this->actingAs($this->approvers['hr'])->get(route('store.stock.requisitions.show', $final))
         ->assertOk()->assertViewHas('showStockFigures', false);
     $this->actingAs($clerk)->get(route('store.stock.requisitions.show', $final))

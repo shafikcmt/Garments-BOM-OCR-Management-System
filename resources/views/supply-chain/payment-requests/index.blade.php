@@ -3,6 +3,21 @@
 @section('styles')
 <style>
     .payment-request-table-wrap { overflow: visible; }
+    /* Floating bar shown while rows are ticked. */
+    .pra-select-bar {
+        position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1040;
+        display: flex; align-items: center; justify-content: space-between; gap: 28px;
+        min-width: 360px; max-width: calc(100vw - 32px);
+        padding: 10px 14px 10px 12px; border-radius: 16px;
+        background: #0f1b4d; color: #fff; box-shadow: 0 14px 38px rgba(15, 27, 77, .38);
+    }
+    .pra-select-bar[hidden] { display: none; }
+    .pra-select-info { display: flex; align-items: center; gap: 12px; }
+    .pra-select-count {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-width: 34px; height: 34px; padding: 0 8px; border-radius: 10px;
+        background: #2f5bea; font-weight: 800; font-size: 15px;
+    }
     .payment-request-table { width: 100%; table-layout: fixed; min-width: 0; }
     .payment-request-table th,
     .payment-request-table td {
@@ -72,6 +87,7 @@
         'pending_approval' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle',
         'approved' => 'bg-success-subtle text-success-emphasis border border-success-subtle',
         'rejected' => 'bg-danger-subtle text-danger-emphasis border border-danger-subtle',
+        'cancelled' => 'bg-dark-subtle text-dark-emphasis border border-dark-subtle',
     ];
     $statusLabel = fn ($status) => \Illuminate\Support\Str::headline((string) $status);
 @endphp
@@ -269,27 +285,48 @@
         <div class="card-header bg-white border-0 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
                 <h6 class="fw-bold mb-0">Pending PI Payment <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle ms-1">{{ $pendingRows->total() }}</span></h6>
-                <div class="small text-muted">POs already sent for approval are hidden here. Click Preview to review the format, then Create the Payment Request Approval.</div>
+                <div class="small text-muted">POs already sent for approval are hidden here. Use <strong>Preview</strong> on a row for one PO, or tick several rows (any vendors) to put them in one PRA.</div>
             </div>
         </div>
+
+        {{-- ONE PRA FOR SEVERAL ROWS. Tick rows (any vendors) and a floating bar
+             appears with the count, vendors and total. The Preview button on a row
+             still makes a PRA for that one PO. Ticks are per page. --}}
+        <form method="GET" action="{{ route('supply_chain.payment_requests.preview') }}" id="praBulkForm" class="pra-select-bar" hidden>
+            <div class="pra-select-info">
+                <span class="pra-select-count" id="praSelectedCount">0</span>
+                <div class="lh-sm">
+                    <div class="fw-semibold" id="praSelectionTitle">rows selected</div>
+                    <div class="small opacity-75" id="praSelectionHint"></div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-link text-white text-decoration-none" id="praSelectClear">Clear</button>
+                <button type="submit" class="btn btn-light btn-sm fw-semibold px-3" id="praBulkBtn" disabled>
+                    <i class="bi bi-eye me-1" aria-hidden="true"></i>Preview PRA
+                </button>
+            </div>
+        </form>
         <div class="payment-request-table-wrap">
             <table class="table table-hover align-middle mb-0 payment-request-table">
                 <colgroup>
-                    <col style="width:11%">
-                    <col style="width:7%">
-                    <col style="width:7%">
-                    <col style="width:8%">
-                    <col style="width:10%">
+                    <col style="width:3%">
                     <col style="width:10%">
                     <col style="width:7%">
-                    <col style="width:8%">
-                    <col style="width:8%">
+                    <col style="width:7%">
                     <col style="width:7%">
                     <col style="width:9%">
+                    <col style="width:10%">
+                    <col style="width:7%">
                     <col style="width:8%">
+                    <col style="width:8%">
+                    <col style="width:6%">
+                    <col style="width:9%">
+                    <col style="width:9%">
                 </colgroup>
                 <thead class="table-light">
                     <tr>
+                        <th class="text-center"><input type="checkbox" class="form-check-input" id="praSelectAll" aria-label="Select all rows on this page"></th>
                         <th title="Vendor Name">Vendor</th>
                         <th title="Style">Style</th>
                         <th title="PCD Required">PCD Req.</th>
@@ -307,6 +344,12 @@
                 <tbody>
                     @forelse($pendingRows as $row)
                         <tr>
+                            <td class="text-center">
+                                <input type="checkbox" class="form-check-input pra-row-check" value="{{ $row['booking_po_id'] }}" data-amount="{{ (float) ($row['pi_amount'] ?? 0) }}"
+                                       data-vendor="{{ \Illuminate\Support\Str::lower(trim((string) $row['supplier_name'])) }}"
+                                       data-vendor-name="{{ $row['supplier_name'] ?: '-' }}"
+                                       aria-label="Select PO {{ $row['po_no'] ?: '' }}">
+                            </td>
                             <td title="{{ $row['supplier_name'] ?: '-' }}">
                                 <div class="fw-semibold text-truncate">{{ $row['supplier_name'] ?: '-' }}</div>
                                 <div class="text-muted small text-truncate" title="{{ ($row['buyer_name'] ?: '-') . ' · ' . ($row['season_name'] ?: '-') }}">{{ $row['buyer_name'] ?: '-' }} · {{ $row['season_name'] ?: '-' }}</div>
@@ -349,7 +392,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="12" class="text-center py-5 text-muted">
+                            <td colspan="13" class="text-center py-5 text-muted">
                                 <i class="bi bi-inbox fs-1 d-block mb-2" aria-hidden="true"></i>
                                 No pending PI payment rows found. Verify PI Number, Payment Status, and Payment Doc No headers in the workspace.
                             </td>
@@ -359,7 +402,7 @@
                 @if($pendingRows->count())
                     <tfoot class="table-light">
                         <tr>
-                            <th colspan="10" class="text-end">Grand Total</th>
+                            <th colspan="11" class="text-end">Grand Total</th>
                             <th class="text-end">{{ number_format((float) ($kpis['total_pi_amount'] ?? 0), 2) }}</th>
                             <th></th>
                         </tr>
@@ -373,13 +416,24 @@
     </div>
 
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden" id="payment-request-list">
-        <div class="card-header bg-white border-0 py-3">
+        <div class="card-header bg-white border-0 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h6 class="fw-bold mb-0">Payment Request List <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle ms-1">{{ $paymentRequests->total() }}</span></h6>
+
+            {{-- PRINT SEVERAL PRAs AS ONE SHEET. Tick two or more PRAs and open them as
+                 one combined PRA (any mix of vendors) to print or save as PDF /
+                 Excel. Read-only: nothing is created, changed or closed. --}}
+            <form method="GET" action="{{ route('supply_chain.payment_requests.combined') }}" id="praCombineForm" class="d-flex flex-wrap align-items-center gap-2 m-0">
+                <span class="small text-muted"><span id="praCombineCount">0</span> selected</span>
+                <button type="submit" class="btn btn-sm btn-primary" id="praCombineBtn" disabled>
+                    <i class="bi bi-printer me-1" aria-hidden="true"></i>Preview / Print Selected
+                </button>
+            </form>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
+                        <th style="width:34px;"></th>
                         <th>Request No</th>
                         <th>Supplier</th>
                         <th>Buyer</th>
@@ -394,7 +448,13 @@
                 <tbody>
                     @forelse($paymentRequests as $paymentRequest)
                         <tr>
-                            <td class="fw-bold">{{ $paymentRequest->request_no }}</td>
+                            <td class="text-center">
+                                <input type="checkbox" class="form-check-input pra-combine-check" value="{{ $paymentRequest->id }}"
+                                       aria-label="Select {{ $paymentRequest->request_no }}">
+                            </td>
+                            <td class="fw-bold">
+                                {{ $paymentRequest->request_no }}
+                            </td>
                             <td>{{ $paymentRequest->supplier_name ?: '-' }}</td>
                             <td>{{ $paymentRequest->buyer_name ?: '-' }}</td>
                             <td>{{ $paymentRequest->season_name ?: '-' }}</td>
@@ -417,7 +477,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="text-center py-4 text-muted">No payment request created yet.</td></tr>
+                        <tr><td colspan="10" class="text-center py-4 text-muted">No payment request created yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -457,6 +517,86 @@
 @section('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        // --- Preview / print several existing PRAs as one sheet -----------------
+        const combineForm = document.getElementById('praCombineForm');
+        if (combineForm) {
+            const combineChecks = Array.from(document.querySelectorAll('.pra-combine-check'));
+            const combineBtn = document.getElementById('praCombineBtn');
+            const combineCount = document.getElementById('praCombineCount');
+            const refreshCombine = function () {
+                const picked = combineChecks.filter(function (c) { return c.checked; });
+                combineCount.textContent = picked.length;
+                combineBtn.disabled = picked.length < 2;
+            };
+            combineChecks.forEach(function (c) { c.addEventListener('change', refreshCombine); });
+            combineForm.addEventListener('submit', function () {
+                combineForm.querySelectorAll('input[name="ids[]"]').forEach(function (n) { n.remove(); });
+                combineChecks.filter(function (c) { return c.checked; }).forEach(function (c) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'ids[]';
+                    input.value = c.value;
+                    combineForm.appendChild(input);
+                });
+            });
+            refreshCombine();
+        }
+
+        // --- Select rows for one PRA (any vendors) -------------------------------
+        const bulkForm = document.getElementById('praBulkForm');
+        if (bulkForm) {
+            const checks = Array.from(document.querySelectorAll('.pra-row-check'));
+            const selectAll = document.getElementById('praSelectAll');
+            const bulkBtn = document.getElementById('praBulkBtn');
+            const countEl = document.getElementById('praSelectedCount');
+            const titleEl = document.getElementById('praSelectionTitle');
+            const hintEl = document.getElementById('praSelectionHint');
+            const fmtMoney = function (n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+
+            const refresh = function () {
+                const picked = checks.filter(function (c) { return c.checked; });
+                const vendors = new Set(picked.map(function (c) { return c.dataset.vendor; }));
+                const total = picked.reduce(function (sum, c) { return sum + Number(c.dataset.amount || 0); }, 0);
+
+                bulkForm.hidden = picked.length === 0;
+                countEl.textContent = picked.length;
+                titleEl.textContent = picked.length === 1 ? 'row selected' : 'rows selected';
+                bulkBtn.disabled = picked.length < 2;
+                hintEl.textContent = picked.length < 2
+                    ? 'Tick one more row, or use Preview on the row'
+                    : vendors.size + (vendors.size === 1 ? ' vendor' : ' vendors') + ' · ' + fmtMoney(total);
+
+                if (selectAll) {
+                    selectAll.checked = checks.length > 0 && picked.length === checks.length;
+                }
+            };
+
+            checks.forEach(function (c) { c.addEventListener('change', refresh); });
+            if (selectAll) {
+                selectAll.addEventListener('change', function () {
+                    checks.forEach(function (c) { c.checked = selectAll.checked; });
+                    refresh();
+                });
+            }
+            document.getElementById('praSelectClear').addEventListener('click', function () {
+                checks.forEach(function (c) { c.checked = false; });
+                refresh();
+            });
+
+            bulkForm.addEventListener('submit', function () {
+                bulkForm.querySelectorAll('input[name="booking_po_ids[]"]').forEach(function (n) { n.remove(); });
+                checks.filter(function (c) { return c.checked; }).forEach(function (c) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'booking_po_ids[]';
+                    input.value = c.value;
+                    bulkForm.appendChild(input);
+                });
+            });
+
+            refresh();
+        }
+
         const modalEl = document.getElementById('overBudgetModal');
         if (!modalEl || !window.bootstrap) return;
 

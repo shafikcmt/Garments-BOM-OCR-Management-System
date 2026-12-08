@@ -13,10 +13,31 @@
             </a>
         </li>
     @endif
+    @if($u->can('store.purchase_cs.view'))
+        <li class="nav-item">
+            <a class="nav-link {{ request()->routeIs('store.purchasing.suppliers.*') ? 'active' : '' }}" href="{{ route('store.purchasing.suppliers.index') }}">
+                <i class="bi bi-shop me-1" aria-hidden="true"></i>Suppliers
+            </a>
+        </li>
+    @endif
     @if($u->can('store.purchase_po.view'))
         <li class="nav-item">
             <a class="nav-link {{ request()->routeIs('store.purchasing.po.*') ? 'active' : '' }}" href="{{ route('store.purchasing.po.index') }}">
                 <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Internal POs
+            </a>
+        </li>
+    @endif
+    @if($u->can('store.bill_tracker.view'))
+        <li class="nav-item">
+            <a class="nav-link {{ request()->routeIs('store.purchasing.bills.*') ? 'active' : '' }}" href="{{ route('store.purchasing.bills.index') }}">
+                <i class="bi bi-receipt-cutoff me-1" aria-hidden="true"></i>Bill Tracker
+            </a>
+        </li>
+    @endif
+    @if($u->can('store.req_tracker.view'))
+        <li class="nav-item">
+            <a class="nav-link {{ request()->routeIs('store.purchasing.tracker.*') ? 'active' : '' }}" href="{{ route('store.purchasing.tracker.index') }}">
+                <i class="bi bi-table me-1" aria-hidden="true"></i>Requisition Tracker
             </a>
         </li>
     @endif

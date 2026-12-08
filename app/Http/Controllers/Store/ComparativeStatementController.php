@@ -68,7 +68,42 @@ class ComparativeStatementController extends Controller
 
         $request->session()->put('cs_start_lines', array_values($ids));
 
-        return redirect()->route('store.purchasing.cs.create');
+        return redirect()->route('store.purchasing.cs.review');
+    }
+
+    /** The ticked items, to check before the Comparative Statement is made. */
+    public function review(Request $request)
+    {
+        abort_unless($request->user()->can('store.purchase_cs.create'), 403);
+
+        $ids = collect((array) $request->session()->get('cs_start_lines', []))->map(fn ($v) => (int) $v)->filter()->unique()->all();
+        $lines = $this->queue->lines()->whereIn('id', $ids)->values();
+
+        if ($lines->isEmpty()) {
+            return redirect()->route('store.purchasing.queue')
+                ->with('warning', 'Tick at least one item on the To Purchase list first.');
+        }
+
+        // Only what is still waiting stays selected (another CS may have taken a line meanwhile).
+        $request->session()->put('cs_start_lines', $lines->pluck('id')->all());
+
+        return view('store.purchasing.cs-review', [
+            'groups' => $lines->sortBy(fn ($l) => $l->category_name.'|'.$l->purchase_requisition_id.'|'.$l->sort_order)->groupBy('category_name'),
+            'total' => $lines->count(),
+            'requisitionCount' => $lines->pluck('purchase_requisition_id')->unique()->count(),
+        ]);
+    }
+
+    /** Take one item off the selection from the review page. */
+    public function reviewRemove(Request $request)
+    {
+        abort_unless($request->user()->can('store.purchase_cs.create'), 403);
+
+        $line = (int) $request->validate(['line' => ['required', 'integer']])['line'];
+        $left = collect((array) $request->session()->get('cs_start_lines', []))->map(fn ($v) => (int) $v)->reject(fn ($v) => $v === $line)->values()->all();
+        $request->session()->put('cs_start_lines', $left);
+
+        return redirect()->route('store.purchasing.cs.review');
     }
 
     /** Start a CS from lines ticked on the To Purchase queue. */
@@ -109,14 +144,30 @@ class ComparativeStatementController extends Controller
 
     public function show(GsComparativeStatement $cs, Request $request)
     {
-        $cs->load(['items.quotes', 'suppliers', 'preparedBy:id,name', 'checkedBy:id,name', 'approvedBy:id,name', 'returnedBy:id,name', 'creator:id,name', 'purchaseOrders']);
+        $cs->load(['items.quotes', 'suppliers', 'preparedBy:id,name,signature_path', 'preparedAs:id,name,signature_path', 'checkedBy:id,name,signature_path', 'approvedBy:id,name,signature_path', 'returnedBy:id,name', 'creator:id,name', 'purchaseOrders']);
 
         return view('store.purchasing.cs-show', [
             'cs' => $cs,
             'allowed' => $this->service->allowed($cs, $request->user()),
             'comparison' => app(\App\Services\CsComparison::class)->for($cs),
-            'poPlan' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->plan($cs) : collect(),
+            // Always the lowest real price; a supplier that did not price a line is ignored for it.
+            'basis' => $basis = \App\Services\PurchaseOrderService::BASIS_CHOSEN,
+            'poPlan' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->plan($cs, $basis) : collect(),
+            'pendingLines' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->pendingLines($cs, $basis) : collect(),
+            'notLowest' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->notLowestOrders($cs) : [],
+            'unpricedLines' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->unpricedLines($cs, $basis) : collect(),
         ]);
+    }
+
+    /** Take a submitted / approved statement back to Draft so it can be edited. */
+    public function reopen(GsComparativeStatement $cs, Request $request)
+    {
+        abort_unless(in_array('reopen', $this->service->allowed($cs, $request->user()), true), 403);
+
+        $this->service->reopen($cs, $request->user());
+
+        return redirect()->route('store.purchasing.cs.edit', $cs)
+            ->with('success', $cs->cs_no.' is back to Draft. Edit it, remove items if needed, save, then submit it again.');
     }
 
     public function edit(GsComparativeStatement $cs, Request $request)
@@ -190,14 +241,30 @@ class ComparativeStatementController extends Controller
         return redirect()->route('store.purchasing.cs.index')->with('success', $cs->cs_no.' cancelled. Its items are back on the To Purchase list.');
     }
 
+    /** Admin only: remove a Comparative Statement for good (test data). See ComparativeStatementService::delete(). */
+    public function destroy(Request $request, GsComparativeStatement $cs)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403, 'Only Admin can delete a Comparative Statement.');
+
+        $this->service->delete($cs);
+
+        return redirect()->route('store.purchasing.cs.index')->with('success', $cs->cs_no.' deleted. Its items are back on the To Purchase list.');
+    }
+
     /** The printed form: A4 landscape, same control box and sign-off boxes as the paper CS. */
     public function pdf(GsComparativeStatement $cs)
     {
-        $cs->load(['items.quotes', 'suppliers', 'preparedBy:id,name', 'checkedBy:id,name', 'approvedBy:id,name']);
+        $cs->load(['items.quotes', 'suppliers', 'preparedBy:id,name,signature_path', 'preparedAs:id,name,signature_path', 'checkedBy:id,name,signature_path', 'approvedBy:id,name,signature_path']);
 
         return Pdf::loadView('store.purchasing.cs-pdf', ['cs' => $cs])
             ->setPaper('a4', 'landscape')
             ->stream('CS-'.str_replace(['/', '\\'], '-', $cs->cs_no).'.pdf');
+    }
+
+    /** The statement as an Excel file, laid out like the printed form. */
+    public function excel(GsComparativeStatement $cs)
+    {
+        return \App\Support\CsXlsx::download($cs);
     }
 
     /**
@@ -241,6 +308,7 @@ class ComparativeStatementController extends Controller
             'suppliers.*.address' => ['nullable', 'string', 'max:1000'],
             'suppliers.*.phone' => ['nullable', 'string', 'max:100'],
             'suppliers.*.terms' => ['nullable', 'string', 'max:2000'],
+            'suppliers.*.comment' => ['nullable', 'string', 'max:2000'],
             'recommended_supplier' => ['nullable', 'string', 'max:10'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.purchase_requisition_item_id' => ['required', 'integer', 'exists:purchase_requisition_items,id'],
@@ -281,7 +349,7 @@ class ComparativeStatementController extends Controller
         $suppliers = $cs
             ? $cs->suppliers->values()->map(fn ($s, $i) => [
                 'key' => (string) $i, 'general_stock_supplier_id' => $s->general_stock_supplier_id, 'name' => $s->name,
-                'address' => $s->address, 'phone' => $s->phone, 'terms' => $s->terms,
+                'address' => $s->address, 'phone' => $s->phone, 'terms' => $s->terms, 'comment' => $s->comment,
             ])->all()
             : [];
 

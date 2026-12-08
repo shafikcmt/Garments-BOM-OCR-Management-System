@@ -249,6 +249,35 @@ class PurchaseRequisition extends Model
         return $entries;
     }
 
+    /**
+     * Whether this viewer may see the Store's stock figures on this sheet
+     * (Stock in Hand, Safety Stock) and the To Be Procured and
+     * Amount worked out from them: the Store side only, on a Monthly and an
+     * Individual sheet alike. Everyone else sees the quantity their department
+     * asked for, and the amount of that, never a number that gives the stock away.
+     */
+    public function showsStockTo(?User $user): bool
+    {
+        return $user !== null && self::seesEveryRequisition($user);
+    }
+
+    /**
+     * The "amount" a list shows for a sheet: the Store-worked one when the
+     * viewer sees stock, else the requested-quantity one. Needs both aggregates
+     * (items_sum_amount and requested_amount) on the query; see
+     * requestedAmountAggregate().
+     */
+    public function listAmountFor(?User $user): float
+    {
+        return (float) ($this->showsStockTo($user) ? $this->items_sum_amount : ($this->requested_amount ?? $this->items_sum_amount));
+    }
+
+    /** The SQL for withSum(): round(requested qty) x approximate rate, per line. Same on MySQL, PostgreSQL and SQLite. */
+    public static function requestedAmountAggregate(): \Illuminate\Database\Query\Expression
+    {
+        return \Illuminate\Support\Facades\DB::raw('round(qty_requested) * coalesce(rate_appx, 0)');
+    }
+
     /** A one-off sheet the Store receives but does not merge. */
     public function isIndividual(): bool
     {
@@ -414,6 +443,22 @@ class PurchaseRequisition extends Model
         return RequisitionDepartmentHead::departmentLabel($this->department_role);
     }
 
+    /**
+     * What the Section column of the lists shows: the section the sheet was raised for,
+     * else — a department with no sections, such as Accounts — the department itself.
+     * "All" is only for a Final Requisition, which gathers every section.
+     */
+    public function sectionLabel(): string
+    {
+        $section = trim((string) optional($this->indentSection)->name);
+
+        if ($section !== '') {
+            return $section;
+        }
+
+        return $this->isDepartmentLevel() && $this->department_role ? $this->departmentLabel() : 'All';
+    }
+
     public function departmentCheckedBy()
     {
         return $this->belongsTo(User::class, 'department_checked_by');
@@ -490,7 +535,7 @@ class PurchaseRequisition extends Model
     public static function awaitingStoreCountFor(?User $user): int
     {
         return $user && self::seesEveryRequisition($user)
-            ? self::query()->fromDepartments()->where('status', self::STATUS_SUBMITTED)->count()
+            ? self::query()->awaitingStore()->count()
             : 0;
     }
 
@@ -591,6 +636,29 @@ class PurchaseRequisition extends Model
             ->where('requisition_type', '<>', self::TYPE_INDIVIDUAL)
             ->where('status', self::STATUS_STORE_REVIEWED)
             ->whereNull('merged_into_id');
+    }
+
+    /**
+     * Department sheets waiting on the Store right now — the "Requested" tab's
+     * badge. Submitted alone is not enough: a stage-engine sheet keeps status
+     * Submitted while it sits with a later approver (Finance & Commercial Head
+     * and so on), and those are not the Store's to act on. For such a sheet the
+     * current pending stage must be the Store Received step.
+     */
+    public function scopeAwaitingStore(Builder $query, bool $departmentLevelOnly = true): Builder
+    {
+        $table = $query->getModel()->getTable();
+
+        return $query->fromDepartments()
+            // A Final Requisition is the Store's own sheet, never a request to it.
+            ->when($departmentLevelOnly, fn ($q) => $q->where($table.'.level', self::LEVEL_DEPARTMENT))
+            ->where($table.'.status', self::STATUS_SUBMITTED)
+            ->whereNull($table.'.merged_into_id')
+            ->where(fn ($q) => $q->whereNull($table.'.workflow_version')
+                ->orWhereHas('stages', fn ($s) => $s
+                    ->where('purchase_requisition_stages.status', PurchaseRequisitionStage::STATUS_PENDING)
+                    ->where('purchase_requisition_stages.stamp_source', RequisitionSignatureBlock::STAMP_STORE_HEAD)
+                    ->whereColumn('purchase_requisition_stages.sequence', $table.'.current_stage')));
     }
 
     /**
@@ -916,10 +984,16 @@ class PurchaseRequisition extends Model
         return $query
             ->where('status', '<>', self::STATUS_DRAFT)
             ->whereNotNull('created_by')
-            ->whereDoesntHave('createdBy', fn ($u) => $u->whereHas(
-                'roles',
-                fn ($r) => $r->whereIn('name', ['store', 'admin', 'management'])
-            ))
+            // A department-level sheet — including the Store's own Monthly one.
+            // A Final sheet (merged or raised by the Store desk) is not "from a
+            // department", whoever created it. A row with no level (from before
+            // the column) is told apart the old way, by who raised it.
+            ->where(fn ($q) => $q->where('level', self::LEVEL_DEPARTMENT)
+                ->orWhere(fn ($old) => $old->whereNull('level')
+                    ->whereDoesntHave('createdBy', fn ($u) => $u->whereHas(
+                        'roles',
+                        fn ($r) => $r->whereIn('name', ['store', 'admin', 'management'])
+                    ))))
             // A sheet still with its department head — pending or sent back —
             // has not been sent to the Store yet. NULL is a sheet from before
             // the head step existed, or from a department with no head, and
@@ -977,8 +1051,18 @@ class PurchaseRequisition extends Model
                 $q->orWhere(fn (Builder $s) => $s->reachedStore());
             }
 
+            // A sheet on the stage engine follows its plan: it is shown to the person it is
+            // assigned to, when it reaches them, and to no one else along the way. So the
+            // head of a department or section sees by headship only a sheet from before
+            // the stage engine, which has no plan to follow.
+            // Management stands in for a head on a sheet from before the stage engine.
+            if ($user->hasRole('management')) {
+                $q->orWhereNull('workflow_version');
+            }
+
             if ($departments !== []) {
                 $q->orWhere(fn (Builder $d) => $d
+                    ->whereNull('workflow_version')
                     ->where('level', self::LEVEL_DEPARTMENT)
                     ->where('status', '<>', self::STATUS_DRAFT)
                     ->whereIn('department_role', $departments));
@@ -986,14 +1070,22 @@ class PurchaseRequisition extends Model
 
             if ($sections !== []) {
                 $q->orWhere(fn (Builder $s) => $s
+                    ->whereNull('workflow_version')
                     ->where('level', self::LEVEL_DEPARTMENT)
                     ->where('status', '<>', self::STATUS_DRAFT)
                     ->whereIn('indent_section_id', $sections));
             }
 
-            // Anyone named on a stage of the sheet's approval plan (HR Audit,
-            // Finance…) must be able to open what they are asked to approve.
-            $q->orWhereHas('stages', fn (Builder $st) => $st->where('assignee_user_id', $user->id));
+            // Anyone named on a stage of the sheet's approval plan (HR Audit, Finance,
+            // the Section Head…) opens what they are asked to approve: from the moment the
+            // sheet reaches their stage (this round), not before, so the order of approval
+            // is never skipped. Once it has finished, everyone on its plan can read it.
+            $q->orWhereHas('stages', fn (Builder $st) => $st
+                ->where('assignee_user_id', $user->id)
+                ->whereRaw('purchase_requisition_stages.cycle = (select max(s2.cycle) from purchase_requisition_stages s2 where s2.purchase_requisition_id = purchase_requisition_stages.purchase_requisition_id)')
+                ->where(fn (Builder $reached) => $reached
+                    ->whereColumn('purchase_requisition_stages.sequence', '<=', 'purchase_requisitions.current_stage')
+                    ->orWhereNull('purchase_requisitions.current_stage')));
         });
     }
 
@@ -1012,8 +1104,20 @@ class PurchaseRequisition extends Model
             return true;
         }
 
-        if ($this->usesStageEngine() && $this->stages()->where('assignee_user_id', $user->id)->exists()) {
+        // Management stands in for a head on a sheet from before the stage engine.
+        if (! $this->usesStageEngine() && $user->hasRole('management')) {
             return true;
+        }
+
+        // The plan's assignee, from the moment the sheet reaches their stage (see scopeVisibleTo()).
+        if ($this->usesStageEngine()) {
+            $cycle = (int) $this->stages()->max('cycle');
+
+            return $this->stages()
+                ->where('cycle', $cycle)
+                ->where('assignee_user_id', $user->id)
+                ->when($this->current_stage !== null, fn ($q) => $q->where('sequence', '<=', (int) $this->current_stage))
+                ->exists();
         }
 
         if (! $this->isDepartmentLevel() || $this->status === self::STATUS_DRAFT) {
@@ -1037,7 +1141,9 @@ class PurchaseRequisition extends Model
      */
     public static function seesWholeCompanyIncludingDrafts(User $user): bool
     {
-        return $user->hasAnyRole(['admin', 'management']);
+        // Admin alone. Management reads a sheet when it reaches the Store, like every
+        // Store-side user: the approval order is not broken for anyone.
+        return $user->hasRole('admin');
     }
 
     /**

@@ -26,6 +26,7 @@ class RequisitionWindowController extends Controller
             'enabled' => Window::enabled(),
             'startDay' => Window::startDay(),
             'endDay' => Window::endDay(),
+            'graceDays' => Window::graceDays(),
             'customMessage' => Window::customMessage(),
             'open' => Window::isOpen(),
             'rangeText' => Window::rangeText(),
@@ -41,6 +42,7 @@ class RequisitionWindowController extends Controller
             'enabled' => ['nullable', 'in:0,1'],
             'start_day' => ['required', 'integer', 'min:1', 'max:31'],
             'end_day' => ['required', 'integer', 'min:0', 'max:31'],
+            'grace_days' => ['nullable', 'integer', 'min:0', 'max:15'],
             'message' => ['nullable', 'string', 'max:300'],
         ], [
             'start_day.required' => 'Enter the day the window opens.',
@@ -53,6 +55,10 @@ class RequisitionWindowController extends Controller
         AppSetting::put(Window::KEY_ENABLED, ($data['enabled'] ?? '0') === '1' ? '1' : '0');
         AppSetting::put(Window::KEY_START_DAY, (string) (int) $data['start_day']);
         AppSetting::put(Window::KEY_END_DAY, (string) (int) $data['end_day']);
+        // A post without the field (an older form) leaves the grace days as they are.
+        if (($data['grace_days'] ?? '') !== '') {
+            AppSetting::put(Window::KEY_GRACE_DAYS, (string) (int) $data['grace_days']);
+        }
         AppSetting::put(Window::KEY_MESSAGE, trim((string) ($data['message'] ?? '')));
 
         return redirect()->route('store.stock.requisitions.window.edit')

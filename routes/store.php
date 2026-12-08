@@ -24,6 +24,7 @@ use App\Http\Controllers\Store\MaterialBulkIssueController;
 use App\Http\Controllers\Store\MaterialRequisitionController;
 use App\Http\Controllers\Store\MaterialStockLedgerController;
 use App\Http\Controllers\Store\ReportController;
+use App\Http\Controllers\Store\BillTrackerController;
 use App\Http\Controllers\Store\PurchaseQueueController;
 use App\Http\Controllers\Store\ComparativeStatementController;
 use App\Http\Controllers\Store\InternalPurchaseOrderController;
@@ -411,6 +412,11 @@ Route::prefix('store')
             Route::get('/requisitions/monthly-window', [\App\Http\Controllers\Store\RequisitionWindowController::class, 'edit'])->name('requisitions.window.edit');
             Route::post('/requisitions/monthly-window', [\App\Http\Controllers\Store\RequisitionWindowController::class, 'update'])->name('requisitions.window.update');
 
+            // Department Stock — a department's requested and issued, by section
+            // and item. The controller limits each person to their department.
+            Route::get('/department-stock', [\App\Http\Controllers\Store\DepartmentStockController::class, 'index'])
+                ->name('department-stock');
+
             // Requirement vs Issue — requested against issued, per section
             // and item. The controller checks store.requirement_issue.view
             // (Admin passes it too).
@@ -500,6 +506,9 @@ Route::prefix('store')
             // The same person changes quantities at their stage (Step 3d).
             Route::post('/requisitions/{requisition}/stage-quantities', [PurchaseRequisitionController::class, 'stageQuantities'])
                 ->name('requisitions.stage-quantities');
+            // The Section / Department Head adds items to their staff's sheet.
+            Route::post('/requisitions/{requisition}/stage-add-items', [PurchaseRequisitionController::class, 'stageAddItems'])
+                ->name('requisitions.stage-add-items');
             Route::post('/requisitions/{requisition}/cancel', [PurchaseRequisitionController::class, 'cancel'])
                 ->name('requisitions.cancel');
 
@@ -619,8 +628,11 @@ Route::prefix('store/purchasing')
             Route::get('/cs', [ComparativeStatementController::class, 'index'])->name('cs.index');
             Route::post('/cs/start', [ComparativeStatementController::class, 'start'])->name('cs.start');
             Route::get('/cs/create', [ComparativeStatementController::class, 'create'])->name('cs.create');
+            Route::get('/cs/review', [ComparativeStatementController::class, 'review'])->name('cs.review');
+            Route::post('/cs/review/remove', [ComparativeStatementController::class, 'reviewRemove'])->name('cs.review.remove');
             Route::post('/cs', [ComparativeStatementController::class, 'store'])->name('cs.store');
             Route::get('/cs/{cs}', [ComparativeStatementController::class, 'show'])->name('cs.show');
+            Route::post('/cs/{cs}/reopen', [ComparativeStatementController::class, 'reopen'])->name('cs.reopen');
             Route::get('/cs/{cs}/edit', [ComparativeStatementController::class, 'edit'])->name('cs.edit');
             Route::put('/cs/{cs}', [ComparativeStatementController::class, 'update'])->name('cs.update');
             Route::post('/cs/{cs}/submit', [ComparativeStatementController::class, 'submit'])->name('cs.submit');
@@ -628,19 +640,67 @@ Route::prefix('store/purchasing')
             Route::post('/cs/{cs}/approve', [ComparativeStatementController::class, 'approve'])->name('cs.approve');
             Route::post('/cs/{cs}/send-back', [ComparativeStatementController::class, 'sendBack'])->name('cs.send-back');
             Route::post('/cs/{cs}/cancel', [ComparativeStatementController::class, 'cancel'])->name('cs.cancel');
+            Route::delete('/cs/{cs}', [ComparativeStatementController::class, 'destroy'])->name('cs.destroy');
             Route::get('/cs/{cs}/pdf', [ComparativeStatementController::class, 'pdf'])->name('cs.pdf');
+            Route::get('/cs/{cs}/excel', [ComparativeStatementController::class, 'excel'])->name('cs.excel');
+        });
+
+        // Suppliers: the General Stock supplier list, kept by the purchasing desk.
+        Route::middleware('role_or_perm:admin|management|store.purchase_cs.view')->group(function () {
+            Route::get('/suppliers', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'index'])->name('suppliers.index');
+            Route::get('/suppliers/{supplier}', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'show'])->whereNumber('supplier')->name('suppliers.show');
+            Route::post('/suppliers', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'store'])->name('suppliers.store');
+            Route::put('/suppliers/{supplier}', [\App\Http\Controllers\Store\PurchasingSupplierController::class, 'update'])->name('suppliers.update');
+        });
+
+        // Bill Tracker: supplier bills from Receiving to the cheque. Supply Chain General
+        // (and Admin); what a person may change is store.bill_tracker.edit.
+        Route::middleware('role_or_perm:admin|store.bill_tracker.view')->group(function () {
+            Route::get('/bills', [BillTrackerController::class, 'index'])->name('bills.index');
+            Route::get('/bills/export', [BillTrackerController::class, 'export'])->name('bills.export');
+            Route::get('/bills/check-challan', [BillTrackerController::class, 'checkChallan'])->name('bills.check-challan');
+        });
+        Route::middleware('role_or_perm:admin|store.bill_tracker.edit')->group(function () {
+            Route::post('/bills', [BillTrackerController::class, 'store'])->name('bills.store');
+            Route::post('/bills/settings', [BillTrackerController::class, 'settings'])->name('bills.settings');
+            Route::put('/bills/{bill}', [BillTrackerController::class, 'update'])->name('bills.update');
+            Route::post('/bills/{bill}/advance', [BillTrackerController::class, 'advance'])->name('bills.advance');
+            Route::delete('/bills/{bill}', [BillTrackerController::class, 'destroy'])->name('bills.destroy');
+        });
+
+        // Requisition Tracker: every requisition line from request to payment (Supply Chain General).
+        Route::middleware('role_or_perm:admin|management|store.req_tracker.view')->prefix('tracker')->name('tracker.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'index'])->name('index');
+            Route::get('/export', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'export'])->name('export');
+            Route::get('/dashboard', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'dashboard'])->name('dashboard');
+            Route::get('/{key}/payments', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'payments'])->where('key', '[sl][0-9]+')->name('payments');
+        });
+        Route::middleware('role_or_perm:admin|store.req_tracker.edit')->prefix('tracker')->name('tracker.')->group(function () {
+            Route::post('/import', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'import'])->name('import');
+            Route::post('/{key}/payments', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'storePayment'])->where('key', '[sl][0-9]+')->name('payments.store');
+            Route::delete('/payments/{payment}', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'destroyPayment'])->name('payments.destroy');
+            Route::post('/{key}/hold', [\App\Http\Controllers\Store\RequisitionTrackerController::class, 'hold'])->where('key', '[sl][0-9]+')->name('hold');
         });
 
         Route::middleware('role_or_perm:admin|management|store.purchase_po.view')->group(function () {
             Route::get('/po', [InternalPurchaseOrderController::class, 'index'])->name('po.index');
+            // PO format defaults and who gives each purchase approval (Admin and department heads; checked in the controller).
+            Route::get('/po-setup', [\App\Http\Controllers\Store\PurchaseSettingsController::class, 'index'])->name('po.settings');
+            Route::post('/po-setup/format', [\App\Http\Controllers\Store\PurchaseSettingsController::class, 'saveFormat'])->name('po.settings.format');
+            Route::post('/po-setup/approvers', [\App\Http\Controllers\Store\PurchaseSettingsController::class, 'saveApprovers'])->name('po.settings.approvers');
             Route::post('/cs/{cs}/po', [InternalPurchaseOrderController::class, 'storeFromStatement'])->name('po.store');
+            Route::post('/po/{order}/replace', [InternalPurchaseOrderController::class, 'replaceNotLowest'])->name('po.replace');
+            Route::post('/cs/{cs}/po/preview', [InternalPurchaseOrderController::class, 'previewFromStatement'])->name('po.preview');
             Route::get('/po/{order}', [InternalPurchaseOrderController::class, 'show'])->name('po.show');
             Route::get('/po/{order}/edit', [InternalPurchaseOrderController::class, 'edit'])->name('po.edit');
             Route::put('/po/{order}', [InternalPurchaseOrderController::class, 'update'])->name('po.update');
+            Route::post('/po/{order}/reference', [InternalPurchaseOrderController::class, 'updateReference'])->name('po.reference');
             Route::post('/po/{order}/check', [InternalPurchaseOrderController::class, 'check'])->name('po.check');
             Route::post('/po/{order}/send-back', [InternalPurchaseOrderController::class, 'sendBack'])->name('po.send-back');
             Route::post('/po/{order}/authorise', [InternalPurchaseOrderController::class, 'authorise'])->name('po.authorise');
             Route::post('/po/{order}/cancel', [InternalPurchaseOrderController::class, 'cancel'])->name('po.cancel');
+            Route::get('/po/{order}/excel', [InternalPurchaseOrderController::class, 'excel'])->name('po.excel');
+            Route::delete('/po/{order}', [InternalPurchaseOrderController::class, 'destroy'])->name('po.destroy');
             Route::get('/po/{order}/pdf', [InternalPurchaseOrderController::class, 'pdf'])->name('po.pdf');
         });
     });

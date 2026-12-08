@@ -158,6 +158,17 @@
     .pra-review .po-btn-danger-quiet:hover,
     .pra-review .po-btn-danger-quiet:focus { background: var(--po-danger); border-color: var(--po-danger); color: #fff; }
     .pra-review .po-form .form-text { font-size: 12px; color: var(--po-muted); }
+    .pra-review .pra-doc { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--po-line-soft); border-radius: var(--po-r-control); background: #fff; }
+    .pra-review .pra-doc + .pra-doc { margin-top: 8px; }
+    .pra-review .pra-doc-icon { flex: 0 0 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; background: var(--po-paper); color: var(--po-blue-deep); }
+    .pra-review .pra-doc-body { flex: 1 1 auto; min-width: 0; }
+    .pra-review .pra-doc-title { font-size: 13.5px; font-weight: 700; color: var(--po-ink); }
+    .pra-review .pra-doc-meta { font-size: 12px; color: var(--po-muted); overflow-wrap: anywhere; }
+    .pra-review .pra-doc-actions { display: flex; gap: 8px; flex-wrap: nowrap; align-items: center; }
+    .pra-review .pra-doc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; min-width: 84px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--po-line-soft); background: #fff; color: var(--po-ink); font-size: 12.5px; font-weight: 700; line-height: 1; text-decoration: none; white-space: nowrap; }
+    .pra-review .pra-doc-btn:hover { background: var(--po-paper); color: var(--po-blue-deep); }
+    .pra-review .pra-doc-btn.is-primary { background: var(--po-blue-deep, #006C9D); border-color: var(--po-blue-deep, #006C9D); color: #fff; }
+    .pra-review .pra-doc-btn.is-primary:hover { filter: brightness(1.1); color: #fff; }
 </style>
 @endsection
 
@@ -188,7 +199,7 @@
         </div>
         <div class="d-flex gap-2 flex-wrap align-items-center">
             @if($stage)
-                <span class="po-pill po-pill-blue"><i class="bi bi-diagram-3" aria-hidden="true"></i>Step {{ $stage->sequence }} — {{ $stage->label }}</span>
+                <span class="po-pill po-pill-blue"><i class="bi bi-diagram-3" aria-hidden="true"></i>Step {{ app(\App\Services\PraStageResolver::class)->ordinal($stage->sequence) }} — {{ $stage->label }}</span>
                 @if($stage->assignee)
                     <span class="po-pill"><i class="bi bi-person-check" aria-hidden="true"></i>Assigned to {{ $stage->isAssignee($user) ? 'you' : $stage->assignee->name }}</span>
                 @endif
@@ -229,6 +240,46 @@
             </div>
 
             @include('partials.pra-documents')
+            @include('partials.pra-removed-lines')
+
+            {{-- DOCUMENTS: the PRA sheet and each Booking PO, one row each with View and
+                 PDF. The viewer already passed the same access test the routes
+                 enforce, so every row shown here opens. --}}
+            <div class="po-panel mb-3">
+                <div class="po-panel-head">
+                    <div class="po-panel-head-title">
+                        <span class="po-panel-icon"><i class="bi bi-folder2-open" aria-hidden="true"></i></span>
+                        <div class="po-title">Documents to review</div>
+                    </div>
+                </div>
+                <div class="po-panel-body">
+                    <div class="pra-doc">
+                        <span class="pra-doc-icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span>
+                        <div class="pra-doc-body">
+                            <div class="pra-doc-title">Payment Request Approval sheet</div>
+                            <div class="pra-doc-meta">{{ $paymentRequest->request_no }} &middot; as it will be printed and signed</div>
+                        </div>
+                        <div class="pra-doc-actions">
+                            <a href="{{ route('pra_departmental.sheet', $paymentRequest) }}" class="pra-doc-btn is-primary"><i class="bi bi-eye" aria-hidden="true"></i>View</a>
+                            <a href="{{ route('pra_departmental.sheet_pdf', $paymentRequest) }}" target="_blank" rel="noopener" class="pra-doc-btn"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF</a>
+                        </div>
+                    </div>
+                    @foreach($bookingPos as $docEntry)
+                        <div class="pra-doc">
+                            <span class="pra-doc-icon"><i class="bi bi-file-earmark-ruled" aria-hidden="true"></i></span>
+                            <div class="pra-doc-body">
+                                <div class="pra-doc-title">Booking PO {{ $docEntry['po']->po_no }}</div>
+                                <div class="pra-doc-meta">{{ $docEntry['po']->vendor_name ?: '—' }}@if($docEntry['po']->generated_at) &middot; Generated {{ $docEntry['po']->generated_at->format('d M Y') }}@endif</div>
+                            </div>
+                            <div class="pra-doc-actions">
+                                <a href="{{ route('pra_departmental.po', [$paymentRequest, $docEntry['po']]) }}" class="pra-doc-btn is-primary"><i class="bi bi-eye" aria-hidden="true"></i>View</a>
+                                <a href="{{ route('pra_departmental.po_pdf', [$paymentRequest, $docEntry['po']]) }}" target="_blank" rel="noopener" class="pra-doc-btn"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF</a>
+                            </div>
+                        </div>
+                    @endforeach
+                    <div class="small text-muted mt-2">The PI copy is under Supporting Documents.</div>
+                </div>
+            </div>
 
             {{-- THE BOOKING PO(S) THIS PRA PAYS FOR. Every viewer sees the summary
                  — it is built from the PRA's own lines and the PO's header, which
@@ -260,7 +311,10 @@
                                     </div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
                                         <span class="po-pill {{ $po->status === 'completed' ? 'po-pill-ok' : 'po-pill-blue' }}">{{ ucfirst($po->status ?: 'generated') }}</span>
-                                        @if($entry['url'])
+                                        {{-- The read-only copy lives in Documents to review above;
+                                             this button is for the full Booking PO screen that
+                                             Admin and Supply Chain have. --}}
+                                        @if($entry['url'] && ! str_contains($entry['url'], '/pra-departmental/'))
                                             <a href="{{ $entry['url'] }}" target="_blank" rel="noopener" class="btn btn-sm po-btn-quiet">
                                                 <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Open Booking PO
                                             </a>
@@ -317,7 +371,7 @@
                             <tbody>
                                 @forelse($decisions as $row)
                                     <tr>
-                                        <td><span class="pra-step-no">{{ $row->sequence }}</span></td>
+                                        <td><span class="pra-step-no">{{ app(\App\Services\PraStageResolver::class)->ordinal($row->sequence) }}</span></td>
                                         <td>
                                             <div class="fw-semibold text-capitalize">{{ $row->department }}</div>
                                             <div class="pra-history-sub text-capitalize">{{ $row->actor_kind }}</div>
@@ -362,7 +416,7 @@
                 <div class="po-panel-body">
                     @if($stage)
                         <div class="pra-step-card">
-                            <span class="pra-step-no">{{ $stage->sequence }}</span>
+                            <span class="pra-step-no">{{ app(\App\Services\PraStageResolver::class)->ordinal($stage->sequence) }}</span>
                             <div>
                                 <div class="pra-step-title">{{ $stage->label }}</div>
                                 <div class="pra-step-sub">Current step · {{ $stage->departmentLabel }} {{ $stage->actorKind === 'head' ? 'Head' : 'Team' }}</div>
@@ -411,7 +465,12 @@
                                  because they are never the one who can apply it. --}}
                             <div class="pra-note pra-note-warn">
                                 <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-                                <div>{{ $stage->problem() }}</div>
+                                <div>
+                                    {{ $stage->problem() }}
+                                    @if(auth()->user()?->hasRole('admin') && \Illuminate\Support\Facades\Route::has('admin.pra-routing.index'))
+                                        <a href="{{ route('admin.pra-routing.index') }}" class="ms-1">Open PRA Approval Routing</a>
+                                    @endif
+                                </div>
                             </div>
                         @elseif($canAct)
                             <div class="pra-decision-divider">Record your decision</div>

@@ -29,6 +29,7 @@ use App\Support\LocalTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
@@ -102,6 +103,7 @@ class PurchaseRequisitionController extends Controller
             ->with(['indentSection', 'indentPerson', 'createdBy'])
             ->withCount('items')
             ->withSum('items', 'amount')
+            ->withSum('items as requested_amount', PurchaseRequisition::requestedAmountAggregate())
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['section'] ?? null, fn ($q, $id) => $q->where('indent_section_id', $id))
@@ -154,9 +156,10 @@ class PurchaseRequisitionController extends Controller
             // Drives the "Requested" tab's badge. Counted only for whoever can
             // open that queue, so a department user's screen runs no extra
             // query for a tab they never see.
+            // The Store may correct a department's sheet (and add items to it) from the list.
+            'canEdit' => $this->storeCorrectionAbilities()['edit'],
             'awaitingCount' => ($request->user() && PurchaseRequisition::worksStoreDesk($request->user()))
-                ? PurchaseRequisition::query()->fromDepartments()
-                    ->where('status', PurchaseRequisition::STATUS_SUBMITTED)->count()
+                ? PurchaseRequisition::query()->awaitingStore()->count()
                 : 0,
             // The Department Review tab and its badge, for a department head.
             // Null hides the tab: a user who heads nothing has no such queue.
@@ -178,7 +181,7 @@ class PurchaseRequisitionController extends Controller
 
         // What a department user's form has fixed for them — section, head,
         // contact, User Dept. — and nothing at all for the Store's own form.
-        $defaults = DepartmentRequisitionDefaults::for($request->user());
+        $defaults = $this->defaultsFor($request);
         $type = $this->typeFor($defaults, $request->query('type'));
 
         return view('store.stock.requisitions.create', $this->formData($defaults, null, $type) + [
@@ -215,18 +218,34 @@ class PurchaseRequisitionController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'ready' => ['nullable', 'boolean'],
             'type' => ['nullable', 'in:'.PurchaseRequisition::TYPE_MONTHLY.','.PurchaseRequisition::TYPE_INDIVIDUAL],
+            'scope' => ['nullable', 'in:open,all'],
         ]);
 
-        // Opens on the current month. "All months" posts an empty month, which
-        // is a choice, not a missing one.
+        // What the queue shows. By default only what still needs the Store: sheets
+        // waiting for Received, and received Monthly sheets waiting to be merged.
+        // Sheets that have moved on (approved, with Finance, merged) are history and
+        // stay in the main list. Picking a Status is asking for that history, so it
+        // widens the queue to everything sent to the Store.
+        $filters['scope'] = ! empty($filters['status']) ? 'all' : ($filters['scope'] ?? 'open');
+
+        // The history view (Everything sent to Store) opens on the current month. The
+        // queue itself — what still needs the Store, and Ready to Merge — opens on all
+        // months: a sheet received last month still waits to be merged this month, and a
+        // month filter on work not yet done would hide it. "All months" posts an empty
+        // month, which is a choice, not a missing one.
         if (! $request->has('month')) {
-            $filters['month'] = LocalTime::now()->format('Y-m');
+            $filters['month'] = ($filters['scope'] === 'all' && ! ($filters['ready'] ?? false))
+                ? LocalTime::now()->format('Y-m')
+                : '';
         }
 
         // Every filter except Monthly / Individual: the type tabs count against
         // this, so each tab shows how many of ITS kind match the rest.
         $base = PurchaseRequisition::query()
             ->fromDepartments()
+            ->when($filters['scope'] === 'open', fn ($q) => $q->where(fn ($w) => $w
+                ->where(fn ($a) => $a->awaitingStore(false))
+                ->orWhere(fn ($m) => $m->readyToMerge())))
             // Ready to Merge: received Monthly sheets (into the Final), and
             // Individual sheets waiting at the Store (into one another).
             ->when($filters['ready'] ?? false, fn ($q) => $q->where(fn ($w) => $w
@@ -268,8 +287,7 @@ class PurchaseRequisitionController extends Controller
             'monthOptions' => $this->monthOptions($filters['month'] ?? null),
             'sections' => IndentSection::selectable()->get(['id', 'name']),
             'statusLabels' => PurchaseRequisition::statusLabels(),
-            'awaitingCount' => PurchaseRequisition::query()->fromDepartments()
-                ->where('status', PurchaseRequisition::STATUS_SUBMITTED)->count(),
+            'awaitingCount' => PurchaseRequisition::query()->awaitingStore()->count(),
             // Decides whether the Edit button is drawn at all — the same
             // question authorizeEditable() asks on the way in, so nobody is
             // offered a button that would refuse them.
@@ -381,6 +399,7 @@ class PurchaseRequisitionController extends Controller
             ->with(['indentSection', 'indentPerson', 'createdBy'])
             ->withCount('items')
             ->withSum('items', 'amount')
+            ->withSum('items as requested_amount', PurchaseRequisition::requestedAmountAggregate())
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
             ->when($filters['search'] ?? null, function ($q, $search) {
                 $like = '%'.$search.'%';
@@ -400,8 +419,7 @@ class PurchaseRequisitionController extends Controller
             'monthOptions' => $this->monthOptions($filters['month'] ?? null),
             'departmentReviewCount' => $this->departmentReviewCount($user),
             'awaitingCount' => PurchaseRequisition::seesEveryRequisition($user)
-                ? PurchaseRequisition::query()->fromDepartments()
-                    ->where('status', PurchaseRequisition::STATUS_SUBMITTED)->count()
+                ? PurchaseRequisition::query()->awaitingStore()->count()
                 : 0,
         ]);
     }
@@ -656,6 +674,72 @@ class PurchaseRequisitionController extends Controller
         });
 
         return back()->with('success', $count.' quantit'.($count === 1 ? 'y' : 'ies').' changed on '
+            .$requisition->requisition_no.'. Approve when ready.');
+    }
+
+    /**
+     * The Section / Department Head the sheet waits for adds items their staff
+     * forgot. Only new items: one already on the sheet is changed with Change
+     * Quantities. Stock, last purchase and rate are read for each new line as
+     * on any sheet; approving stays a separate click.
+     */
+    public function stageAddItems(Request $request, PurchaseRequisition $requisition)
+    {
+        $this->authorizeVisible($requisition);
+        $user = $request->user();
+
+        $byStore = ! $this->workflow->canAddItems($requisition, $user) && $this->storeMayCorrect($requisition, $user);
+
+        abort_unless($byStore || $requisition->usesStageEngine(), 422, 'This requisition follows the earlier approval steps.');
+        abort_unless($byStore || $this->workflow->canAddItems($requisition, $user), 403, 'Only the head this requisition waits for, or the Store, can add items to it.');
+
+        $data = $request->validate([
+            'new_items' => ['required', 'array', 'min:1', 'max:50'],
+            'new_items.*.stock_item_id' => ['required', 'integer', 'distinct', 'exists:stock_items,id'],
+            'new_items.*.qty_requested' => ['required', 'numeric', 'min:0.0001', 'max:9999999999'],
+            'new_items.*.rate_appx' => ['nullable', 'numeric', 'min:0'],
+            'new_items.*.remarks' => ['nullable', 'string', 'max:1000'],
+            'add_comment' => ['required', 'string', 'max:1000'],
+        ], [
+            'new_items.required' => 'Add at least one item.',
+            'new_items.*.stock_item_id.required' => 'Select the item on every line.',
+            'new_items.*.stock_item_id.distinct' => 'An item can be added only once.',
+            'new_items.*.qty_requested.required' => 'Enter a quantity on every line.',
+            'new_items.*.qty_requested.min' => 'A quantity must be more than 0.',
+            'add_comment.required' => 'Give a reason for adding the items.',
+        ]);
+
+        $count = 0;
+
+        DB::transaction(function () use ($requisition, $user, $data, $byStore, &$count) {
+            $locked = $this->lockRequisition($requisition);
+            abort_unless($byStore ? $this->storeMayCorrect($locked, $user) : $this->workflow->canAddItems($locked, $user), 422,
+                'This stage has already been acted on. Reload the page to see where the requisition is now.');
+
+            $onSheet = $locked->items()->pluck('stock_item_id')->filter()->map(fn ($id) => (int) $id)->all();
+            $clash = collect($data['new_items'])->pluck('stock_item_id')->map(fn ($id) => (int) $id)->intersect($onSheet);
+
+            if ($clash->isNotEmpty()) {
+                $names = StockItem::whereIn('id', $clash->all())->pluck('name')->implode(', ');
+
+                throw ValidationException::withMessages([
+                    'new_items' => $names.' is already on this requisition. Change its quantity under Change Quantities instead.',
+                ]);
+            }
+
+            $before = $locked->items()->pluck('id')->all();
+            $this->syncItems($locked, array_values($data['new_items']), Carbon::parse($locked->requisition_date), true);
+
+            $added = $locked->items()->whereNotIn('id', $before)->get();
+            $count = $added->count();
+
+            $this->requisitions->refreshStock($locked);
+            $this->workflow->recordItemsAdded($locked, $added->map(fn ($line) => [
+                'item' => $line->displayName(), 'change' => 'added', 'old_qty' => 0.0, 'new_qty' => (float) $line->qty_requested,
+            ])->all(), $data['add_comment'], $byStore);
+        });
+
+        return back()->with('success', $count.' item'.($count === 1 ? '' : 's').' added to '
             .$requisition->requisition_no.'. Approve when ready.');
     }
 
@@ -1215,7 +1299,7 @@ class PurchaseRequisitionController extends Controller
 
     public function store(Request $request)
     {
-        $defaults = DepartmentRequisitionDefaults::for($request->user());
+        $defaults = $this->defaultsFor($request);
         $data = $this->applyDefaults($this->validated($request), $defaults);
 
         $requisition = DB::transaction(function () use ($data, $defaults) {
@@ -1373,12 +1457,20 @@ class PurchaseRequisitionController extends Controller
             // only to whoever works the Store's side, the same rule the entry
             // form uses to hide its stock chips from a department user.
             // An individual sheet shows its stock figures to everyone who can open it.
-            'showStockFigures' => $requisition->isIndividual() || ($user && PurchaseRequisition::seesEveryRequisition($user)),
+            'showStockFigures' => $requisition->showsStockTo($user),
             // Step 3d: what each changed line was first requested at this
             // round, and whether this viewer may change quantities now (the
             // person the sheet waits for, at their stage).
             'originalQty' => $this->workflow->originalQuantities($requisition),
             'canChangeQty' => $this->workflow->canAct($requisition, $user),
+            // The head the sheet waits for may also add items; the picker lists the Item Master.
+            'canAddItems' => $this->workflow->canAddItems($requisition, $user) || $this->storeMayCorrect($requisition, $user),
+            'addableItems' => ($this->workflow->canAddItems($requisition, $user) || $this->storeMayCorrect($requisition, $user))
+                ? $this->requisitions->selectableItems()->map(fn ($it) => [
+                    'id' => $it->id,
+                    'label' => ($it->sku ? $it->sku.' — ' : '').$it->name.($it->brand ? ' ('.$it->brand.')' : '').($it->uom ? ' · '.$it->uom : ''),
+                ])->values()->all()
+                : [],
             // Whether this viewer holds the correction permission AND reads the
             // whole company's requisitions — the Store-correction half of
             // authorizeEditable(), asked the same way so the button and the
@@ -1465,6 +1557,19 @@ class PurchaseRequisitionController extends Controller
      * an approved requisition and "not your requisition to correct" are
      * different problems with different next steps.
      */
+    /**
+     * Whether this user is the Store correcting a department's sheet that has reached
+     * it and is not yet merged: the same rule authorizeEditable() applies to the Edit
+     * form, asked for the Add Items card as well.
+     */
+    private function storeMayCorrect(PurchaseRequisition $requisition, ?\App\Models\User $user): bool
+    {
+        return $user !== null
+            && PurchaseRequisition::seesEveryRequisition($user)
+            && $requisition->isOpenToStoreCorrection()
+            && $user->canAny($this->correctionPermissions(self::PERMISSION_EDIT));
+    }
+
     private function authorizeEditable(PurchaseRequisition $requisition): void
     {
         // A stage-engine sheet is edited by its raiser alone (draft, or sent
@@ -1774,7 +1879,7 @@ class PurchaseRequisitionController extends Controller
     {
         // A department user's number is fixed to their own section; the
         // Store's follows whichever section it picked on the form.
-        $section = DepartmentRequisitionDefaults::for($request->user())->numberSection()
+        $section = $this->defaultsFor($request)->numberSection()
             ?? ($request->filled('section')
                 ? IndentSection::find($request->query('section'))?->name
                 : null);
@@ -1809,9 +1914,24 @@ class PurchaseRequisitionController extends Controller
         // Stock in Hand and Safety Stock are the Store's figures. For anyone
         // else they are blanked, not dropped, so the printed sheet keeps its
         // exact 21-column layout.
+        // The same goes for what is worked out from them: To Be Procured and
+        // Amount become the requested quantity and its amount, so the stock
+        // cannot be read back from the total.
         $user = auth()->user();
-        if (! $requisition->isIndividual() && ! ($user && PurchaseRequisition::seesEveryRequisition($user))) {
-            $rows = $rows->map(fn ($row) => array_merge($row, ['stock_in_hand' => null, 'safety_stock' => null]));
+        if (! $requisition->showsStockTo($user)) {
+            $service = $this->requisitions;
+            $rows = $rows->map(function ($row) use ($service) {
+                $procure = $service->toBeProcured((float) $row['qty_requested'], null, null);
+
+                return array_merge($row, [
+                    // "To Be Procured for 2 / 3 months" is the Store's planning view.
+                    'hide_planning' => true,
+                    'stock_in_hand' => null,
+                    'safety_stock' => null,
+                    'to_be_procured' => $procure,
+                    'amount' => $procure * (float) ($row['rate_appx'] ?? 0),
+                ]);
+            });
         }
 
         return [
@@ -1837,6 +1957,20 @@ class PurchaseRequisitionController extends Controller
     }
 
     /** @return array<string, mixed> */
+    /**
+     * The form's defaults for the signed-in user. `raise_as=department` (query
+     * on the entry screen, hidden field on save) is how a Store-desk user
+     * raises their own department's sheet rather than the Final one.
+     */
+    private function defaultsFor(Request $request, ?PurchaseRequisition $existing = null): DepartmentRequisitionDefaults
+    {
+        return DepartmentRequisitionDefaults::for(
+            $request->user(),
+            $existing,
+            $request->input('raise_as') === 'department'
+        );
+    }
+
     /**
      * Monthly or individual. Only a department's sheet can be individual: a
      * Store-side user raises the Final Requisition itself, which has no type.
@@ -2053,7 +2187,7 @@ class PurchaseRequisitionController extends Controller
             return;
         }
 
-        $defaults = DepartmentRequisitionDefaults::for(auth()->user());
+        $defaults = $this->defaultsFor(request());
         $level = $existing?->level ?? $defaults->level;
         $type = $existing?->requisition_type ?? $this->typeFor($defaults, $data['requisition_type'] ?? null);
 
@@ -2061,7 +2195,10 @@ class PurchaseRequisitionController extends Controller
             return;
         }
 
-        if (! \App\Support\MonthlyRequisitionWindow::isOpen()) {
+        // The sheet's own date counts for a draft of the month before (grace days).
+        $sheetDate = ! empty($data['requisition_date']) ? Carbon::parse($data['requisition_date']) : null;
+
+        if (! \App\Support\MonthlyRequisitionWindow::isOpenFor($sheetDate)) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'requisition_type' => \App\Support\MonthlyRequisitionWindow::message(),
             ]);
@@ -2152,7 +2289,7 @@ class PurchaseRequisitionController extends Controller
      *
      * @param  array<int, array<string, mixed>>  $lines
      */
-    private function syncItems(PurchaseRequisition $requisition, array $lines, Carbon $on): void
+    private function syncItems(PurchaseRequisition $requisition, array $lines, Carbon $on, bool $onlyAdd = false): void
     {
         // The form may carry a line per department; the DOCUMENT carries a line
         // per item, the way the company's requisition workbook has always been
@@ -2181,6 +2318,12 @@ class PurchaseRequisitionController extends Controller
         // the same item. Everything left over is inserted; saved lines nobody
         // claimed are deleted. Every figure is recalculated exactly as before.
         $existing = $requisition->exists ? $requisition->items()->get()->keyBy('id') : collect();
+        // Adding to a saved sheet (the head's Add Items): the saved lines are not
+        // touched and the new ones follow them.
+        $offset = $onlyAdd ? (int) $existing->max('sort_order') + 1 : 0;
+        if ($onlyAdd) {
+            $existing = collect();
+        }
         $itemKey = fn ($stockItemId, $customName) => $stockItemId
             ? 'id:'.(int) $stockItemId
             : 'custom:'.mb_strtolower(trim((string) $customName));
@@ -2213,7 +2356,7 @@ class PurchaseRequisitionController extends Controller
                 // filled, so a line always has exactly one name.
                 'custom_item_name' => $itemId ? null : ($line['custom_item_name'] ?? null),
                 'item_category_id' => $stockItem?->item_category_id,
-                'sort_order' => $index,
+                'sort_order' => $offset + $index,
                 'uom_snapshot' => $stockItem?->uom,
                 'specification' => $line['specification'] ?? $stockItem?->brand,
                 'type' => $line['type'] ?? null,
@@ -2246,7 +2389,7 @@ class PurchaseRequisitionController extends Controller
             }
         }
 
-        $unclaimed = $existing->keys()->reject(fn ($id) => isset($claimed[$id]))->all();
+        $unclaimed = $onlyAdd ? [] : $existing->keys()->reject(fn ($id) => isset($claimed[$id]))->all();
 
         if ($unclaimed !== []) {
             PurchaseRequisitionItem::whereIn('id', $unclaimed)->delete();

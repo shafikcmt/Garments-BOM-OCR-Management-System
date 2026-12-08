@@ -54,20 +54,7 @@ class PurchaseSetupController extends Controller
     {
         ['edit' => $canEdit] = $this->storeCorrectionAbilities();
 
-        $purchases = $supplier->purchases()
-            ->with('stockItem:id,name,uom')
-            ->orderByDesc('purchase_date')
-            ->orderByDesc('id')
-            ->get();
-
-        // qty * unit_price rather than a stored total: stock_purchases has no
-        // amount column, and the line total is shown the same way.
-        $summary = [
-            'lines' => $purchases->count(),
-            'deliveries' => $purchases->pluck('rv_no')->filter()->unique()->count(),
-            'total' => $purchases->sum(fn ($p) => (float) $p->qty * (float) $p->unit_price),
-            'last_date' => optional($purchases->first())->purchase_date,
-        ];
+        [$purchases, $summary] = $supplier->purchaseHistory();
 
         return view('store.stock.supplier-detail', compact('supplier', 'purchases', 'summary', 'canEdit'));
     }

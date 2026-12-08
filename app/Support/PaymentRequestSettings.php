@@ -20,6 +20,14 @@ class PaymentRequestSettings
 {
     public const KEY_WORKING_DAYS = 'pra_working_days';
 
+    /** Decimal places the Workspace PI Amount is cut to. Default 2; Admin may raise it (to 6). */
+    public const KEY_PI_DECIMALS = 'pi_amount_decimals';
+
+    public static function piDecimals(): int
+    {
+        return max(2, min(6, (int) AppSetting::get(self::KEY_PI_DECIMALS, 2)));
+    }
+
     /**
      * Whether a NEWLY CREATED PRA joins the 6-step departmental chain.
      *
@@ -35,6 +43,9 @@ class PaymentRequestSettings
      * time. The toggle chooses a default at birth; it does not govern access.
      */
     public const KEY_DEPARTMENTAL_FLOW = 'pra_departmental_flow_enabled';
+
+    /** Whether a departmental PRA prints the creator's "Prepared By" box. On unless Admin turns it off. */
+    public const KEY_PREPARED_BOX = 'pra_flow2_prepared_box_enabled';
 
     public const DEFAULT_WORKING_DAYS = 7;
 
@@ -75,9 +86,6 @@ class PaymentRequestSettings
      */
     public const FLOW2_BLOCKS = [
         'prepared' => ['label' => 'Prepared By', 'sequence' => null],
-        'checked' => ['label' => 'Checked By', 'sequence' => 2],
-        'approved_merchant' => ['label' => 'Approved By (Merchant)', 'sequence' => 3],
-        'approved_finance' => ['label' => 'Approved By (Finance and Commercial)', 'sequence' => 5],
     ];
 
     /** The chain step whose actor is named on the completion line. */
@@ -161,6 +169,13 @@ class PaymentRequestSettings
      * Its own prefix, never the officerKey() namespace, so the legacy titles and
      * these cannot collide or be edited by accident from the other screen.
      */
+    public static function preparedBoxEnabled(): bool
+    {
+        $stored = AppSetting::get(self::KEY_PREPARED_BOX);
+
+        return $stored === null || $stored === '' ? true : (bool) ((int) $stored);
+    }
+
     public static function flow2LabelKey(string $slug): string
     {
         return "pra_flow2_label_{$slug}";
@@ -179,22 +194,6 @@ class PaymentRequestSettings
         $stored = trim((string) AppSetting::get(self::flow2LabelKey($slug), ''));
 
         return $stored !== '' ? $stored : $default;
-    }
-
-    /**
-     * Every departmental label, keyed by slug — for the settings form.
-     *
-     * @return array<string, string>
-     */
-    public static function flow2Labels(): array
-    {
-        $labels = [];
-
-        foreach (array_keys(self::FLOW2_BLOCKS) as $slug) {
-            $labels[$slug] = self::flow2Label($slug);
-        }
-
-        return $labels;
     }
 
     protected static function officerKey(string $officer, string $attribute): string
@@ -360,20 +359,29 @@ class PaymentRequestSettings
 
         $blocks = [];
 
-        foreach (self::FLOW2_BLOCKS as $slug => $definition) {
-            $title = self::flow2Label($slug);
+        // The creator's box always comes first. They authored the PRA rather than
+        // approving it, so it is filled from the PRA itself, exactly as flow 1 does.
+        // (Admin can turn this box off when one of the steps already is the first signature.)
+        if (self::preparedBoxEnabled()) {
+            $blocks[] = self::dynamicBlock(
+                'prepared', self::flow2Label('prepared'), $pr->createdBy, $pr->created_at, $pr->prepared_signature_path, $embed
+            );
+        }
 
-            // The creator's block. They authored the PRA rather than approving
-            // it, so it is filled from the PRA itself, exactly as flow 1 does.
-            if ($definition['sequence'] === null) {
-                $blocks[] = self::dynamicBlock(
-                    $slug, $title, $pr->createdBy, $pr->created_at, $pr->prepared_signature_path, $embed
-                );
+        // Then one box per ACTIVE step that Admin gave a signature title
+        // (Settings > PRA Approval Steps), in chain order.
+        $resolver = app(\App\Services\PraStageResolver::class);
 
+        foreach ($resolver->sequences() as $sequence) {
+            $title = $resolver->definitionFor($sequence)['signature_label'];
+
+            if ($title === null) {
                 continue;
             }
 
-            $decision = $decisions->get($definition['sequence']);
+            // The three built-in boxes keep their original names; any step Admin adds is step_<n>.
+            $slug = [2 => 'checked', 3 => 'approved_merchant', 5 => 'approved_finance'][$sequence] ?? 'step_' . $sequence;
+            $decision = $decisions->get($sequence);
 
             if ($decision) {
                 $blocks[] = self::dynamicBlock(
@@ -387,7 +395,7 @@ class PaymentRequestSettings
             // not written yet, so a buyer-scoped step would resolve against an
             // empty buyer list and could single out the wrong person. Pending,
             // unnamed, is the only honest answer before the PRA exists.
-            $expected = $pr->exists ? self::expectedActor($pr, $definition['sequence']) : null;
+            $expected = $pr->exists ? self::expectedActor($pr, $sequence) : null;
 
             $blocks[] = self::pendingBlock($slug, $title, $expected);
         }
@@ -453,7 +461,9 @@ class PaymentRequestSettings
      */
     public static function completionLineFor(\App\Models\PaymentRequest $pr): ?array
     {
-        return self::actorRecordAt($pr, self::FLOW2_COMPLETION_SEQUENCE);
+        $sequence = self::flaggedSequence('prints_completion', self::FLOW2_COMPLETION_SEQUENCE);
+
+        return $sequence === null ? null : self::actorRecordAt($pr, $sequence);
     }
 
     /**
@@ -469,7 +479,27 @@ class PaymentRequestSettings
      */
     public static function ocrCheckFor(\App\Models\PaymentRequest $pr): ?array
     {
-        return self::actorRecordAt($pr, self::FLOW2_OCR_CHECK_SEQUENCE);
+        $sequence = self::flaggedSequence('prints_ocr_check', self::FLOW2_OCR_CHECK_SEQUENCE);
+
+        return $sequence === null ? null : self::actorRecordAt($pr, $sequence);
+    }
+
+    /**
+     * The active step Admin marked to fill a printed field (the OCR Checked box or
+     * the Paid / Completed by line), or null when none is marked. The built-in
+     * default is used only while the steps are not data yet.
+     */
+    protected static function flaggedSequence(string $flag, int $default): ?int
+    {
+        $resolver = app(\App\Services\PraStageResolver::class);
+
+        foreach ($resolver->sequences() as $sequence) {
+            if ($resolver->definitionFor($sequence)[$flag]) {
+                return $sequence;
+            }
+        }
+
+        return \App\Models\PraStep::isAvailable() && \App\Models\PraStep::query()->exists() ? null : $default;
     }
 
     /**

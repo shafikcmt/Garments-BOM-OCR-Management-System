@@ -1,0 +1,180 @@
+@extends('layouts.app')
+
+@section('title', 'General Stock — Department Stock')
+
+@php
+    $qty = fn ($v) => \App\Support\Quantity::whole($v);
+    $money = fn ($v) => $v === null ? '—' : number_format((float) $v, 2);
+    $RVI = \App\Services\RequirementVsIssueService::class;
+    $tone = [
+        $RVI::STATUS_FULL => 'bg-success-subtle text-success',
+        $RVI::STATUS_PARTIAL => 'bg-warning-subtle text-warning-emphasis',
+        $RVI::STATUS_NOT_ISSUED => 'bg-secondary-subtle text-secondary-emphasis',
+        $RVI::STATUS_OVER => 'bg-danger-subtle text-danger',
+        $RVI::STATUS_NOT_REQUESTED => 'bg-info-subtle text-info-emphasis',
+    ];
+    $period = $filters['from']->equalTo($filters['to'])
+        ? $filters['from']->format('F Y')
+        : $filters['from']->format('M Y').' – '.$filters['to']->format('M Y');
+@endphp
+
+@section('content')
+<div class="container-fluid gx-stock-scope">
+    <x-breadcrumb :items="[
+        ['label' => 'General Stock'],
+        ['label' => 'Purchase Requisition', 'url' => route('store.stock.requisitions.index')],
+        ['label' => 'Department Stock'],
+    ]" />
+
+    @include('store.stock._stock-ui')
+
+    <x-page-header icon="diagram-3" eyebrow="General Stock" title="Department Stock"
+                   :copy="$departmentLabel.' · '.$period.' · stock of the items this department uses.'" />
+
+    {{-- Filters --}}
+    <div class="card gx-stock-card mb-3">
+        <div class="gx-stock-card-body">
+            <form method="GET" action="{{ route('store.stock.department-stock') }}" class="row g-2 gx-stock-filter align-items-end">
+                @if($departments->count() > 1)
+                    <div class="col-12 col-md-4 col-xl-3">
+                        <label class="form-label small fw-semibold mb-1" for="dsDepartment">Department</label>
+                        <select name="department" id="dsDepartment" class="form-select form-select-sm" onchange="this.form.submit()">
+                            @foreach($departments as $key => $label)
+                                <option value="{{ $key }}" @selected($key === $departmentKey)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @else
+                    <input type="hidden" name="department" value="{{ $departmentKey }}">
+                @endif
+                <div class="col-6 col-md-4 col-xl-2">
+                    <x-month-picker name="from" label="From" :value="$filters['from']->format('Y-m')" :all="false" :steps="false" :small="true" />
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <x-month-picker name="to" label="To" :value="$filters['to']->format('Y-m')" :all="false" :steps="false" :small="true" />
+                </div>
+                <div class="col-auto">
+                    <a href="{{ route('store.stock.department-stock', ['department' => $departmentKey]) }}" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Reset
+                    </a>
+                </div>
+                @if($department?->head)
+                    <div class="col-12 col-xl text-xl-end small text-muted">Department Head: <strong class="text-body">{{ $department->head->name }}</strong></div>
+                @endif
+            </form>
+        </div>
+    </div>
+
+    {{-- Stock position of this department's items. Press a card to list those items. --}}
+    @php
+        $link = fn (string $show) => route('store.stock.department-stock', array_filter([
+            'department' => $departmentKey, 'from' => $filters['from']->format('Y-m'), 'to' => $filters['to']->format('Y-m'), 'show' => $show,
+        ]));
+    @endphp
+    <div class="row g-3 mb-3">
+        @foreach([
+            ['', 'Items', $counts['all'], 'box-seam', 'primary', 'asked for or issued'],
+            ['ok', 'In stock', $counts['ok'], 'check2-circle', 'success', 'enough stock'],
+            ['low', 'Low stock', $counts['low'], 'exclamation-triangle', 'warning', 'below re-order level'],
+            ['out', 'Out of stock', $counts['out'], 'x-octagon', 'danger', 'none left'],
+        ] as [$key, $title, $value, $icon, $color, $hint])
+            <div class="col-6 col-xl">
+                <a href="{{ $link($key) }}" class="text-decoration-none d-block h-100">
+                    <div class="card gx-stock-card h-100 {{ $show === $key ? 'border-'.$color.' shadow-sm' : '' }}">
+                        <div class="gx-stock-card-body d-flex align-items-center gap-3">
+                            <span class="app-stat-icon bg-{{ $color }}-subtle text-{{ $color }}"><i class="bi bi-{{ $icon }}" aria-hidden="true"></i></span>
+                            <div>
+                                <div class="small text-muted text-uppercase fw-semibold">{{ $title }}</div>
+                                <div class="fs-3 fw-bold lh-sm text-body">{{ number_format($value) }}</div>
+                                <div class="small text-muted">{{ $hint }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        @endforeach
+        <div class="col-12 col-xl">
+            <div class="card gx-stock-card h-100">
+                <div class="gx-stock-card-body d-flex align-items-center gap-3">
+                    <span class="app-stat-icon bg-info-subtle text-info"><i class="bi bi-cash-stack" aria-hidden="true"></i></span>
+                    <div>
+                        <div class="small text-muted text-uppercase fw-semibold">Stock value</div>
+                        <div class="fs-3 fw-bold lh-sm">{{ number_format($counts['value'], 2) }}</div>
+                        <div class="small text-muted">of these items</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Items: only what this department asked for or was issued, with the General Stock position of each. --}}
+    @php
+        $stockTone = [
+            'out' => 'bg-danger-subtle text-danger',
+            'place_order' => 'bg-danger-subtle text-danger',
+            'low' => 'bg-warning-subtle text-warning-emphasis',
+            'ok' => 'bg-success-subtle text-success',
+            'not_counted' => 'bg-secondary-subtle text-secondary-emphasis',
+        ];
+    @endphp
+    <div class="card gx-stock-card mb-4">
+        <div class="gx-stock-card-body">
+            <div class="gx-stock-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h5 class="mb-0">Item stock <span class="badge bg-primary-subtle text-primary ms-1">{{ number_format($rows->total()) }}</span>
+                    @if($show !== '')<span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">{{ ['ok' => 'In stock', 'low' => 'Low stock', 'out' => 'Out of stock'][$show] }}</span>@endif
+                </h5>
+                @if($show !== '')
+                    <a href="{{ $link('') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Show all items</a>
+                @endif
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:48px;">SL</th>
+                            <th style="min-width:200px;">Item</th>
+                            <th style="min-width:130px;">Section</th>
+                            <th>Unit</th>
+                            <th class="text-end">Requested</th>
+                            <th class="text-end">Issued</th>
+                            <th class="text-end">Opening</th>
+                            <th class="text-end">Received</th>
+                            <th class="text-end">Store Issued</th>
+                            <th class="text-end">In Stock</th>
+                            <th class="text-end">Value</th>
+                            <th>Stock</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($rows as $i => $row)
+                            <tr>
+                                <td class="text-muted">{{ $rows->firstItem() + $i }}</td>
+                                <td class="fw-semibold">{{ $row['item_name'] }}@if($row['sku'])<div class="small text-muted fw-normal">{{ $row['sku'] }}</div>@endif</td>
+                                <td class="small">{{ $row['sections'] }}</td>
+                                <td class="text-muted">{{ $row['uom'] ?? '—' }}</td>
+                                <td class="text-end">{{ $qty($row['requested_qty']) }}</td>
+                                <td class="text-end fw-semibold">{{ $qty($row['issued_qty']) }}</td>
+                                @if($row['has_stock'])
+                                    <td class="text-end text-muted">{{ $qty($row['balance_bf']) }}</td>
+                                    <td class="text-end">{{ $qty($row['addition']) }}</td>
+                                    <td class="text-end">{{ $qty($row['consumption']) }}</td>
+                                    <td class="text-end fw-bold {{ ($row['stock_as_on'] ?? 0) <= 0 ? 'text-danger' : '' }}">{{ $qty($row['stock_as_on']) }}</td>
+                                    <td class="text-end">{{ $money($row['closing_value']) }}</td>
+                                    <td><span class="badge {{ $stockTone[$row['stock_status']] ?? 'bg-light text-dark' }}">{{ $stockLabels[$row['stock_status']] ?? '—' }}</span></td>
+                                @else
+                                    <td colspan="6" class="text-muted small">Not an item in the store master.</td>
+                                @endif
+                            </tr>
+                        @empty
+                            <tr><td colspan="12" class="text-center text-muted py-4">No items have been requested for or issued to {{ $departmentLabel }} yet.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if($rows->hasPages())
+                <div class="mt-3">{{ $rows->links() }}</div>
+            @endif
+        </div>
+    </div>
+</div>
+@endsection

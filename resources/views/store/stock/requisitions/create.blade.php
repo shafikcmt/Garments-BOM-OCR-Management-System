@@ -67,7 +67,7 @@
                 <div>
                     @php
                         // A department sheet is Monthly or Individual; the Store's own Final sheet is neither.
-                        $kind = \App\Models\PurchaseRequisition::levelFor(auth()->user()) === \App\Models\PurchaseRequisition::LEVEL_DEPARTMENT
+                        $kind = $defaults->isDepartment()
                             ? (\App\Models\PurchaseRequisition::typeLabels()[$requisitionType ?? 'monthly'] ?? null)
                             : null;
                     @endphp
@@ -142,6 +142,10 @@
              silently drop lines added on this screen. --}}
         <input type="hidden" name="mode" id="requisitionMode" value="multi">
         <input type="hidden" name="requisition_type" value="{{ $requisitionType ?? 'monthly' }}">
+        @if(! $editing && $defaults->isDepartment() && \App\Models\PurchaseRequisition::levelFor(auth()->user()) === \App\Models\PurchaseRequisition::LEVEL_FINAL)
+            {{-- A Store-desk user raising the Store's own Monthly sheet. --}}
+            <input type="hidden" name="raise_as" value="department">
+        @endif
 
         <div class="card gx-stock-card mb-4">
             <div class="gx-stock-card-body">

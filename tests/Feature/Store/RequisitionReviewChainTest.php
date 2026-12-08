@@ -373,9 +373,10 @@ it('keeps the department head out of a sheet that is with the section head', fun
     chainSubmit($requester);
     $r = latestRequisition();
 
+    // The sheet is with the section head: the department head is not shown it, let alone approves it.
     $this->actingAs($deptHead)
         ->post(route('store.stock.requisitions.department-approve', $r))
-        ->assertForbidden();
+        ->assertNotFound();
 
     $this->actingAs($deptHead)
         ->get(route('store.stock.requisitions.department-review'))
@@ -396,10 +397,10 @@ it('lets Management stand in for a section head on an old-flow sheet only', func
     chainSubmit($requester);
     $r = latestRequisition();
 
-    // Stage engine: no stand-ins, not even Management.
+    // Stage engine: no stand-ins, not even Management — and the sheet is not shown to them while it is with the head.
     $this->actingAs($management)
         ->post(route('store.stock.requisitions.department-approve', $r))
-        ->assertForbidden();
+        ->assertNotFound();
 
     // An old-flow sheet keeps the old rule.
     $r->forceFill(['workflow_version' => null, 'current_stage' => null])->save();
@@ -632,4 +633,107 @@ it('keeps the Departments screen to the admin', function () {
     $this->actingAs(chainUser())
         ->get(route('admin.departments.index'))
         ->assertForbidden();
+});
+
+it('creates a department together with its sections, one per line', function () {
+    $this->actingAs(chainAdmin())
+        ->post(route('admin.departments.store'), ['label' => 'Washing Plant', 'sections' => "Wet Wash\nDry Process, Sampling\nwet wash"])
+        ->assertRedirect(route('admin.departments.index'));
+
+    $sections = IndentSection::where('department_key', 'washing_plant')->orderBy('sort_order')->pluck('name')->all();
+
+    // Three typed, the repeated one only once, in the order typed.
+    expect($sections)->toBe(['Wet Wash', 'Dry Process', 'Sampling']);
+});
+
+it('makes one section named after the department when none are typed and the box is ticked', function () {
+    $this->actingAs(chainAdmin())->post(route('admin.departments.store'), ['label' => 'IE & Planning', 'default_section' => '1'])->assertRedirect();
+
+    expect(IndentSection::where('department_key', 'ie_planning')->pluck('name')->all())->toBe(['IE & Planning']);
+
+    // Unticked (a department that never issues stock): no section at all.
+    $this->actingAs(chainAdmin())->post(route('admin.departments.store'), ['label' => 'Audit Cell'])->assertRedirect();
+
+    expect(IndentSection::where('department_key', 'audit_cell')->count())->toBe(0);
+});
+
+it('adds many sections to an existing department at once and reports a name another department owns', function () {
+    $production = Department::where('key', 'production')->first();
+    chainSection('Quality', 'harc', null);
+
+    $this->actingAs(chainAdmin())
+        ->post(route('admin.departments.sections.store', $production), ['names' => "Cutting\nQuilting\nQuality"])
+        ->assertRedirect(route('admin.departments.index'))
+        ->assertSessionHas('info');
+
+    expect(IndentSection::where('department_key', 'production')->pluck('name')->all())->toContain('Cutting', 'Quilting')->not->toContain('Quality')
+        ->and(IndentSection::where('name', 'Quality')->first()->department_key)->toBe('harc');
+});
+
+it('files existing indent sections under a department from the Store list, moving them from another', function () {
+    $production = Department::where('key', 'production')->first();
+    $harc = Department::where('key', 'harc')->first();
+    $head = User::factory()->create();
+    $plain = IndentSection::create(['name' => 'Electrical', 'is_active' => true]);
+    $owned = chainSection('Quality', 'production', $head);
+
+    $this->actingAs(chainAdmin())
+        ->get(route('admin.departments.index'))->assertOk()->assertSee('name="section_ids[]"', false)->assertSee('Electrical');
+
+    $this->actingAs(chainAdmin())
+        ->post(route('admin.departments.sections.store', $harc), ['section_ids' => [$plain->id, $owned->id]])
+        ->assertRedirect(route('admin.departments.index'));
+
+    expect($plain->fresh()->department_key)->toBe('harc')
+        ->and($owned->fresh()->department_key)->toBe('harc')
+        // A head belongs to the department it was set under, so it is cleared on a move.
+        ->and($owned->fresh()->head_user_id)->toBeNull();
+
+    $this->actingAs(chainAdmin())->from(route('admin.departments.index'))
+        ->post(route('admin.departments.sections.store', $production), ['section_ids' => []])
+        ->assertSessionHasErrors('section_ids');
+});
+
+it('creates a department with indent sections picked from the Store list', function () {
+    $cutting = IndentSection::create(['name' => 'Cutting', 'is_active' => true]);
+    $quilting = IndentSection::create(['name' => 'Quilting', 'is_active' => true]);
+
+    $this->actingAs(chainAdmin())
+        ->post(route('admin.departments.store'), ['label' => 'Sewing Floor', 'section_ids' => [$cutting->id, $quilting->id]])
+        ->assertRedirect();
+
+    expect(IndentSection::where('department_key', 'sewing_floor')->orderBy('sort_order')->pluck('name')->all())->toBe(['Cutting', 'Quilting']);
+});
+
+it('keeps the Edit Section modal outside the Add Section modal on the Departments page', function () {
+    $admin = User::factory()->create()->assignRole(Role::findOrCreate('admin', 'web'));
+
+    $html = $this->actingAs($admin)->get(route('admin.departments.index'))->assertOk()->getContent();
+
+    $doc = new DOMDocument;
+    @$doc->loadHTML($html);
+    $edit = $doc->getElementById('editSectionModal');
+    $add = $doc->getElementById('addSectionModal');
+
+    expect($edit)->not->toBeNull()->and($add)->not->toBeNull();
+    for ($n = $edit; $n; $n = $n->parentNode) {
+        expect($n->isSameNode($add))->toBeFalse();
+    }
+});
+
+it('swaps a department section for another indent section from Edit Section', function () {
+    $production = Department::where('key', 'production')->first();
+    $old = chainSection('Cutting', 'production', User::factory()->create());
+    $new = IndentSection::create(['name' => 'Quilting', 'is_active' => true]);
+
+    $this->actingAs(chainAdmin())
+        ->put(route('admin.departments.update', $production), [
+            'label' => $production->label,
+            'is_active' => 1,
+            'sections' => [['id' => $old->id, 'name' => 'Cutting', 'head_user_id' => '', 'replace_with' => $new->id]],
+        ])->assertRedirect();
+
+    expect($new->fresh()->department_key)->toBe('production')
+        ->and($old->fresh()->department_key)->toBeNull()
+        ->and($old->fresh()->name)->toBe('Cutting');
 });

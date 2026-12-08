@@ -60,4 +60,38 @@ class GeneralStockSupplier extends Model
     {
         return $query->where('is_active', true)->orderBy('name');
     }
+
+    /**
+     * Every receiving recorded against this supplier, newest first, with its totals.
+     * Shared by the Store and the Purchasing supplier pages.
+     *
+     * @return array{0: \Illuminate\Support\Collection, 1: array<string, mixed>}
+     */
+    public function purchaseHistory(): array
+    {
+        $purchases = $this->purchases()
+            ->with('stockItem:id,name,uom')
+            ->orderByDesc('purchase_date')
+            ->orderByDesc('id')
+            ->get();
+
+        return [$purchases, [
+            'lines' => $purchases->count(),
+            'deliveries' => $purchases->pluck('rv_no')->filter()->unique()->count(),
+            'total' => $purchases->sum(fn ($p) => (float) $p->qty * (float) $p->unit_price),
+            'last_date' => optional($purchases->first())->purchase_date,
+        ]];
+    }
+
+    /** Everything the shared Edit Supplier dialog fills in, as one array for a data attribute. */
+    public function editPayload(): array
+    {
+        return $this->only([
+            'name', 'contact_person', 'phone', 'email', 'address', 'bank_name', 'bank_branch',
+            'bank_account_name', 'bank_account_number', 'bank_routing_number', 'bank_swift_code',
+        ]) + [
+            'is_active' => (bool) $this->is_active,
+            'url' => route('store.stock.purchase-setup.update', $this->id),
+        ];
+    }
 }

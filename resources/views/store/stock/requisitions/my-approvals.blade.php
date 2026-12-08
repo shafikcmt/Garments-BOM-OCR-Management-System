@@ -22,7 +22,7 @@
     @include('store.stock._stock-ui')
 
     <x-page-header icon="inbox" eyebrow="General Stock" title="My Approvals"
-                   copy="{{ $tab === 'all' ? 'Every requisition waiting at any stage. View only.' : 'Requisitions waiting for your action.' }}">
+                   copy="{{ $tab === 'all' ? 'Every requisition waiting at any stage. View only.' : 'Waiting for you personally, at the step Admin gave you. The Store\'s own queue is under Requested.' }}">
         <x-slot:actions>
             <a href="{{ route('store.stock.requisitions.index') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{{ \App\Models\PurchaseRequisition::listLabelFor(auth()->user()) }}
@@ -52,6 +52,7 @@
                     <table class="table align-middle gx-stock-table">
                         <thead>
                             <tr>
+                                <th style="width:48px;">SL</th>
                                 <th>Requisition No</th>
                                 <th>Level</th>
                                 <th>Department</th>
@@ -67,6 +68,7 @@
                                     [$sinceText, $sinceClass] = $waitingSince($d['days']);
                                 @endphp
                                 <tr>
+                                    <td class="text-muted small">{{ $all->firstItem() + $loop->index }}</td>
                                     <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
                                     <td>{{ \App\Models\PurchaseRequisition::levelLabels()[$r->level] ?? $r->level }}</td>
                                     <td>{{ $r->isDepartmentLevel() ? ($r->indentSection?->name ?: $r->departmentLabel()) : 'Store' }}</td>
@@ -84,7 +86,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="text-center text-muted py-4">Nothing is waiting.</td></tr>
+                                <tr><td colspan="7" class="text-center text-muted py-4">Nothing is waiting.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -169,6 +171,7 @@
                         <thead>
                             <tr>
                                 @if($canMergeIndividual)<th style="width:36px;"></th>@endif
+                                <th style="width:48px;">SL</th>
                                 <th>Requisition No</th>
                                 <th>Level</th>
                                 <th>Department</th>
@@ -192,6 +195,7 @@
                                             @endif
                                         </td>
                                     @endif
+                                    <td class="text-muted small">{{ $loop->iteration }}</td>
                                     <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
                                     <td>{{ \App\Models\PurchaseRequisition::levelLabels()[$r->level] ?? $r->level }}</td>
                                     <td>{{ $r->isDepartmentLevel() ? ($r->indentSection?->name ?: $r->departmentLabel()) : 'Store' }}</td>
@@ -203,7 +207,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ $canMergeIndividual ? 8 : 7 }}" class="text-center text-muted py-4">Nothing is waiting for you.</td></tr>
+                                <tr><td colspan="{{ $canMergeIndividual ? 9 : 8 }}" class="text-center text-muted py-4">Nothing is waiting for you.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

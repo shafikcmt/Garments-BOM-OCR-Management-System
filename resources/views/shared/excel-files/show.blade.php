@@ -113,6 +113,8 @@
 @endphp
 
 <style>
+    /* A PI Amount that includes a billed PP Qty carries a small "+PP" tag. */
+    .pi-has-pp::after { content: ' +PP'; font-size: 9px; font-weight: 800; color: #b45309; }
 
     .notification-highlight-cell {
     background: #fff3cd !important;
@@ -1640,6 +1642,31 @@
 
     .po-row-locked { background: #fff7ed !important; }
     .file-row-locked { background: #f8fafc !important; }
+    .col-pick { position: fixed; z-index: 1085; width: 280px; max-width: calc(100vw - 16px); background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 14px 34px rgba(15,23,42,.18); display: none; }
+    .col-pick.is-open { display: block; }
+    .col-pick-head { padding: 8px 12px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #eef2f7; }
+    .col-pick-list { max-height: 260px; overflow-y: auto; padding: 4px 0; }
+    .col-pick-item { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; }
+    .col-pick-item:hover { background: #f1f5f9; }
+    .col-pick-item input { flex: 0 0 auto; }
+    .col-pick-empty { padding: 12px; font-size: 12px; color: #64748b; }
+    .col-pick-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-top: 1px solid #eef2f7; }
+    .col-pick-foot .col-pick-count { font-size: 11.5px; color: #64748b; }
+    .col-pick-foot button { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 5px 12px; font-size: 12px; font-weight: 700; color: #334155; }
+    .col-pick-foot button.is-primary { background: #006C9D; border-color: #006C9D; color: #fff; }
+    .pi-dec-open { margin-top: 4px; border: 1px solid #006C9D; background: #fff; color: #006C9D; border-radius: 999px; font-size: 10.5px; font-weight: 800; padding: 1px 10px; }
+    .pi-dec-open:hover { background: #006C9D; color: #fff; }
+    .pi-dec-pop { position: fixed; z-index: 1090; width: 300px; max-width: calc(100vw - 16px); background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 14px 34px rgba(15,23,42,.2); padding: 14px; display: none; }
+    .pi-dec-pop.is-open { display: block; }
+    .pi-dec-pop h6 { font-size: 13px; font-weight: 800; margin: 0 0 4px; }
+    .pi-dec-pop p { font-size: 11.5px; color: #64748b; margin: 0 0 10px; }
+    .pi-dec-pop .btn { width: 100%; margin-top: 6px; }
+    .pi-decimals-ctl { margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: #334155; }
+    .pi-decimals-ctl select { height: 22px; font-size: 11px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 2px; background: #fff; }
+    .pi-decimals-ctl button { height: 22px; border: 1px solid #006C9D; background: #006C9D; color: #fff; border-radius: 6px; font-size: 10.5px; font-weight: 700; padding: 0 8px; }
+    .pick-badge { margin-top: 3px; display: inline-block; padding: 1px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; font-size: 10.5px; font-weight: 800; }
+    .pi-total-chip { margin-top: 4px; display: inline-block; padding: 2px 9px; border-radius: 999px; background: #e7f6ec; color: #17673a; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .pi-total-chip span { font-weight: 600; opacity: .8; }
     .po-row-lock-badge,
     .file-row-lock-badge { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 3px 7px; border-radius: 999px; background: #fee2e2; color: #b91c1c; font-size: 10px; font-weight: 800; }
     .file-row-lock-badge { background: #e0f2fe; color: #075985; }
@@ -1786,6 +1813,13 @@
                        class="btn btn-outline-secondary btn-sm" style="min-height:32px;font-size:12px;"
                        title="Download the file exactly as it was uploaded">
                         <i class="bi bi-download" aria-hidden="true"></i><span class="ms-1">Original</span>
+                    </a>
+                    {{-- The workspace as it is now: every row with the data each
+                         department has entered since the upload, as an Excel file. --}}
+                    <a href="{{ route('uploaded-files.download_updated', $excelFile->id) }}"
+                       class="btn btn-outline-primary btn-sm" style="min-height:32px;font-size:12px;"
+                       title="Export the whole sheet to Excel, with the data every department has entered since the upload">
+                        <i class="bi bi-file-earmark-excel" aria-hidden="true"></i><span class="ms-1">Export</span>
                     </a>
                 @endif
 
@@ -2050,7 +2084,7 @@
                     <button type="button" class="btn btn-primary btn-sm" id="applySheetSearchButton">
                         Search
                     </button>
-                    @if($globalSearchValue || count($filterValues))
+                    @if($globalSearchValue || count($filterValues) || ! empty($pickValues))
                         <a href="{{ route('uploaded-files.show', $excelFile->id) }}?per_page={{ $perPage }}" class="btn btn-outline-secondary btn-sm">
                             Clear
                         </a>
@@ -2106,6 +2140,17 @@
                 {{-- data-cell-select opts this table into drag/shift-click range
                      selection and Ctrl+C copy (resources/js/modules/sheet-range-select.js).
                      Selection and copy only — that module never writes a cell. --}}
+                {{-- ADMIN-MANAGED DROPDOWNS. One list per source for the whole sheet; the
+                     cells point at it with list="dl-<source>". The cell stays a normal
+                     text input, so typing, keyboard moves and saving work as before, and a
+                     value that is not in the list is still accepted. --}}
+                @foreach(($optionLists ?? []) as $optionSource => $optionNames)
+                    <datalist id="dl-{{ $optionSource }}">
+                        @foreach($optionNames as $optionName)
+                            <option value="{{ $optionName }}"></option>
+                        @endforeach
+                    </datalist>
+                @endforeach
                 <table class="table table-bordered excel-data-table" id="excelDataTable" data-cell-select>
                     <thead>
                         <tr>
@@ -2116,7 +2161,7 @@
                                  count($headers) + 1, so inserting a column would
                                  shift every index and break paste and filtering. --}}
                             <th>
-                                @if($canAddRow ?? false)
+                                @if(($canAddRow ?? false) || ($canSetPiDecimals ?? false))
                                     <label class="row-pick row-pick-all" title="Select all rows on this page">
                                         <input type="checkbox" id="rowSelectAll" class="form-check-input">
                                     </label>
@@ -2147,6 +2192,17 @@
                                             <span class="formula-chip">Auto</span>
                                         @endif
                                     </div>
+                                    {{-- Opens the decimals popover. The column is calculated, so it cannot be typed
+                                         into; this (or a double-click on a PI Amount cell) is how its precision is set. --}}
+                                    @if(($canSetPiDecimals ?? false) && in_array($header->id, $piAmountHeaderIds ?? [], true))
+                                        <button type="button" class="pi-dec-open" id="piDecOpen">Set decimals</button>
+                                    @endif
+                                    {{-- Sum of this column over every row the search/filter matches. --}}
+                                    @if(isset($columnTotals[$header->id]))
+                                        <div class="pi-total-chip" title="Total {{ $header->header_name }} of the {{ $filteredRowCount }} matching row(s), all pages">
+                                            Total {{ number_format($columnTotals[$header->id], 2) }} <span>({{ $filteredRowCount }} {{ \Illuminate\Support\Str::plural('row', $filteredRowCount) }})</span>
+                                        </div>
+                                    @endif
                                 </th>
                             @endforeach
                         </tr>
@@ -2176,6 +2232,9 @@
                                         value="{{ $filterValues[$header->id] ?? '' }}"
                                         autocomplete="off"
                                     >
+                                    @if(! empty($pickValues[$header->id] ?? []))
+                                        <div class="pick-badge" title="{{ implode(', ', $pickValues[$header->id]) }}">{{ count($pickValues[$header->id]) }} ticked</div>
+                                    @endif
                                 </th>
                             @endforeach
                         </tr>
@@ -2192,6 +2251,7 @@
                                 $cellsByHeaderId = $row->cells->keyBy('header_id');
                                 $rowLockedInfo = ($lockedRowInfo ?? collect())->get($row->id);
                                 $isPoRowLocked = ($lockedRowIds ?? collect())->has($row->id);
+                                $praLock = ($praCellLocks ?? [])[$row->id] ?? null;
                             @endphp
                             @php
                                 // Persisted, so the marker survives refresh and
@@ -2218,10 +2278,10 @@
                                  cell also carries the duplicate badge, the lock
                                  badges and now the Delete button, so the number
                                  is not the only text in it. --}}
-                            <tr data-row-id="{{ $row->id }}" data-row-number="{{ $row->row_number }}" class="{{ trim(($isFileLockedForUser ?? false ? 'file-row-locked ' : '') . ($isPoRowLocked ? 'po-row-locked ' : '') . ($isFlaggedDuplicate ? 'row-is-duplicate ' : '') . ($isRunContinuation ? 'row-duplicate-run' : '')) }}">
+                            <tr data-row-id="{{ $row->id }}" data-row-number="{{ $row->row_number }}" @if($row->pi_decimals !== null) data-pi-decimals="{{ $row->pi_decimals }}" @endif class=""{{ trim(($isFileLockedForUser ?? false ? 'file-row-locked ' : '') . ($isPoRowLocked ? 'po-row-locked ' : '') . ($isFlaggedDuplicate ? 'row-is-duplicate ' : '') . ($isRunContinuation ? 'row-duplicate-run' : '')) }}">
                                 <td>
-                                    @if($canAddRow ?? false)
-                                        <label class="row-pick" title="Select row {{ $row->row_number }} for duplication">
+                                    @if(($canAddRow ?? false) || ($canSetPiDecimals ?? false))
+                                        <label class="row-pick" title="Select row {{ $row->row_number }} to set PI Amount decimals or duplicate it">
                                             <input type="checkbox" class="form-check-input row-select" value="{{ $row->id }}">
                                         </label>
                                     @endif
@@ -2281,6 +2341,11 @@
                                             <i class="bi bi-lock-fill" aria-hidden="true"></i> File Locked
                                         </div>
                                     @endif
+                                    @if($praLock)
+                                        <div class="po-row-lock-badge" title="Payment Request {{ $praLock['pra_no'] }} already uses this row, so its quantity{{ $praLock['phase'] === 'approved' ? ', PI Rate and PI Amount' : '' }} cannot be changed.">
+                                            <i class="bi bi-lock-fill" aria-hidden="true"></i> In {{ $praLock['pra_no'] }}
+                                        </div>
+                                    @endif
                                     @if($isPoRowLocked)
                                         <div class="po-row-lock-badge" title="PO {{ $rowLockedInfo['po_no'] ?? '' }} locked{{ !empty($rowLockedInfo['reason'] ?? '') ? ': ' . $rowLockedInfo['reason'] : '' }}">
                                             <i class="bi bi-lock-fill" aria-hidden="true"></i> PO Locked
@@ -2294,7 +2359,8 @@
                                     $value = $cell->value ?? '';
                                     $isCalculated = in_array($header->id, $calculatedHeaderIds ?? [], true)
                                         || in_array($header->header_key, $calculatedHeaderKeys ?? [], true);
-                                    $editable = in_array($header->id, $editableHeaderIds, true) && !$isCalculated && !$isPoRowLocked && !($isFileLockedForUser ?? false) && !($isBuyerLockedForUser ?? false);
+                                    $editable = in_array($header->id, $editableHeaderIds, true) && !$isCalculated && !$isPoRowLocked && !($isFileLockedForUser ?? false) && !($isBuyerLockedForUser ?? false)
+                                        && !($praLock && in_array($header->id, $praLock['header_ids'], true));
                                     $cellHighlightKey = $row->id . '-' . $header->id;
                                     $isHighlightedCell = isset($highlightedCellKeys) && $highlightedCellKeys->contains($cellHighlightKey);
                                     $roleClass = $headerRoleClass($header);
@@ -2370,6 +2436,11 @@
                                                 data-header-id="{{ $header->id }}"
                                                 data-header-key="{{ $header->header_key }}"
                                                 @if($inputType === 'number') step="any" @endif
+                                                @if($header->options_source && $inputType === 'text')
+                                                    list="dl-{{ $header->options_source }}"
+                                                    data-options-source="{{ $header->options_source }}"
+                                                @endif
+                                                @if(in_array($header->header_key, ['vendor_name', 'supplier_name', 'vendor'], true)) data-vendor-cell="1" @endif
                                             >
                                         @else
                                             <div
@@ -2383,7 +2454,14 @@
                                                 data-cell-value="{{ $value }}"
                                                 title="{{ ($isFileLockedForUser ?? false) ? 'This workspace file is locked by admin' : ($isPoRowLocked ? 'This PO row is locked by admin control' : ($isCalculated ? 'Calculated field - live auto update before save' : '')) }}"
                                             >
-                                                {{ $value !== '' && $value !== null ? $value : '-' }}
+                                                {{-- PI Amount is money: shown with the set decimals, 2 by default (the saved value keeps its full
+                                                     precision, so PRA and totals are unaffected). --}}
+                                                @php
+                                                    $showMoney2 = $isCalculated
+                                                        && in_array($header->header_key, ['pi_amount'], true)
+                                                        && is_numeric(str_replace(',', '', (string) $value));
+                                                @endphp
+                                                {{ $showMoney2 ? number_format((float) str_replace(',', '', (string) $value), $row->pi_decimals !== null ? (int) $row->pi_decimals : \App\Support\PaymentRequestSettings::piDecimals()) : ($value !== '' && $value !== null ? $value : '-') }}
                                             </div>
                                         @endif
                                     </td>
@@ -3040,6 +3118,23 @@ document.addEventListener('DOMContentLoaded', function () {
         clearRange(box);
     });
 
+    // Ctrl+X on the key itself, for the same reason Ctrl+C is: a block started on a
+    // read-only cell fires no 'cut' event. Copies the block, then clears what may be cleared.
+    document.addEventListener('keydown', function (event) {
+        if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+        if (event.key !== 'x' && event.key !== 'X') return;
+
+        const box = selectedRange();
+        if (!box || isOtherField(event.target)) return;
+
+        const text = table.sheetSelectionText ? table.sheetSelectionText() : null;
+        if (text === null || typeof table.sheetCopy !== 'function') return;
+
+        event.preventDefault();
+        table.sheetCopy(text);
+        clearRange(box);
+    });
+
     document.addEventListener('cut', function (event) {
         const box = selectedRange();
         if (!box || isOtherField(event.target)) return;
@@ -3340,6 +3435,19 @@ document.addEventListener('DOMContentLoaded', function () {
         return Number.isFinite(parsed) ? parsed : 0;
     }
 
+    // PP Qty is free text ("25 yds"): only its leading number counts.
+    function ppQtyNumber(value) {
+        if (blank(value)) return 0;
+        const match = String(value).trim().match(/-?\d[\d,]*(?:\.\d+)?|-?\.\d+/);
+        return match ? Math.max(0, Number(match[0].replace(/,/g, '')) || 0) : 0;
+    }
+
+    // PP Qty is NOT billed unless the PP Qty Free column says No / Billed
+    // (blank and Yes both mean free). Same rule as App\Support\PpQty.
+    function ppQtyIsFree(value) {
+        return ['no', 'n', 'billed', 'bill', 'charged', 'paid', 'false', '0'].indexOf(String(value ?? '').trim().toLowerCase()) === -1;
+    }
+
     function percent(value) {
         const n = num(value);
         return n > 1 ? n / 100 : n;
@@ -3397,7 +3505,36 @@ document.addEventListener('DOMContentLoaded', function () {
         return n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
     }
 
-    function setFormulaValue(row, keys, value) {
+    // Cut an amount to whole cents WITHOUT rounding up: supplier proforma invoices
+    // print each line cut to two decimals (65.487 -> 65.48), so PI Amount does the
+    // same and the sheet total matches the invoice. Same rule as App\Support\Money.
+    // Decimal places for PI Amount: 2 unless Admin raised it (Admin > PRA settings).
+    const PI_DECIMALS = {{ \App\Support\PaymentRequestSettings::piDecimals() }};
+
+    // A row may carry its own precision (data-pi-decimals); otherwise the default.
+    function rowPiDecimals(row) {
+        const own = row && row.dataset ? row.dataset.piDecimals : undefined;
+        const n = own === undefined || own === '' ? PI_DECIMALS : parseInt(own, 10);
+        return Number.isFinite(n) ? n : PI_DECIMALS;
+    }
+
+    function floorCents(value, decimals) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return 0;
+        const sign = n < 0 ? -1 : 1;
+        const scale = Math.pow(10, decimals === undefined ? PI_DECIMALS : decimals);
+        return sign * Math.floor(Number((Math.abs(n) * scale).toFixed(4))) / scale;
+    }
+
+    // PI Amount shown with exactly PI_DECIMALS decimals.
+    function fmtMoney2(value, decimals) {
+        if (value === null || value === undefined || value === '') return '';
+        const n = Number(value);
+        const d = decimals === undefined ? PI_DECIMALS : decimals;
+        return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '';
+    }
+
+    function setFormulaValue(row, keys, value, shown) {
         let targetIndex;
 
         for (const key of keys) {
@@ -3417,9 +3554,31 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!display) return;
 
         const normalizedValue = value === null || value === undefined || value === '' ? '' : String(value);
+        // `shown` is what the cell displays when that differs from the value it holds
+        // (money with two decimals); dependent formulas still read the full value.
         display.dataset.cellValue = normalizedValue;
-        display.textContent = normalizedValue !== '' ? normalizedValue : '-';
+        const shownText = shown !== undefined && shown !== null && shown !== '' ? String(shown) : normalizedValue;
+        display.textContent = shownText !== '' ? shownText : '-';
         display.classList.add('formula-live-updated');
+    }
+
+    // Explain a live calculated cell: a tooltip with the working, and a small
+    // "+PP" marker when a PP Qty is part of it, so a figure that is not simply
+    // quantity x rate is never a surprise.
+    function setFormulaNote(row, keys, note, flagged) {
+        for (const key of keys) {
+            const normalized = normalizeHeaderKey(key);
+            const index = headerIndexByKey[normalized];
+            if (index === undefined) continue;
+
+            const cell = row.querySelectorAll('td')[index + 1];
+            const display = cell ? cell.querySelector('[data-formula-output="1"]') : null;
+            if (!display) return;
+
+            display.title = note;
+            display.classList.toggle('pi-has-pp', !!flagged);
+            return;
+        }
     }
 
     function calculateLiveFormulas() {
@@ -3498,7 +3657,19 @@ document.addEventListener('DOMContentLoaded', function () {
             const piStatus = materialOrderStatus === 'PO Pending'
                 ? 'Waiting for PO'
                 : (blank(materialPiNumber) ? 'PI Pending' : 'PI Received');
-            const piAmount = piRate * materialsToBeOrdered;
+            // PI Amount = PI Rate x Materials Ordered. A PP Qty is added only when the
+            // PP Qty Free column says No / Billed. This is the same figure the server
+            // stores on save and the PRA prints, so the sheet, the saved cell and the
+            // PRA always agree.
+            const ppQtyBilled = ppQtyIsFree(valAny(rowData, ['pp_qty_free', 'pp_free', 'free_pp_qty']))
+                ? 0
+                : ppQtyNumber(valAny(rowData, ['pp_qty', 'p_p_qty', 'pp_quantity']));
+            const rowDecimals = rowPiDecimals(row);
+            const piAmount = floorCents(piRate * (materialsOrdered + ppQtyBilled), rowDecimals);
+            const piWorking = ppQtyBilled > 0
+                ? 'PI Rate ' + piRate + ' x (Materials Ordered ' + materialsOrdered + ' + PP Qty ' + ppQtyBilled + ' billed) = ' + fmtNum(piAmount)
+                    + '. PP Qty is billed because PP Qty Free says No.'
+                : 'PI Rate ' + piRate + ' x Materials Ordered ' + materialsOrdered + ' = ' + fmtNum(piAmount);
             let paymentReqdDate = committedExMill ? addDays(committedExMill, -7) : null;
 
             // A created PRA overrides the formula. Matching is by PI No., so every
@@ -3558,7 +3729,8 @@ document.addEventListener('DOMContentLoaded', function () {
             setFormulaValue(row, ['short_excess_ordered', 'short_excess_ordered_qty'], fmtNum(shortExcessOrdered));
             setFormulaValue(row, ['material_order_status'], materialOrderStatus);
             setFormulaValue(row, ['pi_status'], piStatus);
-            setFormulaValue(row, ['pi_amount'], fmtNum(piAmount));
+            setFormulaValue(row, ['pi_amount'], fmtNum(piAmount), fmtMoney2(piAmount, rowDecimals));
+            setFormulaNote(row, ['pi_amount'], piWorking, ppQtyBilled > 0);
             setFormulaValue(row, ['payment_reqd_date', 'payment_req_d_date', 'payment_required_date'], (pra && pra.reqd) ? pra.reqd : fmtDate(paymentReqdDate));
             if (pra && pra.submission) {
                 setFormulaValue(row, ['pi_summary_submission_date', 'pi_summary_submission'], pra.submission);
@@ -3721,6 +3893,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 450);
     }
 
+    // header id => ticked values, from the URL on load; the tick-list edits it, Search / Apply sends it.
+    const pickState = @json((object) collect($pickValues ?? [])->all());
+    Object.keys(pickState).forEach(k => { pickState[k] = Array.from(pickState[k]); });
+
     function submitServerSheetSearch() {
         rememberActiveSearchColumn();
         const url = new URL(window.location.href);
@@ -3732,6 +3908,12 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             url.searchParams.delete('search');
         }
+
+        // Ticked values (tick-list) travel as pick[<header id>][]=value, apart from the search text.
+        Array.from(url.searchParams.keys()).filter(k => k.indexOf('pick[') === 0).forEach(k => url.searchParams.delete(k));
+        Object.keys(pickState).forEach(headerId => {
+            pickState[headerId].forEach(value => url.searchParams.append('pick[' + headerId + '][]', value));
+        });
 
         filterInputs.forEach(input => {
             const filterKey = input.dataset.filterKey;
@@ -3771,6 +3953,146 @@ document.addEventListener('DOMContentLoaded', function () {
     if (applySheetSearchButton) {
         applySheetSearchButton.addEventListener('click', submitServerSheetSearch);
     }
+
+    /* TICK-LIST UNDER A COLUMN SEARCH BOX
+     * Click a column's search box and the values that column holds appear with tick boxes.
+     * The box itself stays a plain search ("contains"); ticking does NOT write into it.
+     * Ticked values are kept apart (pickState) and sent as pick[] on Apply / Search, where
+     * they match EXACTLY. Typing in the box narrows the list; values already ticked stay
+     * on top of the list even when they do not match what is typed. */
+    (function () {
+        const valuesUrl = @json(route('uploaded-files.column_values', $excelFile));
+        const panel = document.createElement('div');
+        panel.className = 'col-pick';
+        panel.innerHTML = '<div class="col-pick-head"></div><div class="col-pick-list"></div>'
+            + '<div class="col-pick-foot"><span class="col-pick-count"></span><span>'
+            + '<button type="button" data-pick-all>Select shown</button> '
+            + '<button type="button" data-pick-clear>Clear</button> '
+            + '<button type="button" class="is-primary" data-pick-apply>Apply</button></span></div>';
+        document.body.appendChild(panel);
+
+        const head = panel.querySelector('.col-pick-head');
+        const list = panel.querySelector('.col-pick-list');
+        const count = panel.querySelector('.col-pick-count');
+        let activeInput = null;
+        let shown = [];
+        let timer = null;
+        let token = 0;
+        let interacted = false;
+        ['mousedown', 'keydown', 'touchstart'].forEach(name => document.addEventListener(name, () => { interacted = true; }, true));
+
+        const keyOf = () => activeInput.dataset.filterKey;
+        const chosen = () => pickState[keyOf()] || [];
+        const setChosen = (values) => { if (values.length) pickState[keyOf()] = values; else delete pickState[keyOf()]; updateCount(); };
+        const updateCount = () => {
+            const n = activeInput ? chosen().length : 0;
+            count.textContent = n ? n + ' ticked' : 'Nothing ticked';
+        };
+
+        function place(input) {
+            const box = input.getBoundingClientRect();
+            const left = Math.max(8, Math.min(box.left, window.innerWidth - panel.offsetWidth - 8));
+            panel.style.left = left + 'px';
+            panel.style.top = (box.bottom + 4) + 'px';
+        }
+
+        function render(values, truncated) {
+            // Ticked values first (even if they do not match the typed text), then the rest.
+            const ticked = chosen();
+            const rest = values.filter(v => ticked.indexOf(v) === -1);
+            shown = ticked.concat(rest);
+            list.innerHTML = '';
+
+            if (!shown.length) {
+                list.innerHTML = '<div class="col-pick-empty">No matching values.</div>';
+                return;
+            }
+
+            shown.forEach(value => {
+                const label = document.createElement('label');
+                label.className = 'col-pick-item';
+                const box = document.createElement('input');
+                box.type = 'checkbox';
+                box.className = 'form-check-input';
+                box.checked = ticked.indexOf(value) !== -1;
+                box.addEventListener('change', () => {
+                    const current = chosen().filter(v => v !== value);
+                    if (box.checked) current.push(value);
+                    setChosen(current);
+                });
+                const text = document.createElement('span');
+                text.textContent = value;
+                label.append(box, text);
+                list.appendChild(label);
+            });
+
+            if (truncated) {
+                const more = document.createElement('div');
+                more.className = 'col-pick-empty';
+                more.textContent = 'More values exist. Type in the box to narrow the list.';
+                list.appendChild(more);
+            }
+        }
+
+        function load() {
+            if (!activeInput) return;
+            const mine = ++token;
+            const typed = activeInput.value.trim();
+            const url = valuesUrl + '?header_id=' + encodeURIComponent(keyOf()) + (typed ? '&q=' + encodeURIComponent(typed) : '');
+
+            fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+                .then(r => r.ok ? r.json() : { values: [], truncated: false })
+                .then(data => { if (mine === token) render(data.values || [], !!data.truncated); })
+                .catch(() => { if (mine === token) render([], false); });
+        }
+
+        function open(input) {
+            activeInput = input;
+            const headerCell = document.querySelector('thead th[data-header-id="' + input.dataset.filterKey + '"] .header-title');
+            head.textContent = headerCell ? headerCell.textContent.trim() : 'Values';
+            panel.classList.add('is-open');
+            place(input);
+            updateCount();
+            load();
+        }
+
+        function close() {
+            panel.classList.remove('is-open');
+            activeInput = null;
+        }
+
+        filterInputs.forEach(input => {
+            const key = input.dataset.filterKey;
+            if (!key || key === '__row') return;
+
+            // After a search the page reloads and puts focus back in the box by script;
+            // the list opens only once the user has clicked or pressed a key.
+            input.addEventListener('focus', () => { if (interacted) open(input); });
+            input.addEventListener('input', () => {
+                clearTimeout(timer);
+                timer = setTimeout(load, 250);
+            });
+        });
+
+        panel.addEventListener('mousedown', e => e.preventDefault()); // keep the box focused
+        panel.querySelector('[data-pick-apply]').addEventListener('click', () => { close(); submitServerSheetSearch(); });
+        panel.querySelector('[data-pick-all]').addEventListener('click', () => {
+            if (!activeInput) return;
+            setChosen(Array.from(new Set(chosen().concat(shown))));
+            load();
+        });
+        panel.querySelector('[data-pick-clear]').addEventListener('click', () => {
+            if (activeInput) { setChosen([]); load(); }
+        });
+        document.addEventListener('mousedown', e => {
+            if (!panel.classList.contains('is-open')) return;
+            if (panel.contains(e.target) || (activeInput && e.target === activeInput)) return;
+            close();
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+        window.addEventListener('resize', () => activeInput && place(activeInput));
+        document.addEventListener('scroll', () => activeInput && place(activeInput), true);
+    })();
 
     /* Order Information boxes for a VARIED field carry a filter instead of a
      * value. Choosing one narrows the sheet through the same
@@ -4076,6 +4398,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (duplicateSelectedCount) duplicateSelectedCount.textContent = ids.length;
 
+
         // Shown only when there is a selection to act on, rather than sitting
         // greyed at (0) on every page load.
         if (duplicateSelectedButton) {
@@ -4154,6 +4477,96 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Returns false when the user chose to save first — the form submit is
     // already under way and this action must not also navigate.
+    /* PI AMOUNT DECIMALS POPOVER
+     * PI Amount is a calculated column, so it cannot be typed into. "Set decimals" in
+     * its header (or a double-click on one of its cells) opens this: pick 0 to 6 and
+     * apply it to the ticked rows, or to every row the current search matches.
+     * Only those rows change. */
+    (function () {
+        const openBtn = document.getElementById('piDecOpen');
+        if (!openBtn) return;
+
+        const pop = document.createElement('div');
+        pop.className = 'pi-dec-pop';
+        pop.innerHTML = '<h6>PI Amount decimals</h6><p id="piDecHint"></p>'
+            + '<select class="form-select form-select-sm" id="piDecPick">'
+            + '<option value="default">Default ({{ $piDecimals ?? 2 }})</option>'
+            + @json(collect(range(0, 6))->map(fn ($d) => '<option value="'.$d.'">'.$d.($d === 1 ? ' decimal' : ' decimals').'</option>')->implode(''))
+            + '</select>'
+            + '<button type="button" class="btn btn-primary btn-sm" id="piDecTicked">Apply to ticked rows</button>'
+            + '<button type="button" class="btn btn-outline-primary btn-sm" id="piDecMatching">Apply to all matching rows</button>'
+            + '<button type="button" class="btn btn-light btn-sm" id="piDecClose">Cancel</button>';
+        document.body.appendChild(pop);
+
+        const hint = pop.querySelector('#piDecHint');
+        const tickedBtn = pop.querySelector('#piDecTicked');
+        const matchBtn = pop.querySelector('#piDecMatching');
+
+        function refresh() {
+            const ticked = Array.from(document.querySelectorAll('.row-select:checked')).map(cb => cb.value);
+            const matching = allMatchingRowIds;
+            hint.textContent = 'Tick rows, or search first, then choose how many decimals their PI Amount keeps. Other rows are not changed.';
+            tickedBtn.textContent = 'Apply to ' + ticked.length + ' ticked row' + (ticked.length === 1 ? '' : 's');
+            tickedBtn.disabled = ticked.length === 0;
+            matchBtn.textContent = 'Apply to all ' + matching.length + ' matching row' + (matching.length === 1 ? '' : 's');
+            matchBtn.disabled = matching.length === 0;
+            return { ticked, matching };
+        }
+
+        function openAt(x, y) {
+            refresh();
+            pop.classList.add('is-open');
+            pop.style.left = Math.max(8, Math.min(x, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+            pop.style.top = Math.max(8, Math.min(y, window.innerHeight - pop.offsetHeight - 8)) + 'px';
+        }
+
+        function close() { pop.classList.remove('is-open'); }
+
+        function send(ids, what) {
+            if (!ids.length || !passesUnsavedGuard()) return;
+            const pick = pop.querySelector('#piDecPick').value;
+            const label = pick === 'default' ? 'the default' : pick;
+            if (!confirm('Set PI Amount to ' + label + ' decimals for ' + ids.length + ' ' + what + ' row(s)? Other rows are not changed.')) return;
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = @json(route('uploaded-files.pi_decimals', $excelFile));
+            const add = (name, value) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = name; i.value = value; form.appendChild(i); };
+            add('_token', @json(csrf_token()));
+            add('decimals', pick);
+            ids.slice(0, 500).forEach(id => add('row_ids[]', id));
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        openBtn.addEventListener('click', function () {
+            const box = openBtn.getBoundingClientRect();
+            openAt(box.left, box.bottom + 6);
+        });
+        tickedBtn.addEventListener('click', () => send(refresh().ticked, 'ticked'));
+        matchBtn.addEventListener('click', () => send(refresh().matching, 'matching'));
+        pop.querySelector('#piDecClose').addEventListener('click', close);
+
+        // Double-click a PI Amount cell: that row alone is ticked and the popover opens beside it.
+        document.addEventListener('dblclick', function (event) {
+            const cell = event.target.closest && event.target.closest('td[data-header-key="pi_amount"]');
+            if (!cell) return;
+            const tr = cell.closest('tr[data-row-id]');
+            const box = tr && tr.querySelector('.row-select');
+            if (!box) return;
+            document.querySelectorAll('.row-select').forEach(cb => { cb.checked = false; });
+            box.checked = true;
+            box.dispatchEvent(new Event('change', { bubbles: true }));
+            const r = cell.getBoundingClientRect();
+            openAt(r.left, r.bottom + 4);
+        });
+
+        document.addEventListener('mousedown', function (event) {
+            if (pop.classList.contains('is-open') && !pop.contains(event.target) && event.target !== openBtn) close();
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    })();
+
     function passesUnsavedGuard() {
         const changed = getChangedFields();
 
@@ -4567,5 +4980,43 @@ document.addEventListener('DOMContentLoaded', function () {
     syncSheetHeadHeight();
     window.addEventListener('resize', syncSheetHeadHeight);
 });
+</script>
+<script>
+    // CHOOSING A VENDOR FILLS ITS DEFAULTS. When the Vendor cell of a row changes,
+    // the vendor's Incoterm, Payment Term and Ship Mode are read from the vendor
+    // master and put into this row's matching dropdown columns - but only cells
+    // that are still empty, so nothing already typed is overwritten.
+    document.addEventListener('DOMContentLoaded', function () {
+        const url = @json(route('uploaded-files.supplier_defaults'));
+        const sourceToKey = { incoterm: 'incoterm', payment_term: 'payment_term', ship_mode: 'ship_mode' };
+
+        document.addEventListener('change', function (event) {
+            const input = event.target;
+            if (!input || !input.matches || !input.matches('input[data-vendor-cell]')) return;
+
+            const name = (input.value || '').trim();
+            const row = input.closest('tr');
+            if (!name || !row) return;
+
+            fetch(url + '?name=' + encodeURIComponent(name), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                .then(function (response) { return response.ok ? response.json() : null; })
+                .then(function (data) {
+                    if (!data || !data.found) return;
+
+                    row.querySelectorAll('input[data-options-source]').forEach(function (cell) {
+                        const key = sourceToKey[cell.dataset.optionsSource];
+                        const value = key ? (data[key] || '') : '';
+
+                        if (value !== '' && (cell.value || '').trim() === '' && !cell.readOnly && !cell.disabled) {
+                            cell.value = value;
+                            // Same events a typed value raises, so the sheet marks itself changed.
+                            cell.dispatchEvent(new Event('input', { bubbles: true }));
+                            cell.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                    });
+                })
+                .catch(function () { /* the vendor lookup is a convenience; ignore failures */ });
+        });
+    });
 </script>
 @endsection

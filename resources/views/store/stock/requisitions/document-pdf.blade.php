@@ -144,7 +144,7 @@
          information pair. Type sizes and alignment come from FormatsStoreSheet;
          HTML cannot carry them into a spreadsheet. --}}
     @php
-        $columns = $withCategory ? 22 : 21;
+        $columns = ($requisition->isIndividual() ? 17 : 23) + ($withCategory ? 1 : 0);
         $labelSpan = 4;
         $valueSpan = 6;
         $rightLabelSpan = 4;
@@ -168,6 +168,7 @@
 @include('store.stock.requisitions._report-rows', [
     'rows' => $rows,
     'withCategory' => $withCategory,
+    'individualLayout' => $requisition->isIndividual(),
     'emptyMessage' => 'No items on this requisition.',
 ])
 
@@ -177,10 +178,15 @@
     @endif
 
     <div class="note">
-        Stock, safety, consumption and last purchase are the figures as at
-        {{ $requisitionDate }} — frozen when this requisition was raised.
-        @if($requisition->isDepartmentLevel() && $requisition->store_ack_at)
-            Stock in Hand and Safety Stock were updated on {{ \App\Support\LocalTime::show($requisition->store_ack_at, 'd M Y') }}, when the Store received it.
+        @if($requisition->isDepartmentLevel() && $requisition->status === \App\Models\PurchaseRequisition::STATUS_SUBMITTED && ! $requisition->merged_into_id)
+            Consumption and last purchase are the figures as at {{ $requisitionDate }}, when this requisition was raised.
+            Stock in Hand, Safety Stock and To Be Procured follow the live stock until the Store receives it.
+        @else
+            Stock, safety, consumption and last purchase are the figures as at
+            {{ $requisitionDate }} — frozen when this requisition was raised.
+            @if($requisition->isDepartmentLevel() && $requisition->store_ack_at)
+                Stock in Hand and Safety Stock were updated on {{ \App\Support\LocalTime::show($requisition->store_ack_at, 'd M Y') }}, when the Store received it.
+            @endif
         @endif
     </div>
 

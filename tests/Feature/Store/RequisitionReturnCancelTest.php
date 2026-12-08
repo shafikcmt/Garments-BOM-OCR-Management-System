@@ -152,9 +152,11 @@ it('needs a reason, and only the person the sheet waits for may return it', func
     [$clerk, $sheet] = rcFinal();
 
     rcReturn($this->approvers['store_head'], $sheet, null)->assertSessionHasErrors('comment');
-    foreach ([$clerk, $this->approvers['hr'], rcUser('admin'), rcUser('management')] as $other) {
+    foreach ([$clerk, rcUser('admin'), rcUser('management')] as $other) {
         rcReturn($other, $sheet)->assertForbidden();
     }
+    // HR is a later stage: the sheet is not shown to them yet.
+    rcReturn($this->approvers['hr'], $sheet)->assertNotFound();
 
     expect($sheet->fresh()->current_stage)->toBe(2);
 });

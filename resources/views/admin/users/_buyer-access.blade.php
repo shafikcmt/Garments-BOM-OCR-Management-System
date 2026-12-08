@@ -148,7 +148,7 @@
                 var carvedOut = list(block.dataset.unscopedRoles);
 
                 function applyMode() {
-                    if (! modes.length || ! buyerList) { return; }
+                    if (! modes.length || ! buyerList || block.hidden) { return; }
 
                     var specific = block.querySelector('.js-buyer-scope-mode[value="specific"]');
                     var on = specific && specific.checked;
@@ -175,6 +175,13 @@
                     var roleCarvedOut = carvedOut.indexOf(role ? role.value : '') !== -1;
 
                     block.hidden = ! inScopedDepartment || roleCarvedOut;
+
+                    // A hidden block must post nothing: its marker would otherwise
+                    // make the server ask for buyers the admin was never shown.
+                    block.querySelectorAll('input, select').forEach(function (field) {
+                        field.disabled = block.hidden;
+                    });
+                    if (! block.hidden) { applyMode(); }
 
                     // The badges are the read-only view of the same fact, so
                     // exactly one of the two is on screen at any moment.

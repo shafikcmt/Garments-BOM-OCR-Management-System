@@ -73,13 +73,11 @@ class StockSetupController extends Controller
                 'has_remarks' => false,
                 'blocks_delete_when_used' => false,
                 'import_help' => 'Upload many suppliers at once. Start from the sample template so the columns line up.',
-                // Contact person and phone come along for the list's Contact
-                // column — the point of holding them is being able to reach a
-                // vendor without opening each one in turn. Email and address
-                // stay on the supplier's own page; they are too long to sit in
-                // a table row.
+                // Contact person and phone show in the list's Contact column; the
+                // rest is loaded for the Edit dialog, which fills itself from the row.
                 'rows' => GeneralStockSupplier::withCount('purchases')->orderBy('name')
-                    ->get(['id', 'name', 'contact_person', 'phone', 'is_active', 'created_at']),
+                    ->get(['id', 'name', 'contact_person', 'phone', 'email', 'address', 'bank_name', 'bank_branch', 'bank_account_name',
+                        'bank_account_number', 'bank_routing_number', 'bank_swift_code', 'is_active', 'created_at']),
             ],
         ];
 

@@ -9,6 +9,37 @@ class StockPurchase extends Model
 {
     use HasFactory;
 
+    /**
+     * A receiving or issue moves the shelf, so sheets still on their way to
+     * the Store follow it (PurchaseRequisitionService::refreshOpenSheetsFor).
+     * Run after the transaction commits, so a rolled-back save changes nothing.
+     */
+    protected static function booted(): void
+    {
+        $refresh = function (self $model): void {
+            $ids = array_filter([$model->stock_item_id, $model->getOriginal('stock_item_id')]);
+
+            \Illuminate\Support\Facades\DB::afterCommit(
+                fn () => app(\App\Services\PurchaseRequisitionService::class)->refreshOpenSheetsFor($ids)
+            );
+        };
+
+        // The Bill Tracker row of this receiving's bill (supplier + challan no).
+        $track = function (self $model): void {
+            // Read now: once the save is over the model's "original" is the new row.
+            $previous = \App\Services\BillTracker::previousKeyOf($model);
+
+            \Illuminate\Support\Facades\DB::afterCommit(
+                fn () => app(\App\Services\BillTracker::class)->syncLine($model, $previous)
+            );
+        };
+
+        static::saved($refresh);
+        static::saved($track);
+        static::deleted($refresh);
+        static::deleted($track);
+    }
+
     protected $fillable = [
         'stock_item_id',
         'challan_no',

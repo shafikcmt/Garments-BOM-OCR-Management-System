@@ -211,4 +211,24 @@ class PurchaseRequisitionItem extends Model
     {
         return $this->belongsTo(ItemCategory::class);
     }
+
+    /**
+     * To Be Procured as one viewer may see it. The stored figure is worked out
+     * from the Store's stock; a viewer who may not see stock gets the requested
+     * quantity instead, so the figure cannot be read back into the stock.
+     */
+    public function procureQtyFor(bool $stockVisible): float
+    {
+        return $stockVisible
+            ? (float) $this->to_be_procured_qty
+            : app(\App\Services\PurchaseRequisitionService::class)->toBeProcured((float) $this->qty_requested, null, null);
+    }
+
+    /** Amount for the same viewer: that quantity x the approximate rate. */
+    public function amountFor(bool $stockVisible): float
+    {
+        return $stockVisible
+            ? (float) $this->amount
+            : $this->procureQtyFor(false) * (float) ($this->rate_appx ?? 0);
+    }
 }

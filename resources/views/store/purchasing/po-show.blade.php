@@ -18,6 +18,9 @@
             <a href="{{ route('store.purchasing.po.pdf', $order) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                 <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
             </a>
+            <a href="{{ route('store.purchasing.po.excel', $order) }}" class="btn btn-outline-secondary">
+                <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel Download
+            </a>
             @if(isset($allowed['edit']))
                 <a href="{{ route('store.purchasing.po.edit', $order) }}" class="btn btn-outline-primary">
                     <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
@@ -45,6 +48,20 @@
         <div class="alert alert-danger"><strong>Cancelled:</strong> {{ $order->cancel_reason }}</div>
     @endif
 
+    {{-- Reference No. can be changed at any status but Cancelled. --}}
+    @if(isset($allowed['reference']))
+        <form method="POST" action="{{ route('store.purchasing.po.reference', $order) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+            @csrf
+            <div>
+                <label class="form-label small mb-1" for="poReference">Reference No.</label>
+                <input type="text" id="poReference" name="reference_no" maxlength="100" value="{{ old('reference_no', $order->reference_no) }}"
+                       class="form-control form-control-sm @error('reference_no') is-invalid @enderror" style="min-width:220px;">
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Save Reference</button>
+            @error('reference_no')<div class="text-danger small w-100">{{ $message }}</div>@enderror
+        </form>
+    @endif
+
     <div class="card gx-stock-card mb-3">
         <div class="gx-stock-card-body d-flex flex-wrap align-items-start gap-3">
             @if(isset($allowed['check']))
@@ -63,13 +80,23 @@
                 </form>
             @endif
             @if($order->isDraft() && ! isset($allowed['check']))
-                <span class="small text-muted">Approval 1 of 2: someone other than the person who made it has to check this purchase order.</span>
+                <span class="small text-muted">Approval 1 of 2: this PO stays Draft until a checker (not the person who made it) presses Check PO. Then the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }} authorises it and it becomes Issued.</span>
             @elseif($order->status === 'checked' && ! isset($allowed['authorise']))
-                <span class="small text-muted">Approval 2 of 2: the Authorised Signatory, who is neither the maker nor the checker, has to authorise it before Store can receive goods.</span>
+                <span class="small text-muted">Approval 2 of 2: the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }}, who is neither the maker nor the checker, has to authorise it before Store can receive goods.</span>
             @endif
 
+            @if(auth()->user()?->hasRole('admin'))
+                <div class="ms-auto">
+                    @include('store.purchasing._delete-modal', [
+                        'id' => 'deletePoShow',
+                        'action' => route('store.purchasing.po.destroy', $order),
+                        'title' => 'Delete '.$order->po_no,
+                        'what' => 'This permanently removes '.$order->po_no.'. Its Comparative Statement stays, and the requisition items it covered are counted again.',
+                    ])
+                </div>
+            @endif
             @if(isset($allowed['cancel']))
-                <form method="POST" action="{{ route('store.purchasing.po.cancel', $order) }}" class="d-flex flex-wrap gap-2 align-items-start ms-auto">@csrf
+                <form method="POST" action="{{ route('store.purchasing.po.cancel', $order) }}" class="d-flex flex-wrap gap-2 align-items-start {{ auth()->user()?->hasRole('admin') ? '' : 'ms-auto' }}">@csrf
                     <input type="text" name="reason" class="form-control @error('reason') is-invalid @enderror" style="min-width:240px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
                     <button class="btn btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel PO</button>
                 </form>

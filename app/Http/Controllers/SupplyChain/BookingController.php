@@ -48,6 +48,16 @@ class BookingController extends Controller
     {
         return false;
     }
+
+    /**
+     * May this user revise (re-generate) this PO: Admin always, and the Supply
+     * Chain users Admin authorized on it (PoRevisionAccess). Editing, completing
+     * and the like stay with canControlPo().
+     */
+    protected function canRevisePo(BookingPo $bookingPo): bool
+    {
+        return $this->canControlPo() || \App\Support\PoRevisionAccess::allows($bookingPo, auth()->user());
+    }
     public function index(Request $request)
     {
         [$pendingRows, $generatedPos, $filterOptions] = $this->indexData($request);
@@ -186,7 +196,7 @@ class BookingController extends Controller
     public function regeneratePreview(Request $request, BookingPo $bookingPo)
     {
         $this->authorizeBookingPo($bookingPo);
-        abort_if(! $this->canControlPo(), 403);
+        abort_if(! $this->canRevisePo($bookingPo), 403);
         $bookingPo->loadMissing(['excelFile', 'excelRow.cells.header', 'generatedBy']);
         $bookingPo = $this->refreshBookingPoQtyFromSource($bookingPo);
         $bookingPo = $this->syncBookingPoSourceControl($bookingPo);
@@ -208,7 +218,7 @@ class BookingController extends Controller
                 'instructionOptions' => $this->bookingInstructionOptions($bookingPo, $bookingData),
                 'deliveryDestinationOptions' => $this->deliveryDestinationOptions(),
                 'bookingRoutePrefix' => $this->bookingRoutePrefix(),
-                'canControlPo' => $this->canControlPo(),
+                'canControlPo' => $this->canRevisePo($bookingPo),
             ])->render(),
         ]);
     }
@@ -216,7 +226,7 @@ class BookingController extends Controller
     public function regenerate(Request $request, BookingPo $bookingPo)
     {
         $this->authorizeBookingPo($bookingPo);
-        abort_if(! $this->canControlPo(), 403);
+        abort_if(! $this->canRevisePo($bookingPo), 403);
         $bookingPo = $this->syncBookingPoSourceControl($bookingPo);
         $beforeAudit = $this->bookingAuditSnapshot($bookingPo->booking_data ?: []);
         $validated = $this->requestHasBookingEdits($request) ? $this->validateBookingEditRequest($request) : null;
@@ -249,7 +259,7 @@ class BookingController extends Controller
                     'instructionOptions' => $this->bookingInstructionOptions($bookingPo, $bookingData),
                     'deliveryDestinationOptions' => $this->deliveryDestinationOptions(),
                     'bookingRoutePrefix' => $this->bookingRoutePrefix(),
-                    'canControlPo' => $this->canControlPo(),
+                    'canControlPo' => $this->canRevisePo($bookingPo),
                 ])->render(),
             ]);
         }
@@ -1056,7 +1066,10 @@ class BookingController extends Controller
             ->latest('id')
             ->get();
 
-        return view('supply-chain.bookings.show', compact('bookingPo', 'bookingData', 'instructionOptions', 'deliveryDestinationOptions', 'emailDefaults', 'emailLogs'));
+        // Admin, or a Supply Chain user Admin authorized on this PO: shows the Re-generate button.
+        $canRevisePo = $this->canRevisePo($bookingPo);
+
+        return view('supply-chain.bookings.show', compact('bookingPo', 'bookingData', 'instructionOptions', 'deliveryDestinationOptions', 'emailDefaults', 'emailLogs', 'canRevisePo'));
     }
 
     /**
@@ -1511,6 +1524,12 @@ class BookingController extends Controller
         $wanted = array_values(array_unique(array_merge(
             $this->headerIdsForGroup('item'),
             $this->headerIdsForGroup('qty'),
+            // Booking Qty is the Materials Ordered column (bookingQtyValueFor()
+            // reads it first) and is NOT part of the 'qty' group, so without it
+            // a grouped row fell back to Materials To Be Ordered and its total
+            // disagreed with the booking preview and the PO.
+            $this->headerIdsForGroup('materials_ordered'),
+            $this->headerIdsForGroup('pp_qty'),
             $this->quantityCalculationHeaderIds(),
         )));
 
@@ -1523,24 +1542,27 @@ class BookingController extends Controller
 
             $items = [];
             $qty = 0.0;
+            $ppQty = 0.0;
 
             foreach (array_chunk($members, 400) as $chunk) {
                 ExcelRow::query()
                     ->whereIn('id', $chunk)
                     ->with(['cells' => fn ($cells) => $cells->whereIn('header_id', $wanted ?: [0])->with('header')])
                     ->get(['id'])
-                    ->each(function (ExcelRow $member) use (&$items, &$qty) {
+                    ->each(function (ExcelRow $member) use (&$items, &$qty, &$ppQty) {
                         $item = $this->valueFor($member, 'item');
                         if ($item !== null && trim($item) !== '') {
                             $items[$this->normalize($item)] = trim($item);
                         }
                         $qty += (float) ($this->numericValue($this->bookingQtyValueFor($member)) ?? 0);
+                        $ppQty += \App\Support\PpQty::number($this->valueFor($member, 'pp_qty'));
                     });
             }
 
             $row->booking_group_count = count($members);
             $row->booking_group_items = array_values($items);
             $row->booking_group_qty_total = $qty;
+            $row->booking_group_pp_total = $ppQty;
         }
     }
 
@@ -1620,6 +1642,7 @@ class BookingController extends Controller
             $row->booking_status = $this->rowBookingStatus($row);
             $row->booking_group_count = 1;
             $row->booking_group_qty_total = $this->numericValue($row->booking_preview['qty'] ?? null);
+            $row->booking_group_pp_total = \App\Support\PpQty::number($row->booking_preview['pp_qty'] ?? null);
             $row->booking_group_items = [$row->booking_preview['item_name'] ?? null];
 
             $groupKey = $this->bookingGroupKey($row->booking_preview);
@@ -1629,6 +1652,7 @@ class BookingController extends Controller
                     $existing = $seenGroups[$groupKey];
                     $existing->booking_group_count = (int) ($existing->booking_group_count ?? 1) + 1;
                     $existing->booking_group_qty_total = (float) ($existing->booking_group_qty_total ?? 0) + (float) ($this->numericValue($row->booking_preview['qty'] ?? null) ?? 0);
+                    $existing->booking_group_pp_total = (float) ($existing->booking_group_pp_total ?? 0) + \App\Support\PpQty::number($row->booking_preview['pp_qty'] ?? null);
                     $items = collect($existing->booking_group_items ?? [])
                         ->push($row->booking_preview['item_name'] ?? null)
                         ->filter()

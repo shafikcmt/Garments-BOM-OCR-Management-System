@@ -54,6 +54,16 @@ class GsPurchaseOrder extends Model
         return self::statusLabels()[$this->status] ?? $this->status;
     }
 
+    /** What is holding the PO back, in plain words; null once it is issued, cancelled, etc. */
+    public function waitingFor(): ?string
+    {
+        return match ($this->status) {
+            self::STATUS_DRAFT => 'Waiting for check',
+            self::STATUS_CHECKED => 'Waiting for authorisation',
+            default => null,
+        };
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::STATUS_DRAFT;
@@ -89,6 +99,33 @@ class GsPurchaseOrder extends Model
     public function supplier()
     {
         return $this->belongsTo(GeneralStockSupplier::class, 'general_stock_supplier_id')->withTrashed();
+    }
+
+    /**
+     * The name printed in a signature box. Admin may press Check / Authorise for
+     * convenience, but the box shows the people defined for that approval
+     * (Internal PO: Check / Authorise), never Admin. A designated person who did it
+     * themselves is shown as themselves.
+     *
+     * @param  'check'|'authorise'  $stage
+     */
+    public function signerName(string $stage): ?string
+    {
+        $actor = $stage === 'check' ? $this->checkedBy : $this->authorisedBy;
+
+        if ($actor && ! $actor->hasRole('admin')) {
+            return $actor->name;
+        }
+
+        $permission = $stage === 'check' ? 'store.purchase_po.review' : 'store.purchase_po.approve';
+        $designated = User::query()
+            ->whereHas('permissions', fn ($q) => $q->where('name', $permission))
+            ->orderBy('name')->get()
+            ->reject(fn (User $u) => $u->hasRole('admin'))
+            ->when($stage === 'authorise', fn ($c) => $c->reject(fn (User $u) => (int) $u->id === (int) $this->created_by))
+            ->pluck('name');
+
+        return $designated->isNotEmpty() ? $designated->implode(' / ') : $actor?->name;
     }
 
     public function checkedBy()

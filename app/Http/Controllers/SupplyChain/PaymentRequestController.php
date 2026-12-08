@@ -71,7 +71,8 @@ class PaymentRequestController extends Controller
             ? []
             : ExcelFile::query()->whereIn('id', $fileIds->all())->whereNotNull('buyer_id')->pluck('buyer_id')->all();
 
-        return $this->resolver->resolveForBuyers(PraStageResolver::SEQ_MERCHANT_CHECK, $buyerIds);
+        // The first step of the chain, whatever Admin has set it to.
+        return $this->resolver->resolveForBuyers($this->resolver->firstSequence(), $buyerIds);
     }
 
     /*
@@ -204,6 +205,9 @@ class PaymentRequestController extends Controller
             'booking_po_ids' => ['required', 'array', 'min:1'],
             'booking_po_ids.*' => ['integer', 'exists:booking_pos,id'],
             'payment_required_date' => ['nullable', 'date'],
+            'pp_free' => ['nullable', 'array'],
+            'pp_free.*' => ['in:0,1'],
+            'pra_mode' => ['nullable', 'in:single,multi'],
         ]);
 
         $selectedIds = collect($validated['booking_po_ids'])
@@ -211,18 +215,28 @@ class PaymentRequestController extends Controller
             ->unique()
             ->values();
 
+        $ppChoices = (array) ($validated['pp_free'] ?? []);
+
         $paymentRequiredInput = $validated['payment_required_date'] ?? PaymentRequestSettings::defaultPaymentRequiredDate()->toDateString();
         $snapshots = $this->snapshotsForSelectedBookingPos($selectedIds)
             ->map(fn (array $snapshot) => array_replace($snapshot, [
                 'payment_required_date' => $paymentRequiredInput,
             ]))
             ->values();
+        $snapshots = $this->applyPpChoices($snapshots, $ppChoices);
 
         if ($snapshots->isEmpty()) {
             return redirect()
                 ->route('supply_chain.payment_requests.index')
                 ->with('warning', 'No eligible PI received / payment pending row was selected. Please check PI Number, PI Status and Payment Status.');
         }
+
+        if ($violation = $this->singleVendorViolation($validated['pra_mode'] ?? null, $snapshots)) {
+            return redirect()->route('supply_chain.payment_requests.index')->with('warning', $violation);
+        }
+
+        $praMode = $validated['pra_mode'] ?? null;
+        $vendorCount = $this->vendorCountOf($snapshots);
 
         $paymentRequest = new PaymentRequest([
             'request_no' => 'PREVIEW-' . now()->format('Ymd'),
@@ -261,8 +275,21 @@ class PaymentRequestController extends Controller
         $canOverrideBudget = (bool) auth()->user()?->can('override-style-budget');
         $createOnDepartmentalFlow = PaymentRequestSettings::departmentalFlowEnabled();
         $stepTwoAssignees = $this->stepTwoAssignees($snapshots);
+        $ppLines = $snapshots
+            ->filter(fn (array $row) => (float) ($row['pp_qty_number'] ?? 0) > 0)
+            ->map(fn (array $row) => [
+                'key' => $this->ppLineKey($row),
+                'po_no' => $row['po_no'] ?? '',
+                'style' => $row['style_name'] ?? '',
+                'item' => $row['material_description'] ?? '',
+                'qty' => (float) ($row['qty'] ?? 0),
+                'pp_qty' => (float) $row['pp_qty_number'],
+                'rate' => (float) ($row['pi_rate'] ?? 0),
+                'free' => (bool) ($row['pp_free'] ?? false),
+                'amount' => (float) ($row['pi_amount'] ?? 0),
+            ])->values();
 
-        return view('supply-chain.payment-requests.show', compact('paymentRequest', 'summary', 'approvalRows', 'isPreview', 'bookingPoIds', 'paymentRequiredInput', 'approverPool', 'checkerPool', 'budgetCheck', 'canOverrideBudget', 'createOnDepartmentalFlow', 'stepTwoAssignees'));
+        return view('supply-chain.payment-requests.show', compact('paymentRequest', 'summary', 'approvalRows', 'isPreview', 'ppLines', 'praMode', 'vendorCount', 'bookingPoIds', 'paymentRequiredInput', 'approverPool', 'checkerPool', 'budgetCheck', 'canOverrideBudget', 'createOnDepartmentalFlow', 'stepTwoAssignees'));
     }
 
     /**
@@ -299,6 +326,9 @@ class PaymentRequestController extends Controller
             // Ignored entirely on the legacy path — see below.
             'assignee_step2' => ['nullable', 'integer'],
             // Supporting documents (PI copy, etc.) — optional.
+            'pp_free' => ['nullable', 'array'],
+            'pp_free.*' => ['in:0,1'],
+            'pra_mode' => ['nullable', 'in:single,multi'],
             'documents' => ['nullable', 'array', 'max:10'],
             'documents.*' => ['file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,xls,xlsx,csv,doc,docx'],
         ], [
@@ -336,6 +366,11 @@ class PaymentRequestController extends Controller
                 'payment_required_date' => $paymentRequiredDate,
             ]))
             ->values();
+        $snapshots = $this->applyPpChoices($snapshots, (array) ($validated['pp_free'] ?? []));
+
+        if ($violation = $this->singleVendorViolation($validated['pra_mode'] ?? null, $snapshots)) {
+            return back()->with('warning', $violation);
+        }
 
         if ($snapshots->isEmpty()) {
             return back()->with('warning', 'No eligible PI received / payment pending row was selected. Please check PI Number, PI Status and Payment Status.');
@@ -408,7 +443,7 @@ class PaymentRequestController extends Controller
             $assigneeStepTwo = (int) $validated['assignee_step2'];
 
             if (! $stepTwoAssignees->includes($assigneeStepTwo)) {
-                return back()->with('warning', 'The person selected for the Merchant Team Check step is not eligible to act on this PRA. Choose someone from the list, or leave it automatic.');
+                return back()->with('warning', 'The person selected for the first approval step is not eligible to act on this PRA. Choose someone from the list, or leave it automatic.');
             }
         }
 
@@ -443,6 +478,8 @@ class PaymentRequestController extends Controller
                     'payment_status_summary' => $snapshots->countBy('payment_status')->all(),
                     'payment_required_date' => $paymentRequiredDate,
                     'source' => 'supply_chain_payment_request',
+                    // 'multi' when the PRA pays more than one vendor.
+                    'vendor_mode' => $this->vendorCountOf($snapshots) > 1 ? 'multi' : 'single',
                     'budget_override' => $overrideMeta,
                 ],
             ]);
@@ -491,8 +528,8 @@ class PaymentRequestController extends Controller
             if (PaymentRequestSettings::departmentalFlowEnabled()) {
                 $paymentRequest->update([
                     'flow_version' => PaymentRequest::FLOW_DEPARTMENTAL,
-                    'current_sequence' => PraStageResolver::FIRST_SEQUENCE,
-                    'status' => PaymentRequest::STATUS_PENDING_CHECK,
+                    'current_sequence' => $this->resolver->firstSequence(),
+                    'status' => $this->workflow->statusFor($this->resolver->firstSequence()),
                 ]);
 
                 return $paymentRequest->fresh(['items', 'createdBy', 'approvals']);
@@ -537,7 +574,7 @@ class PaymentRequestController extends Controller
             // braces with the pre-check above — and writes nothing otherwise.
             if ($assigneeStepTwo !== null) {
                 $paymentRequest = $this->workflow->assign(
-                    $paymentRequest, [PraStageResolver::SEQ_MERCHANT_CHECK => $assigneeStepTwo], auth()->user()
+                    $paymentRequest, [$this->resolver->firstSequence() => $assigneeStepTwo], auth()->user()
                 );
             }
 
@@ -550,7 +587,7 @@ class PaymentRequestController extends Controller
             return redirect()
                 ->route('supply_chain.payment_requests.show', $paymentRequest)
                 ->with('success', 'PRA ' . $paymentRequest->request_no
-                    . ' created and sent to the Merchant team for checking'
+                    . ' created and sent to ' . $this->resolver->definitionFor($this->resolver->firstSequence())['label']
                     . ($stage?->assignee ? ', assigned to ' . $stage->assignee->name : '') . '.');
         }
 
@@ -685,6 +722,263 @@ class PaymentRequestController extends Controller
      * Creator-facing "My PRA Status" list: the PRAs this user created that have
      * an approval flow, with the current status and approver-wise breakdown.
      */
+    /**
+     * A COMBINED VIEW OF SEVERAL EXISTING PRAs, for printing.
+     *
+     * Nothing is created, changed or closed: it only lays the selected PRAs'
+     * lines out as one sheet (any mix of vendors) in the standard PRA format, with
+     * the same print, PDF and Excel outputs. Every PRA is checked against the
+     * viewer's buyer access first.
+     *
+     * @param  list<int>  $ids
+     */
+    protected function combinedPaymentRequest(array $ids): PaymentRequest
+    {
+        $sources = PaymentRequest::query()
+            ->with(['items'])
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->get();
+
+        abort_if($sources->isEmpty(), 404);
+
+        foreach ($sources as $source) {
+            $this->authorizePaymentRequest($source);
+        }
+
+        $items = $sources->flatMap(fn (PaymentRequest $source) => $source->items)->values();
+
+        abort_if($items->isEmpty(), 404);
+
+        $virtual = new PaymentRequest([
+            'request_no' => 'COMBINED ' . $sources->pluck('request_no')->implode(' + '),
+            'supplier_name' => $this->uniqueText($items, 'supplier_name'),
+            'buyer_name' => $this->uniqueText($items, 'buyer_name'),
+            'season_name' => $this->uniqueText($items, 'season_name'),
+            'total_pi_amount' => $items->sum(fn (PaymentRequestItem $item) => (float) $item->pi_amount),
+            'status' => 'preview',
+            'created_by' => auth()->id(),
+            'data' => [
+                'source' => 'supply_chain_payment_request_combined',
+                'combined_from' => $sources->pluck('request_no')->all(),
+            ],
+            // Same stamping as the create preview, so the sheet prints the blocks a
+            // departmental PRA prints and not the legacy fixed officers.
+            'flow_version' => PaymentRequestSettings::departmentalFlowEnabled()
+                ? PaymentRequest::FLOW_DEPARTMENTAL
+                : PaymentRequest::FLOW_LEGACY,
+            'prepared_signature_path' => PaymentRequestSettings::departmentalFlowEnabled()
+                ? auth()->user()?->signature_path
+                : null,
+        ]);
+        $virtual->created_at = now();
+        $virtual->setRelation('items', $items);
+
+        return $virtual;
+    }
+
+    /** @return list<int> */
+    protected function combinedIds(Request $request): array
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:payment_requests,id'],
+        ]);
+
+        return collect($validated['ids'])->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    public function combined(Request $request)
+    {
+        abort_if(! auth()->user()?->hasRole('supply_chain'), 403);
+
+        $ids = $this->combinedIds($request);
+        $paymentRequest = $this->combinedPaymentRequest($ids);
+
+        $approvalRows = $this->approvalRowsFromItems($paymentRequest->items);
+        $summary = $this->summaryFromApprovalRows($approvalRows);
+        $isPreview = true;
+        $isCombined = true;
+        $combinedIdsList = $ids;
+
+        return view('supply-chain.payment-requests.show', compact('paymentRequest', 'summary', 'approvalRows', 'isPreview', 'isCombined', 'combinedIdsList'));
+    }
+
+    public function combinedPdf(Request $request)
+    {
+        abort_if(! auth()->user()?->hasRole('supply_chain'), 403);
+
+        $paymentRequest = $this->combinedPaymentRequest($this->combinedIds($request));
+
+        return $this->buildPaymentRequestPdf($paymentRequest)
+            ->stream('COMBINED_PAYMENT_REQUEST_APPROVAL.pdf', ['Attachment' => false]);
+    }
+
+    public function combinedExcel(Request $request)
+    {
+        abort_if(! auth()->user()?->hasRole('supply_chain'), 403);
+
+        $paymentRequest = $this->combinedPaymentRequest($this->combinedIds($request));
+        $approvalRows = $this->approvalRowsFromItems($paymentRequest->items);
+        $summary = $this->summaryFromApprovalRows($approvalRows);
+
+        return $this->downloadXlsx($paymentRequest, $summary, 'COMBINED_PAYMENT_REQUEST_APPROVAL.xlsx', $approvalRows);
+    }
+
+    /**
+     * TAKE LINES OFF AN EXISTING PRA (for example one vendor's lines, after that
+     * vendor's order was cancelled).
+     *
+     * Any Supply Chain user who can see the PRA (buyer access) may do it. The
+     * removed lines go back to the Pending PI Payment list and can be raised in a
+     * new PRA, single or multi vendor. If the PRA was already being approved it
+     * restarts at step 2 so everyone signs the changed document; if every line is
+     * removed the PRA is cancelled. A line whose Workspace row already has a Pmt
+     * Doc No (paid) cannot be removed.
+     */
+    public function removeLines(Request $request, PaymentRequest $paymentRequest)
+    {
+        abort_if(! auth()->user()?->hasRole('supply_chain'), 403);
+        $this->authorizePaymentRequest($paymentRequest);
+
+        $validated = $request->validate([
+            'item_ids' => ['required', 'array', 'min:1'],
+            'item_ids.*' => ['integer'],
+            'reason' => ['required', 'string', 'max:1000'],
+        ], [
+            'item_ids.required' => 'Tick the lines to remove.',
+            'item_ids.min' => 'Tick the lines to remove.',
+            'reason.required' => 'Please give a reason.',
+        ]);
+
+        return $this->applyLineRemoval($paymentRequest, collect($validated['item_ids'])->map(fn ($id) => (int) $id)->all(), trim($validated['reason']));
+    }
+
+    /** Cancel a whole PRA: every line comes off it and it is closed. */
+    public function cancel(Request $request, PaymentRequest $paymentRequest)
+    {
+        abort_if(! auth()->user()?->hasRole('supply_chain'), 403);
+        $this->authorizePaymentRequest($paymentRequest);
+
+        $validated = $request->validate(['reason' => ['required', 'string', 'max:1000']], ['reason.required' => 'Please give a reason.']);
+
+        return $this->applyLineRemoval($paymentRequest, $paymentRequest->items()->pluck('id')->all(), trim($validated['reason']));
+    }
+
+    /**
+     * @param  list<int>  $itemIds
+     */
+    protected function applyLineRemoval(PaymentRequest $paymentRequest, array $itemIds, string $reason)
+    {
+        if ($blocked = $paymentRequest->linesCannotChangeReason()) {
+            return back()->with('warning', $blocked);
+        }
+
+        $paymentRequest->load(['items', 'approvals']);
+        $removing = $paymentRequest->items->whereIn('id', $itemIds)->values();
+
+        if ($removing->isEmpty()) {
+            return back()->with('warning', 'None of the ticked lines belong to this PRA.');
+        }
+
+        // A line that is already paid (the Workspace row has a Payment Doc No) must
+        // not be pulled off a PRA.
+        $paid = $removing->filter(function (PaymentRequestItem $item) {
+            $row = $item->excel_row_id ? \App\Models\ExcelRow::with('cells.header')->find($item->excel_row_id) : null;
+
+            return $row && trim((string) $this->sourceService->sourceValueForRow($row, 'pmt_doc_no')) !== '';
+        });
+
+        if ($paid->isNotEmpty()) {
+            return back()->with('warning', 'These lines are already marked paid and cannot be removed: '
+                . $paid->map(fn (PaymentRequestItem $item) => trim($item->po_no . ' / ' . $item->pi_number, ' /'))->unique()->implode(', ') . '.');
+        }
+
+        $remaining = $paymentRequest->items->reject(fn (PaymentRequestItem $item) => $removing->contains('id', $item->id))->values();
+        $cancelling = $remaining->isEmpty();
+        $inProgress = $paymentRequest->current_sequence !== null;
+        // Somebody already acted in this round: the document changes under them.
+        $restart = ! $cancelling && $inProgress && $this->workflow->currentCycleDecisions($paymentRequest)->isNotEmpty();
+        $user = auth()->user();
+
+        DB::transaction(function () use ($paymentRequest, $removing, $remaining, $cancelling, $restart, $reason, $user) {
+            // The lines are deleted (so every PO/PI check, budget and total sees them
+            // gone), but a copy is kept on the PRA for the record.
+            $data = (array) $paymentRequest->data;
+            $data['removed_lines'] = array_merge((array) ($data['removed_lines'] ?? []), [[
+                'at' => now()->toDateTimeString(),
+                'by_id' => $user->id,
+                'by_name' => $user->name,
+                'reason' => $reason,
+                'cancelled' => $cancelling,
+                'lines' => $removing->map(fn (PaymentRequestItem $item) => [
+                    'booking_po_id' => $item->booking_po_id,
+                    'po_no' => $item->po_no,
+                    'pi_number' => $item->pi_number,
+                    'vendor' => $item->supplier_name,
+                    'style' => $item->style_name,
+                    'item' => $item->material_description,
+                    'amount' => (float) $item->pi_amount,
+                ])->values()->all(),
+            ]]);
+
+            // One by one so the model events fire: each deletion refreshes the
+            // Workspace file it came from, which drops this PRA's overrides there.
+            $removing->each->delete();
+
+            if (! $cancelling) {
+                $snapshots = $remaining->map(fn (PaymentRequestItem $item) => (array) ($item->data ?? []))->values();
+                $required = $remaining->pluck('payment_required_date')->filter()
+                    ->map(fn ($date) => \Illuminate\Support\Carbon::parse($date)->toDateString())->sort()->first();
+
+                $data['pi_numbers'] = $remaining->pluck('pi_number')->filter()->unique()->values()->all();
+                $data['po_numbers'] = $remaining->pluck('po_no')->filter()->unique()->values()->all();
+                $data['approval_filters'] = $this->approvalFiltersFromSnapshots($snapshots);
+                $data['payment_status_summary'] = $remaining->countBy('payment_status')->all();
+                $data['payment_required_date'] = $required ?: ($data['payment_required_date'] ?? null);
+                $data['vendor_mode'] = $this->vendorCountOf($snapshots) > 1 ? 'multi' : 'single';
+
+                $paymentRequest->update([
+                    'supplier_name' => $this->uniqueText($remaining, 'supplier_name'),
+                    'buyer_name' => $this->uniqueText($remaining, 'buyer_name'),
+                    'season_name' => $this->uniqueText($remaining, 'season_name'),
+                    'total_pi_amount' => $remaining->sum(fn (PaymentRequestItem $item) => (float) $item->pi_amount),
+                    'data' => $data,
+                ]);
+
+                if ($restart) {
+                    $this->workflow->restartAfterChange($paymentRequest->fresh(['approvals']), $user,
+                        'Lines were removed by ' . $user->name . ': ' . $reason);
+                }
+
+                return;
+            }
+
+            $paymentRequest->update(['data' => $data]);
+            $this->workflow->cancel($paymentRequest->fresh());
+        });
+
+        $paymentRequest = $paymentRequest->fresh(['items', 'createdBy', 'approvals']);
+
+        if ($restart) {
+            $stage = $this->workflow->currentStage($paymentRequest);
+
+            if ($stage) {
+                $this->approvalService->notifyStageActors($paymentRequest, $stage);
+            }
+        }
+
+        $summary = $removing->count() . ' line(s) removed. They are back on the Pending PI Payment list and can be raised in a new PRA.';
+
+        if ($cancelling) {
+            $summary = 'PRA ' . $paymentRequest->request_no . ' cancelled. Its ' . $removing->count() . ' line(s) are back on the Pending PI Payment list.';
+        } elseif ($restart) {
+            $summary .= ' Because the PRA was already being approved, it starts again at step 2.';
+        }
+
+        return redirect()->route('supply_chain.payment_requests.show', $paymentRequest)->with('success', $summary);
+    }
+
     public function myStatus(Request $request)
     {
         abort_if(! auth()->user()?->hasRole('supply_chain'), 403);
@@ -755,7 +1049,7 @@ class PaymentRequestController extends Controller
             return redirect()
                 ->route('supply_chain.payment_requests.my_status')
                 ->with('success', 'PRA ' . $paymentRequest->request_no
-                    . ' resubmitted and sent to the Merchant team for checking.');
+                    . ' resubmitted and sent to ' . $this->resolver->definitionFor($this->resolver->firstSequence())['label'] . '.');
         }
 
         $validated = $request->validate([
@@ -1030,6 +1324,102 @@ class PaymentRequestController extends Controller
             ->header('Expires', '0');
     }
 
+    /**
+     * How many different vendors a set of PRA lines pays.
+     *
+     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $snapshots
+     */
+    protected function vendorCountOf(\Illuminate\Support\Collection $snapshots): int
+    {
+        return $snapshots
+            ->pluck('supplier_name')
+            ->map(fn ($name) => Str::lower(trim((string) $name)))
+            ->filter()
+            ->unique()
+            ->count();
+    }
+
+    /**
+     * Refuse a SINGLE-VENDOR request that reaches past one vendor. 'multi' and an
+     * absent mode (the old per-row Preview) are not restricted.
+     */
+    protected function singleVendorViolation(?string $mode, \Illuminate\Support\Collection $snapshots): ?string
+    {
+        if ($mode !== 'single' || $this->vendorCountOf($snapshots) <= 1) {
+            return null;
+        }
+
+        return 'A single-vendor PRA can include only one vendor, but the selected rows belong to '
+            . $this->vendorCountOf($snapshots) . ' vendors. Select rows of one vendor, or use Multi Vendor PRA.';
+    }
+
+    /**
+     * Key of one PRA line for the PP Qty Free choice: the booking PO plus its
+     * source row.
+     */
+    protected function ppLineKey(array $snapshot): string
+    {
+        return ($snapshot['booking_po_id'] ?? 0) . '-' . ($snapshot['excel_row_id'] ?? 0);
+    }
+
+    /**
+     * Apply the creator's PP Qty Free choices (Yes = free, No = billed). A line
+     * with no choice keeps the sheet's PP Qty Free default.
+     *
+     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $snapshots
+     * @param  array<string, mixed>  $choices
+     */
+    protected function applyPpChoices(\Illuminate\Support\Collection $snapshots, array $choices): \Illuminate\Support\Collection
+    {
+        return $snapshots->map(function (array $snapshot) use ($choices) {
+            if ((float) ($snapshot['pp_qty_number'] ?? 0) <= 0) {
+                return $snapshot;
+            }
+
+            $key = $this->ppLineKey($snapshot);
+
+            // The line already carries the Workspace's PI Amount, which follows the
+            // sheet's own PP Qty Free column. Only a choice that DIFFERS from that
+            // default re-prices the line; the form posts every line's current
+            // choice, so an unchanged one must leave the Workspace amount alone.
+            if (! array_key_exists($key, $choices)) {
+                return $snapshot;
+            }
+
+            $free = (string) $choices[$key] === '1';
+
+            if ($free === (bool) ($snapshot['pp_free'] ?? false)) {
+                return $snapshot;
+            }
+
+            return $this->sourceService->applyPpChoice($snapshot, $free);
+        })->values();
+    }
+
+    /**
+     * Recalculate the Workspace files of these booking POs (the same recalculation
+     * a Workspace save runs). A failure is logged and never blocks the PRA.
+     *
+     * @param  \Illuminate\Support\Collection<int, int>  $bookingPoIds
+     */
+    protected function refreshWorkspaceFor(\Illuminate\Support\Collection $bookingPoIds): void
+    {
+        $sync = app(\App\Services\SupplyChainWorkspaceSync::class);
+
+        if (! $sync->enabled()) {
+            return;
+        }
+
+        BookingPo::query()
+            ->whereIn('id', $bookingPoIds)
+            ->pluck('excel_file_id')
+            ->filter()
+            ->unique()
+            ->each(fn ($fileId) => $sync->queueFile((int) $fileId, auth()->id()));
+
+        $sync->flush();
+    }
+
     protected function snapshotsForSelectedBookingPos($selectedIds): \Illuminate\Support\Collection
     {
         $selectedIds = collect($selectedIds)
@@ -1038,6 +1428,12 @@ class PaymentRequestController extends Controller
             ->values();
 
         $this->assertBuyerAccessForBookingPoIds($selectedIds);
+
+        // ALWAYS READ A FRESH PI AMOUNT. The PRA shows the Workspace's saved PI
+        // Amount cell, which is only rewritten when the file is recalculated. The
+        // files behind the selected POs are recalculated first, so a rule change or
+        // an edit that has not been saved since cannot leave the PRA on an old figure.
+        $this->refreshWorkspaceFor($selectedIds);
 
         $selectedPoNumbers = BookingPo::query()
             ->whereIn('id', $selectedIds)
@@ -1092,7 +1488,7 @@ class PaymentRequestController extends Controller
     {
         return PaymentRequestItem::query()
             ->join('payment_requests', 'payment_requests.id', '=', 'payment_request_items.payment_request_id')
-            ->where('payment_requests.status', '!=', PaymentRequest::STATUS_REJECTED)
+            ->whereNotIn('payment_requests.status', [PaymentRequest::STATUS_REJECTED, PaymentRequest::STATUS_CANCELLED])
             ->get(['payment_request_items.po_no', 'payment_request_items.pi_number'])
             ->map(fn (PaymentRequestItem $item) => $this->praKey($item->po_no, $item->pi_number))
             ->filter()
@@ -1430,7 +1826,8 @@ class PaymentRequestController extends Controller
                 ['material_type', 'asc'],
                 ['material_po_number', 'asc'],
             ])
-            ->pipe(fn ($rows) => $this->annotateStyleSpans($rows));
+            ->pipe(fn ($rows) => $this->annotateStyleSpans($rows))
+            ->pipe(fn ($rows) => $this->annotateItemSpans($rows));
     }
 
     /**
@@ -1455,6 +1852,41 @@ class PaymentRequestController extends Controller
      * needed to make the runs whole; if the sort above ever stops leading with
      * vendor and style, re-check this.
      */
+    /**
+     * Marks each run of CONSECUTIVE rows that share Style, Vendor AND Item Name,
+     * so the renderers print the item name once as a spanning cell instead of
+     * repeating it down the table (a style with five "Size Label" lines shows it
+     * once). Same convention as annotateStyleSpans(): 'item_rowspan' is the run
+     * length on the first row and 0 on the rows it covers. Vendor is part of the
+     * key so an item is never spanned across two vendors' rows. Nothing is
+     * reordered or changed, so the totals are unaffected.
+     */
+    protected function annotateItemSpans($rows): \Illuminate\Support\Collection
+    {
+        $rows = collect($rows)->values()->all();
+        $count = count($rows);
+        $key = fn (array $row) => Str::lower(trim((string) ($row['style'] ?? '')))
+            . '|' . Str::lower(trim((string) ($row['vendor_name'] ?? '')))
+            . '|' . Str::lower(trim((string) ($row['material_type'] ?? '')));
+        $index = 0;
+
+        while ($index < $count) {
+            $run = 1;
+            while ($index + $run < $count && $key($rows[$index + $run]) === $key($rows[$index])) {
+                $run++;
+            }
+
+            $rows[$index]['item_rowspan'] = $run;
+            for ($offset = 1; $offset < $run; $offset++) {
+                $rows[$index + $offset]['item_rowspan'] = 0;
+            }
+
+            $index += $run;
+        }
+
+        return collect($rows);
+    }
+
     protected function annotateStyleSpans($rows): \Illuminate\Support\Collection
     {
         $rows = collect($rows)->values()->all();
@@ -1482,8 +1914,17 @@ class PaymentRequestController extends Controller
 
     protected function approvalRowFromItem(PaymentRequestItem $item): array
     {
-        // Rows merge into a single PRA line only when EVERY identity column
-        // matches: Style, Color, Size, Item Name, PO No and PI No.
+        // Rows merge into a single PRA line when Style, Vendor, Item Name, PO No
+        // and PI No all match. COLOUR AND SIZE ARE NOT PART OF THE KEY: a style's
+        // several "Size Label" lines (one per colour or size) are one item to the
+        // approver, so they collapse into ONE line whose PI Amount and Budget are
+        // the SUM of those lines. Different items, POs, PIs, styles or vendors stay
+        // on their own lines.
+        //
+        // (History: the key was once Style, Color and Size alone and fused unlike
+        // items into a comma-joined cell. Item Name, PO and PI were added to stop
+        // that; Color and Size are dropped now because splitting by them printed
+        // the same item many times.)
         //
         // WHY THE LAST THREE WERE ADDED. The key used to be Style, Color and
         // Size alone, so several BOM items sharing one style collapsed into a
@@ -1506,14 +1947,12 @@ class PaymentRequestController extends Controller
         // on each split line. A column left out of the key stays comma-joined,
         // which would simply move the cramped cell rather than remove it.
         $style = $item->style_name ?: data_get($item->data, 'style_name');
-        $color = $item->material_color ?: data_get($item->data, 'material_color');
-        $size = data_get($item->data, 'size') ?: data_get($item->data, 'size_width');
         $materialType = data_get($item->data, 'material_type') ?: $item->material_description ?: $item->material_type;
         $poNumber = $item->po_no ?: data_get($item->data, 'po_no');
         $piNumber = $item->pi_number ?: data_get($item->data, 'pi_number');
 
         return [
-            'merge_key' => $this->mergeKey($style, $color, $size, $materialType, $poNumber, $piNumber),
+            'merge_key' => $this->mergeKey($style, $item->supplier_name, $materialType, $poNumber, $piNumber),
             'booking_po_ids' => collect([$item->booking_po_id])->filter()->values()->all(),
             'vendor_name' => $item->supplier_name ?: '-',
             'style' => $style ?: '-',
@@ -1541,6 +1980,9 @@ class PaymentRequestController extends Controller
             'payment_required_date' => $item->payment_required_date ?: data_get($item->data, 'payment_required_date'),
             'buyer_name' => $item->buyer_name,
             'season_name' => $item->season_name,
+            // Saved with the PRA from now on; a PRA made before that read the
+            // contract from the Workspace row it came from.
+            'sales_contract' => data_get($item->data, 'sales_contract') ?: $this->salesContractFromSource($item),
             'payment_status' => $item->payment_status,
             'final_status' => data_get($item->data, 'final_status'),
             'vendor_type' => data_get($item->data, 'vendor_type'),
@@ -1548,6 +1990,32 @@ class PaymentRequestController extends Controller
             'delivery_term' => $item->delivery_term,
             'source_count' => 1,
         ];
+    }
+
+    /** @var array<int, string|null> */
+    protected array $salesContractCache = [];
+
+    /**
+     * The Sales Contract of the Workspace row a PRA line came from. Only used
+     * for a line whose saved snapshot has none (a PRA created before the field
+     * existed); null when the row is gone or carries no contract.
+     */
+    protected function salesContractFromSource(PaymentRequestItem $item): ?string
+    {
+        $rowId = (int) $item->excel_row_id;
+
+        if ($rowId <= 0) {
+            return null;
+        }
+
+        if (! array_key_exists($rowId, $this->salesContractCache)) {
+            $row = \App\Models\ExcelRow::with('cells.header')->find($rowId);
+            $this->salesContractCache[$rowId] = $row
+                ? $this->sourceService->sourceValueForRow($row, 'sales_contract')
+                : null;
+        }
+
+        return $this->salesContractCache[$rowId];
     }
 
     protected function mergeApprovalRows($rows): array
@@ -1580,6 +2048,7 @@ class PaymentRequestController extends Controller
             'payment_required_date' => $paymentRequiredDate ?: ($first['payment_required_date'] ?? null),
             'buyer_name' => $this->joinUnique($rows->pluck('buyer_name')), 
             'season_name' => $this->joinUnique($rows->pluck('season_name')), 
+            'sales_contract' => $this->joinUnique($rows->pluck('sales_contract')),
             'payment_status' => $this->joinUnique($rows->pluck('payment_status')), 
             'final_status' => $this->joinUnique($rows->pluck('final_status')), 
             'vendor_type' => $this->joinUnique($rows->pluck('vendor_type')), 
@@ -1599,6 +2068,11 @@ class PaymentRequestController extends Controller
             'total_pi_amount' => $rows->sum(fn (array $row) => (float) ($row['pi_amount'] ?? 0)),
             'total_budget' => 0,
             'total_savings' => 0,
+            // Budget and Saving totals are only trustworthy when EVERY line has a
+            // budget; the renderers print them only then.
+            'budget_complete' => $rows->isNotEmpty() && $rows->every(fn (array $row) => isset($row['budget'])),
+            'budget_sum' => $rows->sum(fn (array $row) => (float) ($row['budget'] ?? 0)),
+            'saving_sum' => $rows->sum(fn (array $row) => (float) ($row['budget'] ?? 0)) - $rows->sum(fn (array $row) => (float) ($row['pi_amount'] ?? 0)),
             'total_po_count' => $rows->pluck('material_po_number')->flatMap(fn ($value) => explode(',', (string) $value))->map(fn ($value) => trim($value))->filter()->unique(fn ($value) => Str::lower($value))->count(),
             'pending_payment_count' => $rows->filter(fn (array $row) => $this->sourceService->normalize($row['payment_status'] ?? '') === 'pmt_pending')->count(),
             'earliest_payment_required_date' => $earliestPaymentRequired,
@@ -1608,6 +2082,7 @@ class PaymentRequestController extends Controller
             'delivery_terms' => $this->uniqueRowValues($rows, 'delivery_term'),
             'buyers' => $this->uniqueRowValues($rows, 'buyer_name'),
             'seasons' => $this->uniqueRowValues($rows, 'season_name'),
+            'sales_contracts' => $this->uniqueRowValues($rows, 'sales_contract'),
             'suppliers' => $this->uniqueRowValues($rows, 'vendor_name'),
             'shipment_months' => $this->uniqueRowValues($rows, 'shipment_month'),
             'vendor_types' => $this->uniqueRowValues($rows, 'vendor_type'),
@@ -1773,54 +2248,85 @@ class PaymentRequestController extends Controller
         // L, not K: Budget was added as a 12th column between Comments and PI
         // Amount. Every merge, style range and signature span below is keyed to
         // this table's width, so they all moved one column right with it.
-        $lastColumn = 'L';
+        $lastColumn = 'M';
         $list = fn ($values, $fallback = '-') => collect($values ?? [])->map(fn ($value) => trim((string) $value))->filter()->take(5)->implode(', ') ?: $fallback;
         $moneyFormat = '$#,##0.00;[Red]($#,##0.00)';
         $paymentRequiredDate = $summary['earliest_payment_required_date'] ?? null;
         $paymentRequired = $paymentRequiredDate ? optional($paymentRequiredDate)->format('d / m / Y') : '-';
         $paymentRequiredParts = $paymentRequiredDate
-            ? [optional($paymentRequiredDate)->format('d'), optional($paymentRequiredDate)->format('m'), optional($paymentRequiredDate)->format('Y')]
+            ? [optional($paymentRequiredDate)->format('d'), strtoupper(optional($paymentRequiredDate)->format('M')), optional($paymentRequiredDate)->format('Y')]
             : ['-', '-', '-'];
+
+        // HEADER BAND, three boxes side by side (rows 1-4):
+        //   A:C  logo + company name      D:J  title + PR number      K:M  dates
+        // Each is outlined so the top of the sheet reads as a designed header and
+        // not loose text. Column M is a narrow spacer inside the print area: it
+        // keeps the right-hand borders of column L from being clipped at the page
+        // edge in print preview.
+        $align = \PhpOffice\PhpSpreadsheet\Style\Alignment::class;
+        $border = \PhpOffice\PhpSpreadsheet\Style\Border::class;
+        $boxStyle = ['borders' => ['outline' => ['borderStyle' => $border::BORDER_THIN, 'color' => ['argb' => 'FF4B5FAE']]]];
 
         $logoPath = public_path('images/humana-logo.png');
         if (file_exists($logoPath)) {
             $drawing = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
             $drawing->setName('Logo');
             $drawing->setPath($logoPath);
-            $drawing->setHeight(44);
+            $drawing->setHeight(46);
             $drawing->setCoordinates('A1');
-            $drawing->setOffsetX(8);
-            $drawing->setOffsetY(4);
+            $drawing->setOffsetX(10);
+            $drawing->setOffsetY(8);
             $drawing->setWorksheet($sheet);
         }
 
-        $sheet->mergeCells('A1:B3');
-        $sheet->mergeCells('D1:H1');
-        $sheet->mergeCells('D2:H2');
-        $sheet->mergeCells('I1:L1');
-        $sheet->setCellValue('A1', 'HUMANA' . "\n" . 'APPARELS PVT. LTD.');
+        // Symmetric about the page centre: logo box A:C (46 wide), title box D:I
+        // (103 wide, so the title sits dead centre of the 192-wide table) and the
+        // dates box J:L (43 wide). The Payment Require Date is a label over three
+        // day / month / year boxes so it fits the narrow right-hand box.
+        $sheet->mergeCells('A4:C4');
+        $sheet->mergeCells('D1:J2');
+        $sheet->mergeCells('D3:J4');
+        $sheet->mergeCells('K1:M2');
+        $sheet->mergeCells('K3:M3');
+        $sheet->setCellValue('A4', 'HUMANA APPARELS PVT. LTD.');
         $sheet->setCellValue('D1', 'Payment Request Approval');
-        $sheet->setCellValue('D2', $paymentRequest->request_no);
-        $sheet->setCellValue('I1', 'Date:  ' . optional($paymentRequest->created_at)->format('jS M-Y'));
-        $sheet->getStyle('A1:L3')->getFont()->getColor()->setARGB('FF000B6F');
-        $sheet->getStyle('A1:B3')->getFont()->setBold(true)->setSize(12);
-        $sheet->getStyle('A1:B3')->getAlignment()->setWrapText(true)->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+        $sheet->setCellValue('D3', $paymentRequest->request_no);
+        $sheet->setCellValue('K1', 'Date:  ' . optional($paymentRequest->created_at)->format('jS M-Y'));
+        $sheet->setCellValue('K3', 'Payment Require Date:');
+        $sheet->setCellValue('K4', $paymentRequiredParts[0]);
+        $sheet->setCellValue('L4', $paymentRequiredParts[1]);
+        $sheet->setCellValue('M4', $paymentRequiredParts[2]);
+        $sheet->getStyle('A1:M4')->getFont()->getColor()->setARGB('FF000B6F');
+        $sheet->getStyle('A4')->getFont()->setBold(true)->setSize(9);
+        $sheet->getStyle('A4')->getAlignment()->setVertical($align::VERTICAL_CENTER)->setIndent(1);
         $sheet->getStyle('D1')->getFont()->setBold(true)->setSize(20);
-        $sheet->getStyle('D2')->getFont()->setSize(10);
-        $sheet->getStyle('D1:H2')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle('I1:L1')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
-
-        // The three boxed date parts sit in the last three columns, so they
-        // shifted with the table: label in I, day/month/year in J/K/L.
-        $sheet->setCellValue('I3', 'Payment Require Date:');
-        $sheet->setCellValue('J3', $paymentRequiredParts[0]);
-        $sheet->setCellValue('K3', $paymentRequiredParts[1]);
-        $sheet->setCellValue('L3', $paymentRequiredParts[2]);
-        $sheet->getStyle('I3:L3')->getFont()->setBold(true)->getColor()->setARGB('FF000B6F');
-        $sheet->getStyle('J3:L3')->applyFromArray([
-            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['argb' => 'FF8EA0D4']]],
-            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER],
+        $sheet->getStyle('D3')->getFont()->setSize(10);
+        $sheet->getStyle('D1:J4')->getAlignment()->setHorizontal($align::HORIZONTAL_CENTER)->setVertical($align::VERTICAL_CENTER);
+        $sheet->getStyle('K1:M3')->getAlignment()->setHorizontal($align::HORIZONTAL_CENTER)->setVertical($align::VERTICAL_CENTER);
+        $sheet->getStyle('K1')->getFont()->setBold(true);
+        $sheet->getStyle('K3')->getFont()->setBold(true)->setSize(9);
+        $sheet->getStyle('K4:M4')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['argb' => 'FF000B6F']],
+            'borders' => ['allBorders' => ['borderStyle' => $border::BORDER_THIN, 'color' => ['argb' => 'FF8EA0D4']]],
+            'alignment' => ['horizontal' => $align::HORIZONTAL_CENTER, 'vertical' => $align::VERTICAL_CENTER],
         ]);
+
+        foreach (['A1:C4', 'D1:J4', 'K1:M4'] as $headerBox) {
+            $sheet->getStyle($headerBox)->applyFromArray($boxStyle);
+        }
+
+        // MERGED CELLS DRAW THEIR BORDERS FROM THEIR TOP-LEFT CELL in several
+        // viewers and print previews (LibreOffice, WPS), so an outline put only on
+        // the range edge went missing on merged areas — the dates box and the OCR
+        // box lost their right and bottom lines. Each merged area therefore also
+        // carries its own outer sides on the top-left cell. Excel hides the inner
+        // edges of a merge, so this changes nothing there.
+        $edge = ['borderStyle' => $border::BORDER_THIN, 'color' => ['argb' => 'FF4B5FAE']];
+        $sheet->getStyle('A4')->applyFromArray(['borders' => ['left' => $edge, 'bottom' => $edge, 'right' => $edge]]);
+        $sheet->getStyle('D1')->applyFromArray(['borders' => ['top' => $edge, 'left' => $edge, 'right' => $edge]]);
+        $sheet->getStyle('D3')->applyFromArray(['borders' => ['left' => $edge, 'right' => $edge, 'bottom' => $edge]]);
+        $sheet->getStyle('K1')->applyFromArray(['borders' => ['top' => $edge, 'left' => $edge, 'right' => $edge]]);
+        $sheet->getStyle('K3')->applyFromArray(['borders' => ['left' => $edge, 'right' => $edge]]);
 
         $sheet->setCellValue('A5', 'Buyer');
         $sheet->setCellValue('B5', ':');
@@ -1828,34 +2334,42 @@ class PaymentRequestController extends Controller
         $sheet->setCellValue('A6', 'Season');
         $sheet->setCellValue('B6', ':');
         $sheet->setCellValue('C6', $list($summary['seasons'] ?? [], $paymentRequest->season_name ?: '-'));
+        $sheet->setCellValue('A7', 'Sales Contract');
+        $sheet->setCellValue('B7', ':');
+        $sheet->setCellValue('C7', $list($summary['sales_contracts'] ?? [], '-'));
         $sheet->mergeCells('C5:E5');
         $sheet->mergeCells('C6:E6');
-        $sheet->getStyle('A5:C6')->getFont()->setBold(true)->getColor()->setARGB('FF000B6F');
+        $sheet->mergeCells('C7:E7');
+        $sheet->getStyle('A5:C7')->getFont()->setBold(true)->getColor()->setARGB('FF000B6F');
 
-        $sheet->mergeCells('I5:L8');
+        $sheet->mergeCells('J5:M8');
         // Auto-filled from the Accounts Team check (step 4) on a departmental
         // PRA. Null — and so the original hand-signed blank — for a legacy PRA
         // and for any departmental one that has not reached step 4.
         $ocrCheck = \App\Support\PaymentRequestSettings::ocrCheckFor($paymentRequest);
-        $sheet->setCellValue('I5', $ocrCheck
-            ? "OCR Checked:     ☒ Yes      ☐ No\n\nChecker Name     : " . $ocrCheck['name']
+        $sheet->setCellValue('J5', $ocrCheck
+            ? "OCR Checked:     ☑ Yes      ☐ No\n\nChecker Name     : " . $ocrCheck['name']
                 . "\n\nDate             : " . $ocrCheck['date']
             : "OCR Checked:     ☐ Yes      ☐ No\n\nChecker Name     : ______________________\n\nDate             : ______________________");
-        $sheet->getStyle('I5:L8')->applyFromArray([
+        $sheet->getStyle('J5:M8')->applyFromArray([
             'font' => ['bold' => true, 'size' => 9, 'color' => ['argb' => 'FF000B6F']],
             'alignment' => ['wrapText' => true, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_TOP],
             'borders' => ['outline' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['argb' => 'FF4B5FAE']]],
         ]);
+        // Merged: also give the top-left cell all four sides (see the header boxes).
+        $sheet->getStyle('J5')->getBorders()->getAllBorders()
+            ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)
+            ->getColor()->setARGB('FF4B5FAE');
 
         $sheet->mergeCells('A8:E9');
         $sheet->setCellValue('A8', "* Buyer nominated supplier.\n  No excess quantity has been booked.");
         $sheet->getStyle('A8:E9')->getFont()->getColor()->setARGB('FF000B6F');
         $sheet->getStyle('A8:E9')->getAlignment()->setWrapText(true);
 
-        $sheet->mergeCells('I10:L10');
-        $sheet->setCellValue('I10', 'Total PI Amount: $ ' . number_format((float) ($summary['total_pi_amount'] ?? 0), 2));
-        $sheet->getStyle('I10:L10')->getFont()->setBold(true)->setSize(11)->getColor()->setARGB('FF000B6F');
-        $sheet->getStyle('I10:L10')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+        $sheet->mergeCells('J10:M10');
+        $sheet->setCellValue('J10', 'Total PI Amount: $ ' . number_format((float) ($summary['total_pi_amount'] ?? 0), 2));
+        $sheet->getStyle('J10:M10')->getFont()->setBold(true)->setSize(11)->getColor()->setARGB('FF000B6F');
+        $sheet->getStyle('J10:M10')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
 
         // Column order matches the preview, the PDF and the HTML Excel export.
         // The row array below is written positionally with fromArray(), so any
@@ -1864,18 +2378,17 @@ class PaymentRequestController extends Controller
         // Preview filter reads the same contract_shipment_date column) - same
         // field, same value, only the label changed.
         //
-        // Budget sits immediately LEFT OF PI AMOUNT rather than immediately
-        // after Ex Mill, because this export is the only one of the three with a
-        // Comments column. Keeping the two money columns adjacent holds the same
-        // invariant everywhere: Budget is the column just left of PI Amount.
-        $headers = ['IHOD', 'Style', 'PCD Required', 'Vendor Name', 'Material PO Number', 'Material PI Number', 'Item Name', 'Payment Term', 'Committed Ex Mill', 'Comments', 'Budget', 'PI Amount (USD)'];
+        // The three money columns close the table in the same order on every
+        // renderer: PI Amount, Budget, then Saving (Budget - PI Amount). This
+        // export is the only one with a Comments column, which sits before them.
+        $headers = ['IHOD', 'Style', 'PCD Required', 'Vendor Name', 'Material PO Number', 'Material PI Number', 'Item Name', 'Payment Term', 'Committed Ex Mill', 'Comments', 'PI Amount (USD)', 'Budget', 'Saving'];
         $tableStart = 11;
         $sheet->fromArray($headers, null, 'A' . $tableStart);
         $sheet->getStyle('A' . $tableStart . ':' . $lastColumn . $tableStart)->applyFromArray([
-            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['argb' => 'FF000B6F']],
-            'font' => ['bold' => true, 'size' => 8, 'color' => ['argb' => 'FFFFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFE3EBF8']],
+            'font' => ['bold' => true, 'size' => 8, 'color' => ['argb' => 'FF000B6F']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER, 'wrapText' => true],
-            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['argb' => 'FF4253A8']]],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['argb' => 'FF8EA0D4']]],
         ]);
         $sheet->getRowDimension($tableStart)->setRowHeight(26);
 
@@ -1884,11 +2397,31 @@ class PaymentRequestController extends Controller
         // written: one entry per run of consecutive rows sharing a style, so the
         // .xlsx groups them the same way the preview and the PDF do.
         $styleMerges = [];
+        // Same for the Item Name column (G): one merged cell per run of rows sharing it.
+        $itemMerges = [];
+
+        // Height each body row needs for its longest wrapping cell (8pt text,
+        // about 11pt a line). Collected here, applied with the other row heights.
+        $bodyHeights = [];
 
         foreach ($approvalRows as $row) {
+            $wrapLines = max(
+                1,
+                (int) ceil(mb_strlen((string) ($row['comments'] ?? '')) / 17),
+                (int) ceil(mb_strlen((string) ($row['vendor_name'] ?? '')) / 24),
+                (int) ceil(mb_strlen((string) ($row['material_type'] ?? '')) / 17),
+                (int) ceil(mb_strlen((string) ($row['material_po_number'] ?? '')) / 22),
+                (int) ceil(mb_strlen((string) ($row['material_pi_number'] ?? '')) / 23),
+            );
+            $bodyHeights[$rowNo] = max(28, $wrapLines * 11 + 6);
             $span = (int) ($row['style_rowspan'] ?? 1);
             if ($span > 1) {
                 $styleMerges[] = ['B' . $rowNo, 'B' . ($rowNo + $span - 1)];
+            }
+
+            $itemSpan = (int) ($row['item_rowspan'] ?? 1);
+            if ($itemSpan > 1) {
+                $itemMerges[] = ['G' . $rowNo, 'G' . ($rowNo + $itemSpan - 1)];
             }
 
             $sheet->fromArray([
@@ -1903,11 +2436,13 @@ class PaymentRequestController extends Controller
                 $row['payment_term'] ?: '-',
                 $row['committed_ex_mill'] ?: '-',
                 $row['comments'] ?: '(blank)',
+                (float) ($row['pi_amount'] ?? 0),
                 // A recorded budget is written as a NUMBER so the money format
                 // applies; an absent one as "-", matching every other empty cell
-                // in this table. It must never be written as 0.
+                // in this table. It must never be written as 0. Saving is
+                // Budget - PI Amount, and "-" when there is no budget.
                 isset($row['budget']) ? (float) $row['budget'] : '-',
-                (float) ($row['pi_amount'] ?? 0),
+                isset($row['budget']) ? (float) $row['budget'] - (float) ($row['pi_amount'] ?? 0) : '-',
             ], null, 'A' . $rowNo);
             $sheet->getStyle('A' . $rowNo . ':' . $lastColumn . $rowNo)->applyFromArray([
                 'font' => ['size' => 8],
@@ -1921,12 +2456,13 @@ class PaymentRequestController extends Controller
         // mergeCells keeps the top-left value and blanks the rest, so writing
         // every row first and merging second leaves exactly the style that
         // started the run. Bold + centred to match the other two renderers.
-        foreach ($styleMerges as [$from, $to]) {
+        foreach (array_merge($styleMerges, $itemMerges) as [$from, $to]) {
             $sheet->mergeCells($from . ':' . $to);
             $sheet->getStyle($from . ':' . $to)->getAlignment()
                 ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER)
                 ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle($from . ':' . $to)->getFont()->setBold(true);
+            // Style is bold; Item Name is plain, as on the other renderers.
+            $sheet->getStyle($from . ':' . $to)->getFont()->setBold(str_starts_with($from, 'B'));
         }
 
         // The label spans A..K (through Budget) and the total sits in L. Budget
@@ -1934,8 +2470,14 @@ class PaymentRequestController extends Controller
         // would read as a real ceiling and make a normal PRA look wildly over
         // budget. summaryFromApprovalRows() keeps total_budget at 0 accordingly.
         $sheet->setCellValue('A' . $rowNo, 'Grand Total');
-        $sheet->setCellValue('L' . $rowNo, (float) ($summary['total_pi_amount'] ?? 0));
-        $sheet->mergeCells('A' . $rowNo . ':K' . $rowNo);
+        $sheet->setCellValue('K' . $rowNo, (float) ($summary['total_pi_amount'] ?? 0));
+        // Budget and Saving totals only when EVERY line has a budget — a partial
+        // sum would read as a real ceiling.
+        if (! empty($summary['budget_complete'])) {
+            $sheet->setCellValue('L' . $rowNo, (float) ($summary['budget_sum'] ?? 0));
+            $sheet->setCellValue('M' . $rowNo, (float) ($summary['saving_sum'] ?? 0));
+        }
+        $sheet->mergeCells('A' . $rowNo . ':J' . $rowNo);
         $sheet->getStyle('A' . $rowNo . ':' . $lastColumn . $rowNo)->applyFromArray([
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFEAF0FB']],
             'font' => ['bold' => true, 'size' => 10, 'color' => ['argb' => 'FF000B6F']],
@@ -1943,7 +2485,7 @@ class PaymentRequestController extends Controller
         ]);
         // Both money columns carry the money format and right alignment. Budget
         // rows holding "-" are text, which the format leaves alone.
-        foreach (['K', 'L'] as $moneyColumn) {
+        foreach (['K', 'L', 'M'] as $moneyColumn) {
             $sheet->getStyle($moneyColumn . ($tableStart + 1) . ':' . $moneyColumn . $rowNo)->getNumberFormat()->setFormatCode($moneyFormat);
             $sheet->getStyle($moneyColumn . ($tableStart + 1) . ':' . $moneyColumn . $rowNo)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
         }
@@ -1965,86 +2507,138 @@ class PaymentRequestController extends Controller
             }
         }
 
-        $rowNo += 4;
-        // Dynamic Prepared / Checked / Approved By signatures for this PRA, with
-        // the static admin signatures as the fallback. Same box layout as before.
+        // ROW HEIGHTS by role (points). Kept in one place because the signature
+        // footer below is positioned from their sum.
+        $rowHeights = [1 => 36, 2 => 22, 3 => 22, 4 => 22, 5 => 24, 6 => 24, 7 => 24, 8 => 24, 9 => 22, 10 => 24, $tableStart => 30];
+        foreach (range($tableStart + 1, $lastBodyRow) as $bodyRow) {
+            $rowHeights[$bodyRow] = $bodyHeights[$bodyRow] ?? 28;
+        }
+        $grandRow = $lastBodyRow + 1;
+        $rowHeights[$grandRow] = 26;
+
+        // SIGNATURE POSITION. Excel cannot pin cells to the bottom
+        // of a printed page, so blank spacer rows are sized to push the block down
+        // until it ends at the foot of the page it starts on. A4 landscape at the
+        // fit-to-width scale holds about 4pt of sheet rows per column character; a short PRA gets its
+        // signatures at the bottom of page 1, a long one at the bottom of its last
+        // page.
+        $signHeight = 22 + 40 + 22;
+        // The page holds more sheet rows the narrower the sheet is, because
+        // fit-to-width shrinks a wide table. Measured on a real print preview, an
+        // A4 landscape page carries about 4.15pt of rows per character of total
+        // column width; 4.0 keeps a safety margin so the signatures never spill
+        // onto a second page.
+        $columnWidths = ['A' => 16, 'B' => 16, 'C' => 14, 'D' => 20, 'E' => 18, 'F' => 19, 'G' => 14, 'H' => 16, 'I' => 16, 'J' => 14, 'K' => 15, 'L' => 14, 'M' => 14, 'N' => 1.5];
+        // A PRA of normal length is fitted to ONE page (fit-to-height 1 below), so
+        // an over-estimate here can only shrink the sheet slightly and never push
+        // the signatures onto a second page. Only a long PRA flows over pages.
+        $singlePage = ($lastBodyRow - $tableStart) <= 24;
+        $pageHeight = (int) round(array_sum($columnWidths) * ($singlePage ? 4.15 : 3.9));
+        $usedHeight = array_sum($rowHeights);
+        // The block follows the table but sits about 62% of the way down the page
+        // when the table is short, so it moves with the content: few rows leave it
+        // a little higher, more rows push it lower. A long table leaves only a
+        // small gap. If it would not fit on the page it starts, it moves to the
+        // top of the next one.
+        $pageOffset = $usedHeight % $pageHeight;
+        $target = $pageHeight * 0.62;
+        $spacer = $pageOffset < $target ? $target - $pageOffset : 20;
+        if ($pageOffset + $spacer + $signHeight > $pageHeight) {
+            $spacer = $pageHeight - $pageOffset;
+        }
+        $spacer = max(14, $spacer);
+        $spacerRows = max(1, (int) ceil($spacer / 120));
+        $spacerEach = $spacer / $spacerRows;
+        foreach (range($grandRow + 1, $grandRow + $spacerRows) as $spacerRow) {
+            $rowHeights[$spacerRow] = $spacerEach;
+        }
+        // The spacer is empty space: make sure no cell in it carries a border.
+        $sheet->getStyle('A' . ($grandRow + 1) . ':N' . ($grandRow + $spacerRows))
+            ->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_NONE);
+
+        $rowNo = $grandRow + $spacerRows + 1;
+
+        // Prepared / Checked / Approved By for this PRA (dynamic signatures with
+        // the static admin ones as the fallback). As many boxes as Admin set up.
         $signatureBlocks = \App\Support\PaymentRequestSettings::signatureBlocksFor($paymentRequest, false);
-        // The last block runs to L so the boxes still span the full table.
-        // FOUR columns on a departmental PRA, three on a legacy one — indexing a
-        // fixed three-entry list would fatal on the fourth block rather than
-        // merely look wrong.
-        $signatureColumns = count($signatureBlocks) === 4
-            ? [['A', 'C'], ['D', 'F'], ['G', 'I'], ['J', 'L']]
-            : [['A', 'C'], ['E', 'G'], ['I', 'L']];
+        // ANY NUMBER OF BOXES (Admin sets them): the 13 table columns are shared out
+        // evenly, the last boxes taking the spare columns.
+        $boxCount = max(1, count($signatureBlocks));
+        $baseSpan = intdiv(13, $boxCount);
+        $spare = 13 % $boxCount;
+        $signatureColumns = [];
+        $nextColumn = 1;
+
+        for ($box = 0; $box < $boxCount; $box++) {
+            $span = $baseSpan + ($box >= $boxCount - $spare ? 1 : 0);
+            $signatureColumns[] = [
+                \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($nextColumn),
+                \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($nextColumn + $span - 1),
+            ];
+            $nextColumn += $span;
+        }
+
+        // Each box is three rows: caption, a tall signing space that ends in the
+        // signature line (the signature image sits in it), and the
+        // "Signature & Date" label. No typed name, date or designation.
+        $signRows = ['title' => $rowNo, 'space' => $rowNo + 1, 'label' => $rowNo + 2];
+        $rowHeights[$signRows['title']] = 22;
+        $rowHeights[$signRows['space']] = 40;
+        $rowHeights[$signRows['label']] = 22;
 
         foreach ($signatureBlocks as $index => $block) {
             [$from, $to] = $signatureColumns[$index];
 
-            $sheet->mergeCells($from . $rowNo . ':' . $to . $rowNo);
-            $sheet->mergeCells($from . ($rowNo + 1) . ':' . $to . ($rowNo + 1));
-            $sheet->mergeCells($from . ($rowNo + 2) . ':' . $to . ($rowNo + 2));
-            $sheet->setCellValue($from . $rowNo, $block['title']);
-
-            // Typed name + date record (kept even when a signature image is shown),
-            // with the signer's title on its own line beneath the name.
-            $meta = trim(($block['name'] ?? '') . (! empty($block['date']) ? '  —  ' . $block['date'] : ''));
-            if (! empty($block['designation'])) {
-                $meta = trim($meta . "\n" . $block['designation']);
-            }
-            if (! empty($block['pending'])) {
-                $meta = trim($meta . "\nPending approval");
-            }
-            if ($meta !== '') {
-                $sheet->setCellValue($from . ($rowNo + 1), $meta);
-                $sheet->getStyle($from . ($rowNo + 1))->getAlignment()->setWrapText(true);
+            foreach ($signRows as $r) {
+                $sheet->mergeCells($from . $r . ':' . $to . $r);
             }
 
-            // Embed the signature image, if any, above the signing line.
+            $sheet->setCellValue($from . $signRows['title'], $block['title']);
+            $sheet->setCellValue($from . $signRows['label'], 'Signature & Date');
+
             if (! empty($block['path'])) {
                 $absolute = \Illuminate\Support\Facades\Storage::disk('public')->path($block['path']);
                 if (is_file($absolute)) {
                     $drawing = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
                     $drawing->setPath($absolute);
-                    $drawing->setHeight(34);
-                    $drawing->setCoordinates($from . ($rowNo + 1));
+                    $drawing->setHeight(36);
+                    $drawing->setCoordinates($from . $signRows['space']);
                     $drawing->setOffsetX(6);
-                    $drawing->setOffsetY(1);
+                    $drawing->setOffsetY(3);
                     $drawing->setWorksheet($sheet);
                 }
             }
 
-            $sheet->setCellValue($from . ($rowNo + 2), 'Signature & Date');
-            $sheet->getStyle($from . $rowNo . ':' . $to . ($rowNo + 3))->getFont()->getColor()->setARGB('FF000B6F');
-            $sheet->getStyle($from . $rowNo . ':' . $to . $rowNo)->getFont()->setBold(true);
-            $sheet->getStyle($from . ($rowNo + 3) . ':' . $to . ($rowNo + 3))->applyFromArray([
-                'borders' => ['bottom' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['argb' => 'FF000B6F']]],
+            $range = $from . $signRows['title'] . ':' . $to . $signRows['label'];
+            $sheet->getStyle($range)->getFont()->getColor()->setARGB('FF000B6F');
+            $sheet->getStyle($range)->getFont()->setSize(9);
+            $sheet->getStyle($range)->getAlignment()->setVertical($align::VERTICAL_CENTER)->setHorizontal($align::HORIZONTAL_LEFT)->setIndent(1);
+            $sheet->getStyle($from . $signRows['title'])->getFont()->setBold(true)->setSize(10);
+            $sheet->getStyle($from . $signRows['space'] . ':' . $to . $signRows['space'])->applyFromArray([
+                'borders' => ['bottom' => ['borderStyle' => $border::BORDER_THIN, 'color' => ['argb' => 'FF000B6F']]],
             ]);
         }
 
-        // Widths follow their COLUMN through the reorder, they are not fixed to
-        // a letter. Vendor Name keeps the 20 it always had (it holds the longest
-        // text) and Contract Shipment keeps the 16 that fits a date — leaving
-        // these as they were would have squeezed Vendor into 16 and given a
-        // date column 20.
-        //   A IHOD · B Style · C PCD · D Vendor · E PO · F PI
-        //   G Item Name · H Payment Term · I Ex Mill · J Comments · K Budget · L Amount
-        $columnWidths = ['A' => 16, 'B' => 16, 'C' => 14, 'D' => 20, 'E' => 18, 'F' => 19, 'G' => 14, 'H' => 16, 'I' => 16, 'J' => 14, 'K' => 14, 'L' => 15];
+        // Column widths follow their COLUMN through the reorder (A IHOD, B Style,
+        // C PCD, D Vendor, E PO, F PI, G Item, H Pay Term, I Ex Mill, J Comments,
+        // K Budget, L Amount). M is the narrow print spacer.
         foreach ($columnWidths as $column => $width) {
             $sheet->getColumnDimension($column)->setWidth($width);
         }
 
-        foreach (range(1, $rowNo + 4) as $row) {
-            $sheet->getRowDimension($row)->setRowHeight($row === $tableStart ? 26 : 22);
+        foreach (range(1, $signRows['label']) as $row) {
+            $sheet->getRowDimension($row)->setRowHeight($rowHeights[$row] ?? 22);
         }
-
-        $sheet->getPageMargins()->setTop(0.25);
-        $sheet->getPageMargins()->setBottom(0.25);
-        $sheet->getPageMargins()->setLeft(0.25);
-        $sheet->getPageMargins()->setRight(0.25);
+        $sheet->getPageMargins()->setTop(0.4);
+        $sheet->getPageMargins()->setBottom(0.4);
+        $sheet->getPageMargins()->setLeft(0.3);
+        $sheet->getPageMargins()->setRight(0.3);
         $sheet->getPageSetup()->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE);
+        $sheet->getPageSetup()->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4);
         $sheet->getPageSetup()->setFitToWidth(1);
-        $sheet->getPageSetup()->setFitToHeight(0);
-        $sheet->freezePane('A12');
+        $sheet->getPageSetup()->setFitToHeight($singlePage ? 1 : 0);
+        $sheet->getPageSetup()->setPrintArea('A1:N' . $signRows['label']);
+        $sheet->getPageSetup()->setHorizontalCentered(true);
 
         $tmp = tempnam(sys_get_temp_dir(), 'payment_request_');
         $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);

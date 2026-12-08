@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Models\AppNotification;
+use App\Models\GeneralStockSupplier;
 use App\Models\GsComparativeStatement;
 use App\Models\GsCsItem;
 use App\Models\GsCsSupplier;
 use App\Models\GsPurchaseOrder;
 use App\Models\PurchaseRequisitionItem;
 use App\Models\User;
+use App\Support\PurchasingSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -34,6 +36,45 @@ class ComparativeStatementService
         private readonly GsDocumentNumberGenerator $numbers,
         private readonly PurchaseQueueService $queue,
     ) {
+    }
+
+    /**
+     * A supplier typed on the sheet is kept in the General Stock supplier list, so it can be
+     * picked next time and shows in Suppliers. A name already in the list is reused (its blank
+     * phone / address are filled from the sheet, nothing already saved is overwritten).
+     *
+     * @param  array<string, mixed>  $s  one supplier of the form payload
+     */
+    private function rememberSupplier(array $s, User $user): ?int
+    {
+        $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($s['name'] ?? '')));
+        $phone = filled($s['phone'] ?? null) ? trim((string) $s['phone']) : null;
+        $address = filled($s['address'] ?? null) ? trim((string) $s['address']) : null;
+
+        $supplier = filled($s['general_stock_supplier_id'] ?? null)
+            ? GeneralStockSupplier::find((int) $s['general_stock_supplier_id'])
+            : null;
+
+        if (! $supplier && $name !== '') {
+            $supplier = GeneralStockSupplier::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+        }
+
+        if (! $supplier) {
+            return $name === '' ? null : GeneralStockSupplier::create([
+                'name' => $name, 'phone' => $phone, 'address' => $address, 'is_active' => true, 'created_by' => $user->id,
+            ])->id;
+        }
+
+        $fill = array_filter([
+            'phone' => blank($supplier->phone) ? $phone : null,
+            'address' => blank($supplier->address) ? $address : null,
+        ], fn ($v) => $v !== null);
+
+        if ($fill !== []) {
+            $supplier->update($fill);
+        }
+
+        return $supplier->id;
     }
 
     /**
@@ -74,11 +115,12 @@ class ComparativeStatementService
             foreach (array_values($data['suppliers'] ?? []) as $i => $s) {
                 $key = (string) ($s['key'] ?? $i);
                 $row = $cs->suppliers()->create([
-                    'general_stock_supplier_id' => $s['general_stock_supplier_id'] ?? null,
+                    'general_stock_supplier_id' => $this->rememberSupplier($s, $user),
                     'name' => trim((string) $s['name']),
                     'address' => $s['address'] ?? null,
                     'phone' => $s['phone'] ?? null,
                     'terms' => $s['terms'] ?? null,
+                    'comment' => filled($s['comment'] ?? null) ? trim((string) $s['comment']) : null,
                     'is_recommended' => (string) ($data['recommended_supplier'] ?? '') === $key,
                     'sort_order' => $i,
                 ]);
@@ -131,17 +173,32 @@ class ComparativeStatementService
         $cs->loadMissing(['items.quotes', 'suppliers']);
         $this->assertComplete($cs);
 
+        // A manager (someone who can check) preparing the sheet has no one above
+        // them to check it: it skips the check and goes straight to approval, with
+        // the manager in the Manager - SCM box and the default preparer from
+        // Purchase Setup printed in the Prepared box.
+        $byManager = $user->can('store.purchase_cs.review');
+        $default = $byManager ? PurchasingSettings::csDefaultPreparer() : null;
+
         $cs->forceFill([
-            'status' => GsComparativeStatement::STATUS_SUBMITTED,
+            'status' => $byManager ? GsComparativeStatement::STATUS_CHECKED : GsComparativeStatement::STATUS_SUBMITTED,
             'prepared_by' => $user->id,
             'prepared_at' => now(),
+            'prepared_as_id' => $default && $default->id !== $user->id ? $default->id : null,
+            'checked_by' => $byManager ? $user->id : null,
+            'checked_at' => $byManager ? now() : null,
             'return_note' => null,
             'returned_by' => null,
             'returned_at' => null,
         ])->save();
 
-        $this->tellPermission($cs, 'store.purchase_cs.review', $user, 'Comparative Statement to check',
-            $user->name.' sent '.$cs->cs_no.' for checking.');
+        if ($byManager) {
+            $this->tellPermission($cs, 'store.purchase_cs.approve', $user, 'Comparative Statement to approve',
+                $user->name.' prepared '.$cs->cs_no.'. It is waiting for your approval.');
+        } else {
+            $this->tellPermission($cs, 'store.purchase_cs.review', $user, 'Comparative Statement to check',
+                $user->name.' sent '.$cs->cs_no.' for checking.');
+        }
 
         return $cs;
     }
@@ -203,6 +260,47 @@ class ComparativeStatementService
             'checked_at' => null,
             'prepared_by' => null,
             'prepared_at' => null,
+            'prepared_as_id' => null,
+        ])->save();
+
+        return $cs;
+    }
+
+    /**
+     * The maker takes a statement back to edit it: Waiting for Check, Waiting for Approval or
+     * Approved -> Draft. The check and approval stamps are cleared, so it has to be submitted,
+     * checked and approved again. Not while a purchase order stands on it (cancel the PO first);
+     * a statement whose POs were all cancelled can be reopened.
+     */
+    public function reopen(GsComparativeStatement $cs, User $user): GsComparativeStatement
+    {
+        $this->assertStage($cs, [
+            GsComparativeStatement::STATUS_SUBMITTED,
+            GsComparativeStatement::STATUS_CHECKED,
+            GsComparativeStatement::STATUS_APPROVED,
+        ], 'reopened');
+
+        if ($cs->purchaseOrders()->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED)->exists()) {
+            throw ValidationException::withMessages(['cs' => 'A purchase order stands on this Comparative Statement. Cancel the PO first, then edit the statement.']);
+        }
+
+        if ($cs->status !== GsComparativeStatement::STATUS_SUBMITTED) {
+            $this->tellPermission($cs, 'store.purchase_cs.approve', $user, 'Comparative Statement reopened',
+                $user->name.' reopened '.$cs->cs_no.' to edit it. It will come back for checking and approval.');
+        }
+
+        $cs->forceFill([
+            'status' => GsComparativeStatement::STATUS_DRAFT,
+            'return_note' => 'Reopened for editing by '.$user->name.'.',
+            'returned_by' => $user->id,
+            'returned_at' => now(),
+            'prepared_by' => null,
+            'prepared_at' => null,
+            'prepared_as_id' => null,
+            'checked_by' => null,
+            'checked_at' => null,
+            'approved_by' => null,
+            'approved_at' => null,
         ])->save();
 
         return $cs;
@@ -227,6 +325,22 @@ class ComparativeStatementService
         return $cs;
     }
 
+    /**
+     * Remove a Comparative Statement for good (Admin, test data). Its items go
+     * back on the To Purchase list. Refused while any purchase order, even a
+     * cancelled one, still points at it: delete those first.
+     */
+    public function delete(GsComparativeStatement $cs): void
+    {
+        $pos = $cs->purchaseOrders()->pluck('po_no');
+
+        if ($pos->isNotEmpty()) {
+            throw ValidationException::withMessages(['cs' => $cs->cs_no.' has purchase order(s) '.$pos->implode(', ').'. Delete those first.']);
+        }
+
+        DB::transaction(fn () => $cs->delete());
+    }
+
     /** What this user may do to this sheet right now. */
     public function allowed(GsComparativeStatement $cs, ?User $user): array
     {
@@ -244,6 +358,9 @@ class ComparativeStatementService
             'approve' => $cs->status === GsComparativeStatement::STATUS_CHECKED && $user->can('store.purchase_cs.approve') && $notPreparer,
             'send_back' => in_array($cs->status, [GsComparativeStatement::STATUS_SUBMITTED, GsComparativeStatement::STATUS_CHECKED], true)
                 && ($user->can('store.purchase_cs.review') || $user->can('store.purchase_cs.approve')) && $notPreparer,
+            'reopen' => in_array($cs->status, [GsComparativeStatement::STATUS_SUBMITTED, GsComparativeStatement::STATUS_CHECKED, GsComparativeStatement::STATUS_APPROVED], true)
+                && $user->can('store.purchase_cs.create')
+                && ! $cs->purchaseOrders()->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED)->exists(),
             'cancel' => $cs->status !== GsComparativeStatement::STATUS_CANCELLED && $user->can('store.purchase_cs.create'),
             'make_po' => $cs->isApproved() && $user->can('store.purchase_po.create'),
         ]));
@@ -252,15 +369,17 @@ class ComparativeStatementService
     /** @return array<string, mixed> */
     private function header(array $data): array
     {
+        // Boxes equal to the Admin setting are not stored: the sheet then keeps
+        // following it. Only a sheet the maker really changed holds its own.
+        $boxes = GsComparativeStatement::cleanSignatories($data['signatories'] ?? []);
+        $custom = $boxes !== [] && $boxes !== GsComparativeStatement::defaultSignatories();
+
         return [
             'cs_date' => $data['cs_date'],
             'recommendation' => $data['recommendation'] ?? null,
             'remarks' => $data['remarks'] ?? null,
-            'signatories' => collect($data['signatories'] ?? [])
-                ->filter(fn ($b) => filled($b['label'] ?? null))
-                ->take(GsComparativeStatement::MAX_SIGNATORIES)
-                ->map(fn ($b) => ['label' => trim($b['label']), 'role' => $b['role'] ?? 'blank'])
-                ->values()->all() ?: null,
+            'signatories' => $custom ? $boxes : null,
+            'signatories_custom' => $custom,
         ];
     }
 

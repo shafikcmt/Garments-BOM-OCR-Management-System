@@ -53,7 +53,7 @@ function uiConfine(User $user, Buyer $buyer): User
 }
 
 /** One BOM row on the buyer with enough cells to be a payable PO line. */
-function uiPayablePo(Buyer $buyer, string $poNo, string $pi): BookingPo
+function uiPayablePo(Buyer $buyer, string $poNo, string $pi, string $vendor = 'Vendor'): BookingPo
 {
     $file = ExcelFile::create([
         'file_name' => 'bom.xlsx', 'original_file_name' => 'bom.xlsx', 'file_path' => 'bom.xlsx',
@@ -62,7 +62,7 @@ function uiPayablePo(Buyer $buyer, string $poNo, string $pi): BookingPo
     $row = ExcelRow::create(['excel_file_id' => $file->id, 'row_number' => 1]);
 
     foreach ([
-        'buyer_name' => $buyer->buyer_name, 'style_name' => 'Style', 'vendor_name' => 'Vendor',
+        'buyer_name' => $buyer->buyer_name, 'style_name' => 'Style', 'vendor_name' => $vendor,
         'pi_number' => $pi, 'pi_status' => 'PI Received',
     ] as $key => $value) {
         ExcelCell::create([
@@ -74,7 +74,7 @@ function uiPayablePo(Buyer $buyer, string $poNo, string $pi): BookingPo
 
     return BookingPo::create([
         'excel_file_id' => $file->id, 'excel_row_id' => $row->id, 'po_no' => $poNo,
-        'buyer_name' => $buyer->buyer_name, 'vendor_name' => 'Vendor',
+        'buyer_name' => $buyer->buyer_name, 'vendor_name' => $vendor,
         'generated_at' => now(), 'status' => 'completed', 'completed_at' => now(),
     ]);
 }
@@ -345,8 +345,9 @@ it('previews a departmental PRA with four dynamic signature blocks and no fixed 
         ->toContain('alt="Prepared By signature"')
         ->toContain('signatures/creator.png')
         ->toContain('Creator')
-        // The other three are unsigned and say so, exactly three times.
-        ->and(substr_count($html, 'Pending approval'))->toBe(3)
+        // The other three are unsigned: they show the same Signature & Date caption
+        // as Prepared By, not a "Pending approval" status line.
+        ->and($html)->not->toContain('Pending approval')
         // Nothing fixed leaks through — not a name, not an image.
         ->and($html)->not->toContain('Fixed Officer')
         ->and($html)->not->toContain('signatures/fixed.png');
@@ -427,4 +428,158 @@ it('rejects a document type that is not allowed', function () {
         ->assertSessionHasErrors('documents.0');
 
     expect(PaymentRequest::count())->toBe(0);
+});
+
+
+// --- Single vendor / multi vendor PRA ---------------------------------------
+
+it('refuses a single-vendor PRA that spans two vendors and allows it as a multi-vendor PRA', function () {
+    $second = uiPayablePo($this->buyer, 'PO-2', 'PI-2', 'Other Vendor');
+    $ids = [$this->po->id, $second->id];
+
+    $this->actingAs($this->creator)
+        ->get(route('supply_chain.payment_requests.preview', ['booking_po_ids' => $ids, 'pra_mode' => 'single']))
+        ->assertRedirect(route('supply_chain.payment_requests.index'))
+        ->assertSessionHas('warning', fn ($m) => str_contains($m, 'single-vendor'));
+
+    $this->actingAs($this->creator)
+        ->get(route('supply_chain.payment_requests.preview', ['booking_po_ids' => $ids, 'pra_mode' => 'multi']))
+        ->assertOk()
+        ->assertSee('Multi Vendor PRA');
+
+    $this->actingAs($this->creator)
+        ->post(route('supply_chain.payment_requests.store'), ['booking_po_ids' => $ids, 'pra_mode' => 'multi'])
+        ->assertRedirect();
+
+    $pra = PaymentRequest::latest('id')->first();
+    expect($pra->data['vendor_mode'])->toBe('multi')
+        ->and($pra->supplier_name)->toContain('Other Vendor');
+});
+
+// --- Combined print of several existing PRAs ----------------------------------
+
+it('shows several existing PRAs as one read-only combined sheet without changing them', function () {
+    $second = uiPayablePo($this->buyer, 'PO-2', 'PI-2', 'Other Vendor');
+
+    foreach ([$this->po, $second] as $po) {
+        $this->actingAs($this->creator)
+            ->post(route('supply_chain.payment_requests.store'), ['booking_po_ids' => [$po->id]])
+            ->assertRedirect();
+    }
+
+    $ids = PaymentRequest::orderBy('id')->pluck('id')->all();
+    $before = PaymentRequest::count();
+
+    $html = $this->actingAs($this->creator)
+        ->get(route('supply_chain.payment_requests.combined', ['ids' => $ids]))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('Combined View')
+        ->toContain('Other Vendor')
+        ->not->toContain('Create PRA');
+
+    expect(PaymentRequest::count())->toBe($before)
+        ->and(PaymentRequest::whereIn('id', $ids)->pluck('status')->unique()->all())->toBe(['pending_check']);
+});
+
+it('opens a PDF supporting document inline and still allows a download', function () {
+    \Illuminate\Support\Facades\Storage::fake('local');
+
+    $this->actingAs($this->creator)
+        ->post(route('supply_chain.payment_requests.store'), [
+            'booking_po_ids' => [$this->po->id],
+            'documents' => [\Illuminate\Http\UploadedFile::fake()->create('PI-1.pdf', 50, 'application/pdf')],
+        ]);
+
+    $pra = PaymentRequest::sole();
+
+    $view = $this->actingAs($this->creator)->get(route('pra_documents.view', [$pra, 0]))->assertOk();
+    expect($view->headers->get('content-disposition'))->toContain('inline');
+
+    $download = $this->actingAs($this->creator)->get(route('pra_documents.download', [$pra, 0]))->assertOk();
+    expect($download->headers->get('content-disposition'))->toContain('attachment');
+});
+
+// --- Taking lines off a PRA ---------------------------------------------------
+
+function uiMultiVendorPra($test): array
+{
+    $second = uiPayablePo($test->buyer, 'PO-2', 'PI-2', 'Other Vendor');
+
+    $test->actingAs($test->creator)
+        ->post(route('supply_chain.payment_requests.store'), ['booking_po_ids' => [$test->po->id, $second->id]])
+        ->assertRedirect();
+
+    return [PaymentRequest::sole(), $second];
+}
+
+it('takes one vendor off a PRA, updates the total and frees its lines', function () {
+    [$pra] = uiMultiVendorPra($this);
+    $before = $pra->items()->count();
+    $otherIds = $pra->items()->where('po_no', 'PO-2')->pluck('id')->all();
+
+    $this->actingAs($this->creator)
+        ->post(route('supply_chain.payment_requests.remove_lines', $pra), ['item_ids' => $otherIds, 'reason' => 'Vendor order cancelled'])
+        ->assertRedirect();
+
+    $pra = $pra->fresh();
+
+    expect($pra->items()->count())->toBe($before - count($otherIds))
+        ->and($pra->items()->where('po_no', 'PO-2')->count())->toBe(0)
+        ->and($pra->status)->toBe('pending_check')
+        ->and($pra->current_sequence)->toBe(2)
+        ->and($pra->removedLines())->toHaveCount(1)
+        ->and($pra->removedLines()[0]['reason'])->toBe('Vendor order cancelled');
+
+    // The removed PO/PI is no longer held by a live PRA, so it can be raised again.
+    $this->actingAs($this->creator)
+        ->post(route('supply_chain.payment_requests.store'), ['booking_po_ids' => [uiPayablePoId('PO-2')]])
+        ->assertRedirect();
+});
+
+function uiPayablePoId(string $poNo): int
+{
+    return \App\Models\BookingPo::where('po_no', $poNo)->value('id');
+}
+
+it('sends a PRA that was already checked back to step 2 when lines are removed', function () {
+    [$pra] = uiMultiVendorPra($this);
+    $workflow = app(PraWorkflow::class);
+
+    $workflow->approve($pra->fresh(), $this->merchantA);
+    expect($pra->fresh()->current_sequence)->toBe(3);
+
+    $otherIds = $pra->items()->where('po_no', 'PO-2')->pluck('id')->all();
+
+    $this->actingAs($this->creator)
+        ->post(route('supply_chain.payment_requests.remove_lines', $pra), ['item_ids' => $otherIds, 'reason' => 'Vendor cancelled'])
+        ->assertRedirect();
+
+    $pra = $pra->fresh(['approvals']);
+
+    expect($pra->current_sequence)->toBe(2)
+        ->and($pra->status)->toBe('pending_check')
+        ->and($pra->approvals->pluck('status')->all())->toContain('restarted')
+        // A fresh round: the earlier approval no longer counts towards it.
+        ->and($workflow->currentCycleDecisions($pra))->toHaveCount(0);
+});
+
+it('cancels the PRA when every line is removed and refuses a reason-less request', function () {
+    [$pra] = uiMultiVendorPra($this);
+
+    $this->actingAs($this->creator)
+        ->post(route('supply_chain.payment_requests.cancel', $pra), ['reason' => ''])
+        ->assertSessionHasErrors('reason');
+
+    $this->actingAs($this->creator)
+        ->post(route('supply_chain.payment_requests.cancel', $pra), ['reason' => 'Order cancelled'])
+        ->assertRedirect();
+
+    $pra = $pra->fresh();
+
+    expect($pra->status)->toBe('cancelled')
+        ->and($pra->items()->count())->toBe(0)
+        ->and((float) $pra->total_pi_amount)->toBe(0.0)
+        ->and($pra->current_sequence)->toBeNull();
 });

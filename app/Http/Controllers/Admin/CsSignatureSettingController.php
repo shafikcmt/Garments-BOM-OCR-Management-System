@@ -23,6 +23,7 @@ class CsSignatureSettingController extends Controller
             'boxes' => old('boxes', GsComparativeStatement::defaultSignatories()),
             'roles' => GsComparativeStatement::SIGN_ROLES,
             'max' => GsComparativeStatement::MAX_SIGNATORIES,
+            'showSignature' => \App\Support\PurchasingSettings::csShowSignature(),
         ]);
     }
 
@@ -34,6 +35,9 @@ class CsSignatureSettingController extends Controller
             'boxes.*.role' => ['nullable', 'in:'.implode(',', array_keys(GsComparativeStatement::SIGN_ROLES))],
         ]);
 
+        // Print the signers' saved signature images (My Profile)? The hidden 0 keeps an unticked box.
+        \App\Support\PurchasingSettings::saveCsShowSignature($request->input('show_signature', '1') === '1');
+
         $boxes = GsComparativeStatement::cleanSignatories($data['boxes'] ?? []);
 
         if ($request->boolean('reset') || $boxes === []) {
@@ -44,6 +48,6 @@ class CsSignatureSettingController extends Controller
 
         AppSetting::put(GsComparativeStatement::SIGN_SETTING, json_encode($boxes));
 
-        return redirect()->route('admin.cs-signatures.edit')->with('success', 'Signature boxes saved. New Comparative Statements will start with them.');
+        return redirect()->route('admin.cs-signatures.edit')->with('success', 'Signature boxes saved. Comparative Statements follow them, including sheets already made.');
     }
 }

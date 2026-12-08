@@ -292,6 +292,9 @@ class PoGenerateControlController extends SupplyChainBookingController
         }
 
         $control['edit_permission'] = $validated['edit_permission'];
+        // Saved here, so Edit Permission and the authorized users now mean what they say
+        // (see PoRevisionAccess): a control saved before this existed grants nothing.
+        $control['access_version'] = \App\Support\PoRevisionAccess::VERSION;
         $control['authorized_user_ids'] = $authorizedUsers->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
         $control['authorized_users_snapshot'] = $authorizedUsers->map(fn (User $user) => [
             'id' => $user->id,
@@ -388,15 +391,12 @@ class PoGenerateControlController extends SupplyChainBookingController
             'locked_by' => null,
             'locked_by_name' => null,
             'locked_at' => null,
+            // Nobody but Admin may revise a PO until Admin picks users on its Control.
             'edit_permission' => 'authorized_users',
-            'authorized_user_ids' => $supplyChainUsers->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
-            'authorized_users_snapshot' => $supplyChainUsers->map(fn (User $user) => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-            ])->values()->all(),
+            'authorized_user_ids' => [],
+            'authorized_users_snapshot' => [],
             'generate_permission' => 'supply_chain_only',
-            'control_note' => 'Default PO generate and re-generate owner: Supply Chain users only.',
+            'control_note' => '',
             'updated_by' => null,
             'updated_by_name' => null,
             'updated_at' => null,

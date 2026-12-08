@@ -127,7 +127,12 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/profile/signature', [ProfileController::class, 'destroySignature'])->name('profile.signature.destroy');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    // Vendor defaults (incoterm, payment term, ship mode) for the Workspace vendor column.
+    Route::get('/uploaded-files-supplier-defaults', [ExcelFileController::class, 'supplierDefaults'])->name('uploaded-files.supplier_defaults');
+
     Route::get('/uploaded-files/{excelFile}', [ExcelFileController::class, 'show'])->name('uploaded-files.show');
+    Route::post('/uploaded-files/{excelFile}/pi-decimals', [ExcelFileController::class, 'setRowPiDecimals'])->name('uploaded-files.pi_decimals');
+    Route::get('/uploaded-files/{excelFile}/column-values', [ExcelFileController::class, 'columnValues'])->name('uploaded-files.column_values');
     Route::put('/uploaded-files/{excelFile}', [ExcelFileController::class, 'update'])->name('uploaded-files.update');
     Route::post('/uploaded-files/{excelFile}/rows', [ExcelFileController::class, 'addRow'])->name('uploaded-files.rows.store');
     // Duplicate one or many existing rows. Same guards and same persistence
@@ -155,6 +160,7 @@ Route::middleware(['auth'])->group(function () {
     // no reason to be all-eligible. Same batched check, no second rule.
     Route::post('/uploaded-files/{excelFile}/rows/delete-selected', [ExcelFileController::class, 'deleteRows'])->name('uploaded-files.rows.destroy_many');
     Route::get('/uploaded-files/{excelFile}/download', [ExcelFileController::class, 'download'])->name('uploaded-files.download');
+    Route::get('/uploaded-files/{excelFile}/download-updated', [ExcelFileController::class, 'downloadUpdated'])->name('uploaded-files.download_updated');
     Route::delete('/uploaded-files/{excelFile}', [ExcelFileController::class, 'destroy'])->name('uploaded-files.destroy');
     Route::patch('/uploaded-files/{excelFile}/lock', [ExcelFileController::class, 'updateLock'])->name('uploaded-files.lock');
      Route::get('/notifications/{notification}', [NotificationController::class, 'open'])
@@ -168,6 +174,8 @@ Route::middleware(['auth'])->group(function () {
     // Supporting documents attached to a PRA. Authorised per record in the controller.
     Route::get('/pra-documents/{paymentRequest}/{index}', [\App\Http\Controllers\PraDocumentController::class, 'download'])
         ->whereNumber('index')->name('pra_documents.download');
+    Route::get('/pra-documents/{paymentRequest}/{index}/view', [\App\Http\Controllers\PraDocumentController::class, 'view'])
+        ->whereNumber('index')->name('pra_documents.view');
 
     // PRA digital approval — approver-facing screens (any role, gated by the
     // approve-pra permission granted through the admin approver pool).
@@ -191,6 +199,12 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('role_or_perm:admin|pra.departmental.act')->group(function () {
         Route::get('/pra-departmental/all', [PraDepartmentalApprovalController::class, 'all'])->name('pra_departmental.all');
         Route::get('/pra-departmental/{paymentRequest}', [PraDepartmentalApprovalController::class, 'show'])->name('pra_departmental.show');
+        // Read-only documents for the people taking part in this PRA (checked per record).
+        Route::get('/pra-departmental/{paymentRequest}/sheet', [\App\Http\Controllers\PraPreview\PraSheetController::class, 'sheet'])->name('pra_departmental.sheet');
+        Route::get('/pra-departmental/{paymentRequest}/sheet/html', [\App\Http\Controllers\PraPreview\PraSheetController::class, 'html'])->name('pra_departmental.sheet_html');
+        Route::get('/pra-departmental/{paymentRequest}/sheet/pdf', [\App\Http\Controllers\PraPreview\PraSheetController::class, 'pdf'])->name('pra_departmental.sheet_pdf');
+        Route::get('/pra-departmental/{paymentRequest}/po/{bookingPo}', [\App\Http\Controllers\PraPreview\PraBookingPoController::class, 'previewPo'])->name('pra_departmental.po');
+        Route::get('/pra-departmental/{paymentRequest}/po/{bookingPo}/pdf', [\App\Http\Controllers\PraPreview\PraBookingPoController::class, 'pdfPo'])->name('pra_departmental.po_pdf');
     });
 
     Route::middleware('can:pra.departmental.act')->group(function () {
