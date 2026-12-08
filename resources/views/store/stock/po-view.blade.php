@@ -14,6 +14,8 @@
 
     <x-page-header icon="file-earmark-text" eyebrow="General Stock" :title="$order->po_no">
         <x-slot:actions>
+            <a href="{{ route('store.stock.pos.pdf', $order) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF</a>
+            <a href="{{ route('store.stock.pos.excel', $order) }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel Download</a>
             <a href="{{ route('store.stock.pos.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to PO List</a>
         </x-slot:actions>
     </x-page-header>

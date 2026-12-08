@@ -47,7 +47,7 @@
                             <th class="text-end" style="min-width:70px;">Items</th>
                             <th class="text-end" style="min-width:120px;">Amount</th>
                             <th style="min-width:150px;">Status</th>
-                            <th style="min-width:100px;"></th>
+                            <th style="min-width:170px;"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -61,6 +61,7 @@
                                 <td>@include('store.purchasing._badge', ['status' => $po->status, 'label' => $po->statusLabel()])</td>
                                 <td class="text-end text-nowrap">
                                     <a href="{{ route('store.stock.pos.show', $po) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
+                                    <a href="{{ route('store.stock.pos.pdf', $po) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary"><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</a>
                                 </td>
                             </tr>
                         @empty

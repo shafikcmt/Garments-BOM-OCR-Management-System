@@ -1388,6 +1388,10 @@ it('gives Store a read-only PO List of issued POs, with items but no edit or del
         ->assertDontSee('value="DELETE"', false)
         ->assertDontSee('/edit', false);
 
+    $this->actingAs($store)->get(route('store.stock.pos.pdf', $po))->assertOk()->assertHeader('content-type', 'application/pdf');
+    $this->actingAs($store)->get(route('store.stock.pos.excel', $po))->assertOk();
+    $this->actingAs($store)->get(route('store.stock.pos.pdf', $draft))->assertNotFound();
+
     // A draft is not an order yet; a user without a Store grant is refused.
     $this->actingAs($store)->get(route('store.stock.pos.show', $draft))->assertNotFound();
     $this->actingAs(User::factory()->create())->get(route('store.stock.pos.index'))->assertForbidden();

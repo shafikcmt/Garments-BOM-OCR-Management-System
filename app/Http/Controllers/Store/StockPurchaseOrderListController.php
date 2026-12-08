@@ -64,4 +64,28 @@ class StockPurchaseOrderListController extends Controller
             'received' => $this->service->receivedByLine($order),
         ]);
     }
+
+    /** The same printed PO as Internal POs, for Store to print or save. */
+    public function pdf(GsPurchaseOrder $order)
+    {
+        abort_unless(in_array($order->status, self::VISIBLE, true), 404);
+
+        $order->load(['items', 'creator:id,name', 'checkedBy:id,name', 'authorisedBy:id,name']);
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('store.purchasing.po-pdf', ['order' => $order])
+            ->setPaper('a4', 'portrait')
+            ->stream('PO-'.str_replace(['/', '\\'], '-', $order->po_no).'.pdf');
+    }
+
+    public function excel(GsPurchaseOrder $order)
+    {
+        abort_unless(in_array($order->status, self::VISIBLE, true), 404);
+
+        $book = app(\App\Services\PurchaseOrderExcel::class)->build($order);
+        $name = 'PO-'.str_replace(['/', '\\'], '-', $order->po_no).'.xlsx';
+
+        return response()->streamDownload(function () use ($book) {
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save('php://output');
+        }, $name, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
 }

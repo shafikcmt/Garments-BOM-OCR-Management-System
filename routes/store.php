@@ -198,6 +198,8 @@ Route::prefix('store')
             Route::middleware($secReceiving)->group(function () {
                 Route::get('/pos', [\App\Http\Controllers\Store\StockPurchaseOrderListController::class, 'index'])->name('pos.index');
                 Route::get('/pos/{order}', [\App\Http\Controllers\Store\StockPurchaseOrderListController::class, 'show'])->whereNumber('order')->name('pos.show');
+                Route::get('/pos/{order}/pdf', [\App\Http\Controllers\Store\StockPurchaseOrderListController::class, 'pdf'])->whereNumber('order')->name('pos.pdf');
+                Route::get('/pos/{order}/excel', [\App\Http\Controllers\Store\StockPurchaseOrderListController::class, 'excel'])->whereNumber('order')->name('pos.excel');
             });
 
             // Consumable Stock Report. PDF/Excel take the same query string as
