@@ -1,11 +1,13 @@
 <div class="mb-3">
     <label class="form-label">Name</label>
-    <input type="text" name="name" class="form-control" value="{{ old('name', $user->name ?? '') }}" required>
+    <input type="text" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name', $user->name ?? '') }}" required maxlength="255">
+    @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
 </div>
 
 <div class="mb-3">
     <label class="form-label">Email</label>
-    <input type="email" name="email" class="form-control" value="{{ old('email', $user->email ?? '') }}" required>
+    <input type="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email', $user->email ?? '') }}" required maxlength="255">
+    @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
 </div>
 
 <div class="mb-3">
@@ -38,7 +40,8 @@
 
 <div class="mb-3">
     <label class="form-label">Password @isset($user)<small>(leave blank to keep same)</small>@endisset</label>
-    <input type="password" name="password" class="form-control">
+    <input type="password" name="password" class="form-control @error('password') is-invalid @enderror" autocomplete="new-password" @empty($user) required minlength="6" @endempty>
+    @error('password')<div class="invalid-feedback">{{ $message }}</div>@enderror
 </div>
 
 @php
@@ -51,7 +54,7 @@
      a Management role by scrolling one line too far. --}}
 <div class="mb-3">
     <label class="form-label" for="departmentSelect">Department</label>
-    <select name="department" id="departmentSelect" class="form-control js-department" required>
+    <select name="department" id="departmentSelect" class="form-control js-department @error('department') is-invalid @enderror" required>
         {{-- A department admin is offered one department, so there is nothing
              to choose and no placeholder to leave sitting on "Select". --}}
         @if($scope->isSuperAdmin())
@@ -62,6 +65,7 @@
                 @selected($currentDepartment === $key || ! $scope->isSuperAdmin())>{{ $label }}</option>
         @endforeach
     </select>
+    @error('department')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
     <div class="form-text">
         @if($scope->isSuperAdmin())
             Choose the department first — it decides which roles are offered.
@@ -73,7 +77,7 @@
 
 <div class="mb-3">
     <label class="form-label" for="roleSelect">Role</label>
-    <select name="role" id="roleSelect" class="form-control js-role" required data-role-departments='@json($roleDepartments)'>
+    <select name="role" id="roleSelect" class="form-control js-role @error('role') is-invalid @enderror" required data-role-departments='@json($roleDepartments)'>
         <option value="">Select Role</option>
         @foreach($roles as $role)
             <option value="{{ $role->name }}"
@@ -83,6 +87,7 @@
             </option>
         @endforeach
     </select>
+    @error('role')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
     <div class="form-text js-role-hint">The first role in a department is its Department Admin.</div>
 </div>
 
