@@ -131,3 +131,19 @@ it('shows every validation problem on the Create User screen instead of failing 
     $page->assertSee('The user was not saved')->assertSee('The password field is required.');
     expect(User::where('email', 'shakib@example.com')->exists())->toBeFalse();
 });
+
+it('creates an Accounts user without a buyer scope choice, because that form never shows one', function () {
+    $admin = adminUser();
+    \App\Models\Buyer::create(['buyer_name' => 'Hugo Boss', 'is_active' => true]);
+    \App\Models\Buyer::create(['buyer_name' => 'Zara', 'is_active' => true]);
+
+    $roleName = \App\Support\DepartmentRoles::rolesFor('accounts')[0];
+    Role::findOrCreate($roleName, 'web');
+
+    $this->actingAs($admin)->post(route('admin.users.store'), [
+        'name' => 'Sk Shakib', 'email' => 'shakib@example.com', 'password' => 'secret123', 'status' => 1,
+        'department' => 'accounts', 'role' => $roleName,
+    ])->assertSessionHasNoErrors();
+
+    expect(User::where('email', 'shakib@example.com')->first()?->buyer_scope_mode)->toBe('all');
+});
