@@ -12,7 +12,7 @@ Who is a head is NOT a role. It is set on **Admin > Settings > Departments**.
 |---|---|
 | **Department** | Narrows the Role list. Not stored itself: the Role carries the department. |
 | **Role** | Access, and the person's department (Production, HARC, Maintenance …). Pick the department's own role. Do not pick "Requisition Raiser" for department staff: it belongs to no department, so their requisitions skip every head. |
-| **Requisition Section** | Which Section Head checks their requisitions first, and the section on their form and requisition number. Leave "Not set" for a department with no sections (HARC, Maintenance). |
+| **Requisition approval: Section Head** (optional, collapsed) | Which Section Head checks their requisitions first, and the section on their form and requisition number. Leave it closed for most people: their requisitions then go to the Department Head. Only sections that have a Section Head are listed; issue-tracking sections (Line-01, Line-02 ...) are not. |
 | **Portal Access** | Extra abilities on top of the role (e.g. General Stock Requisition). Already included for Production, Cutting, HARC, Maintenance. |
 | **Requisition approval route** | Live preview of who will check their requisitions. Read it before saving. |
 
