@@ -1441,3 +1441,5 @@ Fully automatic BOM (the Consumption Master only proposes), the rest of TnA (mob
 **Buyer Access when creating a user.** The **Buyer Access** choice (All buyers / Specific buyers) appears on Create User only for **Merchandising** and **Supply Chain** users. For every other department (Accounts, Commercial, Store and so on) there is no such choice and none is needed: the user is created with access to **all buyers**.
 
 **Approval History order.** On a payment request's review page, **Approval History** lists the decisions in step order (Step 1, 2, 3 and so on, the order set under PRA Approval Steps), not in the order of the steps' internal ids.
+
+**PRA History (was "All PRAs").** Under **PRA Approvals** the second tab is now **PRA History**. It lists every payment request you raised, decided on, or that passed through **your step**. If two Accounts checkers share a step, a request approved by either of them shows for both (the **Your Decision** column says "by [name]" when a teammate did it). People at other steps, or on other buyers, do not see it. Admin sees every request. **My Step** still shows only what is waiting for you.

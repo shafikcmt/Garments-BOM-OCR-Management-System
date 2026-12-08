@@ -98,15 +98,24 @@ it('lists a PRA for the member who acted on it, even after it moved past their s
         ->assertDontSee('PRA-Y');   // never touched it
 });
 
-it('does not list a PRA for an eligible teammate who never acted on it', function () {
-    // Bravo could have checked X; Alpha did. Bravo's department is on record
-    // under Alpha, and Bravo has no row of their own.
+it('lists a PRA for an eligible teammate at the same step, who never acted on it', function () {
+    // Bravo could have checked X; Alpha did. Both are on the same step, so Bravo sees it too.
     $this->actingAs($this->merchantB)
         ->get(route('pra_departmental.all'))
         ->assertOk()
-        ->assertDontSee('PRA-X');
+        ->assertSee('PRA-X')
+        ->assertSee('by Merchant Alpha')
+        ->assertDontSee('PRA-Y');
 
     $this->actingAs($this->merchantB)
+        ->get(route('pra_departmental.show', $this->praX))
+        ->assertOk();
+
+    // A member of the same department on another buyer is not on that step for this PRA.
+    $this->actingAs($this->merchantOther)
+        ->get(route('pra_departmental.all'))
+        ->assertDontSee('PRA-X');
+    $this->actingAs($this->merchantOther)
         ->get(route('pra_departmental.show', $this->praX))
         ->assertForbidden();
 });

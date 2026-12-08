@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\PraWorkflowException;
 use App\Models\PaymentRequest;
 use App\Models\PraApproval;
+use App\Models\User;
 use App\Services\PraApprovalService;
 use App\Services\PraStageResolver;
 use App\Services\PraWorkflow;
@@ -104,13 +105,13 @@ class PraDepartmentalApprovalController extends Controller
             ->where('flow_version', PaymentRequest::FLOW_DEPARTMENTAL)
             ->with(['createdBy', 'approvals.approver']);
 
-        if (! $user->hasRole('admin')) {
-            $query->where(fn ($q) => $q
-                ->where('created_by', $user->id)
-                ->orWhereHas('approvals', fn ($a) => $a->where('approver_id', $user->id)));
-        }
-
         $requests = $query->latest('id')->get();
+
+        // Everyone sees what passed through their own step, not only what they pressed
+        // themselves: with two Accounts checkers, a PRA either of them approved shows for both.
+        if (! $user->hasRole('admin')) {
+            $requests = $requests->filter(fn (PaymentRequest $pra) => $this->hasPartIn($pra, $user))->values();
+        }
 
         // The user's own last decision on each row — the "what did I do here"
         // column. Newest cycle wins, so after a rejection and resubmit the row
@@ -119,7 +120,13 @@ class PraDepartmentalApprovalController extends Controller
             $pra->id => $pra->approvals
                 ->where('approver_id', $user->id)
                 ->sortByDesc(fn (PraApproval $row) => [$row->cycle, $row->id])
-                ->first(),
+                ->first()
+                // Not decided by this user: the decision a teammate took at the same step.
+                ?? $pra->approvals
+                    ->where('sequence', '!=', PraApproval::SEQUENCE_LEGACY)
+                    ->filter(fn (PraApproval $row) => $this->resolver->mayAct($pra, (int) $row->sequence, $user))
+                    ->sortByDesc(fn (PraApproval $row) => [$row->cycle, $row->id])
+                    ->first(),
         ]);
 
         return view('pra-departmental.all', [
@@ -127,6 +134,22 @@ class PraDepartmentalApprovalController extends Controller
             'myDecisions' => $myDecisions,
             'isAdmin' => $user->hasRole('admin'),
         ]);
+    }
+
+    /**
+     * Raised it, decided on it, or is eligible for a step that has a decision on it
+     * (a teammate at the same step, such as the other Accounts checker).
+     */
+    private function hasPartIn(PaymentRequest $pra, User $user): bool
+    {
+        if ((int) $pra->created_by === (int) $user->id || $pra->approvals->contains('approver_id', $user->id)) {
+            return true;
+        }
+
+        return $pra->approvals
+            ->where('sequence', '!=', PraApproval::SEQUENCE_LEGACY)
+            ->pluck('sequence')->unique()
+            ->contains(fn ($sequence) => $this->resolver->mayAct($pra, (int) $sequence, $user));
     }
 
     public function show(PaymentRequest $paymentRequest)
@@ -144,9 +167,8 @@ class PraDepartmentalApprovalController extends Controller
         // another department's payment paperwork. The same participation rule
         // scopes the All PRAs list, so a row that list shows always opens.
         $mayView = ($stage && $stage->includes($user))
-            || $paymentRequest->approvals->contains('approver_id', $user->id)
-            || (int) $paymentRequest->created_by === (int) $user->id
-            || $user->hasRole('admin');
+            || $user->hasRole('admin')
+            || $this->hasPartIn($paymentRequest, $user);
 
         abort_if(! $mayView, 403);
 
