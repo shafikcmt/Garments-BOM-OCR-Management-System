@@ -272,7 +272,6 @@
                             @if(\App\Http\Controllers\Store\DepartmentStockController::canOpen(auth()->user()))
                             <a href="{{ route('store.stock.department-stock') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.department-stock') ? 'is-active' : '' }}">Department Stock</a>
                             @endif
-                            <a href="{{ route('store.stock.pos.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.pos.*') ? 'is-active' : '' }}">PO List</a>
                             <a href="{{ route('store.stock.purchases.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.purchases.*') ? 'is-active' : '' }}">Receiving</a>
                             <a href="{{ route('store.stock.issues.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.issues.*') ? 'is-active' : '' }}">Issues</a>
                             <a href="{{ route('store.stock.ledger') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.ledger*') ? 'is-active' : '' }}">Stock Report</a>
