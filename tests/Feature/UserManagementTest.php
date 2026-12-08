@@ -123,3 +123,11 @@ it('keeps the reset-password action reachable for each user', function () {
         ->assertOk()
         ->assertSee(route('admin.users.reset-password', $other), false);
 });
+
+it('shows every validation problem on the Create User screen instead of failing silently', function () {
+    $page = $this->actingAs(adminUser())->followingRedirects()->from(route('admin.users.create'))
+        ->post(route('admin.users.store'), ['name' => 'Sk Shakib', 'email' => 'shakib@example.com', 'status' => 1]);
+
+    $page->assertSee('The user was not saved')->assertSee('The password field is required.');
+    expect(User::where('email', 'shakib@example.com')->exists())->toBeFalse();
+});
