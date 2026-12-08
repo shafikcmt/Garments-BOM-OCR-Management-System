@@ -36,6 +36,10 @@
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2">
+                @if($canEdit)
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#supplierEditModal"
+                            data-supplier="{{ json_encode($supplier->editPayload()) }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit Supplier</button>
+                @endif
                 <a href="{{ route('store.stock.setup', ['tab' => 'suppliers']) }}" class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Suppliers
                 </a>
@@ -51,69 +55,50 @@
         <div class="col-12 col-xl-4">
             <div class="card gx-stock-card">
                 <div class="gx-stock-card-body">
-                    <h5 class="mb-3">Contact Details</h5>
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="mb-0">Contact Details</h5>
+                        @if($canEdit)
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#supplierEditModal"
+                                    data-supplier="{{ json_encode($supplier->editPayload()) }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
+                        @endif
+                    </div>
 
-                    @if($canEdit)
-                        <form method="POST" action="{{ route('store.stock.purchase-setup.update', $supplier->id) }}">
-                            @csrf @method('PUT')
-
-                            <label class="form-label" for="name">Name <span class="text-danger">*</span></label>
-                            <input id="name" name="name" value="{{ old('name', $supplier->name) }}"
-                                   class="form-control mb-3 @error('name') is-invalid @enderror" maxlength="255" required>
-                            @error('name')<div class="invalid-feedback d-block mb-3">{{ $message }}</div>@enderror
-
-                            <label class="form-label" for="contact_person">Contact Person</label>
-                            <input id="contact_person" name="contact_person" value="{{ old('contact_person', $supplier->contact_person) }}"
-                                   class="form-control mb-3" maxlength="255">
-
-                            <label class="form-label" for="phone">Phone</label>
-                            <input id="phone" name="phone" value="{{ old('phone', $supplier->phone) }}"
-                                   class="form-control mb-3" maxlength="50">
-
-                            <label class="form-label" for="email">Email</label>
-                            <input id="email" type="email" name="email" value="{{ old('email', $supplier->email) }}"
-                                   class="form-control mb-3 @error('email') is-invalid @enderror" maxlength="255">
-                            @error('email')<div class="invalid-feedback d-block mb-3">{{ $message }}</div>@enderror
-
-                            <label class="form-label" for="address">Address</label>
-                            <textarea id="address" name="address" rows="3" class="form-control mb-3" maxlength="1000">{{ old('address', $supplier->address) }}</textarea>
-
-                            <div class="row g-2 mb-3">
-                                <div class="col-12 fw-semibold"><i class="bi bi-bank me-1" aria-hidden="true"></i>Bank Details</div>
-                                @include('partials.vendor-bank-fields', ['bank' => $supplier, 'colClass' => 'col-12'])
+                    @php
+                        $contactRows = [
+                            ['bi-person', 'Contact person', $supplier->contact_person],
+                            ['bi-telephone', 'Phone', $supplier->phone],
+                            ['bi-envelope', 'Email', $supplier->email],
+                            ['bi-geo-alt', 'Address', $supplier->address],
+                        ];
+                        $bankRows = [
+                            ['Bank', trim(($supplier->bank_name ?: '').($supplier->bank_branch ? ', '.$supplier->bank_branch : ''), ', ')],
+                            ['Account name', $supplier->bank_account_name],
+                            ['Account number', $supplier->bank_account_number],
+                            ['Routing number', $supplier->bank_routing_number],
+                            ['SWIFT code', $supplier->bank_swift_code],
+                        ];
+                    @endphp
+                    <dl class="mb-0">
+                        @foreach($contactRows as [$icon, $label, $value])
+                            <div class="d-flex gap-3 py-2 border-bottom">
+                                <i class="bi {{ $icon }} text-muted" aria-hidden="true"></i>
+                                <div class="min-w-0">
+                                    <dt class="small text-muted fw-normal">{{ $label }}</dt>
+                                    <dd class="mb-0 fw-semibold text-slate-900" style="overflow-wrap:anywhere;">{{ $value ?: '—' }}</dd>
+                                </div>
                             </div>
+                        @endforeach
+                    </dl>
 
-                            <div class="form-check mb-3">
-                                <input type="hidden" name="is_active" value="0">
-                                <input class="form-check-input" type="checkbox" name="is_active" value="1"
-                                       id="is_active" {{ old('is_active', $supplier->is_active) ? 'checked' : '' }}>
-                                <label class="form-check-label" for="is_active">Active (shown in the dropdown)</label>
+                    <h6 class="mt-4 mb-2"><i class="bi bi-bank me-1" aria-hidden="true"></i>Bank Details</h6>
+                    <dl class="mb-0">
+                        @foreach($bankRows as [$label, $value])
+                            <div class="d-flex justify-content-between gap-3 py-2 border-bottom small">
+                                <dt class="text-muted fw-normal">{{ $label }}</dt>
+                                <dd class="mb-0 fw-semibold text-end" style="overflow-wrap:anywhere;">{{ $value ?: '—' }}</dd>
                             </div>
-
-                            <button type="submit" class="btn btn-primary w-100">
-                                <i class="bi bi-save me-1" aria-hidden="true"></i>Save Details
-                            </button>
-                        </form>
-                    @else
-                        {{-- Same fields, read-only, for a store user without the
-                             correction right. The history below is what they came for. --}}
-                        <dl class="row mb-0 small">
-                            <dt class="col-5 text-muted fw-normal">Contact Person</dt>
-                            <dd class="col-7">{{ $supplier->contact_person ?: '—' }}</dd>
-                            <dt class="col-5 text-muted fw-normal">Phone</dt>
-                            <dd class="col-7">{{ $supplier->phone ?: '—' }}</dd>
-                            <dt class="col-5 text-muted fw-normal">Email</dt>
-                            <dd class="col-7">{{ $supplier->email ?: '—' }}</dd>
-                            <dt class="col-5 text-muted fw-normal">Address</dt>
-                            <dd class="col-7">{{ $supplier->address ?: '—' }}</dd>
-                            <dt class="col-5 text-muted fw-normal">Bank</dt>
-                            <dd class="col-7">{{ $supplier->bank_name ?: '—' }}{{ $supplier->bank_branch ? ', '.$supplier->bank_branch : '' }}</dd>
-                            <dt class="col-5 text-muted fw-normal">Account Name</dt>
-                            <dd class="col-7">{{ $supplier->bank_account_name ?: '—' }}</dd>
-                            <dt class="col-5 text-muted fw-normal">Account Number</dt>
-                            <dd class="col-7">{{ $supplier->bank_account_number ?: '—' }}</dd>
-                        </dl>
-                    @endif
+                        @endforeach
+                    </dl>
                 </div>
             </div>
         </div>
@@ -207,4 +192,7 @@
 
     </div>
 </div>
+@if($canEdit)
+    @include('store.stock._supplier-edit-modal')
+@endif
 @endsection

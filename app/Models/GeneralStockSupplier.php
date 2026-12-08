@@ -60,4 +60,16 @@ class GeneralStockSupplier extends Model
     {
         return $query->where('is_active', true)->orderBy('name');
     }
+
+    /** Everything the shared Edit Supplier dialog fills in, as one array for a data attribute. */
+    public function editPayload(): array
+    {
+        return $this->only([
+            'name', 'contact_person', 'phone', 'email', 'address', 'bank_name', 'bank_branch',
+            'bank_account_name', 'bank_account_number', 'bank_routing_number', 'bank_swift_code',
+        ]) + [
+            'is_active' => (bool) $this->is_active,
+            'url' => route('store.stock.purchase-setup.update', $this->id),
+        ];
+    }
 }

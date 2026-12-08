@@ -82,3 +82,30 @@ it('shows the short tag under the field and the full sentence at the top after a
         // ...and only the tag under the field.
         ->assertSee('<div class="invalid-feedback d-block">Required</div>', false);
 });
+
+it('opens one full Edit Supplier dialog from the list and shows the supplier page as a read-only card', function () {
+    $admin = User::factory()->create(['status' => 1]);
+    Spatie\Permission\Models\Role::findOrCreate('admin', 'web');
+    $admin->assignRole('admin');
+
+    $supplier = GeneralStockSupplier::create([
+        'name' => 'A.K Electric House', 'contact_person' => 'Raj', 'phone' => '01684400303',
+        'address' => '123 Fatema Market', 'bank_name' => 'City Bank',
+    ]);
+
+    $list = $this->actingAs($admin)->get(route('store.stock.setup', ['tab' => 'suppliers']))->assertOk()->getContent();
+    expect(substr_count($list, 'id="supplierEditModal"'))->toBe(1)
+        ->and($list)->toContain('data-bs-target="#supplierEditModal"')->toContain('City Bank')
+        ->and($list)->not->toContain('id="edit-suppliers-'.$supplier->id.'"');
+
+    $page = $this->actingAs($admin)->get(route('store.stock.purchase-setup.show', $supplier->id))->assertOk()->getContent();
+    expect($page)->toContain('Edit Supplier')->toContain('01684400303')->toContain('City Bank')
+        ->and(substr_count($page, 'Bank Details'))->toBe(1)
+        ->and($page)->not->toContain('Save Details');
+
+    $this->actingAs($admin)->put(route('store.stock.purchase-setup.update', $supplier->id), [
+        'name' => 'A.K Electric House', 'email' => 'ak@example.com', 'bank_account_number' => '123456', 'is_active' => 1,
+    ])->assertSessionHasNoErrors();
+
+    expect($supplier->fresh())->email->toBe('ak@example.com')->bank_account_number->toBe('123456')->contact_person->toBe('Raj');
+});

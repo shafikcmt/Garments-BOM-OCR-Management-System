@@ -288,8 +288,13 @@
                                                                class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
                                                         @endif
                                                         @if($canEdit)
+                                                            @if($isSuppliers($key))
+                                                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#supplierEditModal"
+                                                                        data-supplier="{{ json_encode($row->editPayload()) }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
+                                                            @else
                                                             <button type="button" class="btn btn-sm btn-outline-primary"
                                                                     data-bs-toggle="modal" data-bs-target="#edit-{{ $key }}-{{ $row->id }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
+                                                            @endif
                                                         @endif
                                                         @if($canDelete)
                                                             <form method="POST" action="{{ $destroyUrl($key, $row) }}" class="d-inline"
@@ -305,7 +310,7 @@
                                                 </tr>
 
                                                 {{-- Not rendered for a role that cannot submit it. --}}
-                                                @if($canEdit)
+                                                @if($canEdit && ! $isSuppliers($key))
                                                     <div class="modal fade" id="edit-{{ $key }}-{{ $row->id }}" tabindex="-1" aria-hidden="true">
                                                         <div class="modal-dialog modal-dialog-centered">
                                                             <div class="modal-content gx-stock-card">
@@ -377,6 +382,9 @@
         @endforeach
     </div>
 
+    @if($canEdit)
+        @include('store.stock._supplier-edit-modal')
+    @endif
     <script>
         (function () {
             var notes = @json(collect($tabs)->map->note);
