@@ -1439,3 +1439,5 @@ Fully automatic BOM (the Consumption Master only proposes), the rest of TnA (mob
 **If a new user is not saved (Admin, Users, Create User).** When something is missing or wrong (for example the password is blank, the email is already used, or the department or role is not chosen), the same page opens again with a red box at the top, "The user was not saved", listing each problem, and the field concerned is marked in red with its message. Fix the points listed and press **Save User** again. Nothing is created until the form is accepted.
 
 **Buyer Access when creating a user.** The **Buyer Access** choice (All buyers / Specific buyers) appears on Create User only for **Merchandising** and **Supply Chain** users. For every other department (Accounts, Commercial, Store and so on) there is no such choice and none is needed: the user is created with access to **all buyers**.
+
+**Approval History order.** On a payment request's review page, **Approval History** lists the decisions in step order (Step 1, 2, 3 and so on, the order set under PRA Approval Steps), not in the order of the steps' internal ids.
