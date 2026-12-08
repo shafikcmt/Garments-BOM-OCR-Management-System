@@ -26,6 +26,7 @@
     .gx-bill-selects .form-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; color: var(--bs-secondary-color); font-weight: 600; margin-bottom: .25rem; }
     .gx-bill-table > :not(caption) > * > * { padding: .55rem .5rem; }
     .gx-bill-table th { white-space: normal; line-height: 1.15; }
+    .gx-bill-actions form { display: block; margin: 0; }
     .gx-bill-selects .gx-bill-clear { flex: 0 0 auto; min-height: 36px; }
 </style>
 <div class="container-fluid gx-stock-scope">
@@ -180,7 +181,7 @@
                             <th>Waiting at</th>
                             <th style="width:118px;">Progress</th>
                             <th>Remarks</th>
-                            @if($canEdit)<th class="text-end" style="width:150px;"></th>@endif
+                            @if($canEdit)<th class="text-end" style="width:190px;"></th>@endif
                         </tr>
                     </thead>
                     <tbody>
@@ -226,15 +227,15 @@
                                 <td class="small text-muted" style="overflow-wrap:anywhere;">{{ \Illuminate\Support\Str::limit($b->remarks, 60) ?: '—' }}</td>
                                 @if($canEdit)
                                     <td class="text-end">
-                                      <div class="d-flex flex-column align-items-end gap-1">
+                                      <div class="d-flex flex-column gap-1 gx-bill-actions">
                                         @if($next)
                                             <form method="POST" action="{{ route('store.purchasing.bills.advance', $b) }}" class="d-inline">@csrf
-                                                <button class="btn btn-sm btn-outline-success" title="Date {{ GsBillTracking::STAGES[$next] }} as today">
+                                                <button class="btn btn-sm btn-outline-success w-100 text-nowrap" title="Date {{ GsBillTracking::STAGES[$next] }} as today">
                                                     <i class="bi bi-check2 me-1" aria-hidden="true"></i>{{ GsBillTracking::STAGES[$next] }} today
                                                 </button>
                                             </form>
                                         @endif
-                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editBill{{ $b->id }}">
+                                        <button type="button" class="btn btn-sm btn-outline-primary w-100 text-nowrap" data-bs-toggle="modal" data-bs-target="#editBill{{ $b->id }}">
                                             <i class="bi bi-pencil me-1" aria-hidden="true"></i>Update
                                         </button>
                                       </div>
