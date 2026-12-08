@@ -1364,3 +1364,31 @@ it('downloads the Comparative Statement as Excel, with the chosen price shaded a
         ->and((float) $ws->getCell('H8')->getValue())->toBe(88.0)
         ->and((float) $ws->getCell('I8')->getValue())->toBe(17600.0);
 });
+
+it('gives Store a read-only PO List of issued POs, with items but no edit or delete', function () {
+    [$po] = gpIssuedPo();
+    $draftCs = gpApprovedCs();
+    $this->actingAs(gpUser())->post(route('store.purchasing.po.store', $draftCs));
+    $draft = GsPurchaseOrder::where('status', 'draft')->firstOrFail();
+
+    $store = gpStoreUser();
+
+    $this->actingAs($store)->get(route('store.stock.pos.index'))
+        ->assertOk()
+        ->assertSee($po->po_no)
+        ->assertViewHas('orders', fn ($orders) => $orders->pluck('po_no')->all() === [$po->po_no])
+        ->assertDontSee('value="DELETE"', false)
+        ->assertDontSee('btn-outline-danger', false);
+
+    $this->actingAs($store)->get(route('store.stock.pos.show', $po))
+        ->assertOk()
+        ->assertSee('T/N DPx5 FFG 18')
+        ->assertDontSee('Cancel PO')
+        ->assertDontSee('Authorise PO')
+        ->assertDontSee('value="DELETE"', false)
+        ->assertDontSee('/edit', false);
+
+    // A draft is not an order yet; a user without a Store grant is refused.
+    $this->actingAs($store)->get(route('store.stock.pos.show', $draft))->assertNotFound();
+    $this->actingAs(User::factory()->create())->get(route('store.stock.pos.index'))->assertForbidden();
+});
