@@ -24,6 +24,8 @@
     .gx-bill-selects > div { flex: 1 1 160px; min-width: 150px; }
     .gx-bill-selects .gx-bill-supplier { flex-basis: 240px; }
     .gx-bill-selects .form-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; color: var(--bs-secondary-color); font-weight: 600; margin-bottom: .25rem; }
+    .gx-bill-table > :not(caption) > * > * { padding: .55rem .5rem; }
+    .gx-bill-table th { white-space: normal; line-height: 1.15; }
     .gx-bill-selects .gx-bill-clear { flex: 0 0 auto; min-height: 36px; }
 </style>
 <div class="container-fluid gx-stock-scope">
@@ -165,20 +167,20 @@
             </form>
 
             <div class="table-responsive gx-bill-scroll">
-                <table class="table align-middle gx-stock-table mb-0">
+                <table class="table align-middle gx-stock-table gx-bill-table mb-0">
                     <thead>
                         <tr>
-                            <th style="width:48px;">SL</th>
-                            <th style="min-width:100px;">Challan Date</th>
-                            <th style="min-width:130px;">Challan / Invoice No</th>
-                            <th style="min-width:200px;">Supplier</th>
-                            <th style="min-width:130px;">GRN / PO</th>
-                            <th class="text-end" style="min-width:110px;">Amount</th>
-                            <th class="text-end" style="min-width:80px;">Days Given</th>
-                            <th style="min-width:210px;">Waiting at</th>
-                            <th style="min-width:190px;">Progress</th>
-                            <th style="min-width:160px;">Remarks</th>
-                            @if($canEdit)<th class="text-end" style="min-width:220px;"></th>@endif
+                            <th style="width:36px;">SL</th>
+                            <th style="width:84px;">Challan Date</th>
+                            <th>Challan / Invoice No</th>
+                            <th>Supplier</th>
+                            <th>GRN / PO</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end" style="width:60px;">Days Given</th>
+                            <th>Waiting at</th>
+                            <th style="width:118px;">Progress</th>
+                            <th>Remarks</th>
+                            @if($canEdit)<th class="text-end" style="width:150px;"></th>@endif
                         </tr>
                     </thead>
                     <tbody>
@@ -187,7 +189,7 @@
                             @php($next = $b->currentStage())
                             <tr>
                                 <td class="text-muted small">{{ $bills->firstItem() + $loop->index }}</td>
-                                <td class="small">{{ $date($b->challan_date) }}</td>
+                                <td class="small text-nowrap">{{ $date($b->challan_date) }}</td>
                                 <td class="fw-semibold">{{ $b->challan_no ?: '—' }}
                                     @if($b->source === 'manual')<span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">Manual</span>@endif
                                 </td>
@@ -213,17 +215,18 @@
                                     @endif
                                 </td>
                                 <td>
-                                    <div class="d-flex gap-1 flex-wrap">
+                                    <div class="d-flex gap-1 flex-nowrap">
                                         @foreach(GsBillTracking::STAGES as $column => $label)
                                             <span title="{{ $label }}: {{ $b->{$column} ? $b->{$column}->format('d-M-Y').' ('.$b->daysAt($column).' d)' : 'not yet' }}"
                                                   class="rounded-circle d-inline-block {{ $b->{$column} ? 'bg-success' : ($next === $column ? ($wait >= $lateDays ? 'bg-danger' : ($wait >= $warnDays ? 'bg-warning' : 'bg-primary')) : 'bg-secondary-subtle') }}"
-                                                  style="width:14px;height:14px;"></span>
+                                                  style="width:12px;height:12px;"></span>
                                         @endforeach
                                     </div>
                                 </td>
-                                <td class="small text-muted">{{ \Illuminate\Support\Str::limit($b->remarks, 60) ?: '—' }}</td>
+                                <td class="small text-muted" style="overflow-wrap:anywhere;">{{ \Illuminate\Support\Str::limit($b->remarks, 60) ?: '—' }}</td>
                                 @if($canEdit)
-                                    <td class="text-end text-nowrap">
+                                    <td class="text-end">
+                                      <div class="d-flex flex-column align-items-end gap-1">
                                         @if($next)
                                             <form method="POST" action="{{ route('store.purchasing.bills.advance', $b) }}" class="d-inline">@csrf
                                                 <button class="btn btn-sm btn-outline-success" title="Date {{ GsBillTracking::STAGES[$next] }} as today">
@@ -234,6 +237,7 @@
                                         <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editBill{{ $b->id }}">
                                             <i class="bi bi-pencil me-1" aria-hidden="true"></i>Update
                                         </button>
+                                      </div>
                                     </td>
                                 @endif
                             </tr>
