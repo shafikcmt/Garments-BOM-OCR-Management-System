@@ -1459,3 +1459,7 @@ Use this when a Payment Request (PRA) is left behind after test data was removed
 2. Find the PRA. Admin sees a red **Delete** button on a Draft, Cancelled or Rejected PRA.
 3. Click **Delete** and confirm. The PRA, its lines and its approval history are removed. This cannot be undone.
 4. A PRA that is in approval, approved or completed has no Delete button. Cancel it first, then delete it.
+
+**Approval History order.** On a payment request's review page, **Approval History** lists the decisions in step order (Step 1, 2, 3 and so on, the order set under PRA Approval Steps), not in the order of the steps' internal ids.
+
+**PRA History (was "All PRAs").** Under **PRA Approvals** the second tab is now **PRA History**. It lists every payment request you raised, decided on, or that passed through **your step**. If two Accounts checkers share a step, a request approved by either of them shows for both (the **Your Decision** column says "by [name]" when a teammate did it). People at other steps, or on other buyers, do not see it. Admin sees every request. **My Step** still shows only what is waiting for you.

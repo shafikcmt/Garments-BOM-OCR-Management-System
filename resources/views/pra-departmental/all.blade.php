@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'PRA Approvals — All PRAs')
+@section('title', 'PRA Approvals — PRA History')
 
 @section('styles')
 @include('supply-chain.bookings.partials._po-module-theme')
@@ -14,7 +14,7 @@
 <div class="container-fluid po-scope pra-all">
     <x-breadcrumb :items="[
         ['label' => 'PRA Approvals'],
-        ['label' => 'All PRAs'],
+        ['label' => 'PRA History'],
     ]" />
 
     <div class="po-head mb-3">
@@ -22,11 +22,11 @@
             <span class="po-head-icon"><i class="bi bi-collection" aria-hidden="true"></i></span>
             <div>
                 <div class="po-micro">Approvals</div>
-                <h4 class="po-head-title">All PRAs</h4>
+                <h4 class="po-head-title">PRA History</h4>
             </div>
         </div>
         <div class="d-flex gap-2 flex-wrap align-items-center">
-            <span class="po-pill po-pill-blue"><i class="bi bi-files" aria-hidden="true"></i>{{ $requests->count() }} {{ $isAdmin ? 'in total' : 'you took part in' }}</span>
+            <span class="po-pill po-pill-blue"><i class="bi bi-files" aria-hidden="true"></i>{{ $requests->count() }} {{ $isAdmin ? 'in total' : 'passed through your step' }}</span>
         </div>
     </div>
 
@@ -43,8 +43,8 @@
             <div class="po-panel-head-title">
                 <span class="po-panel-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
                 <div>
-                    <div class="po-title">{{ $isAdmin ? 'Every departmental payment request' : 'Payment requests you raised or acted on' }}</div>
-                    <div class="pra-sub">{{ $isAdmin ? 'Oversight of the whole chain, at every step.' : 'Read-only once your step has passed. A request that comes back to you appears under My Step.' }}</div>
+                    <div class="po-title">{{ $isAdmin ? 'Every departmental payment request' : 'Payment requests you raised, or that passed through your step' }}</div>
+                    <div class="pra-sub">{{ $isAdmin ? 'Oversight of the whole chain, at every step.' : 'Includes requests handled by your teammates at the same step. Read-only once your step has passed; a request that comes back appears under My Step.' }}</div>
                 </div>
             </div>
         </div>
@@ -101,7 +101,7 @@
                                     <td>
                                         @if($mine)
                                             <div class="fw-semibold">{{ $mine->isApproved() ? 'Approved' : 'Rejected' }} — step {{ app(\App\Services\PraStageResolver::class)->ordinal((int) $mine->sequence) }}</div>
-                                            <div class="pra-sub">{{ optional($mine->acted_at)->format('d M Y') }}</div>
+                                            <div class="pra-sub">{{ optional($mine->acted_at)->format('d M Y') }}@if((int) $mine->approver_id !== (int) auth()->id()) · by {{ $mine->approver?->name ?? 'a teammate' }}@endif</div>
                                         @elseif((int) $pr->created_by === (int) auth()->id())
                                             <div class="pra-sub">Raised by you</div>
                                         @else
