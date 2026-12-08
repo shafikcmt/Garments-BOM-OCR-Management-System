@@ -526,6 +526,15 @@ class UserController extends Controller
         // what keeps "All buyers" from depending on the state of a hidden
         // control.
         if ($this->actorChoosesBuyerScopeAtCreation()) {
+            // The form shows the All / Specific choice only for the departments in
+            // BUYER_ACCESS_FORM_DEPARTMENTS (Merchandising, Supply Chain). For any other
+            // department nothing is posted, so nothing is asked: the user is created on
+            // All buyers, as before, instead of failing on a field nobody could see.
+            if (! $request->filled('buyer_scope_mode')
+                && ! in_array(DepartmentRoles::departmentOf($request->input('role')), BuyerScope::BUYER_ACCESS_FORM_DEPARTMENTS, true)) {
+                return [];
+            }
+
             $rules = ['buyer_scope_mode' => ['required', Rule::in(BuyerScope::modes())]];
 
             if ($request->input('buyer_scope_mode') === BuyerScope::MODE_SPECIFIC) {

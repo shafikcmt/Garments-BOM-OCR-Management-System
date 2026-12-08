@@ -59,6 +59,7 @@
 
                     <form method="POST" action="{{ route('admin.users.update', $user) }}" enctype="multipart/form-data"
                           onsubmit="return (document.getElementById('statusSwitch') && !document.getElementById('statusSwitch').checked) ? confirm('Set this user as INACTIVE? They will not be able to log in.') : true;">
+                        @include('admin.users._form-errors')
                         @csrf
                         @method('PUT')
 
