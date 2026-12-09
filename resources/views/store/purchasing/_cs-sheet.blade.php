@@ -21,7 +21,7 @@
     // wraps less often; the screen keeps the larger type.
     $compact = $compact ?? false;
     $fixed = $compact
-        ? ['sl' => 2.5, 'item' => 17, 'uom' => 3.5, 'qty' => 3.5, 'spec' => 6.5, 'current' => 13, 'remarks' => 5.5]
+        ? ['sl' => 2.5, 'item' => 15.5, 'uom' => 3.5, 'qty' => 3.5, 'spec' => 6.5, 'current' => 11.5, 'remarks' => 5.5]
         : ['sl' => 3, 'item' => 15, 'uom' => 4, 'qty' => 4, 'spec' => 7, 'current' => 12, 'remarks' => 6];
     $group = (100 - array_sum($fixed)) / $nSup;
     $wPrice = max($compact ? 3.8 : 4.4, round($group * 0.22, 1));
@@ -32,6 +32,9 @@
         array_push($colWidths, $wSpec, $wPrice, $wTotal);
     }
     $colWidths[] = $fixed['remarks'];
+    // Both the main table and the closing block use exactly these widths (fixed layout), so their columns line up.
+    $sum = array_sum($colWidths);
+    $colWidths = array_map(fn ($w) => round($w * 100 / $sum, 3), $colWidths);
 @endphp
 <style>
     .cs-sheet { font-family: DejaVu Sans, Arial, sans-serif; font-size: 9px; color: #111; width: 100%; }
@@ -39,6 +42,7 @@
     /* The closing block (chosen total, recommendation, sign-off boxes) is never split from itself,
        so the sign-off boxes cannot land alone on a page of their own. */
     .cs-sheet .keep { page-break-inside: avoid; }
+    .cs-sheet table.grid { table-layout: fixed; }
     .cs-sheet tr.blk { page-break-inside: avoid; }
     .cs-sheet tr.blk > td { padding: 0; border: 0; }
     .cs-sheet tr.spacer td { padding: 0; border: 0; height: 0; line-height: 0; font-size: 0; }
@@ -114,7 +118,8 @@
         </tr>
     </table>
 
-    <table>
+    <table class="grid">
+        <colgroup>@foreach($colWidths as $w)<col style="width:{{ $w }}%;">@endforeach</colgroup>
         <thead>
             <tr>
                 <th rowspan="2" style="width:{{ $fixed['sl'] }}%;">Sl. No.</th>
@@ -130,7 +135,7 @@
             </tr>
             <tr>
                 @foreach($suppliers as $s)
-                    <th style="width:{{ $wSpec }}%;">Specification / Model</th><th style="width:{{ $wPrice }}%;">Unit Price</th><th style="width:{{ $wTotal }}%;">Total Amount</th>
+                    <th style="width:{{ $wSpec }}%;">{{ $compact ? 'Spec / Model' : 'Specification / Model' }}</th><th style="width:{{ $wPrice }}%;">Unit Price</th><th style="width:{{ $wTotal }}%;">Total Amount</th>
                 @endforeach
             </tr>
         </thead>
@@ -144,7 +149,8 @@
             <tr class="blk">
                 <td colspan="{{ 6 + 3 * $nSup + 1 }}">
     <div class="keep">
-    <table class="join">
+    <table class="join grid">
+        <colgroup>@foreach($colWidths as $w)<col style="width:{{ $w }}%;">@endforeach</colgroup>
         <tbody>
             <tr class="spacer">
                 @foreach($colWidths as $w)<td style="width:{{ $w }}%;"></td>@endforeach
