@@ -13,11 +13,11 @@
     // Column widths (percent of the sheet). Numbers need little room; a supplier's name and the
     // "current supplier" text need more, so they stay on one line and the rows stay low.
     $nSup = max(1, $suppliers->count());
-    // The last items are printed with the closing block (see below).
+    // PDF only: $breakAt = index of the item that starts a fresh page (so the last few items travel with the
+    // closing block); $itemsOnly = leave the closing block out (used by the controller to measure page counts).
     $compact = $compact ?? false;
-    $tailCount = $compact ? max(0, min(3, $cs->items->count() - 1)) : 0;
-    $headItems = $cs->items->values()->slice(0, $cs->items->count() - $tailCount)->values();
-    $tailItems = $cs->items->values()->slice($cs->items->count() - $tailCount)->values();
+    $breakAt = $breakAt ?? null;
+    $itemsOnly = $itemsOnly ?? false;
     // $compact (the PDF only): smaller type and tighter cells, so fewer pages are used and a name
     // wraps less often; the screen keeps the larger type.
     $fixed = $compact
@@ -41,11 +41,9 @@
     .cs-sheet table { border-collapse: collapse; width: 100%; }
     /* The closing block (chosen total, recommendation, sign-off boxes) is never split from itself,
        so the sign-off boxes cannot land alone on a page of their own. */
-    .cs-sheet .keep { page-break-inside: avoid; }
     .cs-sheet table.grid { table-layout: fixed; }
-    .cs-sheet tr.blk { page-break-inside: avoid; }
-    .cs-sheet tr.blk > td { padding: 0; border: 0; }
-    .cs-sheet tr.spacer td { padding: 0; border: 0; height: 0; line-height: 0; font-size: 0; }
+    .cs-sheet tr.pb { page-break-before: always; }
+    .cs-sheet tr.sigrow { page-break-inside: avoid; }
     .cs-sheet tr.sigrow td { border: 0; padding: 0; }
     .cs-sheet tr.nt td { border-top: 0; }
     .cs-sheet .join tr:first-child td { border-top: 0; }
@@ -141,35 +139,11 @@
             </tr>
         </thead>
         <tbody>
-            @foreach($headItems as $i => $item)
-                @include('store.purchasing._cs-item-row', ['item' => $item, 'i' => $i, 'noTop' => false])
+            @foreach($cs->items->values() as $i => $item)
+                @include('store.purchasing._cs-item-row', ['item' => $item, 'i' => $i, 'noTop' => false, 'pageBreak' => $breakAt !== null && $i === $breakAt])
             @endforeach
         </tbody>
-        @if($compact)
-        {{-- PDF: the last few items, the totals, the recommendation and the sign-off boxes are ONE table row. A row
-             is never split across pages, so these never print alone; it is still the same table, so the column
-             headings repeat on every page. Inside it the columns use the same fixed widths as the main table. --}}
-        <tbody>
-        <tr class="blk">
-            <td colspan="{{ 6 + 3 * $nSup + 1 }}">
-                <div class="keep">
-                    <table class="join grid">
-                        <colgroup>@foreach($colWidths as $w)<col style="width:{{ $w }}%;">@endforeach</colgroup>
-                        <tbody>
-                            <tr class="spacer">@foreach($colWidths as $w)<td style="width:{{ $w }}%;"></td>@endforeach</tr>
-                            @foreach($tailItems as $j => $item)
-                                @include('store.purchasing._cs-item-row', ['item' => $item, 'i' => $headItems->count() + $j, 'noTop' => $j === 0])
-                            @endforeach
-                            @include('store.purchasing._cs-closing-rows')
-                        </tbody>
-                    </table>
-                    @include('store.purchasing._cs-sign-block')
-                </div>
-            </td>
-        </tr>
-        </tbody>
-        @else
-        {{-- Screen: one plain table, so the columns always line up. --}}
+        @unless($itemsOnly)
         <tbody>
             @include('store.purchasing._cs-closing-rows')
             <tr class="sigrow">
@@ -178,6 +152,6 @@
                 </td>
             </tr>
         </tbody>
-        @endif
+        @endunless
     </table>
 </div>

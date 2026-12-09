@@ -378,4 +378,28 @@
     });
 })();
 </script>
+
+{{-- A long statement: the print buttons follow the user down the page, so there is no need to scroll back up. --}}
+<div id="cs-float" class="d-print-none" style="position:fixed;right:22px;bottom:22px;z-index:1030;display:none;">
+    <div class="d-flex gap-2 p-2 bg-white border rounded shadow">
+        <a href="{{ route('store.purchasing.cs.pdf', $cs) }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">
+            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
+        </a>
+        <a href="{{ route('store.purchasing.cs.excel', $cs) }}" class="btn btn-sm btn-outline-success">
+            <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel
+        </a>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+            <i class="bi bi-arrow-up me-1" aria-hidden="true"></i>Top
+        </button>
+    </div>
+</div>
+<script>
+(function () {
+    var bar = document.getElementById('cs-float');
+    if (!bar) return;
+    function sync() { bar.style.display = window.scrollY > 300 ? 'block' : 'none'; }
+    window.addEventListener('scroll', sync, {passive: true});
+    sync();
+})();
+</script>
 @endsection

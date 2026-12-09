@@ -256,9 +256,32 @@ class ComparativeStatementController extends Controller
     {
         $cs->load(['items.quotes', 'suppliers', 'preparedBy:id,name,signature_path', 'preparedAs:id,name,signature_path', 'checkedBy:id,name,signature_path', 'approvedBy:id,name,signature_path']);
 
-        return Pdf::loadView('store.purchasing.cs-pdf', ['cs' => $cs])
+        // The sign-off boxes must never print alone on a page. Measure the sheet with and without its closing
+        // block: if the closing block spills onto an extra page, start the last few items on a fresh page so
+        // they travel with it. (dompdf cannot keep rows together across a long table by itself.)
+        $count = $cs->items->count();
+        $breakAt = null;
+        if ($count > 3) {
+            $withClosing = $this->csPdfPages($cs, null, false);
+            $itemsOnly = $this->csPdfPages($cs, null, true);
+            if ($withClosing > $itemsOnly) {
+                $breakAt = $count - 3;
+            }
+        }
+
+        return Pdf::loadView('store.purchasing.cs-pdf', ['cs' => $cs, 'breakAt' => $breakAt])
             ->setPaper('a4', 'landscape')
             ->stream('CS-'.str_replace(['/', '\\'], '-', $cs->cs_no).'.pdf');
+    }
+
+    /** Number of A4 pages the printed form takes (used only to place the page break above). */
+    private function csPdfPages(GsComparativeStatement $cs, ?int $breakAt, bool $itemsOnly): int
+    {
+        $pdf = Pdf::loadView('store.purchasing.cs-pdf', ['cs' => $cs, 'breakAt' => $breakAt, 'itemsOnly' => $itemsOnly])
+            ->setPaper('a4', 'landscape');
+        $pdf->output();
+
+        return $pdf->getDomPDF()->getCanvas()->get_page_count();
     }
 
     /** The statement as an Excel file, laid out like the printed form. */

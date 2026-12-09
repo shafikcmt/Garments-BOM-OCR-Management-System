@@ -1,5 +1,5 @@
 {{-- One item row of the Comparative Statement sheet. Vars: $item, $i, $suppliers, $fmt, $qty, $noTop. --}}
-    <tr @if(!empty($noTop)) class="nt" @endif>
+    <tr class="{{ trim((!empty($noTop) ? 'nt ' : '').(!empty($pageBreak) ? 'pb' : '')) }}">
         <td class="c">{{ $i + 1 }}</td>
         <td>{{ $item->item_name }}</td>
         <td class="c">{{ $item->uom }}</td>
