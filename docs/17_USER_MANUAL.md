@@ -1471,3 +1471,5 @@ Use this when a Payment Request (PRA) is left behind after test data was removed
 2. To keep a new wording, type it in the box and press **Save to list**. Next time just pick it. The same wording is never saved twice.
 3. With a wording picked, **Make default** makes it the one every new PO starts with (marked with a star) and fills an empty box on this screen. **Remove** takes it out of the list (POs already made keep their text).
 Each box has its own list and its own default. A supplier's own payment terms (set on the supplier) still come first for payment on a new PO. Changes to the list apply at once; the PO itself is saved with **Save**.
+
+**Notifications list scrolls.** The **Alerts** bell list now scrolls when there are more notifications than fit; the heading stays at the top while you scroll.
