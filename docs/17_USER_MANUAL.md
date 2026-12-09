@@ -1485,6 +1485,15 @@ The master list of fabric, trims, packing and interlining bought for buyer order
 
 **Item code in the BOM and the Store.** When you pick a Material Item in Create BOM, the BOM line remembers its item code. If you type the material yourself, the system links it automatically when the SAP code matches exactly one approved item. In the Store, **Receiving History**, **Bulk Issue** and **Stock Ledger** then show a blue **Item CODE** tag under the material name, so Store can tell which item a stock movement belongs to. Lines that are not linked show no tag. To see totals per item, open **Closing Stock** and click **Stock by Item**: it adds received, issued and closing quantity for each item code. Rows not linked to an item are shown together as "Not linked to a Material Item".
 
+**Link old BOM lines to items (Merchandiser, Admin).** BOM lines made before Material Items, or typed by hand, are not linked to an item. To fix them, open **Merchandising > Link BOM to Items**.
+1. Choose a buyer if you want, or search a material.
+2. Each row is one material (same description and SAP code) with the number of BOM lines.
+3. If the system found a close item, it is shown with **Strong** (same SAP code), **Good** or **Maybe**. Check it, then click **Link**.
+4. If the suggestion is wrong, type the item code (for example THD-00001) in the box on the right and click **Link**.
+5. If no item exists, click **Create item**, make the item, and come back.
+
+One click links every line of that material for the buyer. Nothing is linked unless you click. Only approved items can be linked.
+
 **Change an item:** press **Edit**. The type and category cannot change. Use **Make Inactive** instead of deleting.
 
 **Import and export:** **Import** takes an Excel file (**Download Template** gives the layout). In *Details* write *Label: value; Label: value*. If one row is wrong nothing is imported and the problem rows are listed. **Export** gives all items.

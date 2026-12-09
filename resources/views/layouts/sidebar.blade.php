@@ -205,6 +205,7 @@
                             <a href="{{ route('merchant.analytics.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.analytics.*') ? 'is-active' : '' }}">Analytics</a>
                             <a href="{{ route('merchant.consumption.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.consumption.*') ? 'is-active' : '' }}">Consumption Master</a>
                             <a href="{{ route('production_items.index') }}" class="sidebar-sub-link {{ request()->routeIs('production_items.*') ? 'is-active' : '' }}">Material Items</a>
+                            @if($storeUser?->hasAnyRole(["merchant", "admin"]))<a href="{{ route('merchant.itemlinks.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.itemlinks.*') ? 'is-active' : '' }}">Link BOM to Items</a>@endif
                             <a href="{{ route('merchant.costing_templates.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.costing_templates.*') ? 'is-active' : '' }}">Costing Templates</a>
                             <a href="{{ route('merchant.reports.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.reports.*') ? 'is-active' : '' }}">Merchandising Reports</a>
                         </div>
@@ -449,6 +450,7 @@
                             <span class="sidebar-submenu-rail"></span>
                             <a href="{{ route('merchant.consumption.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.consumption.*') ? 'is-active' : '' }}">Consumption Master</a>
                             <a href="{{ route('production_items.index') }}" class="sidebar-sub-link {{ request()->routeIs('production_items.*') ? 'is-active' : '' }}">Material Items</a>
+                            @if($storeUser?->hasAnyRole(["merchant", "admin"]))<a href="{{ route('merchant.itemlinks.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.itemlinks.*') ? 'is-active' : '' }}">Link BOM to Items</a>@endif
                             <a href="{{ route('merchant.costing_templates.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.costing_templates.*') ? 'is-active' : '' }}">Costing Templates</a>
                             <a href="{{ route('merchant.vendors.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.vendors.*') ? 'is-active' : '' }}">Vendors</a>
                         </div>

@@ -151,6 +151,15 @@ Route::prefix('merchant/consumption-master')
         Route::delete('/{row}', [\App\Http\Controllers\Merchant\ConsumptionMasterController::class, 'destroy'])->name('destroy');
     });
 
+// Link old BOM lines to Material Items (Merchandising for own buyers, Admin).
+Route::prefix('merchant/item-links')
+    ->middleware(['auth', 'role:merchant,admin'])
+    ->name('merchant.itemlinks.')
+    ->group(function () {
+        Route::get('/', [\App\Http\Controllers\Merchant\ItemLinkController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Merchant\ItemLinkController::class, 'link'])->name('link');
+    });
+
 // Material post-costing of a style: final costing vs what Store received and issued. Read-only.
 Route::get('merchant/post-costing/styles/{mother}', [\App\Http\Controllers\Merchant\PostCostingController::class, 'show'])
     ->middleware(['auth', 'role:merchant,admin,management'])

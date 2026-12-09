@@ -401,3 +401,44 @@ it('links a BOM line to the one Material Item with the same SAP code', function 
     expect(\App\Models\BomItem::where('material_description', 'Zipper A')->first()->material_item_id)->toBe($one->id);
     expect(\App\Models\BomItem::where('material_description', 'Zipper B')->first()->material_item_id)->toBeNull();
 });
+
+it('lists unlinked BOM lines by material and links a whole group after the merchant confirms', function () {
+    bbHeaders();
+    $style = bbStyle();
+    $merchant = bbUser();
+    $item = bbItem('ZIP-00001', 'approved', 'Z-100');
+    bbItem('ZIP-00009', 'pending');
+    foreach (['WHITE', 'BLACK'] as $c) {
+        bbBuild($merchant, $style, $c, bbMaterial('Metal Zipper', 'NOPE-1'));
+    }
+    bbBuild($merchant, $style, 'RED', bbMaterial('metal zipper ', 'nope-1'));
+
+    $page = $this->actingAs($merchant)->get(route('merchant.itemlinks.index'))->assertOk()->assertSee('Metal Zipper');
+    $groups = $page->viewData('groups');
+    expect($groups->total())->toBe(1)->and($groups->first()['lines'])->toBe(3);
+
+    // Nothing is linked until the merchant confirms.
+    expect(\App\Models\BomItem::whereNotNull('material_item_id')->count())->toBe(0);
+
+    $this->actingAs($merchant)->post(route('merchant.itemlinks.link'), [
+        'buyer_id' => $style->buyer_id, 'variants' => $groups->first()['variants'], 'sku' => 'zip-00001',
+    ])->assertSessionHas('success');
+    expect(\App\Models\BomItem::where('material_item_id', $item->id)->count())->toBe(3);
+
+    // An item that is not approved cannot be linked.
+    $this->actingAs($merchant)->post(route('merchant.itemlinks.link'), [
+        'buyer_id' => $style->buyer_id, 'variants' => [['description' => 'x', 'sap_code' => null]], 'sku' => 'ZIP-00009',
+    ])->assertSessionHas('warning');
+});
+
+it('keeps the link screen to the merchant\'s own buyers and to Merchandising and Admin', function () {
+    bbHeaders();
+    $other = Buyer::create(['buyer_name' => 'Other Buyer', 'is_active' => true]);
+    $merchant = bbUser();
+
+    $this->actingAs($merchant)->post(route('merchant.itemlinks.link'), [
+        'buyer_id' => $other->id, 'variants' => [['description' => 'x', 'sap_code' => null]], 'sku' => 'ZIP-00001',
+    ])->assertStatus($merchant->hasBuyerAccess($other->id) ? 302 : 403);
+
+    $this->actingAs(bbUser('store'))->get(route('merchant.itemlinks.index'))->assertForbidden();
+});
