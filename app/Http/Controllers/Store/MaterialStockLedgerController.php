@@ -19,6 +19,33 @@ class MaterialStockLedgerController extends Controller
 {
     use ScopesToAssignedBuyers;
 
+    /**
+     * Closing stock added up per Material Item (item code). Rows whose BOM line
+     * is not linked to an item are grouped as "Not linked". Added up in PHP so
+     * it runs the same on MySQL and PostgreSQL.
+     */
+    public function byItem(Request $request)
+    {
+        $itemId = \App\Models\BomItem::select('material_item_id')
+            ->whereColumn('bom_items.excel_row_id', 'material_stock_ledgers.excel_row_id')->limit(1);
+
+        $rows = $this->scopedLedger()
+            ->addSelect(['material_stock_ledgers.*', 'linked_item_id' => $itemId])
+            ->get();
+
+        $skus = \App\Models\MaterialItem::whereIn('id', $rows->pluck('linked_item_id')->filter()->unique())->get(['id', 'sku', 'name'])->keyBy('id');
+
+        $fields = ['total_receive_qty', 'bulk_issue_qty', 'sample_qty', 'running_closing_qty', 'liability_closing_qty', 'dead_closing_qty', 'total_closing_qty'];
+        $groups = $rows->groupBy(fn ($r) => $r->linked_item_id ?: 0)->map(function ($g, $id) use ($skus, $fields) {
+            $item = $skus->get($id);
+
+            return ['sku' => $item?->sku, 'name' => $item?->name ?? 'Not linked to a Material Item', 'lines' => $g->count()]
+                + collect($fields)->mapWithKeys(fn ($f) => [$f => (float) $g->sum($f)])->all();
+        })->sortBy(fn ($r) => ($r['sku'] === null ? 'zzz' : '') . $r['sku'])->values();
+
+        return view('store.material-stock.by-item', ['groups' => $groups]);
+    }
+
     public function index(Request $request)
     {
         // Buyer scope before the screen's own filters. NEVER on buyer_name, which

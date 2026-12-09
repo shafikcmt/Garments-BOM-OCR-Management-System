@@ -183,3 +183,16 @@ it('shows the Material Item code on an issue whose BOM line is linked to an item
 
     expect($html)->toContain('Item LBL-00042')->and(substr_count($html, 'Item LBL-'))->toBe(1);
 });
+
+it('adds closing stock up per Material Item', function () {
+    $user = bulkIssueStoreUser();
+    $po = makeBookingPo();
+    $cat = \App\Models\MaterialCategory::first();
+    $item = \App\Models\MaterialItem::forceCreate(['sku' => 'LBL-00077', 'item_type_id' => $cat->item_type_id, 'category_id' => $cat->id,
+        'name' => 'Label sum', 'approval_status' => 'approved', 'status' => 'active', 'stock_uom' => 'Piece', 'specs' => []]);
+    $line = \App\Models\OrderLine::create(['excel_file_id' => $po->excel_file_id, 'line_key' => 'k', 'style_no' => 'S1', 'gmts_color' => 'W', 'customer_po_no' => 'C1', 'order_qty' => 1]);
+    \App\Models\BomItem::create(['order_line_id' => $line->id, 'excel_row_id' => $po->excel_row_id, 'material_item_id' => $item->id, 'material_description' => 'x']);
+    makeIssue(['excel_row_id' => $po->excel_row_id, 'excel_file_id' => $po->excel_file_id, 'bulk_qty' => 10]);
+
+    $this->actingAs($user)->get(route('store.material.ledger.by-item'))->assertOk()->assertSee('LBL-00077')->assertSee('Label sum');
+});
