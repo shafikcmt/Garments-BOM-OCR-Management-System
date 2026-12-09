@@ -1189,7 +1189,7 @@ Once a supplier's name is entered (typed or picked from the list), the price tab
 
 **Excel and PDF.** On the Comparative Statement page press **Excel** to download the statement as a spreadsheet laid out like the printed form: the items, each supplier's specification, unit price and total, the chosen supplier's price shaded green, the totals, the supplier terms, the recommendation and the sign-off names. Prices and totals are real numbers, so you can sort or calculate on them. The **Print / PDF** copy uses smaller type (7 pt) and tighter rows so that far fewer pages are needed; the screen keeps the larger type.
 
-**Signatures never print alone.** On the PDF the last three items always travel with the totals, the recommendation and the signature boxes. When the sheet is long and the closing block does not fit on the last page, those items move to the next page with it, so the signature boxes are never on a page of their own.
+**Signatures never print alone.** On the PDF the last three items always travel with the totals, the recommendation and the signature boxes, and the column headings repeat at the top of every page. When the sheet is long and the closing block does not fit on the last page, those items move to the next page with it, so the signature boxes are never on a page of their own.
 
 **On the printed form** the columns are sized to what they hold: the amount columns are narrow, and the Current Supplier column is wide enough for a supplier's name on one line, so the rows stay low. The chosen total, the Recommendation box and the sign-off boxes always stay together on one page, so the signature boxes never print alone on a page of their own. Only the unit price of the **chosen supplier** of each item is highlighted (the lowest by default, or the one picked by hand), one cell per item even when two suppliers quote the same price (not the whole supplier column), and the table has a border all round, including the empty cells left and right of the totals and supplier details.
 
@@ -1483,3 +1483,17 @@ The master list of fabric, trims, packing and interlining bought for buyer order
 
 **Types & Categories (Store and Admin):** add or change a category, its short code, usual unit and the details it asks for. The short code is fixed once an item uses it.
 
+
+**Approval History order.** On a payment request's review page, **Approval History** lists the decisions in step order (Step 1, 2, 3 and so on, the order set under PRA Approval Steps), not in the order of the steps' internal ids.
+
+**PRA History (was "All PRAs").** Under **PRA Approvals** the second tab is now **PRA History**. It lists every payment request you raised, decided on, or that passed through **your step**. If two Accounts checkers share a step, a request approved by either of them shows for both (the **Your Decision** column says "by [name]" when a teammate did it). People at other steps, or on other buyers, do not see it. Admin sees every request. **My Step** still shows only what is waiting for you.
+
+**PO List (General Stock, read-only).** Under **General Stock** in the left menu there is a **PO List** entry (above Receiving) for Store users. It lists the **issued** purchase orders (Issued, Partly Received, Received) with PO No, date, supplier, items, amount and status. Search by PO number, supplier or item, or filter by status. Press **Print** in the list to open the PO as a PDF to print or save. Press **View** to open a PO: use **Print / PDF** or **Excel Download** at the top, and you see each item with what was **ordered**, **received** and **still to come**, and the printed PO below it. This screen is for looking only: there is no Edit, Check, Authorise, Cancel or Delete. Those stay on **Internal POs** under Purchasing. Drafts and cancelled POs are not shown here.
+
+**Editing a PO: saved wordings (dropdown and default).** Open a Draft PO and press **Edit**. The screen is in cards: Parties, Reference and shipping, Terms printed on the PO, Items, and a side card with the PO number, supplier, total, **Save** and **Cancel**. Under **Mode / terms of payment**, **Terms of delivery**, **Remarks**, **Dispatched through** and **Destination** there is a dropdown of saved wordings:
+1. Pick one from **Choose a saved wording** and it fills the box (for the line boxes, it fills every line).
+2. To keep a new wording, type it in the box and press **Save to list**. Next time just pick it. The same wording is never saved twice.
+3. With a wording picked, **Make default** makes it the one every new PO starts with (marked with a star) and fills an empty box on this screen. **Remove** takes it out of the list (POs already made keep their text).
+Each box has its own list and its own default. A supplier's own payment terms (set on the supplier) still come first for payment on a new PO. Changes to the list apply at once; the PO itself is saved with **Save**.
+
+**Notifications list scrolls.** The **Alerts** bell list now scrolls when there are more notifications than fit; the heading stays at the top while you scroll.

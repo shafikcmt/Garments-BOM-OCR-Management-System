@@ -420,7 +420,11 @@ class PraWorkflow
             ? $this->activeCycle($paymentRequest)
             : (int) $rows->max('cycle');
 
-        return $rows->where('cycle', $cycle)->sortBy('sequence')->values();
+        // In the order Admin set the steps (the Step number shown), not by raw step id:
+        // a step added later has the highest id but may sit anywhere in the chain.
+        return $rows->where('cycle', $cycle)
+            ->sortBy(fn (PraApproval $row) => $this->resolver->ordinal((int) $row->sequence))
+            ->values();
     }
 
     /**

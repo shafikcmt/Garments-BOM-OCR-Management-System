@@ -11,6 +11,6 @@
         </a>
     @endif
     <a href="{{ route('pra_departmental.all') }}" class="po-switch-btn {{ request()->routeIs('pra_departmental.all') ? 'is-active' : '' }}">
-        <i class="bi bi-collection" aria-hidden="true"></i>All PRAs
+        <i class="bi bi-clock-history" aria-hidden="true"></i>PRA History
     </a>
 </div>

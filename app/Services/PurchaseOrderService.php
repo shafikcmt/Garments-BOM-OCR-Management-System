@@ -283,6 +283,13 @@ class PurchaseOrderService
         // Config values, overridden by what Admin / a department head saved on the PO Setup screen.
         $defaults = \App\Support\PurchasingSettings::poDefaults() + (array) config('purchasing.po_defaults');
 
+        // A wording marked as default on the PO edit screen wins over the PO format setting.
+        foreach (['payment_terms' => 'payment', 'delivery_terms' => 'delivery', 'remarks' => 'remark', 'dispatched_through' => 'dispatch', 'destination' => 'destination'] as $field => $kind) {
+            if (($preset = \App\Models\GsPoTermPreset::defaultBody($kind)) !== null) {
+                $defaults[$field] = $preset;
+            }
+        }
+
         $orders = collect();
 
         foreach ($groups as $groupSupplierId => $items) {

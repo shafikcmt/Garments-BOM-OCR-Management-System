@@ -194,6 +194,14 @@ Route::prefix('store')
 
         // --- Module A: General Stock (non-BOM) ---
         Route::prefix('stock')->middleware($generalStock)->name('stock.')->group(function () use ($secStockReport, $secSetup, $secItems, $secReceiving, $secIssues, $secRequisition, $act) {
+            // PO List: read-only view of issued purchase orders for Store (no edit / delete).
+            Route::middleware($secReceiving)->group(function () {
+                Route::get('/pos', [\App\Http\Controllers\Store\StockPurchaseOrderListController::class, 'index'])->name('pos.index');
+                Route::get('/pos/{order}', [\App\Http\Controllers\Store\StockPurchaseOrderListController::class, 'show'])->whereNumber('order')->name('pos.show');
+                Route::get('/pos/{order}/pdf', [\App\Http\Controllers\Store\StockPurchaseOrderListController::class, 'pdf'])->whereNumber('order')->name('pos.pdf');
+                Route::get('/pos/{order}/excel', [\App\Http\Controllers\Store\StockPurchaseOrderListController::class, 'excel'])->whereNumber('order')->name('pos.excel');
+            });
+
             // Consumable Stock Report. PDF/Excel take the same query string as
             // the screen, so a download always matches what was previewed.
             Route::middleware($secStockReport)->group(function () {
@@ -691,6 +699,10 @@ Route::prefix('store/purchasing')
             Route::post('/cs/{cs}/po', [InternalPurchaseOrderController::class, 'storeFromStatement'])->name('po.store');
             Route::post('/po/{order}/replace', [InternalPurchaseOrderController::class, 'replaceNotLowest'])->name('po.replace');
             Route::post('/cs/{cs}/po/preview', [InternalPurchaseOrderController::class, 'previewFromStatement'])->name('po.preview');
+            // Saved wordings for the PO edit screen (dropdown + default).
+            Route::post('/po-presets', [\App\Http\Controllers\Store\PoTermPresetController::class, 'store'])->name('po.presets.store');
+            Route::post('/po-presets/{preset}/default', [\App\Http\Controllers\Store\PoTermPresetController::class, 'makeDefault'])->name('po.presets.default');
+            Route::delete('/po-presets/{preset}', [\App\Http\Controllers\Store\PoTermPresetController::class, 'destroy'])->name('po.presets.destroy');
             Route::get('/po/{order}', [InternalPurchaseOrderController::class, 'show'])->name('po.show');
             Route::get('/po/{order}/edit', [InternalPurchaseOrderController::class, 'edit'])->name('po.edit');
             Route::put('/po/{order}', [InternalPurchaseOrderController::class, 'update'])->name('po.update');
