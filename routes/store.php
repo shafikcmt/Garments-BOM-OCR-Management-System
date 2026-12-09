@@ -534,6 +534,7 @@ Route::prefix('store')
             Route::get('/dashboard', [MaterialDashboardController::class, 'index'])->name('dashboard');
             Route::get('/ledger', [MaterialStockLedgerController::class, 'index'])->name('ledger');
             Route::get('/ledger/by-item', [MaterialStockLedgerController::class, 'byItem'])->name('ledger.by-item');
+            Route::get('/ledger/by-item/excel', [MaterialStockLedgerController::class, 'byItemExcel'])->name('ledger.by-item.excel');
             Route::post('/ledger/{ledger}/liability-movement', [MaterialStockLedgerController::class, 'storeLiabilityMovement'])->name('ledger.liability');
             Route::post('/ledger/{ledger}/dead-movement', [MaterialStockLedgerController::class, 'storeDeadMovement'])->name('ledger.dead');
 
