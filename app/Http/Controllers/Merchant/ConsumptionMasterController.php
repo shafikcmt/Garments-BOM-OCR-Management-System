@@ -26,7 +26,7 @@ class ConsumptionMasterController extends Controller
         $buyer = $buyers->firstWhere('id', (int) $request->query('buyer'));
         $term = trim((string) $request->query('q', ''));
 
-        $rows = ConsumptionMaster::query()->with('buyer:id,buyer_name')
+        $rows = ConsumptionMaster::query()->with(['buyer:id,buyer_name', 'materialItem:id,sku'])
             ->where(fn ($q) => $q->whereIn('buyer_id', $buyer ? [$buyer->id] : $buyers->pluck('id'))->orWhereNull('buyer_id'))
             ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->whereLike('material_description', '%' . $term . '%')
                 ->orWhereLike('product_group', '%' . $term . '%')->orWhereLike('sap_code', '%' . $term . '%')))
@@ -62,6 +62,11 @@ class ConsumptionMasterController extends Controller
         $data = $this->validated($request);
         // Moving a row to another buyer needs access to that buyer too.
         $this->authorizeBuyer($request, $data['buyer_id'] ?? null);
+
+        // The inline Save does not post the item link; keep what is there.
+        if (! $request->has('material_item_id')) {
+            unset($data['material_item_id']);
+        }
 
         $row->update($data + ['updated_by' => $request->user()->id]);
 
@@ -135,6 +140,7 @@ class ConsumptionMasterController extends Controller
     {
         $data = $request->validate([
             'buyer_id' => ['nullable', 'integer', 'exists:buyers,id'],
+            'material_item_id' => ['nullable', 'integer', 'exists:material_items,id'],
             'product_group' => ['nullable', 'string', 'max:120'],
             'material_type' => ['nullable', 'string', 'max:60'],
             'material_description' => ['required', 'string', 'max:255'],
@@ -146,6 +152,9 @@ class ConsumptionMasterController extends Controller
         ], ['material_description.required' => 'Type the material description.', 'consumption.required' => 'Type the consumption.']);
 
         $data['buyer_id'] = $data['buyer_id'] ?? null;
+        // Only an approved, active Material Item can be linked.
+        $data['material_item_id'] = ! empty($data['material_item_id']) && \App\Models\MaterialItem::usable()->whereKey($data['material_item_id'])->exists()
+            ? (int) $data['material_item_id'] : null;
         $data['product_group'] = trim((string) ($data['product_group'] ?? '')) ?: null;
 
         return $data;

@@ -24,6 +24,38 @@
 
     <x-flash />
 
+    <x-card class="mb-4" title="Who approves new items">
+        <p class="text-muted small mb-3">A new item added by a merchant waits for one of these people before it can be used in a BOM. Choose a user for all types, or for one type only. <b>If nobody is listed, new items need no approval.</b> A person never approves their own item.</p>
+        @if($approvers->isEmpty())
+            <div class="alert alert-secondary py-2 small mb-3">No approver chosen. New items are approved automatically.</div>
+        @else
+            <div class="table-responsive mb-3"><table class="table table-sm align-middle mb-0">
+                <thead class="table-light"><tr><th>User</th><th>Approves</th><th class="text-end" style="width:120px">Action</th></tr></thead>
+                <tbody>
+                @foreach($approvers as $a)
+                    <tr><td class="fw-semibold">{{ $a->user?->name }} <span class="text-muted fw-normal small">{{ $a->user?->email }}</span></td>
+                        <td>{{ $a->type?->name ?? 'All item types' }}</td>
+                        <td class="text-end"><form method="POST" action="{{ route('production_items.setup.approvers.destroy', $a) }}" onsubmit="return confirm('Remove this approver?');">@csrf @method('DELETE')
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Remove</button></form></td></tr>
+                @endforeach
+                </tbody></table></div>
+        @endif
+        <form method="POST" action="{{ route('production_items.setup.approvers.store') }}" class="row g-2 align-items-end">
+            @csrf
+            <div class="col-md-5"><label class="form-label small mb-1" for="apUser">User</label>
+                <select id="apUser" name="user_id" class="form-select" required>
+                    <option value="">Choose a user</option>
+                    @foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }} ({{ $u->email }})</option>@endforeach
+                </select></div>
+            <div class="col-md-4"><label class="form-label small mb-1" for="apType">Approves</label>
+                <select id="apType" name="item_type_id" class="form-select">
+                    <option value="">All item types</option>
+                    @foreach($types as $t)<option value="{{ $t->id }}">{{ $t->name }} only</option>@endforeach
+                </select></div>
+            <div class="col-auto"><button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Approver</button></div>
+        </form>
+    </x-card>
+
     @foreach($types as $type)
         <div class="pim-type">
             <div class="pim-type-head">

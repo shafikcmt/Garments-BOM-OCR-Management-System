@@ -35,8 +35,15 @@
 
     @if($canEdit)
         <x-card title="Add a material" class="mb-3" body-class="p-3">
-            <form method="POST" action="{{ route('merchant.consumption.store') }}" class="row g-2 align-items-end">
+            <form method="POST" action="{{ route('merchant.consumption.store') }}" class="row g-2 align-items-end" id="cmAddForm">
                 @csrf
+                <input type="hidden" name="material_item_id" id="cmItemId">
+                <div class="col-12">
+                    <label class="form-label mb-1" for="cmPick">Pick from Material Items <span class="text-muted fw-normal">(optional, fills the fields below)</span></label>
+                    <input type="text" id="cmPick" list="cmPickList" autocomplete="off" class="form-control form-control-sm" placeholder="Type a name, item code or SAP code">
+                    <datalist id="cmPickList"></datalist>
+                    <div class="form-text" id="cmPickNote">Not in the list? You can still type the material yourself.</div>
+                </div>
                 <div class="col-6 col-md-2">
                     <label class="form-label mb-1">Buyer</label>
                     <select name="buyer_id" class="form-select form-select-sm" required>
@@ -118,4 +125,36 @@
         @endif
     </x-card>
 </div>
+@endsection
+
+@section('scripts')
+<script>
+(function () {
+    var pick = document.getElementById('cmPick'); if (!pick) return;
+    var list = document.getElementById('cmPickList'), form = document.getElementById('cmAddForm'), picks = {}, timer = null;
+    pick.addEventListener('input', function () {
+        var key = pick.value.trim();
+        if (picks[key]) { fill(picks[key]); return; }
+        document.getElementById('cmItemId').value = '';
+        if (key.length < 2) return;
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+            fetch(@json(route('production_items.search')) + '?q=' + encodeURIComponent(key), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                .then(function (r) { return r.ok ? r.json() : []; })
+                .then(function (items) {
+                    picks = {}; list.innerHTML = '';
+                    items.forEach(function (it) {
+                        var o = document.createElement('option'); o.value = it.sku + ' · ' + it.name; list.appendChild(o); picks[o.value] = it;
+                    });
+                });
+        }, 250);
+    });
+    function fill(it) {
+        var set = function (n, v) { var e = form.querySelector('[name="' + n + '"]'); if (e && v !== null && v !== undefined) e.value = v; };
+        set('material_description', it.name); set('material_type', it.category); set('sap_code', it.sap_code); set('material_color', it.color); set('uom', it.uom); set('wastage_percent', it.wastage);
+        document.getElementById('cmItemId').value = it.id;
+        document.getElementById('cmPickNote').textContent = 'Linked to item ' + it.sku + '. Now type the consumption.';
+    }
+})();
+</script>
 @endsection

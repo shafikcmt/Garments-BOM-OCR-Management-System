@@ -38,6 +38,14 @@
 
     <x-flash />
 
+    @if($editing && $item->approval_status === 'returned')
+        <div class="alert alert-danger"><b>Returned for correction:</b> {{ $item->approval_note }}<div class="small">Fix it and save. It goes back to the approver.</div></div>
+    @elseif($editing && $item->approval_status === 'pending')
+        <div class="alert alert-warning mb-3">This item is waiting for approval.</div>
+    @elseif(! $editing && $approvalOn && ! $isApprover)
+        <div class="alert alert-info py-2"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>A new item is checked by an approver before it can be used in a BOM.</div>
+    @endif
+
     <form method="POST" action="{{ $editing ? route('production_items.update', $item) : route('production_items.store') }}" id="pimForm" autocomplete="off">
         @csrf
         @if($editing) @method('PUT') @endif

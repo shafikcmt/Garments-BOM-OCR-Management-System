@@ -343,3 +343,20 @@ it('wires the suggestion fields into the material rows', function () {
         ->assertSee('data-suggest="description"', false)->assertSee('data-suggest="sap"', false)->assertSee('id="matSuggest"', false)
         ->assertDontSee('Start from an earlier BOM');   // nothing to copy from yet
 });
+
+it('offers approved Material Items first when typing a material', function () {
+    bbHeaders();
+    $style = bbStyle();
+    $merchant = bbUser();
+    $cat = \App\Models\MaterialCategory::where('short_code', 'ZIP')->first();
+    foreach ([['approved', 'Zipper - Metal Brass'], ['pending', 'Zipper - Not approved yet']] as $n => [$state, $name]) {
+        \App\Models\MaterialItem::forceCreate(['sku' => 'ZIP-0000' . ($n + 1), 'item_type_id' => $cat->item_type_id, 'category_id' => $cat->id, 'name' => $name,
+            'approval_status' => $state, 'status' => 'active', 'stock_uom' => 'Piece', 'specs' => ['color' => 'Black']]);
+    }
+    bbBuild($merchant, $style, 'WHITE', bbMaterial('Metal Zipper', 'Z1', 1.0, 5));
+
+    $hits = $this->actingAs($merchant)->getJson(route('merchant.bom.suggest', $style) . '?q=zipper')->assertOk()->json();
+
+    expect(collect($hits)->pluck('description')->all())->toBe(['Zipper - Metal Brass', 'Metal Zipper']);
+    expect($hits[0])->toMatchArray(['source' => 'master', 'sku' => 'ZIP-00001', 'color' => 'Black', 'uom' => 'Piece']);
+});

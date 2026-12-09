@@ -184,7 +184,7 @@
                         var value = el.dataset.suggest === 'sap' ? it.sap_code : it.description;
                         if (!value) return;
                         var o = document.createElement('option');
-                        o.value = value; o.label = [it.sap_code, it.description, it.uom].filter(Boolean).join(' · ');
+                        o.value = value; o.label = (it.source === 'master' ? 'Item ' + it.sku + ' · ' : '') + [it.sap_code, it.description, it.uom].filter(Boolean).join(' · ');
                         list.appendChild(o); picks[value] = it;
                     });
                 });

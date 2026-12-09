@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MaterialCategory;
 use App\Models\MaterialItem;
 use App\Models\MaterialItemType;
+use App\Services\MaterialItemApproval;
 use App\Services\MaterialItemService;
 use App\Support\UomOptions;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class ProductionItemController extends Controller
 {
     private const IMPORT_HEADINGS = ['Item Type', 'Category', 'Details', 'Name', 'Supplier Article No', 'SAP Code', 'Stock Unit', 'Purchase Unit', 'Wastage %', 'Safety Level', 'Standard Price'];
 
-    public function __construct(private MaterialItemService $items)
+    public function __construct(private MaterialItemService $items, private MaterialItemApproval $approval)
     {
     }
 
@@ -33,8 +34,17 @@ class ProductionItemController extends Controller
         $category = $type?->categories->firstWhere('id', (int) $request->query('category'));
         $status = in_array($request->query('status'), ['active', 'inactive'], true) ? $request->query('status') : null;
         $term = trim((string) $request->query('q', ''));
+        $user = $request->user();
+        $scope = $this->approval->typeScope($user);
+        $approves = $this->approval->approvesAny($user);
+        $attentionQuery = fn () => MaterialItem::query()->where(fn ($q) => $q
+            ->when($approves, fn ($w) => $w->orWhere(fn ($p) => $p->where('approval_status', 'pending')->where('created_by', '<>', $user->id)
+                ->when($scope !== null, fn ($t) => $t->whereIn('item_type_id', $scope ?: [0]))))
+            ->orWhere(fn ($r) => $r->whereIn('approval_status', ['returned', 'pending'])->where('created_by', $user->id)));
+        $attention = $request->query('approval') === 'attention';
 
-        $items = MaterialItem::query()->with(['type:id,code,name', 'category:id,name,spec_fields'])
+        $items = MaterialItem::query()->with(['type:id,code,name', 'category:id,name,spec_fields', 'storeVerifier:id,name', 'creator:id,name'])
+            ->when($attention, fn ($q) => $q->whereIn('id', $attentionQuery()->select('id')))
             ->when($type, fn ($q) => $q->where('item_type_id', $type->id))
             ->when($category, fn ($q) => $q->where('category_id', $category->id))
             ->when($status, fn ($q) => $q->where('status', $status))
@@ -48,6 +58,8 @@ class ProductionItemController extends Controller
         return view('production-items.index', [
             'items' => $items, 'types' => $types, 'type' => $type, 'category' => $category, 'status' => $status, 'term' => $term,
             'perType' => $perType, 'perCategory' => $perCategory,
+            'attention' => $attention, 'attentionCount' => $attentionQuery()->count(), 'approves' => $approves, 'approvalScope' => $scope,
+            'approvalOn' => $this->approval->enabled(), 'canVerify' => $user->can('production_items.store_verify'),
             'totals' => ['all' => $perType->sum(), 'active' => MaterialItem::active()->count(), 'categories' => MaterialCategory::active()->count()],
             'canCreate' => $request->user()->can('production_items.create'),
             'canEdit' => $request->user()->can('production_items.edit'),
@@ -79,8 +91,10 @@ class ProductionItemController extends Controller
                 ->withErrors(['duplicate' => 'This item looks the same as one already in the master. Check it, or tick "Save anyway".']);
         }
 
-        $item = DB::transaction(function () use ($category, $data, $specs, $signature, $request) {
-            $item = $this->items->createItem($category, $data + [
+        $state = $this->approval->startingState($request->user(), $category->item_type_id);
+
+        $item = DB::transaction(function () use ($category, $data, $specs, $signature, $request, $state) {
+            $item = $this->items->createItem($category, $data + $this->approval->stamp($state, $request->user()) + [
                 'specs' => $specs, 'spec_signature' => $signature, 'status' => 'active',
                 'created_by' => $request->user()->id, 'updated_by' => $request->user()->id,
             ]);
@@ -89,8 +103,12 @@ class ProductionItemController extends Controller
             return $item;
         });
 
+        $note = $state === 'pending'
+            ? ' It is waiting for approval by ' . ($this->approval->approversFor($category->item_type_id)->pluck('name')->implode(', ') ?: 'the approver') . ' and cannot be used until then.'
+            : '';
+
         return redirect()->route('production_items.index', ['category' => $category->id])
-            ->with('success', 'Item ' . $item->sku . ' created: ' . $item->name);
+            ->with('success', 'Item ' . $item->sku . ' created: ' . $item->name . '.' . $note);
     }
 
     public function edit(MaterialItem $item)
@@ -110,12 +128,24 @@ class ProductionItemController extends Controller
                 ->withErrors(['duplicate' => 'This item looks the same as one already in the master. Check it, or tick "Save anyway".']);
         }
 
-        DB::transaction(function () use ($item, $category, $data, $specs, $signature, $request) {
-            $item->update($data + ['specs' => $specs, 'spec_signature' => $signature, 'updated_by' => $request->user()->id]);
+        $extra = [];
+        // A returned or waiting item goes (back) to the approver when its maker edits it.
+        if ($item->approval_status !== 'approved') {
+            $extra = $this->approval->stamp($this->approval->startingState($request->user(), $item->item_type_id), $request->user());
+        }
+        // Changed details are no longer what the Store checked.
+        if ($item->spec_signature !== $signature && $item->store_verified_at) {
+            $extra += ['store_verified_by' => null, 'store_verified_at' => null];
+        }
+
+        DB::transaction(function () use ($item, $category, $data, $specs, $signature, $request, $extra) {
+            $item->update($data + $extra + ['specs' => $specs, 'spec_signature' => $signature, 'updated_by' => $request->user()->id]);
             $this->items->learn($category, $specs);
         });
 
-        return redirect()->route('production_items.index', ['category' => $item->category_id])->with('success', 'Item ' . $item->sku . ' updated.');
+        $note = $item->refresh()->approval_status === 'pending' ? ' Sent for approval.' : '';
+
+        return redirect()->route('production_items.index', ['category' => $item->category_id])->with('success', 'Item ' . $item->sku . ' updated.' . $note);
     }
 
     public function toggle(Request $request, MaterialItem $item)
@@ -123,6 +153,47 @@ class ProductionItemController extends Controller
         $item->update(['status' => $item->status === 'active' ? 'inactive' : 'active', 'updated_by' => $request->user()->id]);
 
         return back()->with('success', $item->sku . ' is now ' . $item->status . '.');
+    }
+
+    public function approve(Request $request, MaterialItem $item)
+    {
+        $this->approval->approve($item, $request->user(), $request->input('note'));
+
+        return back()->with('success', $item->sku . ' approved. It can now be used.');
+    }
+
+    public function sendBack(Request $request, MaterialItem $item)
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']], ['reason.required' => 'Write the reason, so the merchant knows what to fix.']);
+        $this->approval->sendBack($item, $request->user(), $data['reason']);
+
+        return back()->with('success', $item->sku . ' returned to ' . ($item->creator?->name ?? 'the merchant') . '.');
+    }
+
+    public function storeVerify(Request $request, MaterialItem $item)
+    {
+        abort_unless($item->approval_status === 'approved', 422, 'Only an approved item can be verified.');
+        $item->update(['store_verified_by' => $request->user()->id, 'store_verified_at' => now()]);
+
+        return back()->with('success', $item->sku . ' marked as Store verified.');
+    }
+
+    /** Items the BOM, Consumption Master and Store may pick: active and approved only. */
+    public function search(Request $request)
+    {
+        $term = trim((string) $request->query('q', ''));
+        if (mb_strlen($term) < 2) {
+            return response()->json([]);
+        }
+
+        return response()->json(MaterialItem::usable()->with('category:id,name,spec_fields')
+            ->where(fn ($q) => $q->whereLike('name', '%' . $term . '%')->orWhereLike('sku', '%' . $term . '%')
+                ->orWhereLike('sap_code', '%' . $term . '%')->orWhereLike('supplier_article_no', '%' . $term . '%'))
+            ->orderBy('name')->limit(15)->get()->map(fn (MaterialItem $i) => [
+                'id' => $i->id, 'sku' => $i->sku, 'name' => $i->name, 'category' => $i->category?->name,
+                'sap_code' => $i->sap_code, 'uom' => $i->stock_uom, 'color' => $i->specs['color'] ?? null,
+                'wastage' => $i->default_wastage !== null ? (float) $i->default_wastage : null,
+            ])->all());
     }
 
     /** Live duplicate check while the form is being filled. */
@@ -310,6 +381,7 @@ class ProductionItemController extends Controller
         return [
             'item' => $item, 'catalog' => $catalog, 'uoms' => array_values(array_unique(array_merge(UomOptions::STANDARD, ['Gross', 'Ream']))),
             'editing' => $item->exists, 'duplicates' => session('duplicates', []),
+            'approvalOn' => $this->approval->enabled(), 'isApprover' => $this->approval->approvesAny(auth()->user()),
         ];
     }
 }
