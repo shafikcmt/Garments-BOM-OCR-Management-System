@@ -20,9 +20,29 @@
     $itemsOnly = $itemsOnly ?? false;
     // $compact (the PDF only): smaller type and tighter cells, so fewer pages are used and a name
     // wraps less often; the screen keeps the larger type.
-    $fixed = $compact
-        ? ['sl' => 2.5, 'item' => 15.5, 'uom' => 3.5, 'qty' => 3.5, 'spec' => 6.5, 'current' => 11.5, 'remarks' => 5.5]
-        : ['sl' => 3, 'item' => 15, 'uom' => 4, 'qty' => 4, 'spec' => 7, 'current' => 12, 'remarks' => 6];
+    // The text columns are sized from what THIS statement holds: the longest item name, unit, specification and
+    // supplier text decide how wide each column is (within a minimum and maximum), and the supplier price
+    // columns share whatever is left. A statement with short names gets narrow name columns; a long name
+    // gets a wider column (and wraps only beyond the maximum).
+    $cpp = $compact ? 0.46 : 0.52;   // percent of the sheet width taken by one character
+    $pad = $compact ? 1.3 : 1.6;     // cell padding + border, in the same unit
+    $longest = fn (callable $get) => (int) $cs->items->map(fn ($it) => mb_strlen(trim((string) $get($it))))->max();
+    $need = fn (int $chars, float $min, float $max) => round(min($max, max($min, $chars * $cpp + $pad)), 2);
+    $fixed = [
+        'sl' => $need(strlen((string) $cs->items->count()), $compact ? 2.2 : 2.6, 4),
+        'item' => $need($longest(fn ($it) => $it->item_name), $compact ? 9 : 10, $compact ? 20 : 19),
+        'uom' => $need(max(3, $longest(fn ($it) => $it->uom)), $compact ? 3.2 : 3.8, 7),
+        'qty' => $need(max(3, $longest(fn ($it) => rtrim(rtrim(number_format((float) $it->qty, 2), '0'), '.'))), $compact ? 3.2 : 3.8, 8),
+        'spec' => $need($longest(fn ($it) => $it->specification), $compact ? 7 : 8, 12),
+        'current' => $need($longest(fn ($it) => $it->current_supplier), $compact ? 8 : 9, $compact ? 14 : 15),
+        'remarks' => $need(max(7, $longest(fn ($it) => $it->remarks)), $compact ? 4.8 : 5.5, 9),
+    ];
+    // Keep at least ~13% of the sheet for each supplier's three columns; shrink the text columns if needed.
+    $room = 100 - 13 * $nSup;
+    if (array_sum($fixed) > $room) {
+        $k = $room / array_sum($fixed);
+        $fixed = array_map(fn ($w) => round($w * $k, 2), $fixed);
+    }
     $group = (100 - array_sum($fixed)) / $nSup;
     $wPrice = max($compact ? 3.8 : 4.4, round($group * 0.22, 1));
     $wTotal = max($compact ? 4.6 : 5.4, round($group * 0.30, 1));
