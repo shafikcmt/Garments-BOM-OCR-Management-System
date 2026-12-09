@@ -48,5 +48,10 @@ Migration `2026_12_10_000001` moves the rights from the first release (Store had
 - Create BOM: `BomBuilderController::suggest` returns approved items first (`source: master`), then past BOM lines. The BOM still stores text (it is written as workspace rows); there is no `material_item_id` on BOM lines yet.
 - Consumption Master: `consumption_masters.material_item_id` (nullable) is set by "Pick from Material Items". Free text still works.
 
+## Item id on BOM lines and Store screens
+- `bom_items.material_item_id` (nullable FK). Create BOM saves it when a material was picked from the list (only approved, active items; a hand-typed description clears the link). Consumption Master and "copy from style" carry it along.
+- `BomTableSync` links a line without an item when its SAP code matches exactly one approved item (case-insensitive); an existing link is never cleared by a resync.
+- Store Receiving History, Bulk Issue history and Stock Ledger show an "Item CODE" badge through `bomItem()` (same `excel_row_id`). Rows without a link show nothing.
+
 ## Not built yet (later phases)
-Item id on BOM lines (needs the workspace-row writer and BomTableSync to carry it), Store receiving / issue / ledger by item, size or colour wise consumption, change history.
+Item-wise Store totals (receiving / issue / ledger grouped by item code), size or colour wise consumption, change history.

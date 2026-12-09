@@ -89,6 +89,7 @@ class BomMaterialLibrary
         $consumption = $item->initial_consumption !== null ? (float) $item->initial_consumption : null;
 
         return [
+            'material_item_id' => $item->material_item_id,
             'type' => $item->material_type,
             'description' => $item->material_description,
             'sap_code' => $item->sap_code,

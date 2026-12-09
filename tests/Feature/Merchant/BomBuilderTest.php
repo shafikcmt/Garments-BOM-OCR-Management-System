@@ -360,3 +360,44 @@ it('offers approved Material Items first when typing a material', function () {
     expect(collect($hits)->pluck('description')->all())->toBe(['Zipper - Metal Brass', 'Metal Zipper']);
     expect($hits[0])->toMatchArray(['source' => 'master', 'sku' => 'ZIP-00001', 'color' => 'Black', 'uom' => 'Piece']);
 });
+
+function bbItem(string $sku, string $state = 'approved', ?string $sap = null): \App\Models\MaterialItem
+{
+    $cat = \App\Models\MaterialCategory::where('short_code', 'ZIP')->first();
+
+    return \App\Models\MaterialItem::forceCreate(['sku' => $sku, 'item_type_id' => $cat->item_type_id, 'category_id' => $cat->id, 'name' => 'Zipper ' . $sku,
+        'approval_status' => $state, 'status' => 'active', 'stock_uom' => 'Piece', 'sap_code' => $sap, 'specs' => []]);
+}
+
+it('saves the Material Item id on the BOM line and keeps it after a resync', function () {
+    bbHeaders();
+    $style = bbStyle();
+    $merchant = bbUser();
+    $ok = bbItem('ZIP-00001');
+    $pending = bbItem('ZIP-00002', 'pending');
+
+    bbBuild($merchant, $style, 'WHITE', bbMaterial('Zipper A', 'NOMATCH-1') + ['material_item_id' => $ok->id]);
+    bbBuild($merchant, $style, 'BLACK', bbMaterial('Zipper B', 'NOMATCH-2') + ['material_item_id' => $pending->id]);
+
+    $a = \App\Models\BomItem::where('material_description', 'Zipper A')->first();
+    $b = \App\Models\BomItem::where('material_description', 'Zipper B')->first();
+    expect($a->material_item_id)->toBe($ok->id)->and($b->material_item_id)->toBeNull();
+
+    app(\App\Services\BomTableSync::class)->syncRows(\App\Models\ExcelRow::find($a->excel_row_id)->excelFile, [$a->excel_row_id]);
+    expect($a->fresh()->material_item_id)->toBe($ok->id);
+});
+
+it('links a BOM line to the one Material Item with the same SAP code', function () {
+    bbHeaders();
+    $style = bbStyle();
+    $merchant = bbUser();
+    $one = bbItem('ZIP-00001', 'approved', 'SAP-777');
+    bbItem('ZIP-00002', 'approved', 'SAP-DUP');
+    bbItem('ZIP-00003', 'approved', 'sap-dup');
+
+    bbBuild($merchant, $style, 'WHITE', bbMaterial('Zipper A', 'sap-777'));
+    bbBuild($merchant, $style, 'BLACK', bbMaterial('Zipper B', 'SAP-DUP'));
+
+    expect(\App\Models\BomItem::where('material_description', 'Zipper A')->first()->material_item_id)->toBe($one->id);
+    expect(\App\Models\BomItem::where('material_description', 'Zipper B')->first()->material_item_id)->toBeNull();
+});

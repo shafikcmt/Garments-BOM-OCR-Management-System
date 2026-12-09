@@ -50,6 +50,7 @@ class ConsumptionMaster extends Model
             ->unique(fn (self $r) => static::materialKey($r->sap_code, $r->material_description))
             ->sortBy(['position', 'id'])
             ->map(fn (self $r) => [
+                'material_item_id' => $r->material_item_id,
                 'type' => $r->material_type,
                 'description' => $r->material_description,
                 'sap_code' => $r->sap_code,

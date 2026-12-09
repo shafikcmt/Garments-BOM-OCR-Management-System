@@ -56,7 +56,7 @@ class MaterialStockLedgerController extends Controller
             });
         }
 
-        $ledgers = $query->orderBy('buyer_name')
+        $ledgers = $query->with('bomItem.materialItem:id,sku')->orderBy('buyer_name')
             ->orderBy('style_name')
             ->orderBy('po_no')
             ->paginate(30)

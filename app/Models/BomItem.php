@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class BomItem extends Model
 {
     protected $fillable = [
-        'order_line_id', 'excel_row_id', 'material_type', 'material_description', 'sap_code',
+        'order_line_id', 'excel_row_id', 'material_item_id', 'material_type', 'material_description', 'sap_code',
         'material_color', 'uom', 'bom_qty', 'initial_consumption', 'wastage_percent',
         'consumption_incl_yy', 'custom_values',
     ];
@@ -28,5 +28,10 @@ class BomItem extends Model
     public function excelRow()
     {
         return $this->belongsTo(ExcelRow::class);
+    }
+
+    public function materialItem()
+    {
+        return $this->belongsTo(MaterialItem::class);
     }
 }

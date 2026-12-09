@@ -129,8 +129,13 @@ class BomBuilder
         $headers = ExcelHeader::where('is_active', true)->orderBy('position')->get();
         $rowIds = [];
         $skipped = 0;
+        $itemByNumber = [];
+        $itemByRow = [];
+        $usable = \App\Models\MaterialItem::usable()
+            ->whereIn('id', array_filter(array_map(fn ($m) => (int) ($m['material_item_id'] ?? 0), $materials)))
+            ->pluck('id')->all();
 
-        DB::transaction(function () use ($mother, $lines, $materials, $by, $file, $columns, $existing, $headers, &$rowIds, &$skipped) {
+        DB::transaction(function () use ($mother, $lines, $materials, $by, $file, $columns, $existing, $headers, $usable, &$rowIds, &$skipped, &$itemByNumber, &$itemByRow) {
             $next = ((int) $file->rows()->max('row_number')) + 1;
             $now = now()->toDateTimeString();
             $prepared = [];
@@ -151,6 +156,10 @@ class BomBuilder
                     }
                     $existing[$dupe] = true;
 
+                    $itemId = (int) ($material['material_item_id'] ?? 0);
+                    if (in_array($itemId, $usable, true)) {
+                        $itemByNumber[$next] = $itemId;
+                    }
                     $prepared[$next++] = $this->values($columns['ids'], $mother, $styleCode, $line, $material);
                 }
             }
@@ -173,6 +182,9 @@ class BomBuilder
             foreach ($prepared as $number => $valueByHeader) {
                 $rowId = $idByNumber[$number];
                 $rowIds[] = $rowId;
+                if (isset($itemByNumber[$number])) {
+                    $itemByRow[$rowId] = $itemByNumber[$number];
+                }
 
                 foreach ($headers as $header) {
                     $cells[] = [
@@ -200,6 +212,11 @@ class BomBuilder
 
         if ($rowIds !== []) {
             $this->afterCreate($file, $rowIds, $by);
+
+            // Link each new BOM line to the Material Item it was picked from.
+            foreach ($itemByRow as $rowId => $itemId) {
+                \App\Models\BomItem::where('excel_row_id', $rowId)->update(['material_item_id' => $itemId]);
+            }
         }
 
         return ['created' => count($rowIds), 'skipped' => $skipped, 'not_saved' => $columns['locked'], 'file' => $file];
