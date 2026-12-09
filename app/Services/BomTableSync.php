@@ -177,6 +177,15 @@ class BomTableSync
         foreach (self::BOM_ITEM_NUMBER as $column => $canonical) {
             $item->{$column} = $this->canonicalNumber($row, $canonical);
         }
+        // A BOM line with no Material Item yet is linked when its SAP code names exactly one.
+        if (! $item->material_item_id && trim((string) $item->sap_code) !== '') {
+            $code = mb_strtolower(trim((string) $item->sap_code));
+            $match = \App\Models\MaterialItem::usable()->whereLike('sap_code', trim((string) $item->sap_code))
+                ->get(['id', 'sap_code'])->filter(fn ($i) => mb_strtolower(trim((string) $i->sap_code)) === $code);
+            if ($match->count() === 1) {
+                $item->material_item_id = $match->first()->id;
+            }
+        }
         $item->save();
 
         return ['order_line' => $line, 'bom_item' => $item, 'created_line' => $createdLine, 'created_item' => $createdItem];

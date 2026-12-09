@@ -92,7 +92,7 @@ class BomBuilderController extends Controller
         $master = mb_strlen($term) < 2 ? collect() : \App\Models\MaterialItem::usable()->with('category:id,name')
             ->where(fn ($q) => $q->whereLike('name', '%' . $term . '%')->orWhereLike('sku', '%' . $term . '%')->orWhereLike('sap_code', '%' . $term . '%'))
             ->orderBy('name')->limit(10)->get()->map(fn ($i) => [
-                'source' => 'master', 'sku' => $i->sku, 'type' => $i->category?->name, 'description' => $i->name, 'sap_code' => $i->sap_code,
+                'source' => 'master', 'id' => $i->id, 'sku' => $i->sku, 'type' => $i->category?->name, 'description' => $i->name, 'sap_code' => $i->sap_code,
                 'color' => $i->specs['color'] ?? null, 'uom' => $i->stock_uom, 'consumption' => null,
                 'wastage' => $i->default_wastage !== null ? (float) $i->default_wastage : null,
             ]);
@@ -114,6 +114,7 @@ class BomBuilderController extends Controller
             'lines.*.qty' => ['required', 'numeric', 'min:1', 'max:99999999'],
             'lines.*.child' => ['nullable', 'integer'],
             'materials' => ['required', 'array', 'min:1', 'max:' . BomBuilder::MAX_MATERIALS],
+            'materials.*.material_item_id' => ['nullable', 'integer'],
             'materials.*.type' => ['nullable', 'string', 'max:60'],
             'materials.*.description' => ['required', 'string', 'max:255'],
             'materials.*.sap_code' => ['nullable', 'string', 'max:60'],

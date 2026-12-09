@@ -91,7 +91,7 @@
                             <tr>
                                 <td class="ps-3">
                                     <div class="fw-semibold">{{ $l->po_no }} · {{ $l->material_description }}</div>
-                                    <div class="small text-muted">{{ collect([$l->buyer_name.' / '.$l->style_name, $l->material_color, $l->size, $l->sap_code ? 'SAP '.$l->sap_code : null])->filter()->implode(' · ') }}</div>
+                                    <div class="small text-muted">@if($l->bomItem?->materialItem)<span class="badge bg-primary-subtle text-primary-emphasis me-1">Item {{ $l->bomItem->materialItem->sku }}</span>@endif<span class="small text-muted">{{ collect([$l->buyer_name.' / '.$l->style_name, $l->material_color, $l->size, $l->sap_code ? 'SAP '.$l->sap_code : null])->filter()->implode(' · ') }}</span></div>
                                     <div class="small text-muted">Booking: {{ $fmt($l->booking_receive_qty) }} · Internal PO: {{ $fmt($l->internal_po_receive_qty) }}</div>
                                 </td>
                                 <td class="text-end">{{ $fmt($l->total_receive_qty) }}</td>

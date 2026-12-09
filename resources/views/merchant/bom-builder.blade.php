@@ -190,10 +190,18 @@
                 });
         }, 250);
     });
+    // Typing a description or SAP code by hand breaks the link to the Material Item.
+    matBody.addEventListener('input', function (e) {
+        if (!e.target.dataset.suggest) return;
+        var idInput = e.target.closest('tr').querySelector('.js-item-id');
+        if (idInput && idInput.value !== '' && !(picks[e.target.value])) idInput.value = '';
+    });
     matBody.addEventListener('change', function (e) {
         var el = e.target, it = el.dataset.suggest ? picks[el.value] : null;
         if (!it) return;
         var row = el.closest('tr');
+        var idInput = row.querySelector('.js-item-id');
+        if (idInput) idInput.value = it.source === 'master' && it.id ? it.id : '';
         // Fill what is still empty, so nothing the user typed is overwritten.
         [['type', it.type], ['description', it.description], ['sap_code', it.sap_code], ['color', it.color], ['uom', it.uom], ['consumption', it.consumption], ['wastage', it.wastage]].forEach(function (f) {
             var input = row.querySelector('[name$="[' + f[0] + ']"]');

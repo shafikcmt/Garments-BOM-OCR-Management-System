@@ -28,7 +28,7 @@
                 @endif
                 {{ $r->material_name ?: $r->material_description }}
             </div>
-            <div class="small text-muted">{{ collect([$r->buyer_name.' / '.$r->style_name, $r->material_color, $r->size])->filter()->implode(' · ') }}</div>
+            <div class="small text-muted">@if($r->bomItem?->materialItem)<span class="badge bg-primary-subtle text-primary-emphasis me-1">Item {{ $r->bomItem->materialItem->sku }}</span>@endif{{ collect([$r->buyer_name.' / '.$r->style_name, $r->material_color, $r->size])->filter()->implode(' · ') }}</div>
             @if($r->isIndependent())
                 <div class="small text-warning-emphasis">Not counted in closing stock until linked to a PO.</div>
             @endif

@@ -75,7 +75,7 @@ class MaterialBulkIssueController extends Controller
         $perPage = (int) $request->query('per_page', 20);
         $perPage = in_array($perPage, self::PAGE_SIZES, true) ? $perPage : 20;
 
-        $query = MaterialBulkIssue::with('createdBy');
+        $query = MaterialBulkIssue::with('createdBy', 'bomItem.materialItem:id,sku');
         $this->applyTab($query, $tab);
         $this->applySearch($query, $q);
 

@@ -1483,6 +1483,8 @@ The master list of fabric, trims, packing and interlining bought for buyer order
 
 **Use the items.** In **Create BOM**, type in Description or SAP code: approved Material Items come first in the list (marked with the item code), then materials from past BOMs of the buyer. In **Consumption Master**, use **Pick from Material Items** above the add form; it fills the fields and links the line to the item. Typing a material yourself still works. Only approved, active items are offered.
 
+**Item code in the BOM and the Store.** When you pick a Material Item in Create BOM, the BOM line remembers its item code. If you type the material yourself, the system links it automatically when the SAP code matches exactly one approved item. In the Store, **Receiving History**, **Bulk Issue** and **Stock Ledger** then show a blue **Item CODE** tag under the material name, so Store can tell which item a stock movement belongs to. Lines that are not linked show no tag.
+
 **Change an item:** press **Edit**. The type and category cannot change. Use **Make Inactive** instead of deleting.
 
 **Import and export:** **Import** takes an Excel file (**Download Template** gives the layout). In *Details* write *Label: value; Label: value*. If one row is wrong nothing is imported and the problem rows are listed. **Export** gives all items.

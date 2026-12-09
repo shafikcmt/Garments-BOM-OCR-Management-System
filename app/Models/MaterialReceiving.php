@@ -75,6 +75,12 @@ class MaterialReceiving extends Model
         return $this->belongsTo(ExcelFile::class);
     }
 
+    /** The BOM line this stock row belongs to (same workspace row); gives the Material Item code. */
+    public function bomItem()
+    {
+        return $this->hasOne(BomItem::class, 'excel_row_id', 'excel_row_id');
+    }
+
     public function excelRow()
     {
         return $this->belongsTo(ExcelRow::class);

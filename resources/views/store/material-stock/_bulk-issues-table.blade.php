@@ -75,7 +75,7 @@
                     <td data-label="Date"><span class="bi-row-date">{{ optional($i->issue_date)->format('d M Y') ?? '—' }}</span></td>
                     <td data-label="PO / Material">
                         <div class="bi-row-title">{{ $i->po_no }} · {{ $i->material_name ?: $i->material_description }}</div>
-                        <div class="bi-row-meta">{{ collect([$i->buyer_name, $i->style_name, $i->material_color, $i->size])->filter()->implode(' · ') }}</div>
+                        <div class="bi-row-meta">@if($i->bomItem?->materialItem)<span class="badge bg-primary-subtle text-primary-emphasis me-1">Item {{ $i->bomItem->materialItem->sku }}</span>@endif{{ collect([$i->buyer_name, $i->style_name, $i->material_color, $i->size])->filter()->implode(' · ') }}</div>
                         @if($i->indent_section)
                             <span class="badge bi-section-badge mt-1" style="{{ $sectionStyle($i->indent_section) }}"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{{ $i->indent_section }}</span>
                         @endif

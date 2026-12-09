@@ -171,7 +171,7 @@ class MaterialReceivingController extends Controller
      */
     private function historyQuery(array $filters = [])
     {
-        $query = MaterialReceiving::query();
+        $query = MaterialReceiving::query()->with('bomItem.materialItem:id,sku');
 
         // The one funnel behind the Receiving history list and its AJAX paging,
         // so the scope cannot reach one and miss the other.
