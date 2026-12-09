@@ -286,3 +286,55 @@ it('links a Consumption Master line to an approved item only', function () {
     $this->post(route('merchant.consumption.store'), $payload($item->id));
     expect(\App\Models\ConsumptionMaster::orderByDesc('id')->first()->material_item_id)->toBeNull();
 });
+
+it('tells the approvers about a waiting item and the maker about the decision', function () {
+    $head = pimUser('merchant');
+    pimApprover($head);
+    $maker = pimUser('merchant');
+    pimPost($maker, pimThread(), ['material' => 'Polyester']);
+    $item = MaterialItem::first();
+
+    expect(\App\Models\AppNotification::where('user_id', $head->id)->where('type', 'material_item')->count())->toBe(1)
+        ->and(\App\Models\AppNotification::where('user_id', $maker->id)->count())->toBe(0);
+
+    $this->actingAs($head)->post(route('production_items.approve', $item));
+    $this->actingAs($head)->post(route('production_items.return', $item), ['reason' => 'x'])->assertSessionHasErrors();
+
+    expect(\App\Models\AppNotification::where('user_id', $maker->id)->where('title', 'Item approved')->count())->toBe(1);
+});
+
+it('sends an approved item back for approval when a non-approver changes its details, but not for a remark', function () {
+    $head = pimUser('merchant');
+    pimApprover($head);
+    $maker = pimUser('merchant');
+    pimPost($head, pimThread(), ['material' => 'Polyester']);
+    $item = MaterialItem::first();
+    expect($item->approval_status)->toBe('approved');
+
+    $this->actingAs($maker)->put(route('production_items.update', $item), ['specs' => ['material' => 'Polyester'], 'remarks' => 'note only'])->assertRedirect();
+    expect($item->refresh()->approval_status)->toBe('approved');
+
+    $this->actingAs($maker)->put(route('production_items.update', $item), ['specs' => ['material' => 'Polyester', 'tex' => '27']])->assertRedirect();
+    expect($item->refresh()->approval_status)->toBe('pending');
+    expect(\App\Models\MaterialItem::usable()->count())->toBe(0);
+
+    // An approver's own change stays approved.
+    $this->actingAs(pimUser('admin'))->post(route('production_items.approve', $item))->assertSessionHas('success');
+    $this->actingAs($head)->put(route('production_items.update', $item), ['specs' => ['material' => 'Polyester', 'tex' => '30']])->assertRedirect();
+    expect($item->refresh()->approval_status)->toBe('approved');
+});
+
+it('keeps a history of an item with what changed, and shows it on the edit page', function () {
+    $maker = pimUser('merchant');
+    pimPost($maker, pimThread(), ['material' => 'Polyester']);
+    $item = MaterialItem::first();
+
+    $this->actingAs($maker)->put(route('production_items.update', $item), ['specs' => ['material' => 'Polyester', 'tex' => '27'], 'sap_code' => 'S-9'])->assertRedirect();
+    $this->actingAs($maker)->post(route('production_items.toggle', $item));
+
+    expect($item->logs()->pluck('action')->all())->toBe(['made_inactive', 'edited', 'created']);
+    $edited = $item->logs()->where('action', 'edited')->first();
+    expect($edited->changes['SAP code'])->toBe(['', 'S-9'])->and($edited->changes['Tex'])->toBe(['', '27']);
+
+    $this->actingAs($maker)->get(route('production_items.edit', $item))->assertOk()->assertSee('History')->assertSee('S-9');
+});

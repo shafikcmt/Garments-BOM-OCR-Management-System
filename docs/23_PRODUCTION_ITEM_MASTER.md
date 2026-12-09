@@ -59,5 +59,9 @@ Migration `2026_12_10_000001` moves the rights from the first release (Store had
 
 - **Receiving form:** the PO material-lines payload (`po-items`) carries `item_sku` (display only, never saved with the receiving); the line picker and the added-lines table show the tag.
 
+- **Approver notifications:** a new or changed item waiting for approval sends a bell notification (`app_notifications`, type `material_item`) to the chosen approvers (not the maker); approve / return notifies the maker. Opens the "Needs attention" list.
+- **Re-approval:** when approval is on, an approved item whose details (spec signature), article no or SAP code is changed by a non-approver goes back to *pending* (not usable until approved again). Remarks, price, wastage and units do not trigger it. Approvers and Admin keep their own changes approved.
+- **History:** `material_item_logs` (created, edited with before/after, approved, returned, store verified, made active/inactive, import). Shown as a "History" card on the edit page (last 30).
+
 ## Not built yet (later phases)
-size or colour wise consumption, change history.
+size or colour wise consumption.

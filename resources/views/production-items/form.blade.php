@@ -130,6 +130,22 @@
             </div>
         </div>
     </form>
+
+    @if($editing && ($history ?? collect())->isNotEmpty())
+        <x-card class="mt-3" title="History" body-class="p-0">
+            <ul class="list-group list-group-flush">
+                @foreach($history as $h)
+                    <li class="list-group-item small">
+                        <div><span class="fw-semibold">{{ ucfirst(str_replace('_', ' ', $h->action)) }}</span>
+                            · {{ $h->user?->name ?? 'System' }} · {{ $h->created_at->format('d M Y H:i') }}</div>
+                        @foreach($h->changes ?? [] as $label => [$old, $new])
+                            <div class="text-muted">{{ $label }}: @if($old !== '')<span class="text-decoration-line-through">{{ $old }}</span> → @endif<span class="text-body">{{ $new !== '' ? $new : '(empty)' }}</span></div>
+                        @endforeach
+                    </li>
+                @endforeach
+            </ul>
+        </x-card>
+    @endif
 </div>
 @endsection
 
