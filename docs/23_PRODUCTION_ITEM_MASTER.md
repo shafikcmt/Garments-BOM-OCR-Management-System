@@ -53,7 +53,7 @@ Migration `2026_12_10_000001` moves the rights from the first release (Store had
 - `BomTableSync` links a line without an item when its SAP code matches exactly one approved item (case-insensitive); an existing link is never cleared by a resync.
 - Store Receiving History, Bulk Issue history and Stock Ledger show an "Item CODE" badge through `bomItem()` (same `excel_row_id`). Rows without a link show nothing.
 
-- **Closing Stock > Stock by Item** (`store.material.ledger.by-item`) adds receiving, issue and closing per item code; unlinked rows are grouped as "Not linked". Added up in PHP (MySQL/PostgreSQL safe), buyer scope applied.
+- **Closing Stock > Stock by Item** (`store.material.ledger.by-item`) adds receiving, issue and closing per item code; unlinked rows are grouped as "Not linked". Filters: buyer, season, style, material/SAP search; Excel download (`StockByItemExport`) uses the same filters. Added up in PHP (MySQL/PostgreSQL safe), buyer scope applied.
 
 - **Link BOM to Items** (`merchant.itemlinks.*`, Merchandising own buyers + Admin): old unlinked BOM lines grouped by buyer + description + SAP code (case/space-insensitive). Suggests up to 3 approved items (SAP exact = Strong, shared words = Good/Maybe). A person confirms each group (suggestion button or typed item code); only `bom_items.material_item_id` changes, only approved + active items, existing links untouched. Service: `MaterialItemLinker`.
 

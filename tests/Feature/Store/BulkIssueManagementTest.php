@@ -196,3 +196,17 @@ it('adds closing stock up per Material Item', function () {
 
     $this->actingAs($user)->get(route('store.material.ledger.by-item'))->assertOk()->assertSee('LBL-00077')->assertSee('Label sum');
 });
+
+it('filters Stock by Item and downloads it as Excel', function () {
+    $user = bulkIssueStoreUser();
+    foreach (['Buyer A', 'Buyer B'] as $name) {
+        $po = makeBookingPo();
+        makeIssue(['buyer_name' => $name, 'po_no' => $po->po_no, 'excel_row_id' => $po->excel_row_id, 'excel_file_id' => $po->excel_file_id]);
+    }
+
+    $page = $this->actingAs($user)->get(route('store.material.ledger.by-item', ['buyer' => 'Buyer A']))->assertOk();
+    expect($page->viewData('groups')->sum('lines'))->toBe(1);
+
+    $this->actingAs($user)->get(route('store.material.ledger.by-item.excel', ['buyer' => 'Buyer A']))
+        ->assertOk()->assertHeader('content-disposition');
+});

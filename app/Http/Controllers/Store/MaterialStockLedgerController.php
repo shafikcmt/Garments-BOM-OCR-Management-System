@@ -26,24 +26,50 @@ class MaterialStockLedgerController extends Controller
      */
     public function byItem(Request $request)
     {
+        return view('store.material-stock.by-item', [
+            'groups' => $this->itemGroups($request),
+            'buyers' => $this->filterOptions('buyer_name'),
+            'styles' => $this->filterOptions('style_name'),
+            'seasons' => $this->filterOptions('season_name'),
+        ]);
+    }
+
+    public function byItemExcel(Request $request)
+    {
+        $rows = $this->itemGroups($request)->map(fn ($g) => [
+            $g['sku'] ?? '', $g['name'], $g['lines'], $g['total_receive_qty'], $g['bulk_issue_qty'], $g['sample_qty'],
+            $g['running_closing_qty'], $g['liability_closing_qty'], $g['dead_closing_qty'], $g['total_closing_qty'],
+        ])->all();
+
+        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\StockByItemExport($rows), 'stock-by-item-' . now()->format('Ymd') . '.xlsx');
+    }
+
+    private function itemGroups(Request $request): \Illuminate\Support\Collection
+    {
         $itemId = \App\Models\BomItem::select('material_item_id')
             ->whereColumn('bom_items.excel_row_id', 'material_stock_ledgers.excel_row_id')->limit(1);
 
-        $rows = $this->scopedLedger()
-            ->addSelect(['material_stock_ledgers.*', 'linked_item_id' => $itemId])
-            ->get();
+        $query = $this->scopedLedger();
+        foreach (['buyer' => 'buyer_name', 'style' => 'style_name', 'season' => 'season_name'] as $input => $column) {
+            if ($value = $request->input($input)) {
+                $query->where($column, $value);
+            }
+        }
+        if ($search = trim((string) $request->input('q'))) {
+            $query->where(fn ($q) => $q->whereLike('material_description', "%{$search}%")->orWhereLike('sap_code', "%{$search}%"));
+        }
 
+        $rows = $query->addSelect(['material_stock_ledgers.*', 'linked_item_id' => $itemId])->get();
         $skus = \App\Models\MaterialItem::whereIn('id', $rows->pluck('linked_item_id')->filter()->unique())->get(['id', 'sku', 'name'])->keyBy('id');
 
         $fields = ['total_receive_qty', 'bulk_issue_qty', 'sample_qty', 'running_closing_qty', 'liability_closing_qty', 'dead_closing_qty', 'total_closing_qty'];
-        $groups = $rows->groupBy(fn ($r) => $r->linked_item_id ?: 0)->map(function ($g, $id) use ($skus, $fields) {
+
+        return $rows->groupBy(fn ($r) => $r->linked_item_id ?: 0)->map(function ($g, $id) use ($skus, $fields) {
             $item = $skus->get($id);
 
             return ['sku' => $item?->sku, 'name' => $item?->name ?? 'Not linked to a Material Item', 'lines' => $g->count()]
                 + collect($fields)->mapWithKeys(fn ($f) => [$f => (float) $g->sum($f)])->all();
         })->sortBy(fn ($r) => ($r['sku'] === null ? 'zzz' : '') . $r['sku'])->values();
-
-        return view('store.material-stock.by-item', ['groups' => $groups]);
     }
 
     public function index(Request $request)
