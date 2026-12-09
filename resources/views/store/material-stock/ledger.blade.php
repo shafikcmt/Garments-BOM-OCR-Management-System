@@ -17,6 +17,7 @@
     <x-page-header icon="clipboard-data" eyebrow="Buyer / Style Stock" title="Closing Stock Report"
                    copy="Running / Liability / Dead — Liability & Dead can be reused (transfer to bulk).">
         <x-slot:actions>
+            <a href="{{ route('store.material.ledger.by-item') }}" class="btn btn-outline-secondary"><i class="bi bi-boxes me-1" aria-hidden="true"></i>Stock by Item</a>
             <a href="{{ route('store.material.receivings.index') }}" class="btn btn-outline-secondary"><i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>Receiving</a>
             <a href="{{ route('store.material.bulk-issues.index') }}" class="btn btn-outline-secondary"><i class="bi bi-box-arrow-up me-1" aria-hidden="true"></i>Bulk Issue</a>
         </x-slot:actions>

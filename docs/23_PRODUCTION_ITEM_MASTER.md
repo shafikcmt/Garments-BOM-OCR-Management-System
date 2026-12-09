@@ -53,5 +53,7 @@ Migration `2026_12_10_000001` moves the rights from the first release (Store had
 - `BomTableSync` links a line without an item when its SAP code matches exactly one approved item (case-insensitive); an existing link is never cleared by a resync.
 - Store Receiving History, Bulk Issue history and Stock Ledger show an "Item CODE" badge through `bomItem()` (same `excel_row_id`). Rows without a link show nothing.
 
+- **Closing Stock > Stock by Item** (`store.material.ledger.by-item`) adds receiving, issue and closing per item code; unlinked rows are grouped as "Not linked". Added up in PHP (MySQL/PostgreSQL safe), buyer scope applied.
+
 ## Not built yet (later phases)
-Item-wise Store totals (receiving / issue / ledger grouped by item code), size or colour wise consumption, change history.
+size or colour wise consumption, change history.

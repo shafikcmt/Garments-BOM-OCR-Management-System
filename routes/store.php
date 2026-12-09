@@ -533,6 +533,7 @@ Route::prefix('store')
             // cannot open any of the screens below.
             Route::get('/dashboard', [MaterialDashboardController::class, 'index'])->name('dashboard');
             Route::get('/ledger', [MaterialStockLedgerController::class, 'index'])->name('ledger');
+            Route::get('/ledger/by-item', [MaterialStockLedgerController::class, 'byItem'])->name('ledger.by-item');
             Route::post('/ledger/{ledger}/liability-movement', [MaterialStockLedgerController::class, 'storeLiabilityMovement'])->name('ledger.liability');
             Route::post('/ledger/{ledger}/dead-movement', [MaterialStockLedgerController::class, 'storeDeadMovement'])->name('ledger.dead');
 
