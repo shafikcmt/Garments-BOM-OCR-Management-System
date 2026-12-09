@@ -134,7 +134,13 @@
         </div>
     @endif
 
-    <div class="card gx-stock-card mb-5">
+    {{-- The printed form stays hidden until asked for, so the page opens short. --}}
+    <div class="mb-3">
+        <button type="button" id="poPreviewBtn" class="btn btn-outline-primary" aria-expanded="false" aria-controls="poPreviewCard">
+            <i class="bi bi-eye me-1" aria-hidden="true"></i><span>Preview PO</span>
+        </button>
+    </div>
+    <div class="card gx-stock-card mb-5" id="poPreviewCard" hidden>
         <div class="gx-stock-card-body">
             <div class="table-responsive">
                 <div style="min-width:720px;max-width:820px;margin:0 auto;">
@@ -144,4 +150,18 @@
         </div>
     </div>
 </div>
+<script>
+(function () {
+    var btn = document.getElementById('poPreviewBtn'), card = document.getElementById('poPreviewCard');
+    if (!btn || !card) return;
+    btn.addEventListener('click', function () {
+        var open = card.hidden;
+        card.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.querySelector('span').textContent = open ? 'Hide Preview' : 'Preview PO';
+        btn.querySelector('i').className = 'bi ' + (open ? 'bi-eye-slash' : 'bi-eye') + ' me-1';
+        if (open) card.scrollIntoView({behavior: 'smooth', block: 'start'});
+    });
+})();
+</script>
 @endsection
