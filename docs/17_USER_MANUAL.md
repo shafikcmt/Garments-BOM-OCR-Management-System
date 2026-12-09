@@ -1459,3 +1459,27 @@ Use this when a Payment Request (PRA) is left behind after test data was removed
 2. Find the PRA. Admin sees a red **Delete** button on a Draft, Cancelled or Rejected PRA.
 3. Click **Delete** and confirm. The PRA, its lines and its approval history are removed. This cannot be undone.
 4. A PRA that is in approval, approved or completed has no Delete button. Cancel it first, then delete it.
+
+## Material Items (Store: Buyer / Style Stock)
+
+The master list of fabric, trims, packing and interlining bought for buyer orders. Merchandising can see it; the Store team keeps it.
+
+**Open it:** left menu, **Buyer / Style Stock > Material Items** (Merchandising: next to Consumption Master).
+
+**Find an item:** choose a type (Fabric, Sewing Trim, Packing Trim, Interlining & Filling), then a category, or type in the search box (name, item code, supplier article no or SAP code).
+
+**Add an item:**
+1. Press **Add Item**.
+2. Step 1: choose the type, then the category (for example Sewing Trim, Thread).
+3. Step 2: fill the details. Type, or tap a suggestion. The item name builds itself, for example *Thread - Polyester Spun 27 - White*.
+4. Steps 3 and 4 are optional: supplier article no, SAP code, unit, wastage, safety level and price.
+5. Press **Save Item**. The item code (for example THD-00012) is given and never changes.
+
+**Same item twice:** if the details match an existing item, a yellow box shows it. Check it, or tick **Save anyway**.
+
+**Change an item:** press **Edit**. The type and category cannot change. Use **Make Inactive** instead of deleting.
+
+**Import and export:** **Import** takes an Excel file (**Download Template** gives the layout). In *Details* write *Label: value; Label: value*. If one row is wrong nothing is imported and the problem rows are listed. **Export** gives all items.
+
+**Types & Categories (Store and Admin):** add or change a category, its short code, usual unit and the details it asks for. The short code is fixed once an item uses it.
+

@@ -16,7 +16,7 @@
     // edit and delete rights for. Store's own sidebar block lists these
     // separately. Keeping the list here is what makes the Store group open and
     // highlight itself when one of its pages is showing.
-    $isAdminStore = request()->routeIs('store.material.bulk-issues.*')
+    $isAdminStore = request()->routeIs('production_items.*') || request()->routeIs('store.material.bulk-issues.*')
         || request()->routeIs('store.reports.*')
         || request()->routeIs('store.stock.*');
     $isSupplyBooking = request()->routeIs('supply_chain.bookings.*');
@@ -204,6 +204,7 @@
                             <a href="{{ route('merchant.meetings.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.meetings.*') ? 'is-active' : '' }}">Meetings</a>
                             <a href="{{ route('merchant.analytics.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.analytics.*') ? 'is-active' : '' }}">Analytics</a>
                             <a href="{{ route('merchant.consumption.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.consumption.*') ? 'is-active' : '' }}">Consumption Master</a>
+                            <a href="{{ route('production_items.index') }}" class="sidebar-sub-link {{ request()->routeIs('production_items.*') ? 'is-active' : '' }}">Material Items</a>
                             <a href="{{ route('merchant.costing_templates.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.costing_templates.*') ? 'is-active' : '' }}">Costing Templates</a>
                             <a href="{{ route('merchant.reports.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.reports.*') ? 'is-active' : '' }}">Merchandising Reports</a>
                         </div>
@@ -259,6 +260,7 @@
                             <span class="sidebar-submenu-rail"></span>
                             <a href="{{ route('store.material.bulk-issues.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.material.bulk-issues.*') ? 'is-active' : '' }}">Bulk Issuing</a>
                             <a href="{{ route('store.reports.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.reports.*') ? 'is-active' : '' }}">Store Reports</a>
+                            <a href="{{ route('production_items.index') }}" class="sidebar-sub-link {{ request()->routeIs('production_items.*') ? 'is-active' : '' }}">Material Items (Buyer / Style)</a>
                             {{-- General Stock screens Admin holds the edit / delete
                                  rights for. Reachable by route before this, but with
                                  no way to navigate to them. Listed in the same order
@@ -446,6 +448,7 @@
                         <div class="sidebar-submenu {{ $isMerchCosting ? 'is-open' : '' }}">
                             <span class="sidebar-submenu-rail"></span>
                             <a href="{{ route('merchant.consumption.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.consumption.*') ? 'is-active' : '' }}">Consumption Master</a>
+                            <a href="{{ route('production_items.index') }}" class="sidebar-sub-link {{ request()->routeIs('production_items.*') ? 'is-active' : '' }}">Material Items</a>
                             <a href="{{ route('merchant.costing_templates.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.costing_templates.*') ? 'is-active' : '' }}">Costing Templates</a>
                             <a href="{{ route('merchant.vendors.index') }}" class="sidebar-sub-link {{ request()->routeIs('merchant.vendors.*') ? 'is-active' : '' }}">Vendors</a>
                         </div>
@@ -658,6 +661,13 @@
                     <li class="sidebar-item">
                         <a href="{{ route('store.material.requisitions.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.material.requisitions.*') ? 'is-active' : '' }}">
                             <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-list-check" aria-hidden="true"></i></span><span class="sidebar-link-text">Requisitions</span></span>
+                        </a>
+                    </li>
+                    @endif
+                    @if($storeUser?->can('production_items.view'))
+                    <li class="sidebar-item">
+                        <a href="{{ route('production_items.index') }}" class="sidebar-nav-link {{ request()->routeIs('production_items.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-tags" aria-hidden="true"></i></span><span class="sidebar-link-text">Material Items</span></span>
                         </a>
                     </li>
                     @endif
