@@ -442,3 +442,15 @@ it('keeps the link screen to the merchant\'s own buyers and to Merchandising and
 
     $this->actingAs(bbUser('store'))->get(route('merchant.itemlinks.index'))->assertForbidden();
 });
+
+it('lets a PRA PI line find the Material Item of its BOM line', function () {
+    bbHeaders();
+    $style = bbStyle();
+    $item = bbItem('ZIP-00001');
+    bbBuild(bbUser(), $style, 'WHITE', bbMaterial('Zipper A', 'NOMATCH-1') + ['material_item_id' => $item->id]);
+    $bom = \App\Models\BomItem::first();
+
+    $pi = new \App\Models\PaymentRequestItem(['excel_row_id' => $bom->excel_row_id]);
+
+    expect($pi->bomItem->materialItem->sku)->toBe('ZIP-00001');
+});

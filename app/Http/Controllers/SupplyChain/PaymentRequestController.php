@@ -684,7 +684,7 @@ class PaymentRequestController extends Controller
 
         // assignedUser / stageAssignments: the "Assigned to" cue on the status
         // card. Both empty on a legacy PRA, and the eager load is a no-op there.
-        $paymentRequest->load(['items', 'createdBy', 'checkedBy', 'approvedBy', 'approvals.approver', 'approvals.assignedUser', 'stageAssignments.user']);
+        $paymentRequest->load(['items.bomItem.materialItem:id,sku', 'createdBy', 'checkedBy', 'approvedBy', 'approvals.approver', 'approvals.assignedUser', 'stageAssignments.user']);
         $approvalRows = $this->approvalRowsFromItems($paymentRequest->items);
         $summary = $this->summaryFromApprovalRows($approvalRows);
         $emailLogs = EmailLog::where('payment_request_id', $paymentRequest->id)

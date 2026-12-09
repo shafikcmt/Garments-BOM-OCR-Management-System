@@ -63,5 +63,7 @@ Migration `2026_12_10_000001` moves the rights from the first release (Store had
 - **Re-approval:** when approval is on, an approved item whose details (spec signature), article no or SAP code is changed by a non-approver goes back to *pending* (not usable until approved again). Remarks, price, wastage and units do not trigger it. Approvers and Admin keep their own changes approved.
 - **History:** `material_item_logs` (created, edited with before/after, approved, returned, store verified, made active/inactive, import). Shown as a "History" card on the edit page (last 30).
 
+- **Purchase side:** the PRA screen's PI lines show the Item CODE tag (`PaymentRequestItem::bomItem()`, same `excel_row_id`). Booking list rows are grouped, so they do not show a single code yet.
+
 ## Not built yet (later phases)
 size or colour wise consumption.
