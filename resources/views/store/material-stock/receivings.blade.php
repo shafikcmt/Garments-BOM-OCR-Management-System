@@ -1854,7 +1854,9 @@
                             ' aria-label="Select material line ' + h(item.material_name) + '"></td>' +
 
                         '<td><div class="rcv-cell-primary">' + dash(item.material_name) + '</div>' +
-                            '<div class="rcv-cell-sub">' + dash(item.material_description) + '</div></td>' +
+                            '<div class="rcv-cell-sub">' + dash(item.material_description) + '</div>' +
+                            (item.item_sku ? '<span class="badge bg-primary-subtle text-primary-emphasis mt-1">Item ' + h(item.item_sku) + '</span>'
+                                           : '<div class="rcv-cell-sub text-muted">Not linked to a Material Item</div>') + '</td>' +
 
                         '<td><div class="rcv-cell-primary small">' + dash(item.art_no) + '</div>' +
                             '<div class="rcv-cell-sub">' + (esc(item.sap_code) === '' ? '—' : 'SAP ' + h(item.sap_code)) + '</div></td>' +
@@ -2059,7 +2061,8 @@
                     '<input type="hidden" name="' + n('remarks') + '" data-mirror="remarks">' +
                 '</td>' +
                 '<td class="small">' + dash(item.material_name) + '</td>' +
-                '<td class="small">' + dash(item.material_description) + '</td>' +
+                '<td class="small">' + dash(item.material_description) +
+                    (item.item_sku ? ' <span class="badge bg-primary-subtle text-primary-emphasis">Item ' + h(item.item_sku) + '</span>' : '') + '</td>' +
                 '<td class="small">' + dash(item.gmts_color_name) + '</td>' +
                 '<td class="small">' + dash(item.art_no) + '</td>' +
                 '<td class="small">' + dash(item.sap_code) + '</td>' +

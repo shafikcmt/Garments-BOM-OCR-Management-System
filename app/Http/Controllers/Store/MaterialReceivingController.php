@@ -610,7 +610,11 @@ class MaterialReceivingController extends Controller
         $prefill = $this->rowPrefill($rows->pluck('id'));
         $alreadyReceived = $this->receivedQtyByRow($rows->pluck('id'));
 
-        $items = $rows->map(function ($row) use ($bookingPo, $prefill, $alreadyReceived) {
+        // Material Item code of each BOM line, for display only (not saved with the receiving).
+        $itemSku = \App\Models\BomItem::whereIn('excel_row_id', $rows->pluck('id'))->whereNotNull('material_item_id')
+            ->with('materialItem:id,sku')->get()->pluck('materialItem.sku', 'excel_row_id');
+
+        $items = $rows->map(function ($row) use ($bookingPo, $prefill, $alreadyReceived, $itemSku) {
             $suggested = $prefill[$row->id] ?? [];
 
             return array_merge($this->autoFieldsForRow($bookingPo, $row), [
@@ -621,6 +625,7 @@ class MaterialReceivingController extends Controller
                 // What earlier GRNs already booked against this line, so Store
                 // can see how much of the order is still outstanding.
                 'received_qty' => $alreadyReceived[$row->id] ?? 0.0,
+                'item_sku' => $itemSku[$row->id] ?? null,
             ]);
         })->values();
 

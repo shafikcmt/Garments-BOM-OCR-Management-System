@@ -331,3 +331,17 @@ it('rejects an invalid GRN Date', function () {
 
     expect(MaterialReceiving::count())->toBe(0);
 });
+
+it('gives the Material Item code of each BOM line to the receiving form, and nothing for an unlinked line', function () {
+    ['po' => $po, 'rows' => $rows] = poWithLines('PO-0003', ['Thread Tex 40', 'Zipper']);
+    $cat = \App\Models\MaterialCategory::first();
+    $item = \App\Models\MaterialItem::forceCreate(['sku' => 'THD-00005', 'item_type_id' => $cat->item_type_id, 'category_id' => $cat->id,
+        'name' => 'Thread', 'approval_status' => 'approved', 'status' => 'active', 'stock_uom' => 'Piece', 'specs' => []]);
+    $line = \App\Models\OrderLine::create(['excel_file_id' => $po->excel_file_id, 'line_key' => 'k', 'style_no' => 'S1', 'gmts_color' => 'W', 'customer_po_no' => 'C1', 'order_qty' => 1]);
+    \App\Models\BomItem::create(['order_line_id' => $line->id, 'excel_row_id' => $rows[0]->id, 'material_item_id' => $item->id, 'material_description' => 'Thread Tex 40']);
+
+    $items = collect($this->actingAs(storeUser())->getJson(route('store.material.receivings.po-items', $po))->assertOk()->json('items'));
+
+    expect($items->firstWhere('excel_row_id', $rows[0]->id)['item_sku'])->toBe('THD-00005')
+        ->and($items->firstWhere('excel_row_id', $rows[1]->id)['item_sku'])->toBeNull();
+});

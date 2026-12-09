@@ -57,5 +57,7 @@ Migration `2026_12_10_000001` moves the rights from the first release (Store had
 
 - **Link BOM to Items** (`merchant.itemlinks.*`, Merchandising own buyers + Admin): old unlinked BOM lines grouped by buyer + description + SAP code (case/space-insensitive). Suggests up to 3 approved items (SAP exact = Strong, shared words = Good/Maybe). A person confirms each group (suggestion button or typed item code); only `bom_items.material_item_id` changes, only approved + active items, existing links untouched. Service: `MaterialItemLinker`.
 
+- **Receiving form:** the PO material-lines payload (`po-items`) carries `item_sku` (display only, never saved with the receiving); the line picker and the added-lines table show the tag.
+
 ## Not built yet (later phases)
 size or colour wise consumption, change history.
