@@ -131,7 +131,10 @@ class InternalPurchaseOrderController extends Controller
         abort_unless(isset($this->service->allowed($order, $request->user())['edit']), 403, 'This purchase order can no longer be edited.');
         $order->load('items');
 
-        return view('store.purchasing.po-edit', ['order' => $order]);
+        return view('store.purchasing.po-edit', [
+            'order' => $order,
+            'presets' => \App\Models\GsPoTermPreset::grouped(),
+        ]);
     }
 
     public function update(Request $request, GsPurchaseOrder $order)
