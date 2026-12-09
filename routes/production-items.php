@@ -17,6 +17,12 @@ Route::prefix('production-items')
         Route::get('/', [ProductionItemController::class, 'index'])->name('index');
         Route::get('/export', [ProductionItemController::class, 'export'])->name('export');
         Route::get('/check', [ProductionItemController::class, 'check'])->name('check');
+        Route::get('/search', [ProductionItemController::class, 'search'])->name('search');
+
+        // Approvers (chosen by Admin) approve or return; the controller checks who is one.
+        Route::post('/{item}/approve', [ProductionItemController::class, 'approve'])->name('approve');
+        Route::post('/{item}/return', [ProductionItemController::class, 'sendBack'])->name('return');
+        Route::post('/{item}/store-verify', [ProductionItemController::class, 'storeVerify'])->middleware('can:production_items.store_verify')->name('store_verify');
 
         Route::middleware('can:production_items.setup')->group(function () {
             Route::get('/setup', [ProductionItemSetupController::class, 'index'])->name('setup');
@@ -24,6 +30,8 @@ Route::prefix('production-items')
             Route::put('/setup/types/{type}', [ProductionItemSetupController::class, 'updateType'])->name('setup.types.update');
             Route::post('/setup/categories', [ProductionItemSetupController::class, 'storeCategory'])->name('setup.categories.store');
             Route::put('/setup/categories/{category}', [ProductionItemSetupController::class, 'updateCategory'])->name('setup.categories.update');
+            Route::post('/setup/approvers', [ProductionItemSetupController::class, 'storeApprover'])->name('setup.approvers.store');
+            Route::delete('/setup/approvers/{approver}', [ProductionItemSetupController::class, 'destroyApprover'])->name('setup.approvers.destroy');
         });
 
         Route::middleware('can:production_items.create')->group(function () {

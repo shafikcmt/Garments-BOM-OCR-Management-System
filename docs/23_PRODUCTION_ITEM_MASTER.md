@@ -23,11 +23,30 @@ Store Excel for verification: `docs/22_PRODUCTION_STORE_ITEM_TYPES_FOR_STORE_VER
 - New detail values are remembered and offered as suggestions next time.
 - Import: Excel with Item Type, Category and Details (`Label: value; Label: value`). If any row is wrong nothing is imported.
 
-## Permissions (granted by the migration)
-| Permission | store | store_material_stock | management | merchant | admin |
+## Who does what (settled with the Store, 2026-12)
+Merchandising adds and edits items; the Store only looks and ticks "Store verified" (stock work stays in the Store); Admin owns Types & Categories and chooses the approvers.
+
+| Permission | merchant | store | store_material_stock | management | admin |
 |---|---|---|---|---|---|
 | production_items.view | yes | yes | yes | yes | yes |
-| production_items.create / edit / setup | yes | no | no | no | yes |
+| production_items.create / edit | yes | no | no | no | yes |
+| production_items.setup | no | no | no | no | yes (give to a named user if needed) |
+| production_items.store_verify | no | yes | no | no | yes |
+
+Migration `2026_12_10_000001` moves the rights from the first release (Store had create/edit/setup). Users given a permission one by one are not touched.
+
+## Approval (dynamic, chosen by Admin)
+- Table `material_item_approvers` (user, optional item type). Admin edits it on Types & Categories > "Who approves new items".
+- No approver chosen = new items are Approved at once (so the screen works before setup).
+- With approvers: a new item by anyone who is not an approver (for that type) starts `pending`. An approver's or Admin's own item is approved at once. Nobody (except Admin) approves their own item.
+- Approver presses Approve, or Return with a reason (`returned`). The maker's edit of a returned item sends it back to `pending`.
+- Only `approved` + `active` items are usable: BOM suggestions, Consumption Master pick, `GET production-items/search`.
+- Edits to an already approved item do not need re-approval (kept simple); changed details clear "Store verified".
+- Notifications are not built; the list has a "Needs attention" pill with a count.
+
+## Links to other modules
+- Create BOM: `BomBuilderController::suggest` returns approved items first (`source: master`), then past BOM lines. The BOM still stores text (it is written as workspace rows); there is no `material_item_id` on BOM lines yet.
+- Consumption Master: `consumption_masters.material_item_id` (nullable) is set by "Pick from Material Items". Free text still works.
 
 ## Not built yet (later phases)
-Link to BOM lines and the Consumption Master (`material_item_id`), Store receiving / issue / ledger by item, size or colour wise consumption, change history.
+Item id on BOM lines (needs the workspace-row writer and BomTableSync to carry it), Store receiving / issue / ledger by item, size or colour wise consumption, change history.

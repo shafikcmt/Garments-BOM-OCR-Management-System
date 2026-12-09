@@ -19,6 +19,7 @@
     .pim-sku { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; background:#eef2fb; color:#1d2a52; border-radius:6px; padding:3px 8px; white-space:nowrap; }
     .pim-spec { display:inline-block; font-size:12px; color:#52607f; background:#f3f5fa; border-radius:6px; padding:1px 8px; margin:2px 4px 0 0; }
     .pim-spec b { font-weight:600; color:#8a94ad; margin-right:3px; }
+    .pim-attn { border-color:#f1c46b; background:#fff8e6; color:#8a5a00; }
     .pim-empty { text-align:center; padding:56px 16px; color:#6b7691; }
     .pim-empty .big { font-size:44px; color:#b6c2e2; }
 </style>
@@ -79,6 +80,9 @@
             @foreach($types as $t)
                 <a href="{{ route('production_items.index', array_filter(['type' => $t->code, 'q' => $term, 'status' => $status])) }}" class="pim-pill {{ $type?->id === $t->id ? 'is-on' : '' }}">{{ $t->name }} <span class="c">{{ $perType[$t->id] ?? 0 }}</span></a>
             @endforeach
+            @if($attentionCount > 0 || $attention)
+                <a href="{{ route('production_items.index', ['approval' => 'attention']) }}" class="pim-pill pim-attn {{ $attention ? 'is-on' : '' }}"><i class="bi bi-bell" aria-hidden="true"></i>Needs attention <span class="c">{{ $attentionCount }}</span></a>
+            @endif
         </div>
         @if($type)
             <div class="d-flex flex-wrap gap-2 mb-3">
@@ -131,16 +135,41 @@
                             </td>
                             <td><div>{{ $item->category?->name }}</div><div class="small text-muted">{{ $item->type?->name }}</div></td>
                             <td>{{ $item->stock_uom ?: '-' }}</td>
-                            <td><span class="badge rounded-pill bg-{{ $item->status === 'active' ? 'success' : 'secondary' }}-subtle text-{{ $item->status === 'active' ? 'success' : 'secondary' }}-emphasis">{{ \App\Models\MaterialItem::STATUSES[$item->status] ?? $item->status }}</span></td>
-                            <td class="text-end">
-                                @if($canEdit)
-                                <div class="d-inline-flex gap-1">
-                                    <a href="{{ route('production_items.edit', $item) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit</a>
-                                    <form method="POST" action="{{ route('production_items.toggle', $item) }}">@csrf
-                                        <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-{{ $item->status === 'active' ? 'pause-circle' : 'play-circle' }} me-1" aria-hidden="true"></i>{{ $item->status === 'active' ? 'Make Inactive' : 'Make Active' }}</button>
-                                    </form>
-                                </div>
+                            <td>
+                                <span class="badge rounded-pill bg-{{ $item->status === 'active' ? 'success' : 'secondary' }}-subtle text-{{ $item->status === 'active' ? 'success' : 'secondary' }}-emphasis">{{ \App\Models\MaterialItem::STATUSES[$item->status] ?? $item->status }}</span>
+                                @if($item->approval_status !== 'approved')
+                                    <div><span class="badge rounded-pill bg-{{ $item->approval_status === 'pending' ? 'warning' : 'danger' }}-subtle text-{{ $item->approval_status === 'pending' ? 'warning' : 'danger' }}-emphasis mt-1">{{ \App\Models\MaterialItem::APPROVALS[$item->approval_status] ?? $item->approval_status }}</span></div>
+                                @elseif($item->store_verified_at)
+                                    <div><span class="badge rounded-pill bg-info-subtle text-info-emphasis mt-1" title="Verified by {{ $item->storeVerifier?->name }} on {{ $item->store_verified_at->format('d M Y') }}"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Store verified</span></div>
                                 @endif
+                                @if($item->approval_status === 'returned' && $item->approval_note)<div class="small text-danger mt-1">Returned: {{ $item->approval_note }}</div>@endif
+                                @if($item->approval_status === 'pending')<div class="small text-muted mt-1">Added by {{ $item->creator?->name }}</div>@endif
+                            </td>
+                            <td class="text-end">
+                                @php
+                                    $canDecide = $item->approval_status === 'pending' && $approves
+                                        && ($approvalScope === null || in_array($item->item_type_id, $approvalScope, true))
+                                        && ($item->created_by !== auth()->id() || auth()->user()->hasRole('admin'));
+                                @endphp
+                                <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                                    @if($canDecide)
+                                        <form method="POST" action="{{ route('production_items.approve', $item) }}">@csrf
+                                            <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Approve</button>
+                                        </form>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#returnModal" data-action="{{ route('production_items.return', $item) }}" data-sku="{{ $item->sku }}"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>Return</button>
+                                    @endif
+                                    @if($canVerify && $item->approval_status === 'approved' && ! $item->store_verified_at)
+                                        <form method="POST" action="{{ route('production_items.store_verify', $item) }}">@csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-info"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Store Verify</button>
+                                        </form>
+                                    @endif
+                                    @if($canEdit)
+                                        <a href="{{ route('production_items.edit', $item) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit</a>
+                                        <form method="POST" action="{{ route('production_items.toggle', $item) }}">@csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-{{ $item->status === 'active' ? 'pause-circle' : 'play-circle' }} me-1" aria-hidden="true"></i>{{ $item->status === 'active' ? 'Make Inactive' : 'Make Active' }}</button>
+                                        </form>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @endforeach
@@ -151,4 +180,27 @@
         @endif
     </div>
 </div>
+
+<div class="modal fade" id="returnModal" tabindex="-1" aria-labelledby="returnModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form method="POST" id="returnForm">@csrf
+            <div class="modal-header"><h5 class="modal-title" id="returnModalTitle">Return item</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">
+                <label class="form-label fw-semibold mb-1" for="returnReason">What should the merchant fix? <span class="text-danger">*</span></label>
+                <textarea id="returnReason" name="reason" rows="3" class="form-control" maxlength="500" required></textarea>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>Return Item</button></div>
+        </form>
+    </div></div>
+</div>
+@endsection
+
+@section('scripts')
+<script>
+document.getElementById('returnModal')?.addEventListener('show.bs.modal', function (ev) {
+    var b = ev.relatedTarget; if (!b) return;
+    document.getElementById('returnForm').action = b.dataset.action;
+    document.getElementById('returnModalTitle').textContent = 'Return ' + b.dataset.sku;
+});
+</script>
 @endsection

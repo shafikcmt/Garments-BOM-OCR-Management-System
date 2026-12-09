@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Shared;
 
 use App\Http\Controllers\Controller;
 use App\Models\MaterialCategory;
+use App\Models\MaterialItemApprover;
 use App\Models\MaterialItemType;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -16,7 +18,11 @@ class ProductionItemSetupController extends Controller
     {
         $types = MaterialItemType::with(['categories' => fn ($q) => $q->withCount('items')])->withCount('items')->orderBy('sort_order')->get();
 
-        return view('production-items.setup', ['types' => $types]);
+        return view('production-items.setup', [
+            'types' => $types,
+            'approvers' => MaterialItemApprover::with(['user:id,name,email', 'type:id,name'])->where('is_active', true)->get(),
+            'users' => User::where('status', 1)->orderBy('name')->get(['id', 'name', 'email']),
+        ]);
     }
 
     public function storeType(Request $request)
@@ -62,6 +68,29 @@ class ProductionItemSetupController extends Controller
         $category->update($data + ['is_active' => $request->boolean('is_active')]);
 
         return back()->with('success', 'Category updated.');
+    }
+
+    public function storeApprover(Request $request)
+    {
+        $data = $request->validate([
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'item_type_id' => ['nullable', 'integer', 'exists:material_item_types,id'],
+        ], ['user_id.required' => 'Choose the user.']);
+        $typeId = $data['item_type_id'] ?? null;
+
+        if (MaterialItemApprover::where('user_id', $data['user_id'])->where('item_type_id', $typeId)->where('is_active', true)->exists()) {
+            return back()->withErrors(['user_id' => 'This user is already an approver for that choice.']);
+        }
+        MaterialItemApprover::create(['user_id' => $data['user_id'], 'item_type_id' => $typeId, 'created_by' => $request->user()->id]);
+
+        return back()->with('success', 'Approver added. New items now wait for approval.');
+    }
+
+    public function destroyApprover(MaterialItemApprover $approver)
+    {
+        $approver->delete();
+
+        return back()->with('success', 'Approver removed.' . (MaterialItemApprover::where('is_active', true)->exists() ? '' : ' Nobody is left, so new items need no approval.'));
     }
 
     private function validated(Request $request, ?MaterialCategory $category = null): array

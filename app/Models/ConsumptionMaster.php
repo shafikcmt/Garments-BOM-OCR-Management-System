@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class ConsumptionMaster extends Model
 {
     protected $fillable = [
-        'buyer_id', 'product_group', 'material_type', 'material_description', 'sap_code', 'material_color',
+        'buyer_id', 'material_item_id', 'product_group', 'material_type', 'material_description', 'sap_code', 'material_color',
         'uom', 'consumption', 'wastage_percent', 'position', 'updated_by',
     ];
 
@@ -17,6 +17,11 @@ class ConsumptionMaster extends Model
     public function buyer()
     {
         return $this->belongsTo(Buyer::class);
+    }
+
+    public function materialItem()
+    {
+        return $this->belongsTo(MaterialItem::class);
     }
 
     /**

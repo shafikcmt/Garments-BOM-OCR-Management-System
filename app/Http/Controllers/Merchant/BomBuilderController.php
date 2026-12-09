@@ -86,7 +86,20 @@ class BomBuilderController extends Controller
     {
         $this->authorizeBuild($request, $mother);
 
-        return response()->json($library->suggest($mother, (string) $request->query('q', '')));
+        $term = trim((string) $request->query('q', ''));
+
+        // Approved Material Items come first (one agreed name and code), then what past BOMs of this buyer used.
+        $master = mb_strlen($term) < 2 ? collect() : \App\Models\MaterialItem::usable()->with('category:id,name')
+            ->where(fn ($q) => $q->whereLike('name', '%' . $term . '%')->orWhereLike('sku', '%' . $term . '%')->orWhereLike('sap_code', '%' . $term . '%'))
+            ->orderBy('name')->limit(10)->get()->map(fn ($i) => [
+                'source' => 'master', 'sku' => $i->sku, 'type' => $i->category?->name, 'description' => $i->name, 'sap_code' => $i->sap_code,
+                'color' => $i->specs['color'] ?? null, 'uom' => $i->stock_uom, 'consumption' => null,
+                'wastage' => $i->default_wastage !== null ? (float) $i->default_wastage : null,
+            ]);
+        $taken = $master->pluck('description')->map(fn ($d) => mb_strtolower(trim((string) $d)))->all();
+        $past = collect($library->suggest($mother, $term))->reject(fn ($r) => in_array(mb_strtolower(trim((string) ($r['description'] ?? ''))), $taken, true));
+
+        return response()->json($master->concat($past)->values()->all());
     }
 
     public function store(Request $request, MotherStyle $mother, BomBuilder $builder)

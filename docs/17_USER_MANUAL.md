@@ -1462,7 +1462,7 @@ Use this when a Payment Request (PRA) is left behind after test data was removed
 
 ## Material Items (Store: Buyer / Style Stock)
 
-The master list of fabric, trims, packing and interlining bought for buyer orders. Merchandising can see it; the Store team keeps it.
+The master list of fabric, trims, packing and interlining bought for buyer orders. **Merchandising adds and edits the items** (they know the material). **The Store looks them up and ticks them "Store verified"**, and keeps the stock side (receiving, issue). Admin keeps the Types & Categories and chooses who approves new items.
 
 **Open it:** left menu, **Buyer / Style Stock > Material Items** (Merchandising: next to Consumption Master).
 
@@ -1477,11 +1477,17 @@ The master list of fabric, trims, packing and interlining bought for buyer order
 
 **Same item twice:** if the details match an existing item, a yellow box shows it. Check it, or tick **Save anyway**.
 
+**Approval of new items.** If Admin has chosen approvers (Types & Categories > Who approves new items), a new item shows **Waiting for approval** and cannot be used in a BOM yet. The approver opens **Needs attention** and presses **Approve**, or **Return** with the reason. A returned item shows the reason; fix it with **Edit** and it goes back to the approver. If nobody is chosen, new items are approved at once. A person never approves their own item, and an approver's own items are approved straight away.
+
+**Store verified (Store).** On an approved item press **Store Verify**. A blue "Store verified" mark shows. If the details are changed later the mark is removed, so the Store checks again.
+
+**Use the items.** In **Create BOM**, type in Description or SAP code: approved Material Items come first in the list (marked with the item code), then materials from past BOMs of the buyer. In **Consumption Master**, use **Pick from Material Items** above the add form; it fills the fields and links the line to the item. Typing a material yourself still works. Only approved, active items are offered.
+
 **Change an item:** press **Edit**. The type and category cannot change. Use **Make Inactive** instead of deleting.
 
 **Import and export:** **Import** takes an Excel file (**Download Template** gives the layout). In *Details* write *Label: value; Label: value*. If one row is wrong nothing is imported and the problem rows are listed. **Export** gives all items.
 
-**Types & Categories (Store and Admin):** add or change a category, its short code, usual unit and the details it asks for. The short code is fixed once an item uses it.
+**Types & Categories (Admin):** add or change a category, its short code, usual unit and the details it asks for. The short code is fixed once an item uses it. The same screen has **Who approves new items**: choose a user for all types or for one type, and press **Add Approver**. **Remove** takes the person off; with nobody left, no approval is needed.
 
 
 **Approval History order.** On a payment request's review page, **Approval History** lists the decisions in step order (Step 1, 2, 3 and so on, the order set under PRA Approval Steps), not in the order of the steps' internal ids.
