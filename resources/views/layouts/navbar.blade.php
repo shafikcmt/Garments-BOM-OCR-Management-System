@@ -93,8 +93,8 @@
                 <span class="app-icon-btn-text">Alerts</span>
             </button>
 
-            <div class="dropdown-menu dropdown-menu-end p-0 border-0 shadow-lg overflow-hidden" style="width:min(380px, calc(100vw - 32px)); border-radius:20px; max-height:460px; overflow-y:auto;">
-                <div class="px-3 py-3 border-bottom bg-light d-flex justify-content-between align-items-center gap-2">
+            <div class="dropdown-menu dropdown-menu-end p-0 border-0 shadow-lg" style="width:min(380px, calc(100vw - 32px)); border-radius:20px; max-height:min(460px, calc(100vh - 90px)); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;">
+                <div class="px-3 py-3 border-bottom bg-light d-flex justify-content-between align-items-center gap-2" style="position:sticky; top:0; z-index:1;">
                     <div>
                         <strong class="text-slate-900">Notifications</strong>
                         <div class="small text-muted">Latest system updates</div>

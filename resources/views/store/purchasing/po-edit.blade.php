@@ -19,114 +19,164 @@
 
     <x-flash />
 
-    <form method="POST" action="{{ route('store.purchasing.po.update', $order) }}" novalidate>
+    @php
+        $splitLines = fn ($text) => array_values(array_filter(preg_split('/\r\n|\r|\n/', (string) $text), fn ($l) => trim($l) !== ''));
+        $deliveryLines = old('delivery_lines', $splitLines($order->delivery_terms)) ?: [''];
+        $remarkLines = old('remark_lines', $splitLines($order->remarks)) ?: [''];
+        $fmt = fn ($n, $d = 4) => rtrim(rtrim(number_format((float) $n, $d), '0'), '.') ?: '0';
+    @endphp
+    <style>
+        .pe-card { border: 1px solid var(--bs-border-color, #dfe3e8); border-radius: .75rem; background: var(--bs-body-bg, #fff); margin-bottom: 1rem; overflow: hidden; }
+        .pe-card-head { display: flex; align-items: center; gap: .5rem; padding: .65rem 1rem; background: var(--bs-tertiary-bg, #f4f6f9); border-bottom: 1px solid var(--bs-border-color, #dfe3e8); font-weight: 700; font-size: .85rem; }
+        .pe-card-body { padding: 1rem; }
+        .pe-term { border: 1px solid var(--bs-border-color, #dfe3e8); border-radius: .6rem; padding: .75rem; height: 100%; }
+        .pe-term-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: .4rem; }
+        .pe-term-head .form-label { margin: 0; font-weight: 600; }
+        .pe-preset { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; align-items: center; }
+        .pe-preset select { flex: 1 1 100%; min-width: 0; }
+        .pe-preset .btn { white-space: nowrap; }
+        .pe-note { font-size: .75rem; min-height: 1rem; }
+        .pe-summary dt { font-weight: 500; color: var(--bs-secondary-color, #6c757d); font-size: .78rem; }
+        .pe-summary dd { margin-bottom: .6rem; font-weight: 600; }
+        .pe-side { position: sticky; top: 76px; }
+        .pe-ro { background: var(--bs-tertiary-bg, #f4f6f9); }
+    </style>
+
+    <form method="POST" action="{{ route('store.purchasing.po.update', $order) }}" novalidate id="poEditForm">
         @csrf @method('PUT')
 
-        <div class="card gx-stock-card mb-3">
-            <div class="gx-stock-card-body">
-                <div class="row g-3">
-                    <div class="col-6 col-md-3">
-                        <label class="form-label" for="po_no">PO No</label>
-                        <input type="text" id="po_no" class="form-control" value="{{ $order->po_no }}" readonly>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label" for="po_date">Date</label>
-                        <input type="date" id="po_date" name="po_date" class="form-control @error('po_date') is-invalid @enderror" value="{{ old('po_date', $order->po_date?->toDateString()) }}">
-                        @error('po_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <label class="form-label" for="supplier">Supplier</label>
-                        <input type="text" id="supplier" class="form-control" value="{{ $order->supplier_name }}" readonly>
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <label class="form-label" for="invoice_to">Invoice to</label>
-                        <textarea id="invoice_to" name="invoice_to" rows="3" class="form-control">{{ old('invoice_to', $order->invoice_to) }}</textarea>
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <label class="form-label" for="consignee">Consignee (ship to)</label>
-                        <textarea id="consignee" name="consignee" rows="3" class="form-control">{{ old('consignee', $order->consignee) }}</textarea>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label" for="reference_no">Reference No. &amp; date</label>
-                        <input type="text" id="reference_no" name="reference_no" class="form-control" maxlength="100" value="{{ old('reference_no', $order->reference_no) }}">
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label" for="bin_number">BIN number</label>
-                        <input type="text" id="bin_number" class="form-control" value="{{ \App\Support\PurchasingSettings::poDefaults()['bin_number'] }}" readonly>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label" for="dispatched_through">Dispatched through</label>
-                        <input type="text" id="dispatched_through" name="dispatched_through" class="form-control" maxlength="150" value="{{ old('dispatched_through', $order->dispatched_through) }}">
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label" for="destination">Destination</label>
-                        <input type="text" id="destination" name="destination" class="form-control" maxlength="255" value="{{ old('destination', $order->destination) }}">
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <label class="form-label" for="payment_terms">Mode / terms of payment</label>
-                        <textarea id="payment_terms" name="payment_terms" rows="3" class="form-control">{{ old('payment_terms', $order->payment_terms) }}</textarea>
-                    </div>
-                    @php
-                        $splitLines = fn ($text) => array_values(array_filter(preg_split('/\r\n|\r|\n/', (string) $text), fn ($l) => trim($l) !== ''));
-                        $deliveryLines = old('delivery_lines', $splitLines($order->delivery_terms)) ?: [''];
-                        $remarkLines = old('remark_lines', $splitLines($order->remarks)) ?: [''];
-                    @endphp
-                    {{-- One box per line. Terms of delivery holds up to 5 lines. --}}
-                    <div class="col-12 col-md-4" data-lines data-max="5">
-                        <label class="form-label">Terms of delivery <span class="text-muted small">(up to 5 lines)</span></label>
-                        <div data-lines-list>
-                            @foreach($deliveryLines as $line)
-                                <input type="text" name="delivery_lines[]" class="form-control form-control-sm mb-1" maxlength="190" value="{{ $line }}" aria-label="Terms of delivery line">
-                            @endforeach
+        <div class="row g-3">
+            <div class="col-12 col-xl-9">
+                <div class="pe-card">
+                    <div class="pe-card-head"><i class="bi bi-people" aria-hidden="true"></i>Parties</div>
+                    <div class="pe-card-body">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="invoice_to">Invoice to</label>
+                                <textarea id="invoice_to" name="invoice_to" rows="3" class="form-control">{{ old('invoice_to', $order->invoice_to) }}</textarea>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="consignee">Consignee (ship to)</label>
+                                <textarea id="consignee" name="consignee" rows="3" class="form-control">{{ old('consignee', $order->consignee) }}</textarea>
+                            </div>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary mt-1" data-lines-add data-name="delivery_lines[]">
-                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Line
-                        </button>
-                        @error('delivery_terms')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                     </div>
-                    <div class="col-12 col-md-4" data-lines data-max="10">
-                        <label class="form-label">Remarks <span class="text-muted small">(numbered on the PO)</span></label>
-                        <div data-lines-list>
-                            @foreach($remarkLines as $line)
-                                <input type="text" name="remark_lines[]" class="form-control form-control-sm mb-1" maxlength="190" value="{{ $line }}" aria-label="Remark">
-                            @endforeach
+                </div>
+
+                <div class="pe-card">
+                    <div class="pe-card-head"><i class="bi bi-truck" aria-hidden="true"></i>Reference and shipping</div>
+                    <div class="pe-card-body">
+                        <div class="row g-3">
+                            <div class="col-6 col-md-3">
+                                <label class="form-label" for="reference_no">Reference No. &amp; date</label>
+                                <input type="text" id="reference_no" name="reference_no" class="form-control" maxlength="100" value="{{ old('reference_no', $order->reference_no) }}">
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label" for="bin_number">BIN number</label>
+                                <input type="text" id="bin_number" class="form-control pe-ro" value="{{ \App\Support\PurchasingSettings::poDefaults()['bin_number'] }}" readonly>
+                            </div>
+                            <div class="col-12 col-md-3" data-term data-kind="dispatch" data-single>
+                                <label class="form-label" for="dispatched_through">Dispatched through</label>
+                                <input type="text" id="dispatched_through" name="dispatched_through" class="form-control" maxlength="150" value="{{ old('dispatched_through', $order->dispatched_through) }}" data-field>
+                                @include('store.purchasing._po-preset-tools')
+                            </div>
+                            <div class="col-12 col-md-3" data-term data-kind="destination" data-single>
+                                <label class="form-label" for="destination">Destination</label>
+                                <input type="text" id="destination" name="destination" class="form-control" maxlength="255" value="{{ old('destination', $order->destination) }}" data-field>
+                                @include('store.purchasing._po-preset-tools')
+                            </div>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary mt-1" data-lines-add data-name="remark_lines[]">
-                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Remark
-                        </button>
+                    </div>
+                </div>
+
+                <div class="pe-card">
+                    <div class="pe-card-head"><i class="bi bi-card-text" aria-hidden="true"></i>Terms printed on the PO
+                        <span class="ms-auto small fw-normal text-muted">Pick a saved wording, or type once and press Save to list.</span></div>
+                    <div class="pe-card-body">
+                        <div class="row g-3">
+                            <div class="col-12 col-lg-4">
+                                <div class="pe-term" data-term data-kind="payment" data-single>
+                                    <div class="pe-term-head"><label class="form-label" for="payment_terms">Mode / terms of payment</label></div>
+                                    <textarea id="payment_terms" name="payment_terms" rows="4" class="form-control" data-field>{{ old('payment_terms', $order->payment_terms) }}</textarea>
+                                    @include('store.purchasing._po-preset-tools')
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-4">
+                                <div class="pe-term" data-term data-kind="delivery" data-lines data-max="5">
+                                    <div class="pe-term-head"><label class="form-label">Terms of delivery</label><span class="text-muted small">up to 5 lines</span></div>
+                                    <div data-lines-list>
+                                        @foreach($deliveryLines as $line)
+                                            <input type="text" name="delivery_lines[]" class="form-control form-control-sm mb-1" maxlength="190" value="{{ $line }}" aria-label="Terms of delivery line" data-field>
+                                        @endforeach
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary mt-1" data-lines-add><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Line</button>
+                                    @error('delivery_terms')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                                    @include('store.purchasing._po-preset-tools')
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-4">
+                                <div class="pe-term" data-term data-kind="remark" data-lines data-max="10">
+                                    <div class="pe-term-head"><label class="form-label">Remarks</label><span class="text-muted small">numbered on the PO</span></div>
+                                    <div data-lines-list>
+                                        @foreach($remarkLines as $line)
+                                            <input type="text" name="remark_lines[]" class="form-control form-control-sm mb-1" maxlength="190" value="{{ $line }}" aria-label="Remark" data-field>
+                                        @endforeach
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary mt-1" data-lines-add><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Remark</button>
+                                    @include('store.purchasing._po-preset-tools')
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pe-card">
+                    <div class="pe-card-head"><i class="bi bi-list-check" aria-hidden="true"></i>Items <span class="ms-auto small fw-normal text-muted">From the approved Comparative Statement. Not editable here.</span></div>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end">Amount</th><th>Due on</th><th>Remarks</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach($order->items as $line)
+                                    <tr>
+                                        <td class="fw-semibold">{{ $line->item_name }} <span class="text-muted">{{ $line->uom }}</span></td>
+                                        <td class="text-end">{{ $fmt($line->qty) }}</td>
+                                        <td class="text-end">{{ $fmt($line->rate) }}</td>
+                                        <td class="text-end">{{ $fmt($line->amount, 2) }}</td>
+                                        <td>{{ $line->due_on }}</td>
+                                        <td>{{ $line->remarks }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                            <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total</td><td class="text-end">{{ $fmt($order->total_amount, 2) }}</td><td colspan="2"></td></tr></tfoot>
+                        </table>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <div class="card gx-stock-card mb-3">
-            <div class="gx-stock-card-body">
-                <div class="table-responsive">
-                    <table class="table align-middle gx-stock-table">
-                        <thead>
-                            <tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end">Amount</th><th>Due on</th><th>Remarks</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach($order->items as $line)
-                                <tr>
-                                    <td class="fw-semibold">{{ $line->item_name }} <span class="text-muted small">{{ $line->uom }}</span></td>
-                                    <td class="text-end">{{ rtrim(rtrim(number_format((float) $line->qty, 4), '0'), '.') }}</td>
-                                    <td class="text-end">{{ rtrim(rtrim(number_format((float) $line->rate, 4), '0'), '.') }}</td>
-                                    <td class="text-end">{{ rtrim(rtrim(number_format((float) $line->amount, 2), '0'), '.') }}</td>
-                                    <td>{{ $line->due_on }}</td>
-                                    <td>{{ $line->remarks }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                        <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total</td><td class="text-end">{{ rtrim(rtrim(number_format((float) $order->total_amount, 2), '0'), '.') }}</td><td colspan="2"></td></tr></tfoot>
-                    </table>
+            <div class="col-12 col-xl-3">
+                <div class="pe-side">
+                    <div class="pe-card">
+                        <div class="pe-card-head"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Purchase order</div>
+                        <div class="pe-card-body">
+                            <dl class="pe-summary mb-2">
+                                <dt>PO No</dt><dd>{{ $order->po_no }}</dd>
+                                <dt>Supplier</dt><dd>{{ $order->supplier_name }}</dd>
+                                <dt>Items</dt><dd>{{ $order->items->count() }}</dd>
+                                <dt>Total</dt><dd>{{ $fmt($order->total_amount, 2) }}</dd>
+                            </dl>
+                            <label class="form-label" for="po_date">Date</label>
+                            <input type="date" id="po_date" name="po_date" class="form-control mb-3 @error('po_date') is-invalid @enderror" value="{{ old('po_date', $order->po_date?->toDateString()) }}">
+                            @error('po_date')<div class="invalid-feedback d-block mb-2">{{ $message }}</div>@enderror
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save</button>
+                                <a href="{{ route('store.purchasing.po.show', $order) }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Cancel</a>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
-
-        <div class="d-flex gap-2 mb-5">
-            <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save</button>
-            <a href="{{ route('store.purchasing.po.show', $order) }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Cancel</a>
         </div>
     </form>
 </div>
@@ -134,6 +184,15 @@
 
 @section('scripts')
 <script>
+(function () {
+    var presets = @json($presets);
+    var routes = {
+        store: @json(route('store.purchasing.po.presets.store')),
+        def: @json(url('/store/purchasing/po-presets')) + '/:id/default',
+        del: @json(url('/store/purchasing/po-presets')) + '/:id'
+    };
+    var csrf = document.querySelector('meta[name="csrf-token"]')?.content || @json(csrf_token());
+
     // Add Line / Add Remark: one more box, up to the list's limit.
     document.querySelectorAll('[data-lines]').forEach(function (group) {
         var list = group.querySelector('[data-lines-list]');
@@ -147,8 +206,96 @@
             input.focus();
             refresh();
         });
+        group._refresh = refresh;
         refresh();
     });
-</script>
 
+    function call(url, method, body) {
+        return fetch(url, {
+            method: method,
+            headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: body ? JSON.stringify(body) : undefined
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); });
+    }
+
+    document.querySelectorAll('[data-term]').forEach(function (box) {
+        var kind = box.dataset.kind;
+        var single = box.hasAttribute('data-single');
+        var select = box.querySelector('[data-preset-select]');
+        var note = box.querySelector('[data-preset-note]');
+        var btnDefault = box.querySelector('[data-preset-default]');
+        var btnDelete = box.querySelector('[data-preset-delete]');
+
+        function read() {
+            var f = box.querySelectorAll('[data-field]');
+            return Array.prototype.map.call(f, function (i) { return i.value.trim(); }).filter(Boolean).join('\n');
+        }
+        function write(text) {
+            var fields = box.querySelectorAll('[data-field]');
+            if (single) { fields[0].value = text; return; }
+            var list = box.querySelector('[data-lines-list]');
+            var lines = text.split('\n');
+            var tpl = fields[0].cloneNode(false);
+            list.innerHTML = '';
+            lines.forEach(function (l) { var i = tpl.cloneNode(false); i.value = l; list.appendChild(i); });
+            if (box._refresh) box._refresh();
+        }
+        function say(msg, bad) { note.textContent = msg || ''; note.className = 'pe-note ' + (bad ? 'text-danger' : 'text-success'); }
+        function selected() { return (presets[kind] || []).find(function (p) { return String(p.id) === select.value; }); }
+        function sync() {
+            var p = selected();
+            btnDelete.hidden = ! p;
+            btnDefault.hidden = ! p || p.is_default;
+        }
+        function render(selectId) {
+            select.innerHTML = '<option value="">Choose a saved wording…</option>';
+            (presets[kind] || []).forEach(function (p) {
+                var o = document.createElement('option');
+                o.value = p.id;
+                o.textContent = (p.is_default ? '★ ' : '') + p.body.replace(/\n/g, ' / ');
+                if (selectId && p.id === selectId) o.selected = true;
+                select.appendChild(o);
+            });
+            sync();
+        }
+
+        render(null);
+
+        // The default fills an empty box, so a new PO shows it without a click.
+        var dflt = (presets[kind] || []).find(function (p) { return p.is_default; });
+        if (dflt && ! read()) { write(dflt.body); select.value = String(dflt.id); sync(); }
+
+        select.addEventListener('change', function () {
+            var p = selected();
+            if (p) write(p.body);
+            say('');
+            sync();
+        });
+
+        box.querySelector('[data-preset-save]').addEventListener('click', function () {
+            var text = read();
+            if (! text) { say('Type the wording first.', true); return; }
+            call(routes.store, 'POST', { kind: kind, body: text }).then(function (r) {
+                if (! r.ok) { say(r.data.message || 'Could not save.', true); return; }
+                presets[kind] = r.data.presets; render(r.data.selected); say(r.data.message);
+            });
+        });
+        btnDefault.addEventListener('click', function () {
+            var p = selected(); if (! p) return;
+            call(routes.def.replace(':id', p.id), 'POST').then(function (r) {
+                if (! r.ok) { say(r.data.message || 'Could not set.', true); return; }
+                presets[kind] = r.data.presets; render(r.data.selected); say(r.data.message);
+            });
+        });
+        btnDelete.addEventListener('click', function () {
+            var p = selected(); if (! p) return;
+            if (! confirm('Remove this saved wording from the list? POs already made keep their text.')) return;
+            call(routes.del.replace(':id', p.id), 'DELETE').then(function (r) {
+                if (! r.ok) { say(r.data.message || 'Could not remove.', true); return; }
+                presets[kind] = r.data.presets; render(null); say(r.data.message);
+            });
+        });
+    });
+})();
+</script>
 @endsection

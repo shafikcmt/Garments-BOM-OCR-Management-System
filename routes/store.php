@@ -699,6 +699,10 @@ Route::prefix('store/purchasing')
             Route::post('/cs/{cs}/po', [InternalPurchaseOrderController::class, 'storeFromStatement'])->name('po.store');
             Route::post('/po/{order}/replace', [InternalPurchaseOrderController::class, 'replaceNotLowest'])->name('po.replace');
             Route::post('/cs/{cs}/po/preview', [InternalPurchaseOrderController::class, 'previewFromStatement'])->name('po.preview');
+            // Saved wordings for the PO edit screen (dropdown + default).
+            Route::post('/po-presets', [\App\Http\Controllers\Store\PoTermPresetController::class, 'store'])->name('po.presets.store');
+            Route::post('/po-presets/{preset}/default', [\App\Http\Controllers\Store\PoTermPresetController::class, 'makeDefault'])->name('po.presets.default');
+            Route::delete('/po-presets/{preset}', [\App\Http\Controllers\Store\PoTermPresetController::class, 'destroy'])->name('po.presets.destroy');
             Route::get('/po/{order}', [InternalPurchaseOrderController::class, 'show'])->name('po.show');
             Route::get('/po/{order}/edit', [InternalPurchaseOrderController::class, 'edit'])->name('po.edit');
             Route::put('/po/{order}', [InternalPurchaseOrderController::class, 'update'])->name('po.update');

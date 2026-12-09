@@ -1396,3 +1396,33 @@ it('gives Store a read-only PO List of issued POs, with items but no edit or del
     $this->actingAs($store)->get(route('store.stock.pos.show', $draft))->assertNotFound();
     $this->actingAs(User::factory()->create())->get(route('store.stock.pos.index'))->assertForbidden();
 });
+
+it('saves PO wordings once, offers them as a dropdown, and starts new POs from the default', function () {
+    $maker = gpUser();
+
+    // Save, then mark the second one as default; each kind keeps its own default.
+    $a = $this->actingAs($maker)->postJson(route('store.purchasing.po.presets.store'), ['kind' => 'payment', 'body' => "Excluding VAT.\n100% cash"])->assertOk()->json();
+    $this->actingAs($maker)->postJson(route('store.purchasing.po.presets.store'), ['kind' => 'payment', 'body' => "Excluding VAT.\nOne month credit"], ['make_default' => true]);
+    $b = $this->actingAs($maker)->postJson(route('store.purchasing.po.presets.store'), ['kind' => 'payment', 'body' => 'LC at sight', 'make_default' => true])->assertOk()->json();
+    expect($b['presets'])->toHaveCount(3)->and(collect($b['presets'])->where('is_default', true))->toHaveCount(1);
+
+    // The same wording twice is not stored twice; too many lines are refused.
+    $this->actingAs($maker)->postJson(route('store.purchasing.po.presets.store'), ['kind' => 'payment', 'body' => 'LC at sight'])->assertOk();
+    expect(\App\Models\GsPoTermPreset::where('kind', 'payment')->count())->toBe(3);
+    $this->actingAs($maker)->postJson(route('store.purchasing.po.presets.store'), ['kind' => 'delivery', 'body' => "1\n2\n3\n4\n5\n6"])->assertStatus(422);
+
+    // The edit screen offers them; a new PO starts from the default. (A supplier's own payment
+    // terms still win for payment, so the default is checked on delivery.)
+    $this->actingAs($maker)->postJson(route('store.purchasing.po.presets.store'), ['kind' => 'delivery', 'body' => "Deliver within 7 days\nGoods must match the sample", 'make_default' => true])->assertOk();
+    $cs = gpApprovedCs();
+    $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs))->assertSessionHasNoErrors();
+    $po = GsPurchaseOrder::latest('id')->firstOrFail();
+    expect($po->delivery_terms)->toBe("Deliver within 7 days\nGoods must match the sample");
+    $this->actingAs($maker)->get(route('store.purchasing.po.edit', $po))->assertOk()->assertSee('data-preset-select', false)->assertSee('LC at sight');
+
+    // A user without PO rights cannot change the list; removing works for the maker.
+    $this->actingAs(User::factory()->create())->postJson(route('store.purchasing.po.presets.store'), ['kind' => 'payment', 'body' => 'x'])->assertForbidden();
+    $this->actingAs($maker)->deleteJson(route('store.purchasing.po.presets.destroy', $b['selected']))->assertOk();
+    expect(\App\Models\GsPoTermPreset::where('kind', 'payment')->count())->toBe(2);
+});
+
