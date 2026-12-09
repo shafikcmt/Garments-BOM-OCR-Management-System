@@ -31,7 +31,9 @@
 
     <x-flash />
 
-    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    {{-- One compact row: status, Reference No., and the Cancel / Delete controls. --}}
+    <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
+        <div class="d-flex align-items-center gap-3 pb-1">
         @include('store.purchasing._badge', ['status' => $order->status, 'label' => $order->statusLabel()])
         @if($order->statement)
             <span class="small text-muted">From
@@ -42,15 +44,9 @@
                 @endcan
             </span>
         @endif
-    </div>
-
-    @if($order->status === 'cancelled')
-        <div class="alert alert-danger"><strong>Cancelled:</strong> {{ $order->cancel_reason }}</div>
-    @endif
-
-    {{-- Reference No. can be changed at any status but Cancelled. --}}
+        </div>
     @if(isset($allowed['reference']))
-        <form method="POST" action="{{ route('store.purchasing.po.reference', $order) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        <form method="POST" action="{{ route('store.purchasing.po.reference', $order) }}" class="d-flex flex-wrap align-items-end gap-2">
             @csrf
             <div>
                 <label class="form-label small mb-1" for="poReference">Reference No.</label>
@@ -62,6 +58,31 @@
         </form>
     @endif
 
+        <div class="ms-auto d-flex flex-wrap gap-2 align-items-start">
+            @if(auth()->user()?->hasRole('admin'))
+                <div>
+                    @include('store.purchasing._delete-modal', [
+                        'id' => 'deletePoShow',
+                        'action' => route('store.purchasing.po.destroy', $order),
+                        'title' => 'Delete '.$order->po_no,
+                        'what' => 'This permanently removes '.$order->po_no.'. Its Comparative Statement stays, and the requisition items it covered are counted again.',
+                    ])
+                </div>
+            @endif
+            @if(isset($allowed['cancel']))
+                <form method="POST" action="{{ route('store.purchasing.po.cancel', $order) }}" class="d-flex flex-wrap gap-2 align-items-start">@csrf
+                    <input type="text" name="reason" class="form-control @error('reason') is-invalid @enderror" style="min-width:240px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
+                    <button class="btn btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel PO</button>
+                </form>
+            @endif
+        </div>
+    </div>
+
+    @if($order->status === 'cancelled')
+        <div class="alert alert-danger"><strong>Cancelled:</strong> {{ $order->cancel_reason }}</div>
+    @endif
+
+    @if(isset($allowed['check']) || isset($allowed['authorise']) || isset($allowed['send_back']) || $order->isDraft() || $order->status === 'checked')
     <div class="card gx-stock-card mb-3">
         <div class="gx-stock-card-body d-flex flex-wrap align-items-start gap-3">
             @if(isset($allowed['check']))
@@ -85,24 +106,9 @@
                 <span class="small text-muted">Approval 2 of 2: the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }}, who is neither the maker nor the checker, has to authorise it before Store can receive goods.</span>
             @endif
 
-            @if(auth()->user()?->hasRole('admin'))
-                <div class="ms-auto">
-                    @include('store.purchasing._delete-modal', [
-                        'id' => 'deletePoShow',
-                        'action' => route('store.purchasing.po.destroy', $order),
-                        'title' => 'Delete '.$order->po_no,
-                        'what' => 'This permanently removes '.$order->po_no.'. Its Comparative Statement stays, and the requisition items it covered are counted again.',
-                    ])
-                </div>
-            @endif
-            @if(isset($allowed['cancel']))
-                <form method="POST" action="{{ route('store.purchasing.po.cancel', $order) }}" class="d-flex flex-wrap gap-2 align-items-start {{ auth()->user()?->hasRole('admin') ? '' : 'ms-auto' }}">@csrf
-                    <input type="text" name="reason" class="form-control @error('reason') is-invalid @enderror" style="min-width:240px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
-                    <button class="btn btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel PO</button>
-                </form>
-            @endif
         </div>
     </div>
+    @endif
 
     @if(! $order->isPending() && $order->status !== 'cancelled')
         <div class="card gx-stock-card mb-3">
@@ -128,7 +134,13 @@
         </div>
     @endif
 
-    <div class="card gx-stock-card mb-5">
+    {{-- The printed form stays hidden until asked for, so the page opens short. --}}
+    <div class="mb-3">
+        <button type="button" id="poPreviewBtn" class="btn btn-outline-primary" aria-expanded="false" aria-controls="poPreviewCard">
+            <i class="bi bi-eye me-1" aria-hidden="true"></i><span>Preview PO</span>
+        </button>
+    </div>
+    <div class="card gx-stock-card mb-5" id="poPreviewCard" hidden>
         <div class="gx-stock-card-body">
             <div class="table-responsive">
                 <div style="min-width:720px;max-width:820px;margin:0 auto;">
@@ -138,4 +150,18 @@
         </div>
     </div>
 </div>
+<script>
+(function () {
+    var btn = document.getElementById('poPreviewBtn'), card = document.getElementById('poPreviewCard');
+    if (!btn || !card) return;
+    btn.addEventListener('click', function () {
+        var open = card.hidden;
+        card.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.querySelector('span').textContent = open ? 'Hide Preview' : 'Preview PO';
+        btn.querySelector('i').className = 'bi ' + (open ? 'bi-eye-slash' : 'bi-eye') + ' me-1';
+        if (open) card.scrollIntoView({behavior: 'smooth', block: 'start'});
+    });
+})();
+</script>
 @endsection

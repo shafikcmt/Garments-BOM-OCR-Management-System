@@ -6,6 +6,6 @@
     <style>@page { margin: 18px 20px; }</style>
 </head>
 <body>
-    @include('store.purchasing._cs-sheet', ['cs' => $cs, 'embedSignature' => true, 'compact' => true])
+    @include('store.purchasing._cs-sheet', ['cs' => $cs, 'embedSignature' => true, 'compact' => true, 'breakAt' => $breakAt ?? null, 'itemsOnly' => $itemsOnly ?? false])
 </body>
 </html>
