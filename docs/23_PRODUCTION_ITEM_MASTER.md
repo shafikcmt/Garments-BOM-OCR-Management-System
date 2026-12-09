@@ -55,5 +55,7 @@ Migration `2026_12_10_000001` moves the rights from the first release (Store had
 
 - **Closing Stock > Stock by Item** (`store.material.ledger.by-item`) adds receiving, issue and closing per item code; unlinked rows are grouped as "Not linked". Added up in PHP (MySQL/PostgreSQL safe), buyer scope applied.
 
+- **Link BOM to Items** (`merchant.itemlinks.*`, Merchandising own buyers + Admin): old unlinked BOM lines grouped by buyer + description + SAP code (case/space-insensitive). Suggests up to 3 approved items (SAP exact = Strong, shared words = Good/Maybe). A person confirms each group (suggestion button or typed item code); only `bom_items.material_item_id` changes, only approved + active items, existing links untouched. Service: `MaterialItemLinker`.
+
 ## Not built yet (later phases)
 size or colour wise consumption, change history.

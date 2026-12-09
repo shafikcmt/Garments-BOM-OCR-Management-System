@@ -930,6 +930,14 @@ PP Qty can be typed with a unit (for example *25 yds*); only the number is used.
 
 **Editing a Comparative Statement, and removing items.** A draft statement has **Edit**. A statement that is waiting for check, waiting for approval or already approved has **Edit statement**: it goes back to Draft (the checks and approval are cleared and the people who approve are told) and must be submitted, checked and approved again. It cannot be reopened while a purchase order made from it is still active: cancel that PO first. In the edit screen, each item has **Remove item** to take it off the statement (the last item cannot be removed); press **Save** to keep the changes. Quantities, rates, suppliers and remarks can all be changed there.
 
+**Column widths fit the statement.** On the screen and in the PDF, the Item Name, UoM, Qty, Specification, Current Supplier and Remarks columns are sized from the longest text in that statement: short names give narrow columns, so the supplier price columns get more room; a very long name gets a wider column and wraps only beyond a limit. Nothing needs to be set.
+
+**Purchase order screen.** A purchase order opens short: the status, Reference No., Cancel PO and the receiving progress are at the top. The printed form is hidden until you press **Preview PO** (press **Hide Preview** to close it). **Print / PDF** and **Excel Download** stay at the top.
+
+**Comparative Statement screen.** A statement opens short: status, who made it and **Cancel Statement** are on one row; the action buttons (Send for Checking, Mark as Checked, Approve, Preview Purchase Order, Send Back) show only when one is waiting on you; then the purchase orders and the price comparison. The printed sheet is hidden until you press **Preview Statement** (**Hide Preview** closes it).
+
+**Print buttons follow you down the page.** On a long Comparative Statement, once you scroll down, a small bar stays at the bottom right with **Print / PDF**, **Excel** and **Top**, so you can print after checking the last rows without scrolling back up. In the printed PDF the sign-off boxes never print alone on a page: if they would not fit under the last item, the last few items move to the next page together with them, and the column headings repeat on every page.
+
 **Who the purchase orders go to, and the check before generating.** On an approved Comparative Statement every item is ordered from the supplier **chosen on the statement** (the lowest price unless the committee picked another supplier by hand). A supplier who did not price an item (blank or 0) is ignored for it, so it never gets a purchase order for that item. If one supplier is the lowest on every item, there is just one purchase order. Items nobody priced are listed in yellow and cannot be ordered. Pressing **Preview Purchase Order** (or **Preview PO for <supplier>**) does NOT create anything: it opens a **Check before generating** page showing each purchase order exactly as it will print, with a short summary on top. If it is right, press **Generate Purchase Order**; if not, press **Back to change quantities**. The PO number is given only when you generate.
 
 **A draft PO that is not on the lowest price.** If a draft or checked purchase order goes to a supplier who has a lower price on some of its items (for example it was made before the lowest-price rule), the **Purchase orders** table says which supplier is lower and shows **Cancel & remake**. Press it, confirm, and the PO is cancelled and its items return to the order list; then press **Preview Purchase Order** to order them from the lowest price. Only a draft or checked PO can be replaced this way, and only one nobody has received against.
@@ -1484,6 +1492,15 @@ The master list of fabric, trims, packing and interlining bought for buyer order
 **Use the items.** In **Create BOM**, type in Description or SAP code: approved Material Items come first in the list (marked with the item code), then materials from past BOMs of the buyer. In **Consumption Master**, use **Pick from Material Items** above the add form; it fills the fields and links the line to the item. Typing a material yourself still works. Only approved, active items are offered.
 
 **Item code in the BOM and the Store.** When you pick a Material Item in Create BOM, the BOM line remembers its item code. If you type the material yourself, the system links it automatically when the SAP code matches exactly one approved item. In the Store, **Receiving History**, **Bulk Issue** and **Stock Ledger** then show a blue **Item CODE** tag under the material name, so Store can tell which item a stock movement belongs to. Lines that are not linked show no tag. To see totals per item, open **Closing Stock** and click **Stock by Item**: it adds received, issued and closing quantity for each item code. Rows not linked to an item are shown together as "Not linked to a Material Item".
+
+**Link old BOM lines to items (Merchandiser, Admin).** BOM lines made before Material Items, or typed by hand, are not linked to an item. To fix them, open **Merchandising > Link BOM to Items**.
+1. Choose a buyer if you want, or search a material.
+2. Each row is one material (same description and SAP code) with the number of BOM lines.
+3. If the system found a close item, it is shown with **Strong** (same SAP code), **Good** or **Maybe**. Check it, then click **Link**.
+4. If the suggestion is wrong, type the item code (for example THD-00001) in the box on the right and click **Link**.
+5. If no item exists, click **Create item**, make the item, and come back.
+
+One click links every line of that material for the buyer. Nothing is linked unless you click. Only approved items can be linked.
 
 **Change an item:** press **Edit**. The type and category cannot change. Use **Make Inactive** instead of deleting.
 

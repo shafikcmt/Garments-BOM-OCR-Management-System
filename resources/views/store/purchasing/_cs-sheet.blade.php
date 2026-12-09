@@ -13,35 +13,58 @@
     // Column widths (percent of the sheet). Numbers need little room; a supplier's name and the
     // "current supplier" text need more, so they stay on one line and the rows stay low.
     $nSup = max(1, $suppliers->count());
-    // The last items are printed with the closing block (see below).
-    $tailCount = max(0, min(3, $cs->items->count() - 1));
-    $headItems = $cs->items->values()->slice(0, $cs->items->count() - $tailCount)->values();
-    $tailItems = $cs->items->values()->slice($cs->items->count() - $tailCount)->values();
+    // PDF only: $breakAt = index of the item that starts a fresh page (so the last few items travel with the
+    // closing block); $itemsOnly = leave the closing block out (used by the controller to measure page counts).
+    $compact = $compact ?? false;
+    $breakAt = $breakAt ?? null;
+    $itemsOnly = $itemsOnly ?? false;
     // $compact (the PDF only): smaller type and tighter cells, so fewer pages are used and a name
     // wraps less often; the screen keeps the larger type.
-    $compact = $compact ?? false;
-    $fixed = $compact
-        ? ['sl' => 2.5, 'item' => 17, 'uom' => 3.5, 'qty' => 3.5, 'spec' => 6.5, 'current' => 13, 'remarks' => 5.5]
-        : ['sl' => 3, 'item' => 15, 'uom' => 4, 'qty' => 4, 'spec' => 7, 'current' => 12, 'remarks' => 6];
+    // The text columns are sized from what THIS statement holds: the longest item name, unit, specification and
+    // supplier text decide how wide each column is (within a minimum and maximum), and the supplier price
+    // columns share whatever is left. A statement with short names gets narrow name columns; a long name
+    // gets a wider column (and wraps only beyond the maximum).
+    $cpp = $compact ? 0.46 : 0.52;   // percent of the sheet width taken by one character
+    $pad = $compact ? 1.3 : 1.6;     // cell padding + border, in the same unit
+    $longest = fn (callable $get) => (int) $cs->items->map(fn ($it) => mb_strlen(trim((string) $get($it))))->max();
+    $need = fn (int $chars, float $min, float $max) => round(min($max, max($min, $chars * $cpp + $pad)), 2);
+    $fixed = [
+        'sl' => $need(strlen((string) $cs->items->count()), $compact ? 2.2 : 2.6, 4),
+        'item' => $need($longest(fn ($it) => $it->item_name), $compact ? 9 : 10, $compact ? 20 : 19),
+        'uom' => $need(max(3, $longest(fn ($it) => $it->uom)), $compact ? 3.2 : 3.8, 7),
+        'qty' => $need(max(3, $longest(fn ($it) => rtrim(rtrim(number_format((float) $it->qty, 2), '0'), '.'))), $compact ? 3.2 : 3.8, 8),
+        'spec' => $need($longest(fn ($it) => $it->specification), $compact ? 7 : 8, 12),
+        'current' => $need($longest(fn ($it) => $it->current_supplier), $compact ? 8 : 9, $compact ? 14 : 15),
+        'remarks' => $need(max(7, $longest(fn ($it) => $it->remarks)), $compact ? 4.8 : 5.5, 9),
+    ];
+    // Keep at least ~13% of the sheet for each supplier's three columns; shrink the text columns if needed.
+    $room = 100 - 13 * $nSup;
+    if (array_sum($fixed) > $room) {
+        $k = $room / array_sum($fixed);
+        $fixed = array_map(fn ($w) => round($w * $k, 2), $fixed);
+    }
     $group = (100 - array_sum($fixed)) / $nSup;
     $wPrice = max($compact ? 3.8 : 4.4, round($group * 0.22, 1));
     $wTotal = max($compact ? 4.6 : 5.4, round($group * 0.30, 1));
     $wSpec = max(4, round($group - $wPrice - $wTotal, 1));
+    // PDF only: the main table and the block holding the last items use exactly these widths, so they line up.
     $colWidths = [$fixed['sl'], $fixed['item'], $fixed['uom'], $fixed['qty'], $fixed['spec'], $fixed['current']];
     for ($k = 0; $k < $nSup; $k++) {
         array_push($colWidths, $wSpec, $wPrice, $wTotal);
     }
     $colWidths[] = $fixed['remarks'];
+    $sum = array_sum($colWidths);
+    $colWidths = array_map(fn ($w) => round($w * 100 / $sum, 3), $colWidths);
 @endphp
 <style>
     .cs-sheet { font-family: DejaVu Sans, Arial, sans-serif; font-size: 9px; color: #111; width: 100%; }
     .cs-sheet table { border-collapse: collapse; width: 100%; }
     /* The closing block (chosen total, recommendation, sign-off boxes) is never split from itself,
        so the sign-off boxes cannot land alone on a page of their own. */
-    .cs-sheet .keep { page-break-inside: avoid; }
-    .cs-sheet tr.blk { page-break-inside: avoid; }
-    .cs-sheet tr.blk > td { padding: 0; border: 0; }
-    .cs-sheet tr.spacer td { padding: 0; border: 0; height: 0; line-height: 0; font-size: 0; }
+    .cs-sheet table.grid { table-layout: fixed; }
+    .cs-sheet tr.pb { page-break-before: always; }
+    .cs-sheet tr.sigrow { page-break-inside: avoid; }
+    .cs-sheet tr.sigrow td { border: 0; padding: 0; }
     .cs-sheet tr.nt td { border-top: 0; }
     .cs-sheet .join tr:first-child td { border-top: 0; }
     .cs-sheet td, .cs-sheet th { border: 1px solid #555; padding: 3px 4px; vertical-align: middle; }
@@ -114,7 +137,8 @@
         </tr>
     </table>
 
-    <table>
+    <table @if($compact) class="grid" @endif>
+        @if($compact)<colgroup>@foreach($colWidths as $w)<col style="width:{{ $w }}%;">@endforeach</colgroup>@endif
         <thead>
             <tr>
                 <th rowspan="2" style="width:{{ $fixed['sl'] }}%;">Sl. No.</th>
@@ -130,105 +154,24 @@
             </tr>
             <tr>
                 @foreach($suppliers as $s)
-                    <th style="width:{{ $wSpec }}%;">Specification / Model</th><th style="width:{{ $wPrice }}%;">Unit Price</th><th style="width:{{ $wTotal }}%;">Total Amount</th>
+                    <th style="width:{{ $wSpec }}%;">{{ $compact ? 'Spec / Model' : 'Specification / Model' }}</th><th style="width:{{ $wPrice }}%;">Unit Price</th><th style="width:{{ $wTotal }}%;">Total Amount</th>
                 @endforeach
             </tr>
         </thead>
         <tbody>
-            @foreach($headItems as $i => $item)
-                @include('store.purchasing._cs-item-row', ['item' => $item, 'i' => $i, 'noTop' => false])
+            @foreach($cs->items->values() as $i => $item)
+                @include('store.purchasing._cs-item-row', ['item' => $item, 'i' => $i, 'noTop' => false, 'pageBreak' => $breakAt !== null && $i === $breakAt])
             @endforeach
-            {{-- The last few items, the totals, the recommendation and the sign-off boxes are ONE table row: a
-                 row is never split across pages, so these never print alone, and because it is still the same
-                 table the column headings repeat on every page. --}}
-            <tr class="blk">
+        </tbody>
+        @unless($itemsOnly)
+        <tbody>
+            @include('store.purchasing._cs-closing-rows')
+            <tr class="sigrow">
                 <td colspan="{{ 6 + 3 * $nSup + 1 }}">
-    <div class="keep">
-    <table class="join">
-        <tbody>
-            <tr class="spacer">
-                @foreach($colWidths as $w)<td style="width:{{ $w }}%;"></td>@endforeach
-            </tr>
-            @foreach($tailItems as $j => $item)
-                @include('store.purchasing._cs-item-row', ['item' => $item, 'i' => $headItems->count() + $j, 'noTop' => $j === 0])
-            @endforeach
-            <tr class="tot">
-                <td colspan="6" style="background:#fff;"></td>
-                @foreach($suppliers as $s)
-                    <td colspan="2" class="c">Total</td>
-                    <td class="num">{{ $fmt($cs->totalFor($s)) }}</td>
-                @endforeach
-                <td style="background:#fff;"></td>
-            </tr>
-            {{-- The optional supplier comments, in a row of their own above
-                 the details. Drawn only when at least one supplier has one. --}}
-            @if($suppliers->contains(fn ($s) => filled($s->comment)))
-                <tr>
-                    <td colspan="6"></td>
-                    @foreach($suppliers as $s)
-                        <td colspan="3" class="terms {{ filled($s->comment) ? 'note' : '' }}">{!! nl2br(e($s->comment)) !!}</td>
-                    @endforeach
-                    <td></td>
-                </tr>
-            @endif
-            <tr>
-                <td colspan="6"></td>
-                @foreach($suppliers as $s)
-                    <td colspan="3" class="terms">
-                        @if(filled($s->terms)){!! nl2br(e($s->terms)) !!}<br>@endif
-                        <strong>{{ $s->name }}</strong><br>
-                        @if(filled($s->address)){!! nl2br(e($s->address)) !!}<br>@endif
-                        @if(filled($s->phone))Call: {{ $s->phone }}@endif
-                    </td>
-                @endforeach
-                <td></td>
-            </tr>
-        </tbody>
-    </table>
-    <table class="join">
-        <tbody>
-            <tr>
-                <td colspan="{{ 6 + 3 * $suppliers->count() + 1 }}" class="num">Total of the suppliers chosen: <strong>{{ $fmt($cs->chosenTotal()) }}</strong>
-                    <span class="muted">(highlighted = chosen supplier, the lowest price unless picked by hand; * = recommended supplier)</span></td>
-            </tr>
-            <tr>
-                <td colspan="{{ 6 + 3 * $suppliers->count() + 1 }}" style="vertical-align:top;height:46px;padding:6px 8px;">
-                    <strong><em>Recommendation From Committee Members:</em></strong><br>
-                    {!! nl2br(e($cs->recommendation)) !!}
+                    @include('store.purchasing._cs-sign-block')
                 </td>
             </tr>
         </tbody>
-    </table>
-
-
-    @php
-        $boxes = $cs->signBoxes();
-        $width = floor(100 / max(1, count($boxes)));
-        $whoFor = fn ($role) => match ($role) {
-            'prepared' => $cs->preparerShown() ? [$cs->preparerShown()->name, $cs->prepared_at, $cs->signatureSrc($cs->preparerShown(), $embedSignature ?? false)] : null,
-            'checked' => $cs->checkerShown() ? [$cs->checkerShown()->name, $cs->checked_at, $cs->signatureSrc($cs->checkerShown(), $embedSignature ?? false)] : null,
-            'approved' => $cs->approvedBy ? [$cs->approvedBy->name, $cs->approved_at, $cs->signatureSrc($cs->approvedBy, $embedSignature ?? false)] : null,
-            default => null,
-        };
-    @endphp
-    <table class="sig">
-        <tr>
-            @foreach($boxes as $box)
-                @php $who = $whoFor($box['role']); @endphp
-                <td style="width:{{ $width }}%;">
-                    <div class="who">@if($who)@if($who[2])<img src="{{ $who[2] }}" alt="" style="max-height:34px;max-width:120px;display:block;margin:0 auto 1px;">@endif{{ $who[0] }}<br>{{ $who[1]?->format('d-m-Y') }}@endif</div>
-                    <div class="line">{{ $box['label'] }}</div>
-                </td>
-            @endforeach
-        </tr>
-    </table>
-
-    @if(filled($cs->approver_note))
-        <div class="box" style="margin-top:8px;"><strong>Approver note:</strong> {!! nl2br(e($cs->approver_note)) !!}</div>
-    @endif
-    </div>
-                </td>
-            </tr>
-        </tbody>
+        @endunless
     </table>
 </div>

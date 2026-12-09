@@ -37,9 +37,31 @@
 
     <x-flash />
 
+    {{-- One compact row: status, who made it, and the Cancel / Delete controls. --}}
     <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
         @include('store.purchasing._badge', ['status' => $cs->status, 'label' => $cs->statusLabel()])
         <span class="small text-muted">Made by {{ $cs->creator?->name ?? '—' }} on {{ $cs->created_at?->format('d-M-Y') }}</span>
+        @if($allowed === [])
+            <span class="text-muted small">· No action is waiting on you for this statement.</span>
+        @endif
+        <div class="ms-auto d-flex flex-wrap gap-2 align-items-start">
+            @if(auth()->user()?->hasRole('admin'))
+                <div>
+                    @include('store.purchasing._delete-modal', [
+                        'id' => 'deleteCsShow',
+                        'action' => route('store.purchasing.cs.destroy', $cs),
+                        'title' => 'Delete '.$cs->cs_no,
+                        'what' => 'This permanently removes '.$cs->cs_no.'. Its items go back on the To Purchase list. It cannot be deleted while it has a purchase order.',
+                    ])
+                </div>
+            @endif
+            @if(in_array('cancel', $allowed, true))
+                <form method="POST" action="{{ route('store.purchasing.cs.cancel', $cs) }}" class="d-flex flex-wrap gap-2 align-items-start">@csrf
+                    <input type="text" name="reason" class="form-control form-control-sm @error('reason') is-invalid @enderror" style="min-width:220px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
+                    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel Statement</button>
+                </form>
+            @endif
+        </div>
     </div>
 
     @if($cs->status === 'draft' && $cs->return_note)
@@ -53,6 +75,7 @@
     @endif
 
     {{-- What this user can do next. Same answer the routes use, so a button never leads to a 403. --}}
+    @if(array_intersect(['submit', 'check', 'approve', 'make_po', 'send_back'], $allowed))
     <div class="card gx-stock-card mb-3">
         <div class="gx-stock-card-body d-flex flex-wrap align-items-start gap-3">
             @if(in_array('submit', $allowed, true))
@@ -88,42 +111,19 @@
                     <button class="btn btn-outline-warning"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>Send Back</button>
                 </form>
             @endif
-
-            @if(auth()->user()?->hasRole('admin'))
-                <div class="ms-auto">
-                    @include('store.purchasing._delete-modal', [
-                        'id' => 'deleteCsShow',
-                        'action' => route('store.purchasing.cs.destroy', $cs),
-                        'title' => 'Delete '.$cs->cs_no,
-                        'what' => 'This permanently removes '.$cs->cs_no.'. Its items go back on the To Purchase list. It cannot be deleted while it has a purchase order.',
-                    ])
-                </div>
-            @endif
-            @if(in_array('cancel', $allowed, true))
-                <form method="POST" action="{{ route('store.purchasing.cs.cancel', $cs) }}" class="d-flex flex-wrap gap-2 align-items-start {{ auth()->user()?->hasRole('admin') ? '' : 'ms-auto' }}">@csrf
-                    <input type="text" name="reason" class="form-control @error('reason') is-invalid @enderror" style="min-width:240px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
-                    <button class="btn btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel Statement</button>
-                </form>
-            @endif
-
-            @if($allowed === [])
-                <span class="text-muted small">No action is waiting on you for this statement.</span>
-            @endif
         </div>
     </div>
+    @endif
 
     {{-- WHO THE PURCHASE ORDERS GO TO. By default each line is ordered from the supplier with the lowest
          real price; a supplier that did not price a line (blank or 0) is ignored for it. The other
          choice orders from the supplier the committee ticked on the CS. --}}
     @if(in_array('make_po', $allowed, true) && ($poPlan->isNotEmpty() || ($unpricedLines ?? collect())->isNotEmpty()))
-        <div class="card gx-stock-card mb-3">
-            <div class="gx-stock-card-body d-flex flex-wrap align-items-center gap-3">
-                <div class="fw-semibold">Order from the lowest price</div>
-                <div class="small text-muted">Each item goes to the supplier with the lowest price. A supplier with no price on an item is ignored for it. You see the purchase order and check it before it is generated.</div>
-                @if(($unpricedLines ?? collect())->isNotEmpty())
-                    <div class="small text-warning w-100">{{ $unpricedLines->count() }} item(s) have no usable price on this basis and cannot be ordered: {{ $unpricedLines->pluck('item_name')->take(4)->implode(', ') }}{{ $unpricedLines->count() > 4 ? '…' : '' }}</div>
-                @endif
-            </div>
+        <div class="small text-muted mb-3">
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Each item is ordered from the supplier chosen (highlighted) on this statement. A supplier with no price on an item is ignored for it. You check the purchase order before it is generated.
+            @if(($unpricedLines ?? collect())->isNotEmpty())
+                <div class="text-warning mt-1">{{ $unpricedLines->count() }} item(s) have no usable price and cannot be ordered: {{ $unpricedLines->pluck('item_name')->take(4)->implode(', ') }}{{ $unpricedLines->count() > 4 ? '…' : '' }}</div>
+            @endif
         </div>
     @endif
 
@@ -328,7 +328,13 @@
         </div>
     @endif
 
-    <div class="card gx-stock-card mb-5">
+    {{-- The printed form stays hidden until asked for, so the page opens short. --}}
+    <div class="mb-3">
+        <button type="button" id="csPreviewBtn" class="btn btn-outline-primary" aria-expanded="false" aria-controls="csPreviewCard">
+            <i class="bi bi-eye me-1" aria-hidden="true"></i><span>Preview Statement</span>
+        </button>
+    </div>
+    <div class="card gx-stock-card mb-5" id="csPreviewCard" hidden>
         <div class="gx-stock-card-body">
             <div class="table-responsive" style="min-width:0;">
                 <div style="min-width:1000px;">
@@ -376,6 +382,44 @@
             });
         });
     });
+})();
+</script>
+
+{{-- A long statement: the print buttons follow the user down the page, so there is no need to scroll back up. --}}
+<div id="cs-float" class="d-print-none" style="position:fixed;right:22px;bottom:22px;z-index:1030;display:none;">
+    <div class="d-flex gap-2 p-2 bg-white border rounded shadow">
+        <a href="{{ route('store.purchasing.cs.pdf', $cs) }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">
+            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
+        </a>
+        <a href="{{ route('store.purchasing.cs.excel', $cs) }}" class="btn btn-sm btn-outline-success">
+            <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel
+        </a>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+            <i class="bi bi-arrow-up me-1" aria-hidden="true"></i>Top
+        </button>
+    </div>
+</div>
+<script>
+(function () {
+    var btn = document.getElementById('csPreviewBtn'), card = document.getElementById('csPreviewCard');
+    if (!btn || !card) return;
+    btn.addEventListener('click', function () {
+        var open = card.hidden;
+        card.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.querySelector('span').textContent = open ? 'Hide Preview' : 'Preview Statement';
+        btn.querySelector('i').className = 'bi ' + (open ? 'bi-eye-slash' : 'bi-eye') + ' me-1';
+        if (open) card.scrollIntoView({behavior: 'smooth', block: 'start'});
+    });
+})();
+</script>
+<script>
+(function () {
+    var bar = document.getElementById('cs-float');
+    if (!bar) return;
+    function sync() { bar.style.display = window.scrollY > 300 ? 'block' : 'none'; }
+    window.addEventListener('scroll', sync, {passive: true});
+    sync();
 })();
 </script>
 @endsection
