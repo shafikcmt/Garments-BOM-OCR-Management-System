@@ -397,3 +397,15 @@ it('finds the Style Name column whatever the buyer calls it', function () {
     $out = $matcher->suggest([1 => 'Style Description', 2 => 'Fit Style'], $headers);
     expect($out[1]['header_id'])->toBeNull()->and($out[2]['header_id'])->toBeNull();
 });
+
+it('puts step 1 of the import inside the Workspace upload window, with no quick upload', function () {
+    $html = $this->withoutVite()->actingAs($this->merchant)->get(route('merchant.workspace'))->assertOk()->getContent();
+
+    expect($html)->toContain('id="uploadExcelModal"')
+        ->toContain(route('merchant.import.upload'))
+        ->toContain('name="season_code"')
+        ->toContain('Upload your first BOM')
+        ->toContain('data-bs-target="#uploadExcelModal"')
+        ->not->toContain('Quick upload')
+        ->not->toContain(route('merchant.excel.store'));
+});
