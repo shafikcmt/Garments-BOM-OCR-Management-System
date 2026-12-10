@@ -422,12 +422,40 @@
         /* The scrolling table box clips a menu that opens past its last row, so
            it grows while a row menu is open (three entries need about 170px). */
         .gx-table-scroll:has(.dropdown-menu.show) { min-height: 260px; }
+
+        /* Toolbar: every control the same height so labels and boxes line up. */
+        [data-file-table] .form-label { font-size: 12px; margin-bottom: 6px; }
+        [data-file-table] .form-control,
+        [data-file-table] .form-select,
+        [data-file-table] .input-group-text { height: 40px; min-height: 40px; }
+        [data-file-table] .row > div > .btn { height: 40px; }
+        [data-file-table] [data-file-count] { font-size: 13px; color: #64748b; }
+        .gx-file-table--modern td:nth-child(3) { white-space: nowrap; }
+
+        /* Row menu: roomier, readable, and a quiet More button. */
+        .gx-file-table .dropdown-menu { min-width: 210px; padding: 6px; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 12px 32px rgba(15, 23, 42, .14); }
+        .gx-file-table .dropdown-item { display: flex; align-items: center; gap: 8px; padding: .55rem .75rem; border-radius: 9px; font-size: 13px; font-weight: 500; }
+        .gx-file-table .dropdown-item:hover { background: #f1f5f9; }
+        .gx-file-table .dropdown-item.text-danger:hover { background: #fef2f2; }
+        .gx-file-table .btn-outline-secondary { background: #fff !important; color: #475569 !important; border-color: #cbd5e1 !important; }
+        .gx-file-table .btn-outline-secondary:hover,
+        .gx-file-table .btn-outline-secondary.show { background: #f1f5f9 !important; color: #0f172a !important; }
     </style>
     {{-- Delete used to sit on the file page, where submitting it also cleared
          that file's unsaved-draft key from localStorage. The button moved here,
          so the clearing moves with it — otherwise a draft would outlive the
          file it belongs to and be offered back on the next file to take that
          id. Delegated, so it covers every row including any added later. --}}
+    <script>
+        // A fixed-position row menu would stay behind when the page scrolls; close it instead.
+        document.addEventListener('scroll', function () {
+            document.querySelectorAll('.gx-file-table .dropdown-menu.show').forEach(function (menu) {
+                var toggle = menu.parentElement && menu.parentElement.querySelector('[data-bs-toggle="dropdown"]');
+                var inst = toggle && window.bootstrap && window.bootstrap.Dropdown.getInstance(toggle);
+                if (inst) inst.hide();
+            });
+        }, true);
+    </script>
     <script>
     document.addEventListener('submit', function (event) {
         const form = event.target.closest('[data-file-delete-form]');
