@@ -3,6 +3,16 @@
 @php($compact = $compact ?? false)
 @php($preselect = $preselect ?? null)
 <style>
+    .gx-import-form { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --gx-field-h: 44px; }
+    .gx-import-form .form-label { margin-bottom: 6px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: #334155; }
+    .gx-import-form .form-control,
+    .gx-import-form .form-select { height: var(--gx-field-h); min-height: var(--gx-field-h); padding: 0 14px; font-family: inherit; font-size: 14px; line-height: 1.5; border-radius: 12px !important; color: #0f172a; }
+    .gx-import-form .form-select { padding-right: 38px; background-position: right 14px center; }
+    .gx-import-form .form-control::placeholder { color: #94a3b8; font-weight: 400; }
+    .gx-import-form .form-text { font-size: 12px; }
+    .gx-import-form .btn { height: 42px; padding: 0 20px; font-family: inherit; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+</style>
+<style>
     .gx-drop { position: relative; border: 2px dashed var(--bs-border-color, #cbd5e1); border-radius: 14px; background: var(--bs-tertiary-bg, #f8fafc); transition: border-color .15s, background .15s; }
     .gx-drop:hover, .gx-drop.is-over { border-color: var(--bs-primary, #2563eb); background: var(--bs-primary-bg-subtle, #eef4ff); }
     .gx-drop.is-invalid { border-color: var(--bs-danger, #dc3545); }
@@ -20,7 +30,7 @@
     .gx-drop-size { color: var(--bs-secondary-color, #64748b); font-size: .8rem; }
     .gx-drop.has-file { border-style: solid; border-color: #86efac; background: var(--bs-body-bg, #fff); }
 </style>
-<form method="POST" action="{{ route('merchant.import.upload') }}" enctype="multipart/form-data" class="row g-3" id="importForm">
+<form method="POST" action="{{ route('merchant.import.upload') }}" enctype="multipart/form-data" class="row g-3 gx-import-form" id="importForm">
             @csrf
             <div class="col-12 {{ $compact ? 'col-sm-7' : 'col-md-4' }}">
                 <label class="form-label" for="importBuyer">Buyer <span class="text-danger">*</span></label>
