@@ -95,8 +95,8 @@
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0 gx-style-table" style="min-width:0">
                         <thead class="table-light"><tr>
-                            <th>Style</th><th>Group</th><th class="text-end">Colours</th><th class="text-end">POs</th><th class="text-end">Qty</th>
-                            <th>Ship date</th><th class="text-end">BOM</th><th>Costing</th><th>Samples</th><th class="text-end">Action</th>
+                            <th>Style</th><th>Group</th><th class="text-end">Colours</th><th class="text-end">POs</th><th class="text-end">Order qty</th>
+                            <th>Ship date</th><th class="text-end">BOM lines</th><th>Costing</th><th>Samples</th><th class="text-end">Action</th>
                         </tr></thead>
                         <tbody>
                         @forelse($season->motherStyles as $m)
@@ -146,7 +146,7 @@
                                 <td class="text-end text-nowrap" style="width:1%">
                                   <div class="d-inline-flex gap-1 align-items-center">
                                     <a href="{{ route('merchant.styles.mothers.show', $m) }}" class="btn btn-outline-primary btn-sm">
-                                        <i class="bi bi-bar-chart-steps me-1" aria-hidden="true"></i>Status
+                                        <i class="bi bi-bar-chart-steps me-1" aria-hidden="true"></i>View Status
                                     </a>
                                     <form method="POST" action="{{ route('merchant.styles.mothers.destroy', $m) }}" class="m-0" onsubmit="return confirm('Delete this style and its child styles?')">
                                         @csrf @method('DELETE')
