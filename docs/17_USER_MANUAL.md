@@ -1473,3 +1473,5 @@ Use this when a Payment Request (PRA) is left behind after test data was removed
 Each box has its own list and its own default. A supplier's own payment terms (set on the supplier) still come first for payment on a new PO. Changes to the list apply at once; the PO itself is saved with **Save**.
 
 **Notifications list scrolls.** The **Alerts** bell list now scrolls when there are more notifications than fit; the heading stays at the top while you scroll.
+
+**Deleting a leftover PRA from the Admin menu.** Admin does not hold the Supply Chain role, so the Supply Chain Payment Request List is not open to Admin. Use **Admin, Settings, Payment Requests** instead (a new menu entry). It lists every PRA, whoever made it, with search and a status filter (choose **Can be deleted** to see Draft, Cancelled and Rejected ones). Press **Delete** on a Draft, Cancelled or Rejected PRA and confirm. A PRA that is in approval or completed shows "In approval or done" and cannot be deleted.
