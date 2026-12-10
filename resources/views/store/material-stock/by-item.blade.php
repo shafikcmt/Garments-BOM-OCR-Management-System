@@ -46,8 +46,8 @@
 
     <x-card body-class="p-0">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+            <table class="gx-table-modern table table-hover align-middle mb-0">
+                <thead>
                     <tr>
                         <th class="ps-3">Item</th>
                         <th class="text-end">Lines</th>

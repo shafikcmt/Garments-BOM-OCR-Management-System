@@ -120,7 +120,7 @@
             </div>
         @else
             <div class="table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="gx-table-modern table align-middle mb-0">
                     <thead class="table-light"><tr><th style="width:130px">Item Code</th><th>Item</th><th>Category</th><th>Unit</th><th>Status</th><th class="text-end">Action</th></tr></thead>
                     <tbody>
                     @foreach($items as $item)

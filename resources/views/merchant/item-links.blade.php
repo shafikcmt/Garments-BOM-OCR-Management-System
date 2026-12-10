@@ -44,8 +44,8 @@
 
     <x-card body-class="p-0">
         <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <thead class="table-light">
+            <table class="gx-table-modern table align-middle mb-0">
+                <thead>
                     <tr>
                         <th class="ps-3">Material in the BOM</th>
                         <th>Buyer</th>

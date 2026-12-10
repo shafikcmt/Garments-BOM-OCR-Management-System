@@ -71,7 +71,7 @@
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="gx-table-modern table align-middle mb-0">
                     <thead class="table-light"><tr><th>Category</th><th style="width:90px">Code</th><th style="width:100px">Unit</th><th>Details asked</th><th style="width:80px">Items</th><th style="width:90px">Status</th><th class="text-end" style="width:100px">Action</th></tr></thead>
                     <tbody>
                     @forelse($type->categories as $c)
