@@ -71,8 +71,8 @@
                     <p class="text-muted mb-0">None.</p>
                 @else
                     <div class="table-responsive" style="max-height:420px">
-                        <table class="table table-sm mb-0">
-                            <thead><tr><th>Mother style</th><th>Child</th><th>Mother from</th><th class="text-end">Rows</th></tr></thead>
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light"><tr><th>Mother style</th><th>Child</th><th>Mother from</th><th class="text-end">Rows</th></tr></thead>
                             <tbody>
                             @foreach($styles as $s)
                                 <tr><td class="fw-semibold">{{ $s['style_no'] }}</td><td>{{ $s['child'] ?: '—' }}</td><td class="text-muted small">{{ ['column' => 'Mother Style column', 'code' => 'Style code', 'style' => 'Style itself'][$s['source']] ?? '' }}</td><td class="text-end">{{ $s['rows'] }}</td></tr>
@@ -87,8 +87,8 @@
         <div class="col-12 col-xl-8">
             <x-card title="First rows" body-class="p-3">
                 <div class="table-responsive">
-                    <table class="table table-sm mb-0">
-                        <thead><tr>@foreach($sampleHeaders as $h)<th>{{ $h->header_name }}</th>@endforeach</tr></thead>
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light"><tr>@foreach($sampleHeaders as $h)<th>{{ $h->header_name }}</th>@endforeach</tr></thead>
                         <tbody>
                         @foreach($sampleRows as $row)
                             <tr>@foreach($sampleHeaders as $h)<td>{{ $row[$h->id] ?? '' }}</td>@endforeach</tr>
@@ -100,7 +100,7 @@
         </div>
     </div>
 
-    <div class="d-flex gap-2 mt-3 align-items-start">
+    <div class="gx-action-bar d-flex flex-wrap gap-2 align-items-start">
         <form method="POST" action="{{ route('merchant.import.confirm') }}">
             @csrf
             <button class="btn btn-primary"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>{{ $targetFile ? 'Add '.$rowCount.' Rows to File' : 'Import '.$rowCount.' Rows' }}</button>

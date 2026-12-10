@@ -44,24 +44,31 @@
 </div>
 
 @if($canUpload)
+<style>
+    #uploadExcelModal { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    #uploadExcelModal .modal-dialog { max-width: 560px; }
+    #uploadExcelModal .modal-content { border-radius: 20px; }
+    #uploadExcelModal .modal-header { padding: 24px 28px 12px; align-items: center; }
+    #uploadExcelModal .modal-body { padding: 8px 28px 24px; }
+    #uploadExcelModal .modal-title { font-family: inherit; font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: #0f172a; }
+    #uploadExcelModal .gx-modal-sub { font-size: 13px; color: #64748b; line-height: 1.5; max-width: 380px; }
+    #uploadExcelModal .gx-modal-steps { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 0 0 20px; list-style: none; font-size: 13px; color: #94a3b8; font-weight: 500; }
+    #uploadExcelModal .gx-modal-steps li { display: inline-flex; align-items: center; gap: 8px; }
+    #uploadExcelModal .gx-modal-steps .n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #e2e8f0; color: #64748b; font-size: 12px; font-weight: 700; }
+    #uploadExcelModal .gx-modal-steps .on { color: #0f172a; font-weight: 600; }
+    #uploadExcelModal .gx-modal-steps .on .n { background: #2563eb; color: #fff; }
+</style>
 <div class="modal fade" id="uploadExcelModal" tabindex="-1" aria-labelledby="uploadExcelModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
-            <div class="modal-header border-0 pb-0">
+            <div class="modal-header border-0">
                 <div>
-                    <h5 class="modal-title mb-1" id="uploadExcelModalTitle">Upload buyer Excel</h5>
-                    <div class="text-muted small">Any layout works. You match the columns once and the system remembers them for this buyer.</div>
+                    <h5 class="modal-title" id="uploadExcelModalTitle">Upload Excel</h5>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
             <div class="modal-body">
-                <ol class="list-unstyled d-flex flex-wrap gap-3 small text-muted mb-3">
-                    <li><span class="badge rounded-pill text-bg-primary me-1">1</span><strong class="text-body">Choose file</strong></li>
-                    <li><span class="badge rounded-pill text-bg-secondary me-1">2</span>Match columns</li>
-                    <li><span class="badge rounded-pill text-bg-secondary me-1">3</span>Preview and import</li>
-                </ol>
-
                 @if($importBuyers->isEmpty())
                     <p class="text-muted mb-0">No buyer is available to you. Ask admin to assign a buyer.</p>
                 @else

@@ -3,6 +3,10 @@
 @section('title', 'Style Library')
 
 @section('content')
+<style>
+    .gx-style-table thead th { font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--bs-secondary-color, #64748b); white-space: nowrap; }
+    .gx-style-table tbody td { padding-top: .8rem; padding-bottom: .8rem; }
+</style>
 <div class="container-fluid">
     <x-breadcrumb :items="[
         ['label' => 'Merchandising', 'url' => route('merchant.dashboard')],
@@ -60,7 +64,7 @@
 
                 @forelse($seasons as $s)
                     <a href="{{ route('merchant.styles.index', ['buyer' => $buyer->id, 'season' => $s->id]) }}"
-                       class="btn btn-sm {{ $season && $season->id === $s->id ? 'btn-primary' : 'btn-outline-secondary' }} me-1 mb-1">
+                       class="btn btn-sm rounded-pill px-3 {{ $season && $season->id === $s->id ? 'btn-primary' : 'btn-outline-secondary' }} me-1 mb-1">
                         {{ $s->code }} <span class="opacity-75">({{ $s->motherStyles->count() }})</span>
                     </a>
                 @empty
@@ -89,8 +93,8 @@
                 </form>
 
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0" style="min-width:0">
-                        <thead><tr>
+                    <table class="table table-hover align-middle mb-0 gx-style-table" style="min-width:0">
+                        <thead class="table-light"><tr>
                             <th>Style</th><th>Group</th><th class="text-end">Colours</th><th class="text-end">POs</th><th class="text-end">Order qty</th>
                             <th>Ship date</th><th class="text-end">BOM lines</th><th>Costing</th><th>Samples</th><th class="text-end">Action</th>
                         </tr></thead>
