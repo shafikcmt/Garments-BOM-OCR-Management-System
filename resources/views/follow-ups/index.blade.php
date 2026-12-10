@@ -38,7 +38,7 @@
                 <span class="badge bg-{{ $tone[$label] }}-subtle text-{{ $tone[$label] }} me-1">{{ $tasks->count() }}</span>{{ $label }}
             </x-slot:title>
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
+                <table class="gx-table-modern table table-sm align-middle mb-0">
                     <thead><tr><th>Task</th><th>Style</th><th>Assigned to</th><th>Given by</th><th>Due</th><th></th></tr></thead>
                     <tbody>
                     @foreach($tasks as $t)

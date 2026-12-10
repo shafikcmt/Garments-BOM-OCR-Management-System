@@ -1318,3 +1318,19 @@ a.gx-page:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
         text-align: center;
     }
 }
+
+/* Opt-in modern table: quiet uppercase header, roomy rows, hover highlight.
+ * Add `gx-table-modern` next to `table`. Used on list screens; dense sheet
+ * screens are left alone. */
+.gx-table-modern thead th {
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.gx-table-modern tbody td { padding-top: .75rem; padding-bottom: .75rem; border-color: #eef2f7; }
+.gx-table-modern tbody tr:hover > * { background: #f1f6ff; }

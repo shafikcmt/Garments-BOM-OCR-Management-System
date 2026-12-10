@@ -40,7 +40,7 @@
     @php($rows = $tab === 'all' ? $all : $waiting)
     <x-card body-class="p-3">
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
+            <table class="gx-table-modern table table-sm align-middle mb-0">
                 <thead><tr><th>Style</th><th>Buyer / Season</th><th>Status</th><th>Submitted by</th><th>Submitted</th><th></th></tr></thead>
                 <tbody>
                 @forelse($rows as $a)
