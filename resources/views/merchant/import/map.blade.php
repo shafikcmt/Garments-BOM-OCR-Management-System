@@ -71,12 +71,12 @@
             @endif
 
             <div class="table-responsive mb-3">
-                <table class="table table-sm align-middle mb-0">
-                    <thead><tr><th>Column in the buyer's file</th><th>Example</th><th style="min-width:280px">Save into</th></tr></thead>
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light"><tr><th>Column in the buyer's file</th><th>Example</th><th style="min-width:280px">Save into</th></tr></thead>
                     <tbody>
                     @foreach($suggestions as $index => $s)
                         <tr class="{{ $s['header_id'] ? '' : 'table-warning' }}">
-                            <td class="fw-semibold">{{ $s['title'] }}@if(($s['reason'] ?? '') === 'guess') <span class="badge text-bg-info ms-1">Guessed, please check</span>@endif</td>
+                            <td class="fw-semibold"><i class="bi {{ $s['header_id'] ? 'bi-check-circle-fill text-success' : 'bi-dash-circle text-warning' }} me-2" aria-hidden="true"></i>{{ $s['title'] }}@if(($s['reason'] ?? '') === 'guess') <span class="badge text-bg-info ms-1">Guessed, please check</span>@endif</td>
                             <td class="text-muted small">{{ implode(' · ', $samples[$index] ?? []) ?: '—' }}</td>
                             <td>
                                 <select name="map[{{ $index }}]" class="form-select form-select-sm">
@@ -127,8 +127,10 @@
                 </div>
             </div>
 
-            <button class="btn btn-primary"><i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Preview</button>
-            <a href="{{ route('merchant.import.index') }}" class="btn btn-outline-secondary ms-1">Back</a>
+            <div class="gx-action-bar d-flex flex-wrap gap-2">
+                <button class="btn btn-primary">Preview<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></button>
+                <a href="{{ route('merchant.import.index') }}" class="btn btn-outline-secondary">Back</a>
+            </div>
         </form>
     </x-card>
 </div>
