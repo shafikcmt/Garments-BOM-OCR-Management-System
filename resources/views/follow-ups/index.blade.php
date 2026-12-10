@@ -14,7 +14,7 @@
     <x-flash />
 
     <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
-        <div class="btn-group" role="group">
+        <div class="d-flex flex-wrap gap-2" role="group">
             <a href="{{ route('follow_ups.index', ['tab' => 'mine', 'done' => $showDone ? 1 : null]) }}" class="btn btn-sm {{ $tab === 'mine' ? 'btn-primary' : 'btn-outline-secondary' }}">My follow-ups</a>
             <a href="{{ route('follow_ups.index', ['tab' => 'created', 'done' => $showDone ? 1 : null]) }}" class="btn btn-sm {{ $tab === 'created' ? 'btn-primary' : 'btn-outline-secondary' }}">Given by me</a>
             @if($canSeeAll)
