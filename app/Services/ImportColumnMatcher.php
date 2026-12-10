@@ -155,6 +155,38 @@ class ImportColumnMatcher
             $result[$index] = ['title' => $title, 'header_id' => $headerId, 'reason' => $reason];
         }
 
+        return $this->guessStyleColumn($result, $byKey, $validIds->all());
+    }
+
+    /**
+     * Buyers name the style column in many ways ("Style No", "Style #", "Style Ref").
+     * When nothing was matched to Style Name, take the one column whose title starts
+     * with or contains "style" and is not the mother style, season, fit or colour.
+     *
+     * @param  array<int, array{title: string, header_id: ?int, reason: string}>  $result
+     * @param  array<string, int>  $byKey
+     * @param  array<int, int>  $validIds  header id => position (flipped)
+     */
+    private function guessStyleColumn(array $result, array $byKey, array $validIds): array
+    {
+        $styleId = $byKey['style_name'] ?? $byKey['style'] ?? null;
+
+        if (! $styleId || ! isset($validIds[$styleId]) || collect($result)->contains(fn ($r) => $r['header_id'] === $styleId)) {
+            return $result;
+        }
+
+        foreach ($result as $index => $row) {
+            $key = $this->key($row['title']);
+
+            if ($row['header_id'] === null
+                && str_contains($key, 'style')
+                && ! preg_match('/mother|season|fit|colou?r|desc|status|qty|quantity|date/', $key)) {
+                $result[$index]['header_id'] = (int) $styleId;
+                $result[$index]['reason'] = 'guess';
+                break;
+            }
+        }
+
         return $result;
     }
 

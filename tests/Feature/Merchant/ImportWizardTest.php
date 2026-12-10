@@ -311,7 +311,7 @@ it('saves the style rule on the profile and the imported file, and the sync foll
     $this->withoutVite()->actingAs($this->merchant)->post(route('merchant.import.preview'), [
         'sheet' => 'Database', 'header_row' => 3, 'map' => $map, 'save_profile' => 1, 'profile_name' => 'Ann Taylor SU27',
         'mother_source' => 'code', 'fit_words' => 'PETITE, TALL',
-    ])->assertOk()->assertSee('Mother style rule');
+    ])->assertOk()->assertSee('Mother style found from');
 
     $this->actingAs($this->merchant)->post(route('merchant.import.confirm'))->assertRedirect();
 
@@ -349,7 +349,7 @@ it('does not warn that the Style column is missing when it is matched, whatever 
     $this->withoutVite()->actingAs($this->merchant)->post(route('merchant.import.preview'), ['sheet' => 'Database', 'header_row' => 3, 'map' => $map, 'mother_source' => 'style'])
         ->assertOk()->assertViewHas('styleMapped', true)
         ->assertDontSee('No Style column is matched')
-        ->assertSee('Mother style rule');
+        ->assertSee('Mother style found from');
 });
 
 it('goes straight to the preview when every column of the file matched by name', function () {
@@ -380,4 +380,20 @@ it('does not loop back into the preview after the preview sent the user back wit
     $this->actingAs($this->merchant)->withSession(['warning' => 'Match at least one column before continuing.'])
         ->get(route('merchant.import.map'))
         ->assertOk()->assertViewHas('autoContinue', false);
+});
+
+it('finds the Style Name column whatever the buyer calls it', function () {
+    $matcher = app(ImportColumnMatcher::class);
+    $headers = collect($this->headers)->values();
+    $styleId = $this->headers['style_name']->id;
+
+    foreach (['Style No', 'Style #', 'Style Number', 'Article No', 'Style Ref.', 'Buyer Style'] as $title) {
+        $out = $matcher->suggest([1 => $title, 2 => 'Mother Style', 3 => 'Season Name'], $headers);
+        expect($out[1]['header_id'])->toBe($styleId, $title);
+        expect($out[2]['header_id'])->toBeNull();
+    }
+
+    // A column that is clearly not the style stays unmatched.
+    $out = $matcher->suggest([1 => 'Style Description', 2 => 'Fit Style'], $headers);
+    expect($out[1]['header_id'])->toBeNull()->and($out[2]['header_id'])->toBeNull();
 });

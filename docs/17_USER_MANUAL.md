@@ -251,13 +251,13 @@ Use this when the buyer's Excel does not look like the standard sample. It does 
 - Columns the system recognised are filled in. **Yellow rows are not matched.** Choose the right system column from the list, or leave **Skip this column** (for example vendor or payment columns, which belong to other departments).
 - A system column can be used only once.
 - A buyer calls a column by a new name every time? Ask Admin to open **Admin, Excel Headers**, edit that header and type the name under **Other Names**. From then on that name is matched automatically in every buyer's file.
-- Under the columns, **Mother and child styles** tells the system how this buyer writes styles. Choose once; it is saved with the matching:
-  - **Automatic**: the Mother Style column if the file has one, otherwise the style code.
-  - **Mother Style column only**: only that column. A blank cell is not guessed; it shows under **Rows to check**.
-  - **Style code**: the number before the bracket, or before a fit word. `720193(PETITE)` goes under 720193.
-  - **Every style is its own mother**: no child styles are made.
-  - **Fit words** (optional): words such as `PETITE, TALL, CURVY, CURVY PETITE`. With them, `608468 PETITE` becomes mother 608468 with child PETITE even without a bracket.
-  - Fit words are used only when the mother comes from the style code (Automatic without a Mother Style value, or Style code).
+- **Style Name column.** The system looks for the style column under names such as Style, Style No, Style Number, Style #, Style Ref or Article. If it finds one by guessing, the row shows **Guessed, please check**. If no column is saved into **Style Name**, a yellow message tells you to choose it yourself. The import needs it.
+- Under the columns, **How are the styles grouped?** tells the system how to find the mother style. A mother is the main style (720193); a child is a version of it (720193 PETITE). Choose once; it is saved with the matching. A short hint under the box explains the choice you picked:
+  - **Let the system decide (recommended)**: uses the Mother Style column if your file has one and the cell is filled, otherwise reads the style name. Choose this if you are not sure.
+  - **The "Mother Style" column in my file**: use when every row has a Mother Style value. A blank cell is not guessed; it shows under **Rows to check**.
+  - **The style name itself**: use when your file has no Mother Style column. The number before the bracket or fit word is the mother: `720193(PETITE)` goes under 720193.
+  - **Nothing, every style stands alone**: styles are not related, no child styles are made.
+  - **Fit words** (optional, shown only for the choices that read the style name): words your buyer adds to a style name, such as `PETITE, TALL, CURVY, CURVY PETITE`. With them, `608468 PETITE` becomes mother 608468 with child PETITE even without a bracket.
 - Tick **Save this matching for [buyer]**. Next time this buyer sends a file with the same layout, the system matches it for you and tells you so.
 
 **Step 3: Preview and import.**

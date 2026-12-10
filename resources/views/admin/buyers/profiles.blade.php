@@ -36,9 +36,9 @@
                     <label class="form-label" for="rule-{{ $profile->id }}">Mother style comes from</label>
                     <select id="rule-{{ $profile->id }}" name="mother_source" class="form-select">
                         <option value="auto" {{ $profile->mother_source === null ? 'selected' : '' }}>Automatic</option>
-                        <option value="column" {{ $profile->mother_source === 'column' ? 'selected' : '' }}>Mother Style column only</option>
+                        <option value="column" {{ $profile->mother_source === 'column' ? 'selected' : '' }}>The "Mother Style" column in the file</option>
                         <option value="code" {{ $profile->mother_source === 'code' ? 'selected' : '' }}>Style code</option>
-                        <option value="style" {{ $profile->mother_source === 'style' ? 'selected' : '' }}>Every style is its own mother</option>
+                        <option value="style" {{ $profile->mother_source === 'style' ? 'selected' : '' }}>Nothing, every style stands alone</option>
                     </select>
                 </div>
                 <div class="col-12 col-md-4">
