@@ -78,7 +78,7 @@
         <div class="small text-muted mb-2" data-file-count aria-live="polite"></div>
 
         <div class="table-responsive gx-table-scroll">
-        <table class="table table-bordered align-middle mb-0 gx-file-table">
+        <table class="table align-middle mb-0 gx-file-table gx-file-table--modern">
             <thead>
                 <tr>
                     <th style="width:38px;">
@@ -157,15 +157,32 @@
                                    aria-label="Select this file">
                         </td>
                         <td>{{ $loop->iteration }}</td>
-                        <td>{{ $summary['Buyer Name'] ?: '-' }}</td>
-                        <td>{{ $summary['Season Name'] ?: '-' }}</td>
-                        <td>{{ $summary['Style Name'] ?: '-' }}</td>
+                        <td>
+                            @if($summary['Buyer Name'])
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="gx-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($summary['Buyer Name'], 0, 1)) }}</span>
+                                    <span class="fw-semibold">{{ $summary['Buyer Name'] }}</span>
+                                </div>
+                            @else
+                                <span class="text-muted">-</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if($summary['Season Name'])<span class="gx-chip">{{ $summary['Season Name'] }}</span>@else<span class="text-muted">-</span>@endif
+                        </td>
+                        <td class="fw-semibold">{{ $summary['Style Name'] ?: '-' }}</td>
                         <td>{{ $summary['Contract Number'] ?: '-' }}</td>
-                        <td>{{ $summary['Contract Shipment Date'] ?: '-' }}</td>
+                        <td class="text-nowrap">
+                            @if($summary['Contract Shipment Date'])
+                                <i class="bi bi-calendar-event text-muted me-1" aria-hidden="true"></i>{{ $summary['Contract Shipment Date'] }}
+                            @else
+                                <span class="text-muted">-</span>
+                            @endif
+                        </td>
                         <td>
                             <div class="d-flex flex-column gap-1 align-items-start">
-                                <span class="badge bg-{{ $statusClass }}">
-                                    {{ ucfirst($status) }}
+                                <span class="gx-status gx-status--{{ $statusClass }}">
+                                    <span class="gx-status-dot" aria-hidden="true"></span>{{ ucfirst($status) }}
                                 </span>
 
                                 @if($isFileLocked)
@@ -183,7 +200,7 @@
                                 <a href="{{ route('uploaded-files.show', $file->id) }}"
                                    class="btn btn-sm {{ $isLockedForCurrentUser ? 'btn-outline-secondary' : 'btn-primary' }}"
                                    title="{{ $isLockedForCurrentUser ? 'This file is locked. You can view only.' : 'Open file' }}">
-                                    {{ $actionLabel }}
+                                    <i class="bi {{ $isLockedForCurrentUser ? 'bi-eye' : 'bi-box-arrow-up-right' }} me-1" aria-hidden="true"></i>{{ $actionLabel }}
                                 </a>
 
                                 @if($canLockFiles)
@@ -383,6 +400,23 @@
     {{-- The row cards each form their own stacking layer; lift the row whose
          menu is open so the menu is not painted under the row below it. --}}
     <style>
+        .gx-file-table--modern { border-collapse: separate; border-spacing: 0 6px; }
+        .gx-file-table--modern thead th { border: 0; background: transparent; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--bs-secondary-color, #64748b); white-space: nowrap; }
+        .gx-file-table--modern tbody tr { box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
+        .gx-file-table--modern tbody td { border: 0; background: var(--bs-body-bg, #fff); padding-top: .8rem; padding-bottom: .8rem; }
+        .gx-file-table--modern tbody td:first-child { border-radius: 12px 0 0 12px; }
+        .gx-file-table--modern tbody td:last-child { border-radius: 0 12px 12px 0; }
+        .gx-file-table--modern tbody tr:hover td { background: var(--bs-primary-bg-subtle, #eef4ff); }
+        .gx-file-table--modern tbody tr.table-warning td { background: #fffbeb; }
+        .gx-avatar { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; background: var(--bs-primary-bg-subtle, #dbeafe); color: var(--bs-primary, #2563eb); font-weight: 700; font-size: .8rem; }
+        .gx-chip { display: inline-block; padding: .15rem .55rem; border-radius: 999px; background: var(--bs-tertiary-bg, #f1f5f9); border: 1px solid var(--bs-border-color, #e2e8f0); font-size: .78rem; font-weight: 600; }
+        .gx-status { display: inline-flex; align-items: center; gap: 6px; padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 600; }
+        .gx-status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+        .gx-status--warning { background: #fef3c7; color: #b45309; }
+        .gx-status--info { background: #dbeafe; color: #1d4ed8; }
+        .gx-status--success { background: #dcfce7; color: #15803d; }
+        .gx-status--secondary { background: #e2e8f0; color: #475569; }
+
         tr:has(.dropdown-menu.show) { position: relative; z-index: 20; }
         tr:has(.dropdown-menu.show) .dropdown-menu { z-index: 30; }
         /* The scrolling table box clips a menu that opens past its last row, so
