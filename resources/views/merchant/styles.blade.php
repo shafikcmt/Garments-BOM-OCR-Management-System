@@ -5,7 +5,9 @@
 @section('content')
 <style>
     .gx-style-table thead th { font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--bs-secondary-color, #64748b); white-space: nowrap; }
+    .gx-style-table th, .gx-style-table td { padding-left: .5rem; padding-right: .5rem; }
     .gx-style-table tbody td { padding-top: .8rem; padding-bottom: .8rem; }
+    .gx-style-table td .btn-link { white-space: nowrap; }
 </style>
 <div class="container-fluid">
     <x-breadcrumb :items="[
@@ -30,22 +32,20 @@
         <x-card><p class="text-muted mb-0">No buyer is assigned to you yet. Ask Admin to assign a buyer.</p></x-card>
     @else
     <div class="row g-3">
-        {{-- Buyers --}}
-        <div class="col-12 col-lg-3">
-            <x-card title="Buyers" body-class="p-2">
-                <div class="list-group list-group-flush">
-                    @foreach($buyers as $b)
-                        <a href="{{ route('merchant.styles.index', ['buyer' => $b->id]) }}"
-                           class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ $buyer && $buyer->id === $b->id ? 'active' : '' }}">
-                            <span>{{ $b->buyer_name }}</span>
-                            <span class="badge bg-secondary-subtle text-secondary">{{ $b->mother_styles_count }}</span>
-                        </a>
-                    @endforeach
-                </div>
-            </x-card>
+        {{-- Buyers: a pill row, so the style table below can use the full width. --}}
+        <div class="col-12">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="small fw-semibold text-uppercase text-muted me-1" style="letter-spacing:.04em">Buyer</span>
+                @foreach($buyers as $b)
+                    <a href="{{ route('merchant.styles.index', ['buyer' => $b->id]) }}"
+                       class="btn btn-sm rounded-pill px-3 {{ $buyer && $buyer->id === $b->id ? 'btn-primary' : 'btn-outline-secondary' }}">
+                        {{ $b->buyer_name }} <span class="opacity-75">({{ $b->mother_styles_count }})</span>
+                    </a>
+                @endforeach
+            </div>
         </div>
 
-        <div class="col-12 col-lg-9">
+        <div class="col-12">
             {{-- Seasons --}}
             <x-card class="mb-3" :title="$buyer->buyer_name.' — Seasons'">
                 <x-slot:actions>
@@ -95,14 +95,14 @@
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0 gx-style-table" style="min-width:0">
                         <thead class="table-light"><tr>
-                            <th>Style</th><th>Group</th><th class="text-end">Colours</th><th class="text-end">POs</th><th class="text-end">Order qty</th>
-                            <th>Ship date</th><th class="text-end">BOM lines</th><th>Costing</th><th>Samples</th><th class="text-end">Action</th>
+                            <th>Style</th><th>Group</th><th class="text-end">Colours</th><th class="text-end">POs</th><th class="text-end">Qty</th>
+                            <th>Ship date</th><th class="text-end">BOM</th><th>Costing</th><th>Samples</th><th class="text-end">Action</th>
                         </tr></thead>
                         <tbody>
                         @forelse($season->motherStyles as $m)
                             @php($st = $stats[$m->id] ?? null)
                             <tr>
-                                <td style="min-width:150px">
+                                <td style="min-width:120px">
                                     <div class="fw-semibold">{{ $m->style_no }} @if($m->order_lines_count)<span class="badge bg-success-subtle text-success ms-1">{{ $m->order_lines_count }} order line(s)</span>@endif</div>
                                     @foreach($m->children as $c)
                                         <span class="badge bg-light text-dark border me-1">
@@ -143,14 +143,14 @@
                                         <span class="badge bg-warning-subtle text-warning-emphasis">{{ $st['open_samples'] }} open</span>@if($st['late_samples'] > 0)<span class="badge bg-danger-subtle text-danger ms-1">{{ $st['late_samples'] }} late</span>@endif
                                     @else<span class="text-muted">—</span>@endif
                                 </td>
-                                <td class="text-end">
-                                  <div class="d-flex flex-column gap-1 align-items-stretch">
+                                <td class="text-end text-nowrap" style="width:1%">
+                                  <div class="d-inline-flex gap-1 align-items-center">
                                     <a href="{{ route('merchant.styles.mothers.show', $m) }}" class="btn btn-outline-primary btn-sm">
-                                        <i class="bi bi-bar-chart-steps me-1" aria-hidden="true"></i>View Status
+                                        <i class="bi bi-bar-chart-steps me-1" aria-hidden="true"></i>Status
                                     </a>
-                                    <form method="POST" action="{{ route('merchant.styles.mothers.destroy', $m) }}" onsubmit="return confirm('Delete this style and its child styles?')">
+                                    <form method="POST" action="{{ route('merchant.styles.mothers.destroy', $m) }}" class="m-0" onsubmit="return confirm('Delete this style and its child styles?')">
                                         @csrf @method('DELETE')
-                                        <button class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
+                                        <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                     </form>
                                   </div>
                                 </td>

@@ -27,7 +27,9 @@
         @if($buyers->isEmpty())
             <p class="text-muted mb-0">No buyer is available to you. Ask admin to assign a buyer.</p>
         @else
-            @include('merchant.import._choose-form', ['compact' => false])
+            <div class="mx-auto" style="max-width: 640px;">
+                @include('merchant.import._choose-form', ['compact' => true, 'cancelUrl' => route('merchant.workspace')])
+            </div>
         @endif
     </x-card>
 </div>

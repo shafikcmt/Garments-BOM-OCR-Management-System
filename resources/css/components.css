@@ -1334,3 +1334,38 @@ a.gx-page:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
 }
 .gx-table-modern tbody td { padding-top: .75rem; padding-bottom: .75rem; border-color: #eef2f7; }
 .gx-table-modern tbody tr:hover > * { background: #f1f6ff; }
+
+/* Selects must match text inputs. The Tailwind forms plugin also styles
+ * `.form-select` (font-size 1rem, its own padding) and wins over the rule
+ * above, so every dropdown looked bigger than the boxes beside it. The
+ * element + class selector is stronger and puts them back on the same scale. */
+select.form-select {
+    font-size: 13px;
+    line-height: 1.5;
+    padding: .375rem 2.25rem .375rem .75rem;
+    border-radius: 12px;
+}
+select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .25rem; }
+
+/* Card headings were Bootstrap's light 1.25rem h5, bigger than the page
+ * title beside them. One clear scale for every card. */
+.gx-card h5 {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: #0f172a;
+}
+.gx-card .list-group-item {
+    margin-bottom: 2px;
+    padding: .6rem .85rem;
+    border: 0;
+    border-radius: 10px;
+    font-size: 14px;
+    color: #334155;
+}
+.gx-card .list-group-item.active {
+    background: #eaf1ff;
+    color: #1d4ed8;
+    font-weight: 600;
+}
+.gx-card .list-group-item-action:hover:not(.active) { background: #f1f5f9; }

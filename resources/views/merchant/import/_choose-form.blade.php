@@ -93,9 +93,13 @@
                     </div>
                 </div>
             </div>
-            <div class="col-12 {{ $compact ? 'd-flex justify-content-end gap-2 pt-2 border-top' : '' }}">
+            <div class="col-12 {{ $compact ? 'd-flex justify-content-end gap-2 mt-4' : '' }}">
                 @if($compact)
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    @if(! empty($cancelUrl))
+                        <a href="{{ $cancelUrl }}" class="btn btn-outline-secondary">Cancel</a>
+                    @else
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    @endif
                     <button class="btn btn-primary">Continue<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></button>
                 @else
                     <button class="btn btn-primary">Continue<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></button>
