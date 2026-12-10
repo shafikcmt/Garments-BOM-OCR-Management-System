@@ -68,4 +68,9 @@ class MaterialItem extends Model
             ->map(fn ($f) => ['label' => $f['label'], 'value' => trim((string) ($values[$f['key']] ?? ''))])
             ->filter(fn ($p) => $p['value'] !== '')->values()->all();
     }
+
+    public function logs()
+    {
+        return $this->hasMany(MaterialItemLog::class)->latest('id');
+    }
 }

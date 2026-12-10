@@ -870,7 +870,7 @@
                                             <label class="ml-line">
                                                 <input type="checkbox" class="form-check-input js-line" name="item_ids[]" value="{{ $item->id }}" data-vendor="{{ $vendorKey }}" data-amount="{{ (float) $item->pi_amount }}">
                                                 <span class="ml-line-text">
-                                                    <span class="ml-line-title">{{ $item->material_description ?: ($item->material_type ?: '-') }}</span>
+                                                    <span class="ml-line-title">{{ $item->material_description ?: ($item->material_type ?: '-') }}@if($item->bomItem?->materialItem) <span class="badge bg-primary-subtle text-primary-emphasis">Item {{ $item->bomItem->materialItem->sku }}</span>@endif</span>
                                                     <span class="ml-line-sub">{{ $item->style_name ?: '-' }} &middot; {{ $item->po_no ?: '-' }} / {{ $item->pi_number ?: '-' }}</span>
                                                 </span>
                                                 <span class="ml-line-amount">$ {{ number_format((float) $item->pi_amount, 2) }}</span>

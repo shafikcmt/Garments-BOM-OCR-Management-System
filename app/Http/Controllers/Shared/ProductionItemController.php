@@ -8,6 +8,7 @@ use App\Models\MaterialCategory;
 use App\Models\MaterialItem;
 use App\Models\MaterialItemType;
 use App\Services\MaterialItemApproval;
+use App\Services\MaterialItemHistory;
 use App\Services\MaterialItemService;
 use App\Support\UomOptions;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class ProductionItemController extends Controller
 {
     private const IMPORT_HEADINGS = ['Item Type', 'Category', 'Details', 'Name', 'Supplier Article No', 'SAP Code', 'Stock Unit', 'Purchase Unit', 'Wastage %', 'Safety Level', 'Standard Price'];
 
-    public function __construct(private MaterialItemService $items, private MaterialItemApproval $approval)
+    public function __construct(private MaterialItemService $items, private MaterialItemApproval $approval, private MaterialItemHistory $history)
     {
     }
 
@@ -103,6 +104,11 @@ class ProductionItemController extends Controller
             return $item;
         });
 
+        $this->history->record($item, $request->user(), 'created');
+        if ($state === 'pending') {
+            $this->approval->notifyApprovers($item, $request->user());
+        }
+
         $note = $state === 'pending'
             ? ' It is waiting for approval by ' . ($this->approval->approversFor($category->item_type_id)->pluck('name')->implode(', ') ?: 'the approver') . ' and cannot be used until then.'
             : '';
@@ -113,7 +119,7 @@ class ProductionItemController extends Controller
 
     public function edit(MaterialItem $item)
     {
-        return view('production-items.form', $this->formData($item->load('category')));
+        return view('production-items.form', $this->formData($item->load('category')) + ['history' => $item->logs()->with('user:id,name')->limit(30)->get()]);
     }
 
     public function update(Request $request, MaterialItem $item)
@@ -129,9 +135,14 @@ class ProductionItemController extends Controller
         }
 
         $extra = [];
+        $before = $this->history->snapshot($item);
         // A returned or waiting item goes (back) to the approver when its maker edits it.
         if ($item->approval_status !== 'approved') {
             $extra = $this->approval->stamp($this->approval->startingState($request->user(), $item->item_type_id), $request->user());
+        } elseif ($this->approval->enabled() && ! $this->approval->isApprover($request->user(), $item->item_type_id)
+            && ($item->spec_signature !== $signature || trim((string) $item->sap_code) !== trim((string) ($data['sap_code'] ?? '')))) {
+            // An approved item whose identity changes (details, article no or SAP code) is checked again by an approver.
+            $extra = $this->approval->stamp('pending', $request->user());
         }
         // Changed details are no longer what the Store checked.
         if ($item->spec_signature !== $signature && $item->store_verified_at) {
@@ -143,7 +154,16 @@ class ProductionItemController extends Controller
             $this->items->learn($category, $specs);
         });
 
-        $note = $item->refresh()->approval_status === 'pending' ? ' Sent for approval.' : '';
+        $item->refresh();
+        $changes = $this->history->diff($before, $this->history->snapshot($item));
+        $wasPending = $extra !== [] && $item->approval_status === 'pending';
+        if ($changes !== [] || $wasPending) {
+            $this->history->record($item, $request->user(), $wasPending ? 'edited_resubmitted' : 'edited', $changes);
+        }
+        if ($wasPending) {
+            $this->approval->notifyApprovers($item, $request->user(), 'Item changed, waiting for approval');
+        }
+        $note = $item->approval_status === 'pending' ? ' Sent for approval.' : '';
 
         return redirect()->route('production_items.index', ['category' => $item->category_id])->with('success', 'Item ' . $item->sku . ' updated.' . $note);
     }
@@ -151,6 +171,7 @@ class ProductionItemController extends Controller
     public function toggle(Request $request, MaterialItem $item)
     {
         $item->update(['status' => $item->status === 'active' ? 'inactive' : 'active', 'updated_by' => $request->user()->id]);
+        $this->history->record($item, $request->user(), $item->status === 'active' ? 'made_active' : 'made_inactive');
 
         return back()->with('success', $item->sku . ' is now ' . $item->status . '.');
     }
@@ -174,6 +195,7 @@ class ProductionItemController extends Controller
     {
         abort_unless($item->approval_status === 'approved', 422, 'Only an approved item can be verified.');
         $item->update(['store_verified_by' => $request->user()->id, 'store_verified_at' => now()]);
+        $this->history->record($item, $request->user(), 'store_verified');
 
         return back()->with('success', $item->sku . ' marked as Store verified.');
     }
@@ -315,12 +337,19 @@ class ProductionItemController extends Controller
             return back()->withErrors(['file' => 'The file has no item rows.']);
         }
 
-        DB::transaction(function () use ($ready) {
+        $made = [];
+        DB::transaction(function () use ($ready, $request, &$made) {
             foreach ($ready as [$category, $attributes]) {
-                $this->items->createItem($category, $attributes);
+                $made[] = $item = $this->items->createItem($category, $attributes);
                 $this->items->learn($category, $attributes['specs']);
+                $this->history->record($item, $request->user(), 'created', ['Source' => ['', 'Excel import']]);
             }
         });
+        foreach ($made as $item) {
+            if ($item->approval_status === 'pending') {
+                $this->approval->notifyApprovers($item, $request->user());
+            }
+        }
 
         return redirect()->route('production_items.index')->with('success', count($ready) . ' item(s) imported.');
     }

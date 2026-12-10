@@ -57,5 +57,13 @@ Migration `2026_12_10_000001` moves the rights from the first release (Store had
 
 - **Link BOM to Items** (`merchant.itemlinks.*`, Merchandising own buyers + Admin): old unlinked BOM lines grouped by buyer + description + SAP code (case/space-insensitive). Suggests up to 3 approved items (SAP exact = Strong, shared words = Good/Maybe). A person confirms each group (suggestion button or typed item code); only `bom_items.material_item_id` changes, only approved + active items, existing links untouched. Service: `MaterialItemLinker`.
 
+- **Receiving form:** the PO material-lines payload (`po-items`) carries `item_sku` (display only, never saved with the receiving); the line picker and the added-lines table show the tag.
+
+- **Approver notifications:** a new or changed item waiting for approval sends a bell notification (`app_notifications`, type `material_item`) to the chosen approvers (not the maker); approve / return notifies the maker. Opens the "Needs attention" list.
+- **Re-approval:** when approval is on, an approved item whose details (spec signature), article no or SAP code is changed by a non-approver goes back to *pending* (not usable until approved again). Remarks, price, wastage and units do not trigger it. Approvers and Admin keep their own changes approved.
+- **History:** `material_item_logs` (created, edited with before/after, approved, returned, store verified, made active/inactive, import). Shown as a "History" card on the edit page (last 30).
+
+- **Purchase side:** the PRA screen's PI lines show the Item CODE tag (`PaymentRequestItem::bomItem()`, same `excel_row_id`). Booking list rows are grouped, so they do not show a single code yet.
+
 ## Not built yet (later phases)
-size or colour wise consumption, change history.
+size or colour wise consumption.

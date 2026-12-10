@@ -77,6 +77,32 @@ class MaterialItemApproval
     {
         $this->guard($item, $by);
         $item->update(['approval_status' => 'approved', 'approved_by' => $by->id, 'approved_at' => now(), 'approval_note' => $note ?: null, 'updated_by' => $by->id]);
+        app(MaterialItemHistory::class)->record($item, $by, 'approved', $note ? ['Note' => ['', $note]] : []);
+        $this->tellMaker($item, $by, 'Item approved', $item->sku . ' was approved by ' . $by->name . '. You can use it now.');
+    }
+
+    /** Tell the approvers that an item waits for them (bell). The maker is not told about their own item. */
+    public function notifyApprovers(MaterialItem $item, User $by, string $why = 'New item waiting for approval'): void
+    {
+        foreach ($this->approversFor($item->item_type_id)->reject(fn ($u) => $u->id === $by->id) as $to) {
+            $this->tell($to, $by, $why, $item->sku . ' · ' . $item->name . ' (by ' . $by->name . ')', $item);
+        }
+    }
+
+    private function tellMaker(MaterialItem $item, User $by, string $title, string $message): void
+    {
+        $maker = $item->creator;
+        if ($maker && $maker->id !== $by->id) {
+            $this->tell($maker, $by, $title, $message, $item);
+        }
+    }
+
+    private function tell(User $to, User $by, string $title, string $message, MaterialItem $item): void
+    {
+        \App\Models\AppNotification::create([
+            'user_id' => $to->id, 'actor_id' => $by->id, 'type' => 'material_item', 'title' => $title, 'message' => $message,
+            'url' => route('production_items.index', ['approval' => 'attention']),
+        ]);
     }
 
     public function sendBack(MaterialItem $item, User $by, string $reason): void
@@ -86,6 +112,8 @@ class MaterialItemApproval
             throw ValidationException::withMessages(['reason' => 'Write the reason, so the merchant knows what to fix.']);
         }
         $item->update(['approval_status' => 'returned', 'approved_by' => null, 'approved_at' => null, 'approval_note' => trim($reason), 'updated_by' => $by->id]);
+        app(MaterialItemHistory::class)->record($item, $by, 'returned', ['Reason' => ['', trim($reason)]]);
+        $this->tellMaker($item, $by, 'Item returned', $item->sku . ' was returned: ' . trim($reason));
     }
 
     private function guard(MaterialItem $item, User $by): void
