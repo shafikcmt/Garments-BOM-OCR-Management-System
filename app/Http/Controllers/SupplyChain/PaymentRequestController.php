@@ -874,7 +874,8 @@ class PaymentRequestController extends Controller
 
         \Illuminate\Support\Facades\Log::info('PRA deleted by admin', ['request_no' => $no, 'user_id' => auth()->id()]);
 
-        return redirect()->route('supply_chain.payment_requests.index')->with('success', "Payment request {$no} deleted.");
+        // Admin cannot open the Supply Chain list, so it goes back to Admin's own list.
+        return redirect()->route('admin.payment_requests.index')->with('success', "Payment request {$no} deleted.");
     }
 
     public function cancel(Request $request, PaymentRequest $paymentRequest)

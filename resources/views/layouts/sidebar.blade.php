@@ -10,7 +10,7 @@
     $isAdminWorkspace = request()->routeIs('admin.workspace') || request()->routeIs('uploaded-files.*') || request()->routeIs('admin.headers.*') || request()->routeIs('admin.unmapped.*');
     $isAdminUserRole = request()->routeIs('admin.users.*') || request()->routeIs('admin.roles.*');
     $isAdminBookingSettings = request()->routeIs('admin.suppliers.*') || request()->routeIs('admin.supplier-options.*') || request()->routeIs('admin.buyers.*') || request()->routeIs('admin.booking-delivery-destinations.*') || request()->routeIs('admin.booking-instructions.*') || request()->routeIs('admin.po-generate-control.*');
-    $isAdminSettings = request()->routeIs('admin.alert-settings.*') || request()->routeIs('admin.payment-settings.*') || request()->routeIs('admin.email-templates.*') || request()->routeIs('admin.pra-approvers.*') || request()->routeIs('admin.pra-approvals.*') || request()->routeIs('admin.pra-routing.*') || request()->routeIs('admin.pra-steps.*');
+    $isAdminSettings = request()->routeIs('admin.alert-settings.*') || request()->routeIs('admin.payment-settings.*') || request()->routeIs('admin.email-templates.*') || request()->routeIs('admin.pra-approvers.*') || request()->routeIs('admin.pra-approvals.*') || request()->routeIs('admin.pra-routing.*') || request()->routeIs('admin.pra-steps.*') || request()->routeIs('admin.payment_requests.*');
     // Store screens Admin shares with the store role: Bulk Issuing corrections,
     // reports, and the General Stock purchase / setup screens Admin owns the
     // edit and delete rights for. Store's own sidebar block lists these
@@ -390,6 +390,7 @@
                             @if($showPraPool)
                                 <a href="{{ route('admin.pra-approvers.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-approvers.*') ? 'is-active' : '' }}">PRA Approvers</a>
                             @endif
+                            <a href="{{ route('admin.payment_requests.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.payment_requests.*') ? 'is-active' : '' }}">Payment Requests</a>
                             <a href="{{ route('admin.pra-steps.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-steps.*') || request()->routeIs('admin.pra-approvals.*') ? 'is-active' : '' }}">PRA Approval Steps</a>
                             {{-- Who approves each step, for all buyers or one buyer: its own menu entry. --}}
                             <a href="{{ route('admin.pra-routing.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-routing.*') ? 'is-active' : '' }}">PRA Approval Routing</a>

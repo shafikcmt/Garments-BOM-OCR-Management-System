@@ -112,3 +112,11 @@ it('offers Department Stock in the sidebar to people who have the page', functio
     $this->actingAs(deptStockUser('requisition_raiser'))->get(route('store.stock.requisitions.index'))->assertOk()
         ->assertDontSee(route('store.stock.department-stock'), false);
 });
+
+it('does not offer Department Stock to a person the page would refuse (no Store requisition access)', function () {
+    $scm = deptStockUser('supply_chain', []);
+
+    expect(\App\Http\Controllers\Store\DepartmentStockController::canOpen($scm))->toBeFalse();
+    $this->actingAs($scm)->get(route('store.stock.department-stock'))->assertForbidden();
+    expect(\App\Http\Controllers\Store\DepartmentStockController::canOpen(deptStockUser('production')))->toBeTrue();
+});

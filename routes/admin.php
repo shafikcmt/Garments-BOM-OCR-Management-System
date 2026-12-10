@@ -144,6 +144,7 @@ Route::prefix('admin')
 
         Route::get('/workspace', [DashboardController::class, 'workspace'])->name('workspace');
 
+        Route::get('/payment-requests', [\App\Http\Controllers\Admin\PaymentRequestAdminController::class, 'index'])->name('payment_requests.index');
         // Remove a leftover (draft / cancelled / rejected) PRA, e.g. after test data was deleted.
         Route::delete('/payment-requests/{paymentRequest}', [AdminPaymentRequestController::class, 'destroy'])->name('payment_requests.destroy');
 

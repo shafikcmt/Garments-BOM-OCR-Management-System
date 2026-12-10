@@ -41,7 +41,17 @@ class DepartmentStockController extends Controller
     /** Whether this user has a Department Stock page at all (the button on the requisition list). */
     public static function canOpen(?User $user): bool
     {
-        return $user !== null && self::departmentsFor($user)->isNotEmpty();
+        return $user !== null && self::passesRouteGate($user) && self::departmentsFor($user)->isNotEmpty();
+    }
+
+    /**
+     * The same gate the route is behind (routes/store.php, $secRequisition): the Store, Admin or
+     * Management roles, or store.requisition.view. Without it a department person was offered a
+     * menu entry the route then refused with a 403.
+     */
+    private static function passesRouteGate(User $user): bool
+    {
+        return $user->hasAnyRole(['store', 'admin', 'management']) || $user->can('store.requisition.view');
     }
 
     /** @return Collection<string, string> department key => label */
