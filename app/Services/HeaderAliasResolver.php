@@ -43,7 +43,7 @@ class HeaderAliasResolver
         return [
             'po_no' => ['material po number', 'material po no', 'material purchase order', 'material purchase order number'],
             'po_date' => ['po date', 'material po date', 'material purchase order date'],
-            'style_name' => ['style', 'buyer name'],
+            'style_name' => ['style', 'buyer name', 'style no', 'style number', 'style code', 'style #', 'style ref', 'style reference', 'article', 'article no', 'article number'],
             'contract_number' => ['initial contract number', 'contract number', 'gmnts po number', 'gmts po number', 'po number'],
             'contract_shipment_date' => ['contract shipment date', 'initial contract shipment date', 'po shipment date'],
             'bom_quantity' => ['bom quantity', 'bom qty', 'bom qnty'],

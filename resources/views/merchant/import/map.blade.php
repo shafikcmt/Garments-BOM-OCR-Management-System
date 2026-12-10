@@ -49,7 +49,11 @@
         @endif
     </x-card>
 
-    @php($matched = collect($suggestions)->whereNotNull('header_id')->count())
+    @php
+        $matched = collect($suggestions)->whereNotNull('header_id')->count();
+        $styleHeaderIds = $headers->filter(fn ($h) => in_array(strtolower(trim($h->header_name)), ['style name', 'style', 'style no'], true))->pluck('id')->map(fn ($i) => (int) $i)->all();
+        $styleMapped = collect($suggestions)->contains(fn ($s) => $s['header_id'] !== null && in_array((int) $s['header_id'], $styleHeaderIds, true));
+    @endphp
     <x-card :title="$matched . ' of ' . count($suggestions) . ' columns matched'">
         @if($autoContinue)
             <div class="alert alert-success d-flex align-items-center gap-2 py-2" id="autoContinueNote">
@@ -62,13 +66,17 @@
             <input type="hidden" name="sheet" value="{{ $sheet }}">
             <input type="hidden" name="header_row" value="{{ $headerRow }}">
 
+            @if($styleHeaderIds !== [] && ! $styleMapped)
+                <div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No column is saved into <strong>Style Name</strong> yet. Choose the column that holds the style number or name in the list below. The import needs it.</div>
+            @endif
+
             <div class="table-responsive mb-3">
                 <table class="table table-sm align-middle mb-0">
                     <thead><tr><th>Column in the buyer's file</th><th>Example</th><th style="min-width:280px">Save into</th></tr></thead>
                     <tbody>
                     @foreach($suggestions as $index => $s)
                         <tr class="{{ $s['header_id'] ? '' : 'table-warning' }}">
-                            <td class="fw-semibold">{{ $s['title'] }}</td>
+                            <td class="fw-semibold">{{ $s['title'] }}@if(($s['reason'] ?? '') === 'guess') <span class="badge text-bg-info ms-1">Guessed, please check</span>@endif</td>
                             <td class="text-muted small">{{ implode(' · ', $samples[$index] ?? []) ?: '—' }}</td>
                             <td>
                                 <select name="map[{{ $index }}]" class="form-select form-select-sm">
@@ -86,23 +94,25 @@
             <div class="form-text mb-3">Columns left on "Skip" belong to other departments or are not needed. Only Merchandising columns can be filled here.</div>
 
             <div class="border rounded p-3 mb-3">
-                <div class="fw-semibold mb-2"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Mother and child styles</div>
+                <div class="fw-semibold mb-1"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>How are the styles grouped?</div>
+                <div class="text-muted small mb-3">Some styles are versions of one main style (for example 720193 and 720193 PETITE). The main style is the <strong>mother</strong>, each version is a <strong>child</strong>. Choose how the system should find the mother.</div>
                 <div class="row g-3">
-                    <div class="col-12 col-md-5">
-                        <label class="form-label" for="mother_source">Where does the mother style come from?</label>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label" for="mother_source">Find the mother style from</label>
                         <select id="mother_source" name="mother_source" class="form-select">
-                            <option value="auto" {{ ($motherRule === '' || $motherRule === 'auto') ? 'selected' : '' }}>Automatic (Mother Style column, then style code)</option>
-                            <option value="column" {{ $motherRule === 'column' ? 'selected' : '' }}>Mother Style column only</option>
-                            <option value="code" {{ $motherRule === 'code' ? 'selected' : '' }}>Style code (number before the bracket or fit word)</option>
-                            <option value="style" {{ $motherRule === 'style' ? 'selected' : '' }}>Every style is its own mother</option>
+                            <option value="auto" {{ ($motherRule === '' || $motherRule === 'auto') ? 'selected' : '' }}>Let the system decide (recommended)</option>
+                            <option value="column" {{ $motherRule === 'column' ? 'selected' : '' }}>The "Mother Style" column in my file</option>
+                            <option value="code" {{ $motherRule === 'code' ? 'selected' : '' }}>The style name itself</option>
+                            <option value="style" {{ $motherRule === 'style' ? 'selected' : '' }}>Nothing, every style stands alone</option>
                         </select>
+                        <div class="form-text" id="motherHint" aria-live="polite"></div>
                     </div>
-                    <div class="col-12 col-md-7">
-                        <label class="form-label" for="fit_words">Fit words (optional)</label>
+                    <div class="col-12 col-md-6" id="fitWordsBox">
+                        <label class="form-label" for="fit_words">Fit words <span class="text-muted fw-normal">(optional)</span></label>
                         <input id="fit_words" type="text" name="fit_words" maxlength="500" class="form-control"
                                placeholder="PETITE, TALL, CURVY, CURVY PETITE"
                                value="{{ old('fit_words', optional($profile)->fit_words) }}">
-                        <div class="form-text">Used with the style code: "608468 PETITE" becomes mother 608468 with child PETITE.</div>
+                        <div class="form-text">Words your buyer adds to a style name for a different fit. Example: "608468 PETITE" becomes mother 608468, child PETITE. Separate words with commas.</div>
                     </div>
                 </div>
             </div>
@@ -122,6 +132,27 @@
         </form>
     </x-card>
 </div>
+
+<script>
+    (function () {
+        var select = document.getElementById('mother_source');
+        var hint = document.getElementById('motherHint');
+        var fit = document.getElementById('fitWordsBox');
+        if (!select || !hint) return;
+        var text = {
+            auto: 'Uses the Mother Style column if your file has one and the cell is filled. Otherwise it reads the style name. Safe choice if you are not sure.',
+            column: 'Use this when your file has a Mother Style column filled for every row. Rows with an empty cell are shown as missing in the preview.',
+            code: 'Use this when your file has no Mother Style column. The number in front of the bracket or fit word is the mother: "720193(PETITE)" gives mother 720193.',
+            style: 'Use this when styles are not related. No child styles are made.'
+        };
+        function show() {
+            hint.textContent = text[select.value] || '';
+            if (fit) fit.style.display = (select.value === 'column' || select.value === 'style') ? 'none' : '';
+        }
+        select.addEventListener('change', show);
+        show();
+    })();
+</script>
 
 @if($autoContinue)
     <script>
