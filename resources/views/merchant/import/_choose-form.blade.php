@@ -2,9 +2,27 @@
      Needs: $buyers, $seasons, $existingFiles, $preselect (optional), $compact (optional, stacked layout for the window). --}}
 @php($compact = $compact ?? false)
 @php($preselect = $preselect ?? null)
+<style>
+    .gx-drop { position: relative; border: 2px dashed var(--bs-border-color, #cbd5e1); border-radius: 14px; background: var(--bs-tertiary-bg, #f8fafc); transition: border-color .15s, background .15s; }
+    .gx-drop:hover, .gx-drop.is-over { border-color: var(--bs-primary, #2563eb); background: var(--bs-primary-bg-subtle, #eef4ff); }
+    .gx-drop.is-invalid { border-color: var(--bs-danger, #dc3545); }
+    .gx-drop-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 1; }
+    .gx-drop.has-file .gx-drop-input { pointer-events: none; }
+    .gx-drop-empty { text-align: center; padding: 26px 16px; }
+    .gx-drop-icon { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--bs-primary-bg-subtle, #dbeafe); color: var(--bs-primary, #2563eb); font-size: 26px; margin-bottom: 10px; }
+    .gx-drop-title { font-weight: 600; }
+    .gx-drop-link { color: var(--bs-primary, #2563eb); text-decoration: underline; }
+    .gx-drop-hint { color: var(--bs-secondary-color, #64748b); font-size: .8rem; margin-top: 4px; }
+    .gx-drop-file { display: flex; align-items: center; gap: 12px; padding: 14px 16px; position: relative; z-index: 2; }
+    .gx-drop-fileicon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; height: 44px; border-radius: 10px; background: #dcfce7; color: #15803d; font-size: 22px; }
+    .gx-drop-meta { flex: 1 1 auto; min-width: 0; }
+    .gx-drop-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gx-drop-size { color: var(--bs-secondary-color, #64748b); font-size: .8rem; }
+    .gx-drop.has-file { border-style: solid; border-color: #86efac; background: var(--bs-body-bg, #fff); }
+</style>
 <form method="POST" action="{{ route('merchant.import.upload') }}" enctype="multipart/form-data" class="row g-3" id="importForm">
             @csrf
-            <div class="col-12 {{ $compact ? '' : 'col-md-4' }}">
+            <div class="col-12 {{ $compact ? 'col-sm-7' : 'col-md-4' }}">
                 <label class="form-label" for="importBuyer">Buyer <span class="text-danger">*</span></label>
                 <select name="buyer_id" id="importBuyer" class="form-select @error('buyer_id') is-invalid @enderror" required>
                     <option value="">Select buyer</option>
@@ -14,7 +32,7 @@
                 </select>
                 @error('buyer_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
-            <div class="col-12 {{ $compact ? '' : 'col-md-3' }}">
+            <div class="col-12 {{ $compact ? 'col-sm-5' : 'col-md-3' }}">
                 <label class="form-label" for="importSeason">Season <span class="text-danger">*</span></label>
                 <input type="text" name="season_code" id="importSeason" list="importSeasons" maxlength="50"
                        class="form-control @error('season_code') is-invalid @enderror" placeholder="e.g. SP27" value="{{ old('season_code') }}" required>
@@ -23,8 +41,24 @@
             </div>
             <div class="col-12 {{ $compact ? '' : 'col-md-5' }}">
                 <label class="form-label" for="importFile">Excel or CSV file <span class="text-danger">*</span></label>
-                <input type="file" name="file" id="importFile" accept=".xlsx,.xls,.csv" class="form-control @error('file') is-invalid @enderror" required>
-                @error('file')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="gx-drop @error('file') is-invalid @enderror" id="importDrop">
+                    {{-- The real input sits invisibly over the box, so a click opens the picker and a drop works without extra code. --}}
+                    <input type="file" name="file" id="importFile" accept=".xlsx,.xls,.csv" required class="gx-drop-input">
+                    <div class="gx-drop-empty" id="importDropEmpty">
+                        <span class="gx-drop-icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>
+                        <div class="gx-drop-title">Drag and drop your file here, or <span class="gx-drop-link">choose a file</span></div>
+                        <div class="gx-drop-hint">XLSX, XLS or CSV &middot; up to {{ (int) min((int) filter_var(ini_get('upload_max_filesize'), FILTER_SANITIZE_NUMBER_INT), (int) filter_var(ini_get('post_max_size'), FILTER_SANITIZE_NUMBER_INT)) }} MB</div>
+                    </div>
+                    <div class="gx-drop-file d-none" id="importDropFile">
+                        <span class="gx-drop-fileicon"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i></span>
+                        <div class="gx-drop-meta">
+                            <div class="gx-drop-name" id="importDropName"></div>
+                            <div class="gx-drop-size" id="importDropSize"></div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-danger gx-drop-remove" id="importDropRemove"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Remove</button>
+                    </div>
+                </div>
+                @error('file')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
             </div>
             {{-- Shown only when this buyer already has a file for the chosen season. --}}
             <div class="col-12 d-none" id="targetBox">
@@ -93,5 +127,33 @@
     } else {
         refresh();
     }
+})();
+</script>
+<script>
+(function () {
+    const drop = document.getElementById('importDrop');
+    const input = document.getElementById('importFile');
+    if (!drop || !input) return;
+    const empty = document.getElementById('importDropEmpty');
+    const card = document.getElementById('importDropFile');
+    const name = document.getElementById('importDropName');
+    const size = document.getElementById('importDropSize');
+
+    function human(bytes) {
+        if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
+        return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    }
+    function show() {
+        const f = input.files && input.files[0];
+        drop.classList.toggle('has-file', !!f);
+        empty.classList.toggle('d-none', !!f);
+        card.classList.toggle('d-none', !f);
+        if (f) { name.textContent = f.name; size.textContent = human(f.size); }
+    }
+    input.addEventListener('change', show);
+    ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, () => drop.classList.add('is-over')));
+    ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, () => drop.classList.remove('is-over')));
+    document.getElementById('importDropRemove').addEventListener('click', function () { input.value = ''; show(); });
+    show();
 })();
 </script>
