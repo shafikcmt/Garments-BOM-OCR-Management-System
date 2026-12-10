@@ -268,10 +268,10 @@
                                 <i class="bi bi-inbox d-block mb-2" style="font-size:32px;"></i>
                                 <div class="fw-semibold mb-1">No BOM files yet</div>
                                 <p class="small mb-3">Upload a merchant input file to start the workspace.</p>
-                                @if(auth()->user()?->hasRole('merchant'))
-                                    <a href="{{ route('merchant.workspace') }}" class="btn btn-primary btn-sm">
-                                        <i class="bi bi-upload me-1" aria-hidden="true"></i>Upload your first BOM
-                                    </a>
+                                @if(! empty($uploadModalId))
+                                    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#{{ $uploadModalId }}">
+                                        <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Upload your first BOM
+                                    </button>
                                 @endif
                             </div>
                         </td>

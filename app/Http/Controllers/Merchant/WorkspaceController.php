@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Merchant;
 
 use App\Http\Controllers\Controller;
 use App\Models\Buyer;
+use App\Models\BuyerSeason;
 use App\Models\ExcelFile;
 use App\Models\ExcelHeader;
+use App\Services\ExcelFileAppend;
 use Spatie\Permission\Models\Role;
 
 class WorkspaceController extends Controller
@@ -83,9 +85,24 @@ class WorkspaceController extends Controller
 
         $canUpload = $user?->mayUploadBom() ?? false;
 
+        // The upload window is step 1 of the Excel import: buyer, season, file.
+        $importBuyers = collect();
+        $importSeasons = collect();
+        $existingFiles = collect();
+
+        if ($canUpload) {
+            $importBuyers = Buyer::active()
+                ->when($scopedIds !== [], fn ($q) => $q->whereIn('id', $scopedIds))
+                ->orderBy('buyer_name')
+                ->get();
+            $importSeasons = BuyerSeason::whereIn('buyer_id', $importBuyers->pluck('id'))->orderBy('code')->pluck('code')->unique()->values();
+            $existingFiles = app(ExcelFileAppend::class)->candidates($user, $importBuyers->pluck('id')->all());
+        }
+
         return view('merchant.workspace', compact(
             'files', 'merchantInputHeaders', 'fileSummaries', 'buyers',
-            'scopedBuyer', 'scopedBuyers', 'canUpload'
+            'scopedBuyer', 'scopedBuyers', 'canUpload',
+            'importBuyers', 'importSeasons', 'existingFiles'
         ));
     }
 }

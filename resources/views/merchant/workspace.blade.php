@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $uploadHasErrors = $errors->has('file') || $errors->has('buyer_id');
+    $uploadHasErrors = $errors->hasAny(['file', 'buyer_id', 'season_code', 'target_file_id']);
 @endphp
 
 <div class="container-fluid merchant-workspace-page">
@@ -40,133 +40,39 @@
         </div>
     @endunless
 
-    @include('partials.excel-files-table', ['files' => $files])
+    @include('partials.excel-files-table', ['files' => $files, 'uploadModalId' => $canUpload ? 'uploadExcelModal' : null])
 </div>
 
 @if($canUpload)
 <div class="modal fade" id="uploadExcelModal" tabindex="-1" aria-labelledby="uploadExcelModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
-            <div class="modal-header">
+            <div class="modal-header border-0 pb-0">
                 <div>
-                    <h5 class="modal-title mb-0" id="uploadExcelModalTitle">Upload Excel File</h5>
-                    <div class="text-muted small">Works with any buyer's Excel. Formula fields are calculated automatically.</div>
+                    <h5 class="modal-title mb-1" id="uploadExcelModalTitle">Upload buyer Excel</h5>
+                    <div class="text-muted small">Any layout works. You match the columns once and the system remembers them for this buyer.</div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
             <div class="modal-body">
-                @error('file')
-                    <div class="alert alert-danger py-2 small">{{ $message }}</div>
-                @enderror
-                @error('buyer_id')
-                    <div class="alert alert-danger py-2 small">{{ $message }}</div>
-                @enderror
+                <ol class="list-unstyled d-flex flex-wrap gap-3 small text-muted mb-3">
+                    <li><span class="badge rounded-pill text-bg-primary me-1">1</span><strong class="text-body">Choose file</strong></li>
+                    <li><span class="badge rounded-pill text-bg-secondary me-1">2</span>Match columns</li>
+                    <li><span class="badge rounded-pill text-bg-secondary me-1">3</span>Preview and import</li>
+                </ol>
 
-                {{-- The one way to upload: Import Buyer Excel (choose file, match
-                     columns, preview). The older sample-format upload is kept,
-                     folded away, until the new path has been used for a while. --}}
-                <div class="rounded-3 border p-3 p-md-4 mb-3" style="background: var(--bs-primary-bg-subtle, #eef4ff);">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                        <div>
-                            <div class="fw-semibold fs-6"><i class="bi bi-magic me-1" aria-hidden="true"></i>Import Buyer Excel <span class="badge text-bg-primary ms-1">Recommended</span></div>
-                            <div class="text-muted small mt-1">Any layout. The system remembers how you matched the columns for the next file of the same buyer.</div>
-                        </div>
-                        <a href="{{ route('merchant.import.index') }}" class="btn btn-primary">
-                            <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Start Import
-                        </a>
-                    </div>
-                    <ol class="d-flex flex-wrap gap-2 list-unstyled small mb-0 mt-3">
-                        <li class="badge text-bg-light border fw-normal">1. Choose buyer, season and file</li>
-                        <li class="badge text-bg-light border fw-normal">2. Match columns</li>
-                        <li class="badge text-bg-light border fw-normal">3. Check preview and import</li>
-                    </ol>
-                </div>
-
-                <details class="gx-quick-upload rounded-3 border p-3" {{ $uploadHasErrors ? 'open' : '' }}>
-                    <summary class="fw-semibold" style="cursor:pointer;">
-                        Quick upload <span class="text-muted fw-normal small">(only for files in the sample format)</span>
-                    </summary>
-                    <div class="mt-3">
-                    {{-- The limit shown is the real PHP ceiling, so the number
-                         cannot drift away from what the server will accept. --}}
-                    <x-file-upload
-                        :action="route('merchant.excel.store')"
-                        name="file"
-                        accept=".xlsx,.xls,.csv"
-                        :max-mb="(int) min(
-                            (int) filter_var(ini_get('upload_max_filesize'), FILTER_SANITIZE_NUMBER_INT),
-                            (int) filter_var(ini_get('post_max_size'), FILTER_SANITIZE_NUMBER_INT)
-                        )"
-                        hint="Excel or CSV — merchant input headers only">
-                        <div class="gx-upload-fields">
-                            {{-- Tags the file with a buyer from the master list. The
-                                 free-text "Buyer Name" column inside the sheet is
-                                 untouched; this is the file-level assignment the
-                                 workspace list and its buyer filter read. --}}
-                            @if($scopedBuyer)
-                                {{-- Scoped to one buyer, so there is nothing to choose:
-                                     ExcelUploadRequest fills the field in from this
-                                     user's own assignment. --}}
-                                <div>
-                                    <label class="form-label d-block mb-1">Buyer</label>
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                                        <i class="bi bi-tag-fill me-1" aria-hidden="true"></i>{{ $scopedBuyer->buyer_name }}
-                                    </span>
-                                    <div class="form-text">Tagged to your assigned buyer automatically.</div>
-                                </div>
-                            @elseif($scopedBuyers->isNotEmpty())
-                                {{-- Several buyers, so the file has to say which one.
-                                     No pre-selection: picking one for them is how a
-                                     file ends up tagged to a buyer nobody chose.
-                                     The request refuses any buyer outside this same
-                                     set, so the narrowed list is a convenience only. --}}
-                                <div>
-                                    <label class="form-label" for="merchantUploadBuyer">Buyer <span class="text-danger">*</span></label>
-                                    <select name="buyer_id" id="merchantUploadBuyer"
-                                            class="form-select @error('buyer_id') is-invalid @enderror" required>
-                                        <option value="">Select buyer</option>
-                                        @foreach($scopedBuyers as $buyer)
-                                            <option value="{{ $buyer->id }}" {{ (int) old('buyer_id') === (int) $buyer->id ? 'selected' : '' }}>
-                                                {{ $buyer->buyer_name }}{{ $buyer->buyer_code ? ' (' . $buyer->buyer_code . ')' : '' }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    @error('buyer_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                    <div class="form-text">You are assigned to {{ $scopedBuyers->count() }} buyers. Choose the one this file is for.</div>
-                                </div>
-                            @else
-                                <div>
-                                    <label class="form-label" for="merchantUploadBuyer">Buyer <span class="text-danger">*</span></label>
-                                    <select name="buyer_id" id="merchantUploadBuyer"
-                                            class="form-select @error('buyer_id') is-invalid @enderror" required>
-                                        <option value="">Select buyer</option>
-                                        @foreach($buyers as $buyer)
-                                            <option value="{{ $buyer->id }}" {{ (int) old('buyer_id') === (int) $buyer->id ? 'selected' : '' }}>
-                                                {{ $buyer->buyer_name }}{{ $buyer->buyer_code ? ' (' . $buyer->buyer_code . ')' : '' }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    @if($buyers->isEmpty())
-                                        <div class="form-text text-danger">No active buyer found. Please ask admin to add a buyer first.</div>
-                                    @endif
-                                </div>
-                            @endif
-
-                            <div>
-                                <label class="form-label" for="merchantUploadRemarks">Remarks <span class="text-muted small fw-normal">(optional)</span></label>
-                                <input type="text" name="remarks" id="merchantUploadRemarks" class="form-control"
-                                       placeholder="Anything worth noting about this file" value="{{ old('remarks') }}">
-                                <div class="form-text">Formula fields are calculated automatically after upload.</div>
-                            </div>
-                        </div>
-                    </x-file-upload>
-                    </div>
-                </details>
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                @if($importBuyers->isEmpty())
+                    <p class="text-muted mb-0">No buyer is available to you. Ask admin to assign a buyer.</p>
+                @else
+                    @include('merchant.import._choose-form', [
+                        'buyers' => $importBuyers,
+                        'seasons' => $importSeasons,
+                        'existingFiles' => $existingFiles,
+                        'preselect' => null,
+                        'compact' => true,
+                    ])
+                @endif
             </div>
         </div>
     </div>
@@ -174,7 +80,7 @@
 
 @if($uploadHasErrors)
     <script>
-        // A failed quick upload comes back to this page: reopen the modal so the message is seen.
+        // A refused upload comes back to this page: reopen the window so the message is seen.
         document.addEventListener('DOMContentLoaded', function () {
             var el = document.getElementById('uploadExcelModal');
             if (el && window.bootstrap) { window.bootstrap.Modal.getOrCreateInstance(el).show(); }
@@ -182,6 +88,4 @@
     </script>
 @endif
 @endif
-
-@include('merchant.partials.upload-loading')
 @endsection
