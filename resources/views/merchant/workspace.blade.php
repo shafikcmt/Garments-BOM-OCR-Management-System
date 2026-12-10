@@ -46,9 +46,9 @@
 @if($canUpload)
 <style>
     #uploadExcelModal { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
-    #uploadExcelModal .modal-dialog { max-width: 520px; }
+    #uploadExcelModal .modal-dialog { max-width: 560px; }
     #uploadExcelModal .modal-content { border-radius: 20px; }
-    #uploadExcelModal .modal-header { padding: 24px 28px 8px; align-items: flex-start; }
+    #uploadExcelModal .modal-header { padding: 24px 28px 12px; align-items: center; }
     #uploadExcelModal .modal-body { padding: 8px 28px 24px; }
     #uploadExcelModal .modal-title { font-family: inherit; font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: #0f172a; }
     #uploadExcelModal .gx-modal-sub { font-size: 13px; color: #64748b; line-height: 1.5; max-width: 380px; }
@@ -63,19 +63,12 @@
         <div class="modal-content border-0 shadow">
             <div class="modal-header border-0">
                 <div>
-                    <h5 class="modal-title mb-1" id="uploadExcelModalTitle">Upload buyer Excel</h5>
-                    <div class="gx-modal-sub">Any layout works. You match the columns once and the system remembers them for this buyer.</div>
+                    <h5 class="modal-title" id="uploadExcelModalTitle">Upload Excel</h5>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
             <div class="modal-body">
-                <ol class="gx-modal-steps">
-                    <li class="on"><span class="n">1</span>Choose file</li>
-                    <li><span class="n">2</span>Match columns</li>
-                    <li><span class="n">3</span>Preview and import</li>
-                </ol>
-
                 @if($importBuyers->isEmpty())
                     <p class="text-muted mb-0">No buyer is available to you. Ask admin to assign a buyer.</p>
                 @else

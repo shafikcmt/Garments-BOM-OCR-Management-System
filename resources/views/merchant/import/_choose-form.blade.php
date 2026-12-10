@@ -19,6 +19,10 @@
     .gx-drop-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 1; }
     .gx-drop.has-file .gx-drop-input { pointer-events: none; }
     .gx-drop-empty { text-align: center; padding: 26px 16px; }
+    .gx-import-form.is-compact .gx-drop { border-radius: 18px; background: #fff; border-color: #cbd5e1; }
+    .gx-import-form.is-compact .gx-drop-empty { padding: 44px 20px; }
+    .gx-import-form.is-compact .gx-drop-icon { width: 60px; height: 60px; font-size: 30px; margin-bottom: 14px; }
+    .gx-import-form.is-compact .gx-drop-title { font-size: 15px; }
     .gx-drop-icon { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--bs-primary-bg-subtle, #dbeafe); color: var(--bs-primary, #2563eb); font-size: 26px; margin-bottom: 10px; }
     .gx-drop-title { font-weight: 600; }
     .gx-drop-link { color: var(--bs-primary, #2563eb); text-decoration: underline; }
@@ -30,7 +34,7 @@
     .gx-drop-size { color: var(--bs-secondary-color, #64748b); font-size: .8rem; }
     .gx-drop.has-file { border-style: solid; border-color: #86efac; background: var(--bs-body-bg, #fff); }
 </style>
-<form method="POST" action="{{ route('merchant.import.upload') }}" enctype="multipart/form-data" class="row g-3 gx-import-form" id="importForm">
+<form method="POST" action="{{ route('merchant.import.upload') }}" enctype="multipart/form-data" class="row g-3 gx-import-form {{ $compact ? 'is-compact' : '' }}" id="importForm">
             @csrf
             <div class="col-12 {{ $compact ? 'col-sm-7' : 'col-md-4' }}">
                 <label class="form-label" for="importBuyer">Buyer <span class="text-danger">*</span></label>
@@ -49,8 +53,8 @@
                 <datalist id="importSeasons">@foreach($seasons as $code)<option value="{{ $code }}">@endforeach</datalist>
                 @error('season_code')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
-            <div class="col-12 {{ $compact ? '' : 'col-md-5' }}">
-                <label class="form-label" for="importFile">Excel or CSV file <span class="text-danger">*</span></label>
+            <div class="col-12 {{ $compact ? 'order-first' : 'col-md-5' }}">
+                <label class="form-label visually-hidden" for="importFile">Excel or CSV file <span class="text-danger">*</span></label>
                 <div class="gx-drop @error('file') is-invalid @enderror" id="importDrop">
                     {{-- The real input sits invisibly over the box, so a click opens the picker and a drop works without extra code. --}}
                     <input type="file" name="file" id="importFile" accept=".xlsx,.xls,.csv" required class="gx-drop-input">
