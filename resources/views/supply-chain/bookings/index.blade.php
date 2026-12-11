@@ -1496,6 +1496,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const n = parseInt(tr.dataset.rowId, 10); if (!Number.isNaN(n)) excluded.push(n);
             });
             payload.excluded_rows = excluded;
+            payload.save_edits = true;
             const uoms = box?.querySelectorAll('.bf-uom-input[data-line-key]') || [];
             if (uoms.length) {
                 payload.item_uom = {};
@@ -1509,7 +1510,7 @@ document.addEventListener('DOMContentLoaded', function () {
             try {
                 const data = await postJson(saveBtn.dataset.previewUrl, payload);
                 showPreview(data.preview_html);
-                showAlert('Edits saved to the preview. Check it, then press Generate PO.');
+                showAlert('Saved. Vendor details and instructions are stored. Check the preview, then press Generate PO.');
             } catch (error) {
                 showAlert(error.message, 'danger');
                 saveBtn.disabled = false;

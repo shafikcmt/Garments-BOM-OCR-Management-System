@@ -233,3 +233,24 @@ it('shows a buyer its own destinations plus the all-buyer ones, and lets Supply 
 
     $this->actingAs($user)->postJson(route('supply_chain.bookings.destinations.store'), ['title' => '', 'details' => ''])->assertStatus(422);
 });
+
+
+it('stores vendor details and new units when Save & Preview is pressed, without making a PO', function () {
+    [$a] = zqGroup([['Red', 10]]);
+
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a), [
+        'save_edits' => true,
+        'booking' => ['to' => 'Suzhou Oracle', 'attn' => 'Bill Jia', 'email' => 'bill@example.com', 'address' => 'Suzhou, China'],
+        'item_uom' => [(string) $a->id => 'Cone'],
+    ])->assertOk();
+
+    $supplier = \App\Models\Supplier::where('legal_name', 'Suzhou Oracle')->first();
+    expect($supplier)->not->toBeNull()
+        ->and($supplier->contact_person)->toBe('Bill Jia')->and($supplier->email)->toBe('bill@example.com');
+    expect(\App\Models\SupplierOption::where('type', 'uom')->where('name', 'Cone')->exists())->toBeTrue()
+        ->and(BookingPo::count())->toBe(0);
+
+    // Without save_edits it is only a preview: nothing is stored.
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a), ['booking' => ['attn' => 'Someone Else']])->assertOk();
+    expect(\App\Models\Supplier::where('legal_name', 'Suzhou Oracle')->value('contact_person'))->toBe('Bill Jia');
+});

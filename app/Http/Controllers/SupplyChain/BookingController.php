@@ -88,7 +88,9 @@ class BookingController extends Controller
         // "Save & Preview": show the user's unsaved edits on the preview, without making a PO.
         $edited = ! $bookingPo->exists && $this->requestHasBookingEdits($request);
         if ($edited) {
-            $bookingData = $this->applyEditsToPreviewData($bookingPo, $bookingData, $this->validateBookingEditRequest($request));
+            $validated = $this->validateBookingEditRequest($request);
+            $bookingData = $this->applyEditsToPreviewData($bookingPo, $bookingData, $validated);
+            $this->persistPreviewEdits($request, $bookingPo, $bookingData, $validated);
         }
 
         $previewMode = ! $bookingPo->exists;
@@ -473,7 +475,9 @@ class BookingController extends Controller
 
         $edited = $this->requestHasBookingEdits($request);
         if ($edited) {
-            $bookingData = $this->applyEditsToPreviewData($bookingPo, $bookingData, $this->validateBookingEditRequest($request));
+            $validated = $this->validateBookingEditRequest($request);
+            $bookingData = $this->applyEditsToPreviewData($bookingPo, $bookingData, $validated);
+            $this->persistPreviewEdits($request, $bookingPo, $bookingData, $validated);
         }
 
         $selectedOrderCount = $rowIds->count();
@@ -3888,6 +3892,33 @@ BIN: 005635381-0406 TIN: 780096271681",
         $data['po_number'] = 'Will be generated after confirmation';
 
         return $data;
+    }
+
+    /**
+     * "Save & Preview" stores what is stored when a PO is generated: vendor details to the
+     * vendor database, ticked instructions to the suggestion list, new units to the UOM list.
+     * No PO is created.
+     */
+    protected function persistPreviewEdits(Request $request, BookingPo $bookingPo, array $data, array $validated): void
+    {
+        if (! $request->boolean('save_edits')) {
+            return;
+        }
+
+        $this->syncSupplierFromBookingData($bookingPo, $data);
+
+        $saveFlags = collect($validated['save_suggestion'] ?? []);
+        foreach (collect($validated['notes'] ?? [])->map(fn ($n) => $this->cleanText($n))->filter() as $key => $text) {
+            if (filter_var($saveFlags->get($key), FILTER_VALIDATE_BOOLEAN)) {
+                $this->saveCommonInstruction($text);
+            }
+        }
+
+        foreach (($validated['item_uom'] ?? []) as $uom) {
+            if ($uom = $this->cleanText($uom)) {
+                $this->rememberUom($uom);
+            }
+        }
     }
 
     /** A unit typed once is offered in the UOM dropdown from then on. */
