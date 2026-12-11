@@ -28,6 +28,9 @@
     $selectedIncoterm = trim((string) ($bookingData['incoterm'] ?? ''));
     $selectedShipMode = trim((string) ($bookingData['ship_mode'] ?? ''));
     $previewFormUid = uniqid('bookingPreviewEdit');
+    // In a preview with several lines, the user may take a line off this PO (it stays pending).
+    $canRemoveLines = $canEditThisPreview && ! $regenerateMode && ! $adminEditMode && count($items) > 1;
+    $zeroSkipped = (int) ($bookingData['zero_qty_skipped'] ?? 0);
     $sourceChanges = collect($bookingData['source_change_log'] ?? []);
     $generationHistory = collect($bookingData['generation_history'] ?? [])->reverse()->values();
 @endphp
@@ -210,6 +213,8 @@
     .booking-format-preview-box .bf-table td { font-size: 5.8px; line-height: 1.12; }
     .booking-format-preview-box .text-right { text-align: right; }
     .booking-format-preview-box .text-center { text-align: center; }
+    .booking-format-preview-box .bf-line-removed td { opacity: .45; text-decoration: line-through; }
+    .booking-format-preview-box .bf-line-removed td.no-print { opacity: 1; text-decoration: none; }
     .booking-format-preview-box .bf-grand-row td { background: #e0f2fe; color: #003f5f; font-weight: 900; }
     .booking-format-preview-box .bf-notes-box { border: 1px solid var(--hapl-border); margin-top: 2mm; }
     .booking-format-preview-box .bf-notes-box h3 {
@@ -524,6 +529,11 @@
 @if($canEditThisPreview)
     <form class="booking-preview-edit-form">
 @endif
+    @if($canEditThisPreview && $zeroSkipped > 0)
+        <div class="bf-batch-banner no-print" role="status">
+            <span class="bf-batch-note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ $zeroSkipped }} line(s) with Materials to be Ordered = 0 are not on this PO and stay pending.</span>
+        </div>
+    @endif
     @if($batchMode)
         <div class="bf-batch-banner no-print" role="status">
             <span class="bf-batch-count"><i class="bi bi-collection me-1" aria-hidden="true"></i>Selected Orders: {{ $selectedOrderCount ?? count($batchRowIds) }}</span>
@@ -853,11 +863,12 @@
                         <th style="width:12mm;">Total Qty</th>
                         <th style="width:7mm;">UOM</th>
                         <th style="width:20mm;">Remarks</th>
+                        @if($canRemoveLines)<th class="no-print" style="width:16mm;">Action</th>@endif
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($items as $index => $item)
-                        <tr>
+                        <tr @if($canRemoveLines && ! empty($item['row_id'])) data-row-id="{{ $item['row_id'] }}" @endif>
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td class="bf-line-style">{{ $item['style_order'] ?? '' }}</td>
                             <td>{{ $item['item_name'] ?? '' }}</td>
@@ -869,9 +880,16 @@
                             <td>{{ $item['supplier_article'] ?? '' }}</td>
                             <td class="text-right">{{ $item['booking_qty'] ?? '' }}</td>
                             <td class="text-right">{{ $item['pp_qty'] ?? '' }}</td>
-                            <td class="text-right">{{ number_format($lineTotalQty($item), 2) }}</td>
+                            <td class="text-right bf-line-total" data-total="{{ $lineTotalQty($item) }}">{{ number_format($lineTotalQty($item), 2) }}</td>
                             <td class="text-center">{{ $item['uom'] ?? '' }}</td>
                             <td>{{ $item['remarks'] ?? '' }}</td>
+                            @if($canRemoveLines)
+                                <td class="no-print text-center">
+                                    @if(! empty($item['row_id']))
+                                        <button type="button" class="bp-remove bf-line-remove"><i class="bi bi-x-lg" aria-hidden="true"></i>Remove</button>
+                                    @endif
+                                </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
@@ -880,8 +898,8 @@
                     @endforelse
                     <tr class="bf-grand-row">
                         <td colspan="10" class="text-right">Grand Total</td>
-                        <td class="text-right">{{ $totalQty ? number_format($totalQty, 2) : '' }}</td>
-                        <td colspan="2"></td>
+                        <td class="text-right bf-grand-total">{{ $totalQty ? number_format($totalQty, 2) : '' }}</td>
+                        <td colspan="{{ $canRemoveLines ? 3 : 2 }}"></td>
                     </tr>
                 </tbody>
             </table>

@@ -1501,6 +1501,30 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
+        // Take a line off this PO (it stays pending), or put it back.
+        const removeLineBtn = event.target.closest('.bf-line-remove');
+        if (removeLineBtn) {
+            const lineRow = removeLineBtn.closest('tr');
+            const lineTable = lineRow.closest('table');
+            const nowRemoved = !lineRow.classList.contains('bf-line-removed');
+            const staying = lineTable.querySelectorAll('tr[data-row-id]:not(.bf-line-removed)').length;
+            if (nowRemoved && staying <= 1) {
+                showAlert('At least one line must stay on the PO.', 'warning');
+                return;
+            }
+            lineRow.classList.toggle('bf-line-removed', nowRemoved);
+            removeLineBtn.innerHTML = nowRemoved
+                ? '<i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Undo'
+                : '<i class="bi bi-x-lg" aria-hidden="true"></i>Remove';
+            let grand = 0;
+            lineTable.querySelectorAll('tbody tr:not(.bf-line-removed) .bf-line-total').forEach(function (cell) {
+                grand += parseFloat(cell.dataset.total) || 0;
+            });
+            const grandCell = lineTable.querySelector('.bf-grand-total');
+            if (grandCell) grandCell.textContent = grand ? grand.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+            return;
+        }
+
         const generateBtn = event.target.closest('.preview-generate-po-btn');
         if (!generateBtn || generateBtn.classList.contains('is-loading')) return;
 
@@ -1509,6 +1533,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const isRegenerate = generateBtn.dataset.regenerate === '1';
         const isBatch = generateBtn.dataset.batch === '1';
         const payload = editForm && (isRegenerate || (editPanel && !editPanel.classList.contains('d-none'))) ? formDataToObject(editForm) : {};
+
+        // Lines the user took off this PO: they stay pending and are not booked.
+        payload.excluded_rows = Array.from(
+            generateBtn.closest('.booking-format-preview-box')?.querySelectorAll('tr.bf-line-removed[data-row-id]') || []
+        ).map(function (tr) { return parseInt(tr.dataset.rowId, 10); }).filter(function (id) { return !Number.isNaN(id); });
 
         if (isBatch) {
             payload.rows = (generateBtn.dataset.rows || '')
