@@ -97,7 +97,7 @@
         <th>Color</th>
         <th>Size</th>
         <th>Width</th>
-        <th>Supplier / Article</th>
+        <th>SAP Code / Article</th>
         <th>Booking Qty</th>
         <th>PP Qty</th>
         <th>Total Qty</th>

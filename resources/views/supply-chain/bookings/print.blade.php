@@ -292,7 +292,7 @@
                     <th style="width:12mm;">Color</th>
                     <th style="width:9mm;">Size</th>
                     <th style="width:10mm;">Fabric CW</th>
-                    <th style="width:19mm;">Supplier / Article</th>
+                    <th style="width:19mm;">SAP Code / Article</th>
                     <th style="width:13mm;">Booking Qty</th>
                     <th style="width:9mm;">PP Qty</th>
                     <th style="width:12mm;">Total Qty</th>
