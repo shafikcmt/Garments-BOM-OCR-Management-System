@@ -254,3 +254,21 @@ it('stores vendor details and new units when Save & Preview is pressed, without 
     $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a), ['booking' => ['attn' => 'Someone Else']])->assertOk();
     expect(\App\Models\Supplier::where('legal_name', 'Suzhou Oracle')->value('contact_person'))->toBe('Bill Jia');
 });
+
+it('lets Supply Chain manage Bill To / Ship To from the side menu', function () {
+    $user = zqUser();
+    $buyer = \App\Models\Buyer::create(['buyer_code' => 'HB', 'buyer_name' => 'HUGO BOSS', 'is_active' => true]);
+
+    $this->actingAs($user)->withoutVite()->get(route('supply_chain.destinations.index'))->assertOk()->assertSee('Bill To / Ship To');
+    $this->actingAs($user)->withoutVite()->get(route('supply_chain.dashboard'))->assertOk()->assertSee(route('supply_chain.destinations.index'), false);
+
+    $this->actingAs($user)->post(route('supply_chain.destinations.store'), ['buyer_id' => $buyer->id, 'kind' => 'bill_to', 'title' => 'HQ', 'details' => 'Addr'])->assertRedirect();
+    $d = \App\Models\BookingDeliveryDestination::where('title', 'HQ')->firstOrFail();
+    expect($d->kind)->toBe('bill_to')->and($d->buyer_id)->toBe($buyer->id);
+
+    $this->actingAs($user)->put(route('supply_chain.destinations.update', $d), ['buyer_id' => '', 'kind' => 'ship_to', 'title' => 'HQ2', 'details' => 'Addr2'])->assertRedirect();
+    expect($d->fresh()->title)->toBe('HQ2')->and($d->fresh()->buyer_id)->toBeNull();
+
+    $this->actingAs($user)->delete(route('supply_chain.destinations.destroy', $d))->assertRedirect();
+    expect(\App\Models\BookingDeliveryDestination::count())->toBe(1); // the migration's default remains
+});
