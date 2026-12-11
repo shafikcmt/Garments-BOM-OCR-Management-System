@@ -188,3 +188,23 @@ it('lets only an admin switch manual PO entry on or off', function () {
 
     $this->actingAs(zqUser())->post(route('admin.po-generate-control.settings'), ['manual_po_enabled' => '1'])->assertForbidden();
 });
+
+it('shows edits on the preview with Save & Preview, without creating a PO', function () {
+    [$a, $b] = zqGroup([['Red', 10], ['Blue', 20]]);
+    $user = zqUser();
+
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->json('preview_html');
+    expect($html)->toContain('booking-preview-save-btn');
+
+    $json = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a), [
+        'booking' => ['tolerance' => '7% edited tolerance', 'best_regards' => 'Edited Name'],
+        'item_uom' => [(string) $b->id => 'Mtr'],
+        'excluded_rows' => [$a->id],
+        'notes' => ['Edited instruction line'],
+    ])->assertOk()->json();
+
+    expect($json['preview_html'])->toContain('7% edited tolerance')->toContain('Edited Name')
+        ->toContain('Edited instruction line')->toContain('value="Mtr"')->not->toContain('>Red<')
+        ->toContain('data-ids="' . $a->id . '"');
+    expect(BookingPo::count())->toBe(0);
+});

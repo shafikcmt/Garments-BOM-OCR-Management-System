@@ -80,12 +80,19 @@ class BookingController extends Controller
     public function preview(Request $request, ExcelRow $excelRow)
     {
         try {
-            [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($excelRow);
+            [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($excelRow, $request);
         } catch (\App\Exceptions\NothingToBookException $exception) {
             return response()->json(['success' => false, 'message' => $exception->getMessage()], 422);
         }
 
+        // "Save & Preview": show the user's unsaved edits on the preview, without making a PO.
+        $edited = ! $bookingPo->exists && $this->requestHasBookingEdits($request);
+        if ($edited) {
+            $bookingData = $this->applyEditsToPreviewData($bookingPo, $bookingData, $this->validateBookingEditRequest($request));
+        }
+
         $previewMode = ! $bookingPo->exists;
+        $editPanelOpen = $edited;
         $generateUrl = $previewMode ? $this->bookingRoute('generate', $excelRow) : null;
 
         $instructionOptions = $this->bookingInstructionOptions($bookingPo, $bookingData);
@@ -95,7 +102,7 @@ class BookingController extends Controller
             'success' => true,
             'message' => 'Booking format preview ready. PO number has not been created yet.',
             'group_rows' => $groupRows->count(),
-            'preview_html' => view('supply-chain.bookings.partials.preview', compact('bookingPo', 'bookingData', 'previewMode', 'generateUrl', 'instructionOptions', 'deliveryDestinationOptions'))->render(),
+            'preview_html' => view('supply-chain.bookings.partials.preview', compact('bookingPo', 'bookingData', 'previewMode', 'generateUrl', 'instructionOptions', 'deliveryDestinationOptions', 'editPanelOpen'))->render(),
         ]);
     }
 
@@ -413,7 +420,8 @@ class BookingController extends Controller
         }
 
         // Lines with nothing to order are not booked.
-        [$rows, $zeroSkipped] = $this->bookableRows($rows);
+        $excludedIds = $this->excludedRowIds($request);
+        [$rows, $zeroSkipped] = $this->bookableRows($rows, $excludedIds);
 
         if ($rows->isEmpty()) {
             return response()->json(['success' => false, 'message' => $this->nothingToBookMessage()], 422);
@@ -461,6 +469,12 @@ class BookingController extends Controller
         $bookingData = $this->defaultBookingData($bookingPo, $lineData);
         $bookingData['po_number'] = 'Will be generated after confirmation';
         $bookingData['zero_qty_skipped'] = $zeroSkipped;
+        $bookingData['excluded_rows'] = $excludedIds;
+
+        $edited = $this->requestHasBookingEdits($request);
+        if ($edited) {
+            $bookingData = $this->applyEditsToPreviewData($bookingPo, $bookingData, $this->validateBookingEditRequest($request));
+        }
 
         $selectedOrderCount = $rowIds->count();
 
@@ -473,6 +487,7 @@ class BookingController extends Controller
                 'bookingPo' => $bookingPo,
                 'bookingData' => $bookingData,
                 'previewMode' => true,
+                'editPanelOpen' => $edited,
                 'generateUrl' => $this->bookingRoute('batch_generate'),
                 'instructionOptions' => $this->bookingInstructionOptions($bookingPo, $bookingData),
                 'deliveryDestinationOptions' => $this->deliveryDestinationOptions(),
@@ -1793,7 +1808,7 @@ class BookingController extends Controller
             ->all();
     }
 
-    protected function previewBookingForRow(ExcelRow $excelRow): array
+    protected function previewBookingForRow(ExcelRow $excelRow, ?Request $request = null): array
     {
         $excelRow->loadMissing(['excelFile', 'cells.header', 'bookingPo']);
 
@@ -1815,7 +1830,8 @@ class BookingController extends Controller
         }
 
         // Lines with nothing to order (Materials to be Ordered = 0) are not booked.
-        [$groupRows, $zeroSkipped] = $this->bookableRows($groupRows);
+        $excludedIds = $this->excludedRowIds($request);
+        [$groupRows, $zeroSkipped] = $this->bookableRows($groupRows, $excludedIds);
 
         if ($groupRows->isEmpty()) {
             throw new \App\Exceptions\NothingToBookException($this->nothingToBookMessage());
@@ -1860,6 +1876,7 @@ class BookingController extends Controller
         $bookingData = $this->defaultBookingData($bookingPo, $lineData);
         $bookingData['po_number'] = 'Will be generated after confirmation';
         $bookingData['zero_qty_skipped'] = $zeroSkipped;
+        $bookingData['excluded_rows'] = $excludedIds;
 
         return [$bookingPo, $bookingData, $groupRows];
     }
@@ -3799,6 +3816,50 @@ BIN: 005635381-0406 TIN: 780096271681",
             'save_suggestion' => ['nullable', 'array'],
             'save_suggestion.*' => ['nullable', 'boolean'],
         ]);
+    }
+
+    /**
+     * The same edits Generate PO would save, laid over an unsaved preview so the user can
+     * check the result first. Nothing is stored.
+     */
+    protected function applyEditsToPreviewData(BookingPo $bookingPo, array $data, array $validated): array
+    {
+        $bookingInput = $validated['booking'] ?? [];
+
+        foreach ($this->bookingScalarKeys() as $key) {
+            if ($key !== 'po_number' && array_key_exists($key, $bookingInput)) {
+                $data[$key] = $this->cleanText($bookingInput[$key]);
+            }
+        }
+
+        $data = $this->applyDeliveryDestinationDefaults($data);
+
+        foreach (($validated['item_uom'] ?? []) as $lineKey => $uom) {
+            $uom = $this->cleanText($uom);
+            foreach ($data['items'] ?? [] as $i => $line) {
+                $key = ! empty($line['row_id']) ? (string) $line['row_id'] : 'i' . $i;
+                if ($key === (string) $lineKey && $uom !== null) {
+                    $data['items'][$i]['uom'] = $uom;
+                }
+            }
+        }
+
+        if (array_key_exists('notes', $validated) || ! empty($validated['common_instruction_ids'])) {
+            $selected = $this->instructionTextsByIds(
+                $validated['common_instruction_ids'] ?? [],
+                $this->instructionBuyerIdForBooking($bookingPo, $data)
+            );
+            $data['notes'] = collect($selected)
+                ->merge(collect($validated['notes'] ?? [])->map(fn ($n) => $this->cleanText($n))->filter()->values())
+                ->filter()
+                ->unique(fn ($note) => $this->normalize($note))
+                ->values()
+                ->all();
+        }
+
+        $data['po_number'] = 'Will be generated after confirmation';
+
+        return $data;
     }
 
     protected function applyBookingEditDataToPo(BookingPo $bookingPo, array $validated, ?Request $request = null): BookingPo

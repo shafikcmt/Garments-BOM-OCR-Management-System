@@ -1432,11 +1432,49 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     previewContent?.addEventListener('click', async function (event) {
+        // Save & Preview: re-draw the preview with the edits applied; no PO is made.
+        const saveBtn = event.target.closest('.booking-preview-save-btn');
+        if (saveBtn) {
+            if (saveBtn.disabled) return;
+            const box = saveBtn.closest('.booking-format-preview-box');
+            const form = box?.querySelector('.booking-preview-edit-form');
+            const payload = form ? formDataToObject(form) : {};
+            const excluded = [];
+            const prev = (box?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',');
+            prev.forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) excluded.push(n); });
+            box?.querySelectorAll('tr.bf-line-removed[data-row-id]').forEach(function (tr) {
+                const n = parseInt(tr.dataset.rowId, 10); if (!Number.isNaN(n)) excluded.push(n);
+            });
+            payload.excluded_rows = excluded;
+            const uoms = box?.querySelectorAll('.bf-uom-input[data-line-key]') || [];
+            if (uoms.length) {
+                payload.item_uom = {};
+                uoms.forEach(function (input) { payload.item_uom[input.dataset.lineKey] = input.value; });
+            }
+            if (saveBtn.dataset.rows) {
+                payload.rows = saveBtn.dataset.rows.split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            }
+            saveBtn.disabled = true;
+            showLoading(true);
+            try {
+                const data = await postJson(saveBtn.dataset.previewUrl, payload);
+                showPreview(data.preview_html);
+                showAlert('Edits saved to the preview. Check it, then press Generate PO.');
+            } catch (error) {
+                showAlert(error.message, 'danger');
+                saveBtn.disabled = false;
+            } finally {
+                showLoading(false);
+            }
+            return;
+        }
+
         const editToggle = event.target.closest('.booking-preview-edit-toggle');
         if (editToggle) {
             const box = editToggle.closest('.booking-format-preview-box');
             const panel = box?.querySelector('.booking-preview-edit-panel');
             panel?.classList.toggle('d-none');
+            box?.querySelector('.booking-preview-save-btn')?.classList.toggle('d-none', !panel || panel.classList.contains('d-none'));
             editToggle.innerHTML = panel && !panel.classList.contains('d-none')
                 ? '<i class="bi bi-eye me-1" aria-hidden="true"></i>Hide Edit'
                 : '<i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit Preview';
@@ -1538,6 +1576,10 @@ document.addEventListener('DOMContentLoaded', function () {
         payload.excluded_rows = Array.from(
             generateBtn.closest('.booking-format-preview-box')?.querySelectorAll('tr.bf-line-removed[data-row-id]') || []
         ).map(function (tr) { return parseInt(tr.dataset.rowId, 10); }).filter(function (id) { return !Number.isNaN(id); });
+        // Lines already taken off by an earlier Save & Preview.
+        (generateBtn.closest('.booking-format-preview-box')?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',').forEach(function (v) {
+            const n = parseInt(v, 10); if (!Number.isNaN(n) && payload.excluded_rows.indexOf(n) === -1) payload.excluded_rows.push(n);
+        });
 
         // Per-line UOM edits made directly in the preview table.
         const uomInputs = generateBtn.closest('.booking-format-preview-box')?.querySelectorAll('.bf-uom-input[data-line-key]') || [];

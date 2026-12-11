@@ -549,6 +549,14 @@
                     <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit Preview
                 @endif
             </button>
+            @if(! $regenerateMode && ! $adminEditMode)
+                <button type="button" class="btn btn-primary btn-sm booking-preview-save-btn {{ $editPanelOpen ? '' : 'd-none' }}"
+                        data-preview-url="{{ ! empty($batchMode) ? route($bookingRoutePrefix.'.batch_preview') : route($bookingRoutePrefix.'.preview', $bookingPo->excel_row_id) }}"
+                        @if(! empty($batchMode)) data-rows="{{ implode(',', $batchRowIds) }}" @endif>
+                    <i class="bi bi-save me-1" aria-hidden="true"></i>Save &amp; Preview
+                </button>
+            @endif
+            <span class="bf-prev-excluded d-none" data-ids="{{ implode(',', $bookingData['excluded_rows'] ?? []) }}"></span>
         </div>
     @endif
 
@@ -795,6 +803,15 @@
                 </div>
             </div>{{-- /.row --}}
             </div>{{-- /.bp-section Instructions --}}
+            @if(! $regenerateMode && ! $adminEditMode)
+                <div class="text-end pt-2">
+                    <button type="button" class="btn btn-primary btn-sm booking-preview-save-btn"
+                            data-preview-url="{{ ! empty($batchMode) ? route($bookingRoutePrefix.'.batch_preview') : route($bookingRoutePrefix.'.preview', $bookingPo->excel_row_id) }}"
+                            @if(! empty($batchMode)) data-rows="{{ implode(',', $batchRowIds) }}" @endif>
+                        <i class="bi bi-save me-1" aria-hidden="true"></i>Save &amp; Preview
+                    </button>
+                </div>
+            @endif
         </div>{{-- /.booking-preview-edit-panel --}}
     @endif
 
