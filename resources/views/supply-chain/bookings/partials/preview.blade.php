@@ -40,6 +40,9 @@
     $selectedIncoterm = trim((string) ($bookingData['incoterm'] ?? ''));
     $selectedShipMode = trim((string) ($bookingData['ship_mode'] ?? ''));
     $previewFormUid = uniqid('bookingPreviewEdit');
+    // Admin switch (PO Generate Control): the user may type their own PO number in the PO number box.
+    $manualPoEnabled = $canEditThisPreview && ! $regenerateMode && ! $adminEditMode
+        && (int) \App\Models\AppSetting::get('booking_manual_po_enabled', 0) === 1;
     // In a preview with several lines, the user may take a line off this PO (it stays pending).
     $canRemoveLines = $canEditThisPreview && ! $regenerateMode && ! $adminEditMode && count($items) > 1;
     $zeroSkipped = (int) ($bookingData['zero_qty_skipped'] ?? 0);
@@ -896,7 +899,7 @@
             </table>
 
             <table class="bf-info-table">
-                <tr><th>TO</th><td>{{ $bookingData['to'] ?? '' }}</td><th>PO/WO/ NUMBER</th><td>{{ $poNo }} @if($revisionLabel)<span class="bf-revision-pill">{{ $revisionLabel }}</span>@endif</td></tr>
+                <tr><th>TO</th><td>{{ $bookingData['to'] ?? '' }}</td><th>PO/WO/ NUMBER</th><td>@if($manualPoEnabled)<input type="text" class="form-control form-control-sm bf-manual-po-input no-print-input" maxlength="60" placeholder="Type PO No. here, or leave blank for automatic" aria-label="Manual PO number">@else{{ $poNo }}@endif @if($revisionLabel)<span class="bf-revision-pill">{{ $revisionLabel }}</span>@endif</td></tr>
                 <tr><th>ATTN</th><td>{{ $bookingData['attn'] ?? '' }}</td><th>DATE</th><td>{{ $bookingData['date'] ?? '' }}</td></tr>
                 {{-- RIGHT COLUMN, directly under DATE, which it is derived from.
                      The left half is one blank spacer cell (colspan=2) rather
@@ -1013,16 +1016,6 @@
                 ? 'One PO number will be generated for all selected orders.'
                 : 'Please review all booking details before generating PO.';
         @endphp
-        @php
-            $manualPoEnabled = ! $regenerateMode && ! $adminEditMode
-                && (int) \App\Models\AppSetting::get('booking_manual_po_enabled', 0) === 1;
-        @endphp
-        @if($manualPoEnabled)
-            <div class="no-print d-flex align-items-center gap-2 flex-wrap px-3 py-2 border-top">
-                <label class="form-label mb-0 fw-semibold" for="bfManualPoNo">Manual PO No. <span class="text-muted fw-normal">(optional)</span></label>
-                <input type="text" id="bfManualPoNo" class="form-control form-control-sm bf-manual-po-input" maxlength="60" style="max-width:260px;" placeholder="Leave blank to auto-generate">
-            </div>
-        @endif
         <div class="bf-action-footer no-print">
             <div class="bf-action-footer-help">
                 <i class="bi bi-info-circle" aria-hidden="true"></i>
