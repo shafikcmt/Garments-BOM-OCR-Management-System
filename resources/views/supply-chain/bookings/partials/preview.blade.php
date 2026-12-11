@@ -722,6 +722,13 @@
                     <label class="form-label">Style No</label>
                     <input type="text" name="booking[order_style_no]" value="{{ $bookingData['order_style_no'] ?? '' }}" class="form-control fw-bold">
                 </div>
+                @if($manualPoEnabled)
+                    <div class="col-md-6">
+                        <label class="form-label">Manual PO No. <span class="text-muted fw-normal">(optional)</span></label>
+                        <input type="text" class="form-control fw-bold bf-manual-po-input" maxlength="60" placeholder="Leave blank for automatic PO number" autocomplete="off">
+                        <div class="form-text">Your number replaces the automatic one when you press Generate PO.</div>
+                    </div>
+                @endif
                 <div class="col-md-6">
                     <label class="form-label">Tolerance %</label>
                     <input type="text" name="booking[tolerance]" value="{{ $bookingData['tolerance'] ?? '' }}" class="form-control">
@@ -899,7 +906,7 @@
             </table>
 
             <table class="bf-info-table">
-                <tr><th>TO</th><td>{{ $bookingData['to'] ?? '' }}</td><th>PO/WO/ NUMBER</th><td>@if($manualPoEnabled)<input type="text" class="form-control form-control-sm bf-manual-po-input no-print-input" maxlength="60" placeholder="Type PO No. here, or leave blank for automatic" aria-label="Manual PO number">@else{{ $poNo }}@endif @if($revisionLabel)<span class="bf-revision-pill">{{ $revisionLabel }}</span>@endif</td></tr>
+                <tr><th>TO</th><td>{{ $bookingData['to'] ?? '' }}</td><th>PO/WO/ NUMBER</th><td>{{ $poNo }} @if($revisionLabel)<span class="bf-revision-pill">{{ $revisionLabel }}</span>@endif</td></tr>
                 <tr><th>ATTN</th><td>{{ $bookingData['attn'] ?? '' }}</td><th>DATE</th><td>{{ $bookingData['date'] ?? '' }}</td></tr>
                 {{-- RIGHT COLUMN, directly under DATE, which it is derived from.
                      The left half is one blank spacer cell (colspan=2) rather
