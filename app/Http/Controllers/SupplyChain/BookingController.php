@@ -68,7 +68,12 @@ class BookingController extends Controller
 
     public function preview(Request $request, ExcelRow $excelRow)
     {
-        [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($excelRow);
+        try {
+            [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($excelRow);
+        } catch (\RuntimeException $exception) {
+            return response()->json(['success' => false, 'message' => $exception->getMessage()], 422);
+        }
+
         $previewMode = ! $bookingPo->exists;
         $generateUrl = $previewMode ? $this->bookingRoute('generate', $excelRow) : null;
 
@@ -107,6 +112,7 @@ class BookingController extends Controller
         $seenGroups = [];
         $previewHtml = '';
         $previewCount = 0;
+        $nothingToBook = 0;
         // Instruction options are resolved per booking inside the loop, not once
         // up here: a bulk preview can span several buyers, and one shared list
         // would hand every PO in the batch the first buyer's clauses. The
@@ -122,7 +128,12 @@ class BookingController extends Controller
             }
 
             $seenGroups[$groupKey] = true;
-            [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($row);
+            try {
+                [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($row);
+            } catch (\RuntimeException $exception) {
+                $nothingToBook++;
+                continue;
+            }
             $previewMode = ! $bookingPo->exists;
             $generateUrl = $previewMode ? $this->bookingRoute('generate', $row) : null;
             $instructionOptions = $this->bookingInstructionOptions($bookingPo, $bookingData);
@@ -130,9 +141,14 @@ class BookingController extends Controller
             $previewCount++;
         }
 
+        if ($previewCount === 0 && $nothingToBook > 0) {
+            return response()->json(['success' => false, 'message' => $this->nothingToBookMessage()], 422);
+        }
+
         return response()->json([
             'success' => true,
-            'message' => $previewCount . ' booking preview(s) ready. Click Generate PO inside each preview to create PO number.',
+            'message' => $previewCount . ' booking preview(s) ready. Click Generate PO inside each preview to create PO number.'
+                . ($nothingToBook ? ' ' . $nothingToBook . ' order(s) with Materials to be Ordered = 0 were left out.' : ''),
             'preview_html' => $previewHtml,
         ]);
     }
@@ -147,7 +163,15 @@ class BookingController extends Controller
         }
 
         $editData = $this->requestHasBookingEdits($request) ? $this->validateBookingEditRequest($request) : null;
-        $bookingPo = $this->generateBookingForRow($excelRow, $editData, $request);
+
+        try {
+            $bookingPo = $this->generateBookingForRow($excelRow, $editData, $request);
+        } catch (\RuntimeException $exception) {
+            return $this->isAjaxRequest($request)
+                ? response()->json(['success' => false, 'message' => $exception->getMessage()], 422)
+                : redirect()->route($this->bookingRouteName('index'))->with('warning', e($exception->getMessage()));
+        }
+
         $bookingPo = $this->syncBookingPoSourceControl($bookingPo, true);
         $bookingPo = $this->appendBookingGenerationHistory($bookingPo, 'generated');
         $this->markBookingPoCompleted($bookingPo);
@@ -288,6 +312,7 @@ class BookingController extends Controller
         $generated = [];
         $seenGroups = [];
         $previewPo = null;
+        $skippedNoQty = 0;
 
         foreach ($rows as $row) {
             $rowData = $this->extractRowData($row);
@@ -298,7 +323,12 @@ class BookingController extends Controller
             }
 
             $seenGroups[$groupKey] = true;
-            $po = $this->generateBookingForRow($row);
+            try {
+                $po = $this->generateBookingForRow($row);
+            } catch (\RuntimeException $exception) {
+                $skippedNoQty++;
+                continue;
+            }
             $po = $this->syncBookingPoSourceControl($po, true);
             $po = $this->appendBookingGenerationHistory($po, 'generated');
             $this->markBookingPoCompleted($po);
@@ -306,7 +336,12 @@ class BookingController extends Controller
             $previewPo ??= $po;
         }
 
-        $message = count($generated) . ' booking group(s) PO generated and completed successfully.';
+        if (empty($generated) && $skippedNoQty > 0) {
+            return response()->json(['success' => false, 'message' => $this->nothingToBookMessage()], 422);
+        }
+
+        $message = count($generated) . ' booking group(s) PO generated and completed successfully.'
+            . ($skippedNoQty ? ' ' . $skippedNoQty . ' group(s) with Materials to be Ordered = 0 were left out.' : '');
 
         $previewHtml = '';
         if ($previewPo) {
@@ -366,11 +401,14 @@ class BookingController extends Controller
             ], 422);
         }
 
-        $lineData = $rows
-            ->map(fn (ExcelRow $row) => $this->extractRowData($row))
-            ->filter(fn (array $data) => $this->hasAnyBookingSourceData($data))
-            ->values()
-            ->all();
+        // Lines with nothing to order are not booked.
+        [$rows, $zeroSkipped] = $this->bookableRows($rows);
+
+        if ($rows->isEmpty()) {
+            return response()->json(['success' => false, 'message' => $this->nothingToBookMessage()], 422);
+        }
+
+        $lineData = $this->lineDataForRows($rows);
 
         if (empty($lineData)) {
             return response()->json([
@@ -411,6 +449,7 @@ class BookingController extends Controller
 
         $bookingData = $this->defaultBookingData($bookingPo, $lineData);
         $bookingData['po_number'] = 'Will be generated after confirmation';
+        $bookingData['zero_qty_skipped'] = $zeroSkipped;
 
         $selectedOrderCount = $rowIds->count();
 
@@ -484,6 +523,14 @@ class BookingController extends Controller
                     }
                 }
 
+                // Zero-quantity lines and lines the user removed in the preview stay off the PO
+                // and stay pending.
+                [$lockedRows] = $this->bookableRows($lockedRows, $this->excludedRowIds($request));
+
+                if ($lockedRows->isEmpty()) {
+                    throw new \RuntimeException($this->nothingToBookMessage());
+                }
+
                 $primaryRow = $lockedRows->first();
                 $primaryData = $this->extractRowData($primaryRow);
 
@@ -492,14 +539,10 @@ class BookingController extends Controller
                 $generatedAt = now();
                 $poNo = $this->makeUniquePoNo($buyerCode, $seasonCode);
 
-                $lineData = $lockedRows
-                    ->map(fn (ExcelRow $row) => $this->extractRowData($row))
-                    ->filter(fn (array $data) => $this->hasAnyBookingSourceData($data))
-                    ->values()
-                    ->all();
+                $lineData = $this->lineDataForRows($lockedRows);
 
                 if (empty($lineData)) {
-                    $lineData = [$primaryData];
+                    $lineData = [['row_id' => $primaryRow->id] + $primaryData];
                 }
 
                 $totalQty = collect($lineData)->sum(fn (array $data) => (float) ($this->numericValue($data['qty'] ?? null) ?? 0));
@@ -1642,6 +1685,57 @@ class BookingController extends Controller
         return $request->ajax() || $request->wantsJson();
     }
 
+    /**
+     * Does this row have something to order? Booking Qty is Materials Ordered / To Be
+     * Ordered; a line where that is 0 has nothing to book, so it must not appear on a PO.
+     */
+    protected function rowHasBookingQty(ExcelRow $row): bool
+    {
+        $qty = $this->numericValue($this->extractRowData($row)['qty'] ?? null);
+
+        return $qty !== null && $qty > 0.000001;
+    }
+
+    /**
+     * Rows ids the user took off this PO in the preview ("Remove from this PO").
+     *
+     * @return list<int>
+     */
+    protected function excludedRowIds(?Request $request): array
+    {
+        return collect((array) ($request?->input('excluded_rows', []) ?? []))
+            ->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+    }
+
+    /**
+     * Keep only the rows that belong on the PO: not zero-quantity, not removed by the user.
+     *
+     * @param  list<int>  $excludedIds
+     * @return array{0: \Illuminate\Support\Collection, 1: int} [rows to book, how many zero-quantity rows were left out]
+     */
+    protected function bookableRows(\Illuminate\Support\Collection $rows, array $excludedIds = []): array
+    {
+        $kept = $rows->reject(fn (ExcelRow $row) => in_array($row->id, $excludedIds, true))->values();
+        $bookable = $kept->filter(fn (ExcelRow $row) => $this->rowHasBookingQty($row))->values();
+
+        return [$bookable, $kept->count() - $bookable->count()];
+    }
+
+    protected function nothingToBookMessage(): string
+    {
+        return 'Nothing to book: Materials to be Ordered is 0 for the selected line(s), so no PO was made. Update the quantity first.';
+    }
+
+    /** A line as the PO builder takes it: the sheet values plus the row it came from. */
+    protected function lineDataForRows(\Illuminate\Support\Collection $rows): array
+    {
+        return $rows
+            ->map(fn (ExcelRow $row) => ['row_id' => $row->id] + $this->extractRowData($row))
+            ->filter(fn (array $data) => $this->hasAnyBookingSourceData($data))
+            ->values()
+            ->all();
+    }
+
     protected function previewBookingForRow(ExcelRow $excelRow): array
     {
         $excelRow->loadMissing(['excelFile', 'cells.header', 'bookingPo']);
@@ -1663,16 +1757,19 @@ class BookingController extends Controller
             $groupRows = collect([$excelRow]);
         }
 
+        // Lines with nothing to order (Materials to be Ordered = 0) are not booked.
+        [$groupRows, $zeroSkipped] = $this->bookableRows($groupRows);
+
+        if ($groupRows->isEmpty()) {
+            throw new \RuntimeException($this->nothingToBookMessage());
+        }
+
         $primaryRow = $groupRows->firstWhere('id', $excelRow->id) ?: $groupRows->first();
         $primaryData = $this->extractRowData($primaryRow);
-        $lineData = $groupRows
-            ->map(fn (ExcelRow $row) => $this->extractRowData($row))
-            ->filter(fn (array $data) => $this->hasAnyBookingSourceData($data))
-            ->values()
-            ->all();
+        $lineData = $this->lineDataForRows($groupRows);
 
         if (empty($lineData)) {
-            $lineData = [$primaryData];
+            $lineData = [['row_id' => $primaryRow->id] + $primaryData];
         }
 
         $totalQty = collect($lineData)->sum(fn (array $data) => (float) ($this->numericValue($data['qty'] ?? null) ?? 0));
@@ -1705,6 +1802,7 @@ class BookingController extends Controller
 
         $bookingData = $this->defaultBookingData($bookingPo, $lineData);
         $bookingData['po_number'] = 'Will be generated after confirmation';
+        $bookingData['zero_qty_skipped'] = $zeroSkipped;
 
         return [$bookingPo, $bookingData, $groupRows];
     }
@@ -1754,6 +1852,14 @@ class BookingController extends Controller
                 $groupRows = collect([$excelRow]);
             }
 
+            // Zero-quantity lines, and any line the user removed in the preview, stay
+            // off this PO and stay pending (they are not linked to the PO number).
+            [$groupRows] = $this->bookableRows($groupRows, $this->excludedRowIds($request));
+
+            if ($groupRows->isEmpty()) {
+                throw new \RuntimeException($this->nothingToBookMessage());
+            }
+
             $primaryRow = $groupRows->firstWhere('id', $excelRow->id) ?: $groupRows->first();
             $primaryData = $this->extractRowData($primaryRow);
 
@@ -1762,14 +1868,10 @@ class BookingController extends Controller
             $generatedAt = now();
             $poNo = $this->makeUniquePoNo($buyerCode, $seasonCode);
 
-            $lineData = $groupRows
-                ->map(fn (ExcelRow $row) => $this->extractRowData($row))
-                ->filter(fn (array $data) => $this->hasAnyBookingSourceData($data))
-                ->values()
-                ->all();
+            $lineData = $this->lineDataForRows($groupRows);
 
             if (empty($lineData)) {
-                $lineData = [$primaryData];
+                $lineData = [['row_id' => $primaryRow->id] + $primaryData];
             }
 
             $totalQty = collect($lineData)->sum(fn (array $data) => (float) ($this->numericValue($data['qty'] ?? null) ?? 0));
@@ -2911,6 +3013,8 @@ BIN: 005635381-0406 TIN: 780096271681",
         [$size, $width] = $this->sizeWidthPairForItem($rowData);
 
         return [
+            // The sheet row this line came from, so the preview can take it off the PO.
+            'row_id' => $rowData['row_id'] ?? null,
             'style_order' => $rowData['style_name'] ?? '[Style]',
             'item_type' => $rowData['item_type'] ?? ($rowData['item_name'] ?? ($supplier?->item_type ?: '[Type]')),
             'item_name' => $rowData['item_name'] ?? '[Item]',

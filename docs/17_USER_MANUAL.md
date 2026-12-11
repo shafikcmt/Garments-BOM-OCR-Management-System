@@ -598,6 +598,9 @@ The row shows how many source rows it holds, up to three of their items, and the
 - The **Booking Qty** on the PO (booking format) is taken from **Materials Ordered**.
 - **Material Order Status** shows **PO Pending** until a PO number exists. When you press **Generate PO**, the **Material PO Number** and **PO Date** (today) are written to every line of that PO in the Workspace, and the status changes to Short PO Qty, PO Raised or Excess Qty PO by comparing Materials Ordered with Materials To Be Ordered.
 
+- **Lines with 0 are never booked.** If a line's **Materials to be Ordered** (Booking Qty) is 0, it is left off the PO. The preview says how many such lines were left out, and they stay in the pending list with no PO number, ready for a later booking. If every line of the group is 0, no PO is made and the screen says "Nothing to book".
+- **Taking a line off a PO.** In the booking preview, each line has a **Remove** button (shown when the PO has more than one line). A removed line is struck through and the Grand Total updates; press **Undo** to put it back. When you press **Generate PO**, removed lines are not on the PO and are not given its number: they stay pending for another booking. At least one line must stay on the PO.
+
 ### 3.x Attaching documents to a payment request (PRA)
 
 When you press **Create PRA** on the preview screen, the box has a **Supporting documents (optional)** field.
