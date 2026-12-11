@@ -10,6 +10,8 @@ class BookingDeliveryDestination extends Model
     use HasFactory;
 
     protected $fillable = [
+        'buyer_id',
+        'kind',
         'title',
         'details',
         'is_active',
@@ -20,4 +22,9 @@ class BookingDeliveryDestination extends Model
         'is_active' => 'boolean',
         'sort_order' => 'integer',
     ];
+
+    public function buyer()
+    {
+        return $this->belongsTo(Buyer::class)->withTrashed();
+    }
 }

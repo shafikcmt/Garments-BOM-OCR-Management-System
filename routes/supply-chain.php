@@ -59,6 +59,7 @@ Route::prefix('supply-chain')
 
         Route::get('/booking-generate', [BookingController::class, 'index'])->name('bookings.index');
         Route::get('/booking-generate/data', [BookingController::class, 'data'])->name('bookings.data');
+        Route::post('/booking-generate/destinations', [BookingController::class, 'storeDestination'])->name('bookings.destinations.store');
         Route::post('/booking-generate/bulk-preview', [BookingController::class, 'bulkPreview'])->name('bookings.bulk_preview');
         Route::post('/booking-generate/bulk-generate', [BookingController::class, 'bulkGenerate'])->name('bookings.bulk_generate');
         Route::post('/booking-generate/batch-preview', [BookingController::class, 'batchPreview'])->name('bookings.batch_preview');

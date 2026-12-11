@@ -3651,6 +3651,34 @@ BIN: 005635381-0406 TIN: 780096271681",
             ->values();
     }
 
+    /**
+     * Supply Chain adds a Bill To / Ship To place for one buyer straight from the booking preview.
+     */
+    public function storeDestination(Request $request)
+    {
+        $data = $request->validate([
+            'buyer_id' => ['nullable', 'integer', 'exists:buyers,id'],
+            'kind' => ['nullable', 'in:ship_to,bill_to'],
+            'title' => ['required', 'string', 'max:255'],
+            'details' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $destination = BookingDeliveryDestination::create([
+            'buyer_id' => $data['buyer_id'] ?? null,
+            'kind' => $data['kind'] ?? 'ship_to',
+            'title' => trim($data['title']),
+            'details' => trim($data['details']),
+            'is_active' => true,
+            'sort_order' => 50,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Destination added.',
+            'destination' => ['id' => $destination->id, 'title' => $destination->title, 'details' => $destination->details],
+        ]);
+    }
+
     protected function deliveryDestinationOptions()
     {
         if (! Schema::hasTable('booking_delivery_destinations')) {

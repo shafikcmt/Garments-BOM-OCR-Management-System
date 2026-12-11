@@ -208,3 +208,26 @@ it('shows edits on the preview with Save & Preview, without creating a PO', func
         ->toContain('data-ids="' . $a->id . '"');
     expect(BookingPo::count())->toBe(0);
 });
+
+it('shows a buyer its own destinations plus the all-buyer ones, and lets Supply Chain add one', function () {
+    $hugo = \App\Models\Buyer::create(['buyer_code' => 'HB', 'buyer_name' => 'HUGO BOSS', 'is_active' => true]);
+    $other = \App\Models\Buyer::create(['buyer_code' => 'ZZ', 'buyer_name' => 'OTHER BUYER', 'is_active' => true]);
+    \App\Models\BookingDeliveryDestination::create(['title' => 'Hugo Only Warehouse', 'details' => 'x', 'buyer_id' => $hugo->id, 'is_active' => true]);
+    \App\Models\BookingDeliveryDestination::create(['title' => 'Other Only Warehouse', 'details' => 'x', 'buyer_id' => $other->id, 'is_active' => true]);
+    \App\Models\BookingDeliveryDestination::create(['title' => 'Shared Factory', 'details' => 'x', 'is_active' => true]);
+    \App\Models\BookingDeliveryDestination::create(['title' => 'Hugo Head Office Bill', 'details' => 'Bill addr', 'buyer_id' => $hugo->id, 'kind' => 'bill_to', 'is_active' => true]);
+    [$a] = zqGroup([['Red', 10]]);
+    $user = zqUser();
+
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->json('preview_html');
+    expect($html)->toContain('bf-bill-select')->toContain('Hugo Head Office Bill')->toContain('Hugo Only Warehouse')->toContain('Shared Factory')->not->toContain('Other Only Warehouse')
+        ->toContain('bf-nd-save');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.destinations.store'), [
+        'buyer_id' => $hugo->id, 'kind' => 'bill_to', 'title' => 'New Hugo Place', 'details' => 'Address line',
+    ])->assertOk()->assertJsonPath('destination.title', 'New Hugo Place');
+    expect(\App\Models\BookingDeliveryDestination::where('title', 'New Hugo Place')->value('buyer_id'))->toBe($hugo->id)
+        ->and(\App\Models\BookingDeliveryDestination::where('title', 'New Hugo Place')->value('kind'))->toBe('bill_to');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.destinations.store'), ['title' => '', 'details' => ''])->assertStatus(422);
+});

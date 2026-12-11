@@ -1431,7 +1431,57 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    previewContent?.addEventListener('change', function (event) {
+        const billSelect = event.target.closest('.bf-bill-select');
+        if (!billSelect) return;
+        const opt = billSelect.selectedOptions[0];
+        const text = billSelect.closest('.col-md-6')?.querySelector('.booking-consignee-text');
+        if (opt && opt.dataset.details && text) text.value = opt.dataset.details;
+    });
+
     previewContent?.addEventListener('click', async function (event) {
+        // Picking a saved Bill To fills the consignee box.
+        // (handled in the change listener below)
+
+        // Add a new Bill To / Ship To for this buyer, then pick it.
+        const ndBtn = event.target.closest('.bf-nd-save');
+        if (ndBtn) {
+            const wrap = ndBtn.closest('.bf-new-destination');
+            const col = ndBtn.closest('.col-md-6');
+            const isBill = wrap.dataset.kind === 'bill_to';
+            const title = wrap.querySelector('.bf-nd-title').value.trim();
+            const details = isBill
+                ? (col.querySelector('.booking-consignee-text')?.value || '').trim()
+                : (wrap.querySelector('.bf-nd-details')?.value || '').trim();
+            if (!title || !details) { showAlert(isBill ? 'Enter a title and the Bill To address above.' : 'Enter a title and the full details.', 'warning'); return; }
+            ndBtn.disabled = true;
+            try {
+                const data = await postJson(wrap.dataset.url, { buyer_id: wrap.dataset.buyerId || null, kind: wrap.dataset.kind, title: title, details: details });
+                if (isBill) {
+                    const select = col.querySelector('.bf-bill-select');
+                    const option = new Option(data.destination.title, data.destination.id, true, true);
+                    option.dataset.details = data.destination.details;
+                    select?.add(option);
+                } else {
+                    const select = col.querySelector('.booking-delivery-destination-select');
+                    const option = new Option(data.destination.title, data.destination.id, true, true);
+                    option.dataset.title = data.destination.title;
+                    option.dataset.details = data.destination.details;
+                    select.add(option);
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    wrap.querySelector('.bf-nd-details').value = '';
+                }
+                wrap.querySelector('.bf-nd-title').value = '';
+                wrap.removeAttribute('open');
+                showAlert('Saved for this buyer.');
+            } catch (error) {
+                showAlert(error.message, 'danger');
+            } finally {
+                ndBtn.disabled = false;
+            }
+            return;
+        }
+
         // Save & Preview: re-draw the preview with the edits applied; no PO is made.
         const saveBtn = event.target.closest('.booking-preview-save-btn');
         if (saveBtn) {
