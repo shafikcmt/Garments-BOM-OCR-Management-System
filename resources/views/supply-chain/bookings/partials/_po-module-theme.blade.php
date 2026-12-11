@@ -233,10 +233,10 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 5px 11px;
+        padding: 6px 12px;
         border-radius: var(--po-r-pill);
-        font-size: 11px;
-        font-weight: 900;
+        font-size: 12px;
+        font-weight: 700;
         line-height: 1;
         white-space: nowrap;
         border: 1px solid var(--po-line);
@@ -264,20 +264,20 @@
         z-index: 2;
         background: var(--po-tint) !important;
         color: var(--po-blue-deep) !important;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: .09em;
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: .06em;
         text-transform: uppercase;
         white-space: nowrap;
         vertical-align: middle;
-        padding: 12px;
+        padding: 14px 16px;
         border-bottom: 1px solid var(--po-line) !important;
     }
     .po-table tbody td {
         vertical-align: middle;
-        font-size: 13px;
-        padding: 12px;
-        line-height: 1.35;
+        font-size: 14px;
+        padding: 16px;
+        line-height: 1.4;
         color: var(--po-ink);
         border-top: 1px solid var(--po-line-soft);
         border-bottom: 0;

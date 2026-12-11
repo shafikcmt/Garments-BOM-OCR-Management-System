@@ -6,7 +6,7 @@
 @include('supply-chain.bookings.partials._po-module-theme')
 <style>
     .pra-all .po-panel-body { padding: 0; }
-    .pra-all .pra-sub { font-size: 12px; color: var(--po-muted); margin-top: 2px; }
+    .pra-all .pra-sub { font-size: 12.5px; color: var(--po-muted); margin-top: 2px; }
 </style>
 @endsection
 
