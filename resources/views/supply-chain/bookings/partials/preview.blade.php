@@ -778,6 +778,32 @@
             </div>{{-- /.row --}}
             </div>{{-- /.bp-section Booking details --}}
 
+            @if(! $regenerateMode && ! $adminEditMode)
+                @php
+                    $uomChoices = collect(\App\Models\SupplierOption::names('uom', collect($items)->pluck('uom')))->values();
+                @endphp
+                <div class="bp-section">
+                    <div class="bp-section-head">Line UOM</div>
+                    <datalist id="{{ $previewFormUid }}-uoms">
+                        @foreach($uomChoices as $u)<option value="{{ $u }}"></option>@endforeach
+                    </datalist>
+                    <div class="row g-2">
+                        @foreach($items as $index => $item)
+                            <div class="col-md-6 d-flex align-items-center gap-2">
+                                <div class="small flex-grow-1 text-truncate" title="{{ ($item['item_name'] ?? '') }} {{ ($item['color'] ?? '') }}">
+                                    <span class="text-muted">{{ $index + 1 }}.</span> {{ $item['item_name'] ?? '' }} {{ $item['color'] ?? '' }}
+                                </div>
+                                <input type="text" list="{{ $previewFormUid }}-uoms" class="form-control form-control-sm bf-uom-input" style="max-width:120px;"
+                                       maxlength="20" placeholder="UOM" autocomplete="off"
+                                       data-line-key="{{ ! empty($item['row_id']) ? $item['row_id'] : 'i'.$index }}"
+                                       value="{{ $item['uom'] ?? '' }}" aria-label="UOM for line {{ $index + 1 }}">
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="form-text">Pick a unit from the list or type a new one. A new unit is remembered and offered next time.</div>
+                </div>
+            @endif
+
             {{-- Section 3 of 3. --}}
             <div class="bp-section">
             <div class="bp-section-head">Instructions</div>
@@ -938,16 +964,7 @@
                             <td class="text-right">{{ $item['booking_qty'] ?? '' }}</td>
                             <td class="text-right">{{ $item['pp_qty'] ?? '' }}</td>
                             <td class="text-right bf-line-total" data-total="{{ $lineTotalQty($item) }}">{{ number_format($lineTotalQty($item), 2) }}</td>
-                            <td class="text-center">
-                                @if(! empty($previewMode))
-                                    <input type="text" class="form-control form-control-sm text-center bf-uom-input no-print-input"
-                                           maxlength="20" style="min-width:58px;padding:2px 4px;"
-                                           data-line-key="{{ ! empty($item['row_id']) ? $item['row_id'] : 'i'.$index }}"
-                                           value="{{ $item['uom'] ?? '' }}" aria-label="UOM for line {{ $index + 1 }}">
-                                @else
-                                    {{ $item['uom'] ?? '' }}
-                                @endif
-                            </td>
+                            <td class="text-center">{{ $item['uom'] ?? '' }}</td>
                             <td>{{ $item['remarks'] ?? '' }}</td>
                             @if($canRemoveLines)
                                 <td class="no-print text-center">

@@ -138,11 +138,13 @@ it('saves a UOM edited per line in the booking preview', function () {
     [$a, $b] = zqGroup([['Red', 10], ['Blue', 20]]);
 
     $html = $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a))->assertOk()->json('preview_html');
-    expect($html)->toContain('bf-uom-input');
+    expect($html)->toContain('bf-uom-input')->toContain('Line UOM');
 
     $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.generate', $a), ['item_uom' => [(string) $b->id => 'Yds']])->assertOk();
 
     $items = collect(BookingPo::firstOrFail()->booking_data['items']);
+    // The new unit is remembered for the dropdown next time.
+    expect(\App\Models\SupplierOption::where('type', 'uom')->where('name', 'Yds')->exists())->toBeTrue();
     expect($items->firstWhere('color', 'Blue')['uom'])->toBe('Yds')
         ->and($items->firstWhere('color', 'Red')['uom'])->not->toBe('Yds');
 });

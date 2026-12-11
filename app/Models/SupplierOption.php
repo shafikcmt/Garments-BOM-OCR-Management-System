@@ -12,6 +12,7 @@ class SupplierOption extends Model
         'incoterm' => 'Incoterms',
         'ship_mode' => 'Ship Modes',
         'payment_term' => 'Payment Terms',
+        'uom' => 'Units (UOM)',
     ];
 
     protected $fillable = ['type', 'name', 'sort_order'];

@@ -3890,6 +3890,23 @@ BIN: 005635381-0406 TIN: 780096271681",
         return $data;
     }
 
+    /** A unit typed once is offered in the UOM dropdown from then on. */
+    protected function rememberUom(string $uom): void
+    {
+        $uom = mb_substr(trim($uom), 0, 100);
+        if ($uom === '' || ! Schema::hasTable('supplier_options')) {
+            return;
+        }
+
+        $exists = \App\Models\SupplierOption::where('type', 'uom')->whereLike('name', addcslashes($uom, '%_\\'))->exists();
+        if (! $exists) {
+            \App\Models\SupplierOption::create([
+                'type' => 'uom', 'name' => $uom,
+                'sort_order' => (int) \App\Models\SupplierOption::where('type', 'uom')->max('sort_order') + 1,
+            ]);
+        }
+    }
+
     protected function applyBookingEditDataToPo(BookingPo $bookingPo, array $validated, ?Request $request = null): BookingPo
     {
         $data = $this->bookingData($bookingPo);
@@ -3931,6 +3948,7 @@ BIN: 005635381-0406 TIN: 780096271681",
                 $key = ! empty($line['row_id']) ? (string) $line['row_id'] : 'i' . $i;
                 if ($key === (string) $lineKey && $uom !== null && $uom !== '') {
                     $data['items'][$i]['uom'] = $uom;
+                    $this->rememberUom($uom);
                 }
             }
         }
