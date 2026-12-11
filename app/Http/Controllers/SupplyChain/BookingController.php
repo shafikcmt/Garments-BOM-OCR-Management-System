@@ -70,7 +70,7 @@ class BookingController extends Controller
     {
         try {
             [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($excelRow);
-        } catch (\RuntimeException $exception) {
+        } catch (\App\Exceptions\NothingToBookException $exception) {
             return response()->json(['success' => false, 'message' => $exception->getMessage()], 422);
         }
 
@@ -130,7 +130,7 @@ class BookingController extends Controller
             $seenGroups[$groupKey] = true;
             try {
                 [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($row);
-            } catch (\RuntimeException $exception) {
+            } catch (\App\Exceptions\NothingToBookException $exception) {
                 $nothingToBook++;
                 continue;
             }
@@ -166,7 +166,7 @@ class BookingController extends Controller
 
         try {
             $bookingPo = $this->generateBookingForRow($excelRow, $editData, $request);
-        } catch (\RuntimeException $exception) {
+        } catch (\App\Exceptions\NothingToBookException $exception) {
             return $this->isAjaxRequest($request)
                 ? response()->json(['success' => false, 'message' => $exception->getMessage()], 422)
                 : redirect()->route($this->bookingRouteName('index'))->with('warning', e($exception->getMessage()));
@@ -325,7 +325,7 @@ class BookingController extends Controller
             $seenGroups[$groupKey] = true;
             try {
                 $po = $this->generateBookingForRow($row);
-            } catch (\RuntimeException $exception) {
+            } catch (\App\Exceptions\NothingToBookException $exception) {
                 $skippedNoQty++;
                 continue;
             }
@@ -528,7 +528,7 @@ class BookingController extends Controller
                 [$lockedRows] = $this->bookableRows($lockedRows, $this->excludedRowIds($request));
 
                 if ($lockedRows->isEmpty()) {
-                    throw new \RuntimeException($this->nothingToBookMessage());
+                    throw new \App\Exceptions\NothingToBookException($this->nothingToBookMessage());
                 }
 
                 $primaryRow = $lockedRows->first();
@@ -1761,7 +1761,7 @@ class BookingController extends Controller
         [$groupRows, $zeroSkipped] = $this->bookableRows($groupRows);
 
         if ($groupRows->isEmpty()) {
-            throw new \RuntimeException($this->nothingToBookMessage());
+            throw new \App\Exceptions\NothingToBookException($this->nothingToBookMessage());
         }
 
         $primaryRow = $groupRows->firstWhere('id', $excelRow->id) ?: $groupRows->first();
@@ -1857,7 +1857,7 @@ class BookingController extends Controller
             [$groupRows] = $this->bookableRows($groupRows, $this->excludedRowIds($request));
 
             if ($groupRows->isEmpty()) {
-                throw new \RuntimeException($this->nothingToBookMessage());
+                throw new \App\Exceptions\NothingToBookException($this->nothingToBookMessage());
             }
 
             $primaryRow = $groupRows->firstWhere('id', $excelRow->id) ?: $groupRows->first();

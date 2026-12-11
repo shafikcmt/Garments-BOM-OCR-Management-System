@@ -28,13 +28,21 @@ function zqHeaders(): void
     foreach ([
         'buyer_name' => 'Buyer Name', 'season_name' => 'Season Name', 'vendor_name' => 'Vendor Name',
         'style_name' => 'Style Name', 'material_description' => 'Material Description',
-        'color' => 'Color', 'materials_ordered' => 'Materials to be Ordered',
+        'color' => 'Color', 'po_no' => 'Material PO Number', 'materials_ordered' => 'Materials to be Ordered',
     ] as $key => $name) {
         ExcelHeader::firstOrCreate(['header_key' => $key], [
             'header_name' => $name, 'owner_role_id' => $owner->id, 'position' => $position++,
             'field_type' => 'text', 'is_active' => true,
         ]);
     }
+}
+
+/** The PO number written to a row's workspace (null while the row is still pending). */
+function zqPoOf(ExcelRow $row): ?string
+{
+    $value = ExcelCell::where('row_id', $row->id)->where('header_id', ExcelHeader::where('header_key', 'po_no')->value('id'))->value('value');
+
+    return filled($value) ? $value : null;
 }
 
 /** Rows of one booking group (same buyer, season and vendor) with the given quantities and colours. */
@@ -97,9 +105,9 @@ it('generates a PO without the zero-quantity lines and leaves them pending', fun
     expect($po->booking_data['items'])->toHaveCount(1)
         ->and($po->booking_data['items'][0]['color'])->toBe('001 Black')
         ->and((float) $po->qty)->toBe(1591.0)
-        ->and($a->fresh()->bookingPo)->not->toBeNull()
-        ->and($b->fresh()->bookingPo)->toBeNull()
-        ->and($c->fresh()->bookingPo)->toBeNull();
+        ->and(zqPoOf($a))->toBe($po->po_no)
+        ->and(zqPoOf($b))->toBeNull()
+        ->and(zqPoOf($c))->toBeNull();
 });
 
 it('lets the user take a line off the PO in the preview, and keeps it pending', function () {
@@ -115,8 +123,8 @@ it('lets the user take a line off the PO in the preview, and keeps it pending', 
     $po = BookingPo::firstOrFail();
     expect(collect($po->booking_data['items'])->pluck('color')->all())->toBe(['001 Black', '216'])
         ->and((float) $po->qty)->toBe(1200.0)
-        ->and($b->fresh()->bookingPo)->toBeNull()   // still pending, free for another booking
-        ->and($c->fresh()->bookingPo)->not->toBeNull();
+        ->and(zqPoOf($b))->toBeNull()               // still pending, free for another booking
+        ->and(zqPoOf($c))->toBe($po->po_no);
 
     // Removing every line is refused.
     [$d, $e] = zqGroup([['Red', 10], ['Blue', 20]]);
