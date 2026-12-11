@@ -1539,6 +1539,18 @@ document.addEventListener('DOMContentLoaded', function () {
             generateBtn.closest('.booking-format-preview-box')?.querySelectorAll('tr.bf-line-removed[data-row-id]') || []
         ).map(function (tr) { return parseInt(tr.dataset.rowId, 10); }).filter(function (id) { return !Number.isNaN(id); });
 
+        // Per-line UOM edits made directly in the preview table.
+        const uomInputs = generateBtn.closest('.booking-format-preview-box')?.querySelectorAll('.bf-uom-input[data-line-key]') || [];
+        if (uomInputs.length) {
+            payload.item_uom = {};
+            uomInputs.forEach(function (input) { payload.item_uom[input.dataset.lineKey] = input.value; });
+        }
+
+        const manualPoInput = generateBtn.closest('.booking-format-preview-box')?.querySelector('.bf-manual-po-input');
+        if (manualPoInput && manualPoInput.value.trim() !== '') {
+            payload.manual_po_no = manualPoInput.value.trim();
+        }
+
         if (isBatch) {
             payload.rows = (generateBtn.dataset.rows || '')
                 .split(',')

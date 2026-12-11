@@ -881,7 +881,16 @@
                             <td class="text-right">{{ $item['booking_qty'] ?? '' }}</td>
                             <td class="text-right">{{ $item['pp_qty'] ?? '' }}</td>
                             <td class="text-right bf-line-total" data-total="{{ $lineTotalQty($item) }}">{{ number_format($lineTotalQty($item), 2) }}</td>
-                            <td class="text-center">{{ $item['uom'] ?? '' }}</td>
+                            <td class="text-center">
+                                @if(! empty($previewMode))
+                                    <input type="text" class="form-control form-control-sm text-center bf-uom-input no-print-input"
+                                           maxlength="20" style="min-width:58px;padding:2px 4px;"
+                                           data-line-key="{{ ! empty($item['row_id']) ? $item['row_id'] : 'i'.$index }}"
+                                           value="{{ $item['uom'] ?? '' }}" aria-label="UOM for line {{ $index + 1 }}">
+                                @else
+                                    {{ $item['uom'] ?? '' }}
+                                @endif
+                            </td>
                             <td>{{ $item['remarks'] ?? '' }}</td>
                             @if($canRemoveLines)
                                 <td class="no-print text-center">
@@ -930,6 +939,16 @@
                 ? 'One PO number will be generated for all selected orders.'
                 : 'Please review all booking details before generating PO.';
         @endphp
+        @php
+            $manualPoEnabled = ! $regenerateMode && ! $adminEditMode
+                && (int) \App\Models\AppSetting::get('booking_manual_po_enabled', 0) === 1;
+        @endphp
+        @if($manualPoEnabled)
+            <div class="no-print d-flex align-items-center gap-2 flex-wrap px-3 py-2 border-top">
+                <label class="form-label mb-0 fw-semibold" for="bfManualPoNo">Manual PO No. <span class="text-muted fw-normal">(optional)</span></label>
+                <input type="text" id="bfManualPoNo" class="form-control form-control-sm bf-manual-po-input" maxlength="60" style="max-width:260px;" placeholder="Leave blank to auto-generate">
+            </div>
+        @endif
         <div class="bf-action-footer no-print">
             <div class="bf-action-footer-help">
                 <i class="bi bi-info-circle" aria-hidden="true"></i>

@@ -548,7 +548,7 @@ class BookingController extends Controller
                 $buyerCode = $this->makeCode($primaryData['buyer_name'] ?? '', 2);
                 $seasonCode = $this->makeSeasonCode($primaryData['season_name'] ?? '');
                 $generatedAt = now();
-                $poNo = $this->makeUniquePoNo($buyerCode, $seasonCode);
+                $poNo = $this->resolvePoNo($request, $buyerCode, $seasonCode);
 
                 $lineData = $this->lineDataForRows($lockedRows);
 
@@ -1923,7 +1923,7 @@ class BookingController extends Controller
             $buyerCode = $this->makeCode($primaryData['buyer_name'] ?? '', 2);
             $seasonCode = $this->makeSeasonCode($primaryData['season_name'] ?? '');
             $generatedAt = now();
-            $poNo = $this->makeUniquePoNo($buyerCode, $seasonCode);
+            $poNo = $this->resolvePoNo($request, $buyerCode, $seasonCode);
 
             $lineData = $this->lineDataForRows($groupRows);
 
@@ -3088,6 +3088,29 @@ class BookingController extends Controller
         return str_pad(substr($value, -4), 4, 'X', STR_PAD_LEFT);
     }
 
+    /**
+     * PO number for a new booking: the user's manual number when the admin switch is on and
+     * the field is filled, otherwise the automatic one. A manual number must be unique.
+     */
+    protected function resolvePoNo(?Request $request, string $buyerCode, string $seasonCode): string
+    {
+        $manual = trim((string) ($request?->input('manual_po_no') ?? ''));
+
+        if ($manual === '' || (int) \App\Models\AppSetting::get('booking_manual_po_enabled', 0) !== 1) {
+            return $this->makeUniquePoNo($buyerCode, $seasonCode);
+        }
+
+        if (mb_strlen($manual) > 60) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['manual_po_no' => 'Manual PO number may not be longer than 60 characters.']);
+        }
+
+        if (BookingPo::whereRaw('lower(po_no) = ?', [mb_strtolower($manual)])->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['manual_po_no' => 'PO number "' . $manual . '" already exists. Use a different number.']);
+        }
+
+        return $manual;
+    }
+
     protected function makeUniquePoNo(string $buyerCode, string $seasonCode): string
     {
         $prefix = $buyerCode . $seasonCode;
@@ -3750,7 +3773,7 @@ BIN: 005635381-0406 TIN: 780096271681",
 
     protected function requestHasBookingEdits(Request $request): bool
     {
-        foreach (['booking', 'items', 'notes', 'common_instruction_ids', 'save_suggestion'] as $key) {
+        foreach (['booking', 'items', 'notes', 'common_instruction_ids', 'save_suggestion', 'item_uom'] as $key) {
             if ($request->has($key)) {
                 return true;
             }
@@ -3765,6 +3788,8 @@ BIN: 005635381-0406 TIN: 780096271681",
             'booking' => ['nullable', 'array'],
             'items' => ['nullable', 'array'],
             'items.*' => ['nullable', 'array'],
+            'item_uom' => ['nullable', 'array'],
+            'item_uom.*' => ['nullable', 'string', 'max:20'],
             'notes' => ['nullable', 'array'],
             'common_instruction_ids' => ['nullable', 'array'],
             'common_instruction_ids.*' => ['integer'],
@@ -3798,10 +3823,27 @@ BIN: 005635381-0406 TIN: 780096271681",
 
         if (! empty($itemsInput)) {
             $cleanItems = [];
-            foreach ($itemsInput as $item) {
-                $cleanItems[] = $this->cleanItem($item);
+            $previousItems = array_values($data['items'] ?? []);
+            foreach ($itemsInput as $i => $item) {
+                $clean = $this->cleanItem($item);
+                // Keep the link to the source row so line-level edits (UOM, Remove) still match.
+                if (! empty($previousItems[$i]['row_id'])) {
+                    $clean['row_id'] = $previousItems[$i]['row_id'];
+                }
+                $cleanItems[] = $clean;
             }
             $data['items'] = $cleanItems;
+        }
+
+        // UOM edited per line in the preview table; keyed by source row id (else "i<index>").
+        foreach (($validated['item_uom'] ?? []) as $lineKey => $uom) {
+            $uom = $this->cleanText($uom);
+            foreach ($data['items'] ?? [] as $i => $line) {
+                $key = ! empty($line['row_id']) ? (string) $line['row_id'] : 'i' . $i;
+                if ($key === (string) $lineKey && $uom !== null && $uom !== '') {
+                    $data['items'][$i]['uom'] = $uom;
+                }
+            }
         }
 
         $selectedInstructionTexts = $this->instructionTextsByIds(

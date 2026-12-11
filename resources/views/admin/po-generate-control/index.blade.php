@@ -412,6 +412,23 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
     </div>
 
+    <form method="POST" action="{{ route('admin.po-generate-control.settings') }}" class="card border-0 shadow-sm mb-4">
+        @csrf
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="fw-bold">Manual PO number</div>
+                <div class="text-muted small">When ON, users can type their own PO number while generating a booking. When OFF (default), numbers are always automatic.</div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="manualPoEnabled" name="manual_po_enabled" value="1" @checked((int) \App\Models\AppSetting::get('booking_manual_po_enabled', 0) === 1)>
+                    <label class="form-check-label" for="manualPoEnabled">Allow manual PO number</label>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Save</button>
+            </div>
+        </div>
+    </form>
+
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-3 mb-4">
         <div class="col">
             <div class="po-stat-card po-rail po-rail-ok p-3">

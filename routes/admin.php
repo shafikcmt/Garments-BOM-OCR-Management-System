@@ -79,6 +79,7 @@ Route::prefix('admin')
         Route::resource('booking-delivery-destinations', BookingDeliveryDestinationController::class)->except(['show']);
 
         Route::get('/po-generate-control', [PoGenerateControlController::class, 'index'])->name('po-generate-control.index');
+        Route::post('/po-generate-control/settings', [PoGenerateControlController::class, 'saveSettings'])->name('po-generate-control.settings');
         Route::get('/po-generate-control/pending', [PoGenerateControlController::class, 'pending'])->name('po-generate-control.pending');
         Route::get('/po-generate-control/generated', [PoGenerateControlController::class, 'generated'])->name('po-generate-control.generated');
         Route::get('/po-generate-control/po/{bookingPo}', [PoGenerateControlController::class, 'show'])->name('po-generate-control.show');

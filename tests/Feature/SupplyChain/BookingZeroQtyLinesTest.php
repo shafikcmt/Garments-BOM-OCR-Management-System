@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AppSetting;
 use App\Models\BookingPo;
 use App\Models\ExcelCell;
 use App\Models\ExcelFile;
@@ -129,4 +130,61 @@ it('lets the user take a line off the PO in the preview, and keeps it pending', 
     // Removing every line is refused.
     [$d, $e] = zqGroup([['Red', 10], ['Blue', 20]]);
     $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $d), ['excluded_rows' => [$d->id, $e->id]])->assertStatus(422);
+});
+
+
+
+it('saves a UOM edited per line in the booking preview', function () {
+    [$a, $b] = zqGroup([['Red', 10], ['Blue', 20]]);
+
+    $html = $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a))->assertOk()->json('preview_html');
+    expect($html)->toContain('bf-uom-input');
+
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.generate', $a), ['item_uom' => [(string) $b->id => 'Yds']])->assertOk();
+
+    $items = collect(BookingPo::firstOrFail()->booking_data['items']);
+    expect($items->firstWhere('color', 'Blue')['uom'])->toBe('Yds')
+        ->and($items->firstWhere('color', 'Red')['uom'])->not->toBe('Yds');
+});
+
+it('ignores a manual PO number while the admin switch is off', function () {
+    [$a] = zqGroup([['Red', 10]]);
+
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.generate', $a), ['manual_po_no' => 'MY-PO-1'])->assertOk();
+
+    expect(BookingPo::firstOrFail()->po_no)->not->toBe('MY-PO-1');
+});
+
+it('uses the manual PO number when the switch is on, rejects duplicates and falls back when blank', function () {
+    AppSetting::put('booking_manual_po_enabled', '1');
+    [$a] = zqGroup([['Red', 10]]);
+    [$b] = zqGroup([['Blue', 10]]);
+    // Put the second row in a different booking group (other vendor) so each books on its own.
+    ExcelCell::where('row_id', $b->id)->where('header_id', ExcelHeader::where('header_key', 'vendor_name')->value('id'))->update(['value' => 'Other Vendor']);
+    $user = zqUser();
+
+    expect($this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->json('preview_html'))->toContain('bf-manual-po-input');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a), ['manual_po_no' => ' MY-PO-1 '])->assertOk();
+    expect(BookingPo::firstOrFail()->po_no)->toBe('MY-PO-1')->and(zqPoOf($a))->toBe('MY-PO-1');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $b), ['manual_po_no' => 'my-po-1'])->assertStatus(422);
+    expect(BookingPo::count())->toBe(1);
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $b), ['manual_po_no' => ''])->assertOk();
+    expect(BookingPo::count())->toBe(2);
+});
+
+it('lets only an admin switch manual PO entry on or off', function () {
+    $admin = \App\Models\User::factory()->create();
+    \Spatie\Permission\Models\Role::findOrCreate('admin', 'web');
+    $admin->assignRole('admin');
+
+    $this->actingAs($admin)->post(route('admin.po-generate-control.settings'), ['manual_po_enabled' => '1'])->assertRedirect();
+    expect((int) AppSetting::get('booking_manual_po_enabled', 0))->toBe(1);
+
+    $this->actingAs($admin)->post(route('admin.po-generate-control.settings'))->assertRedirect();
+    expect((int) AppSetting::get('booking_manual_po_enabled', 0))->toBe(0);
+
+    $this->actingAs(zqUser())->post(route('admin.po-generate-control.settings'), ['manual_po_enabled' => '1'])->assertForbidden();
 });

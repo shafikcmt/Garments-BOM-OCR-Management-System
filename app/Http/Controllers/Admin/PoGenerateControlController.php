@@ -103,6 +103,18 @@ class PoGenerateControlController extends SupplyChainBookingController
         ));
     }
 
+    public function saveSettings(Request $request)
+    {
+        abort_if(! $this->canControlPo(), 403);
+
+        $enabled = $request->boolean('manual_po_enabled') ? '1' : '0';
+        \App\Models\AppSetting::put('booking_manual_po_enabled', $enabled);
+
+        return back()->with('success', $enabled === '1'
+            ? 'Manual PO number entry is ON. Users can type their own PO number when generating a booking.'
+            : 'Manual PO number entry is OFF. PO numbers are generated automatically.');
+    }
+
     public function editPreview(Request $request, BookingPo $bookingPo)
     {
         $this->authorizeBookingPo($bookingPo);
