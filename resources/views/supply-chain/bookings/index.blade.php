@@ -1672,6 +1672,82 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    /* PO lines panel in "sheet lines" mode: the panel lists the Work Sheet's own lines while the PO sheet
+       is merged. Taking a sheet line off (or putting it back) asks the server to draw the preview again,
+       so the merged line's quantity, total and sub totals are worked out by the same code as the PO. */
+    async function redrawWithExcluded(box, excludedIds) {
+        const saveBtn = box.querySelector('.booking-preview-save-btn');
+        const form = box.querySelector('.booking-preview-edit-form');
+        const editPanel = form?.querySelector('.booking-preview-edit-panel');
+        const panelWasOpen = !!editPanel && !editPanel.classList.contains('d-none');
+        if (!saveBtn || !saveBtn.dataset.previewUrl) { showAlert('Open the preview again to change lines.', 'warning'); return; }
+        const payload = panelWasOpen && form ? formDataToObject(form) : {};
+        payload.excluded_rows = excludedIds;
+        const hl = highlightedRowIds(box);
+        if (hl.length) payload.highlight_rows = hl;
+        const manual = box.querySelector('.bf-manual-po-input');
+        if (manual && manual.value.trim() !== '') payload.manual_po_no = manual.value.trim();
+        const uoms = box.querySelectorAll('.bf-uom-input[data-line-key]');
+        if (uoms.length && panelWasOpen) { payload.item_uom = {}; uoms.forEach(function (input) { payload.item_uom[input.dataset.lineKey] = input.value; }); }
+        if (saveBtn.dataset.rows) {
+            payload.rows = saveBtn.dataset.rows.split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+        }
+        showLoading(true);
+        try {
+            const data = await postJson(saveBtn.dataset.previewUrl, payload);
+            showPreview(data.preview_html);
+            // The redraw carries edits back, which opens the edit panel; keep it as the user had it.
+            const fresh = previewContent.querySelector('.booking-format-preview-box');
+            const freshPanel = fresh?.querySelector('.booking-preview-edit-panel');
+            if (fresh && freshPanel && !panelWasOpen && !freshPanel.classList.contains('d-none')) {
+                fresh.querySelector('.booking-preview-edit-toggle')?.click();
+            }
+        } catch (error) {
+            showAlert(error.message, 'danger');
+        } finally {
+            showLoading(false);
+        }
+    }
+
+    function sourceExcludedIds(panel, changeFn) {
+        const box = panel.closest('.booking-format-preview-box');
+        const set = new Set();
+        (box?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) set.add(n); });
+        panel.querySelectorAll('tr.bf-panel-line[data-src-row]').forEach(function (tr) {
+            const id = parseInt(tr.dataset.srcRow, 10);
+            if (Number.isNaN(id)) return;
+            const pick = tr.querySelector('.bf-line-pick');
+            const removedNow = changeFn(tr, tr.classList.contains('bf-line-removed'), !!pick?.checked);
+            if (removedNow) set.add(id); else set.delete(id);
+        });
+        return Array.from(set);
+    }
+
+    previewContent?.addEventListener('click', function (event) {
+        const panel = event.target.closest('.bf-lines-panel[data-src-mode="1"]');
+        if (!panel) return;
+        const box = panel.closest('.booking-format-preview-box');
+        const one = event.target.closest('.bf-src-remove');
+        const bulk = event.target.closest('.bf-remove-selected, .bf-keep-selected, .bf-restore-all');
+        if (!one && !bulk) return;
+        let change;
+        if (one) {
+            const target = one.closest('tr');
+            change = function (tr, removed) { return tr === target ? !removed : removed; };
+        } else if (bulk.classList.contains('bf-remove-selected')) {
+            change = function (tr, removed, ticked) { return removed || ticked; };
+        } else if (bulk.classList.contains('bf-keep-selected')) {
+            change = function (tr, removed, ticked) { return removed || !ticked; };
+        } else {
+            change = function () { return false; };
+        }
+        const excluded = sourceExcludedIds(panel, change);
+        const stay = Array.from(panel.querySelectorAll('tr.bf-panel-line[data-src-row]')).filter(function (tr) { return excluded.indexOf(parseInt(tr.dataset.srcRow, 10)) === -1; }).length;
+        if (stay < 1) { showAlert('At least one line must stay on the PO.', 'warning'); return; }
+        event.stopImmediatePropagation();
+        redrawWithExcluded(box, excluded);
+    }, true);
+
     // Select every line of one colour (click again to untick), or clear the selection.
     previewContent?.addEventListener('click', function (event) {
         const chip = event.target.closest('.bf-colour-chip');

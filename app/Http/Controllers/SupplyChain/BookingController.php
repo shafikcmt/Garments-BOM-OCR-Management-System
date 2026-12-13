@@ -512,6 +512,7 @@ class BookingController extends Controller
         $draftRows = $rowIds->all();
         $draft = $this->mergeDraftIntoRequest($request, $draftRows);
         $excludedIds = $this->excludedRowIds($request);
+        $allBatchRows = $rows;
         [$rows, $zeroSkipped] = $this->bookableRows($rows, $excludedIds);
 
         if ($rows->isEmpty()) {
@@ -561,6 +562,7 @@ class BookingController extends Controller
         $bookingData['po_number'] = 'Will be generated after confirmation';
         $bookingData['zero_qty_skipped'] = $zeroSkipped;
         $bookingData['excluded_rows'] = $excludedIds;
+        $this->attachPanelLines($bookingData, $bookingPo, $allBatchRows, $lineData, $excludedIds);
 
         $edited = $this->requestHasBookingEdits($request);
         if (filled($request->input('manual_po_no'))) {
@@ -1893,6 +1895,50 @@ class BookingController extends Controller
      * @param  list<int>  $excludedIds
      * @return array{0: \Illuminate\Support\Collection, 1: int} [rows to book, how many zero-quantity rows were left out]
      */
+    /**
+     * The PO lines panel lists the SOURCE lines exactly as the Work Sheet has them (one per sheet row),
+     * while the PO sheet itself stays merged. Each source line knows which merged PO line it feeds
+     * (merged_index). Lines the user took off are listed too, flagged removed, so they can be put back.
+     * Preview-only: nothing here is stored on a PO or used by the PDF / Excel.
+     *
+     * @param  \Illuminate\Support\Collection<int, ExcelRow>  $allRows  every row of the group before exclusions
+     */
+    protected function attachPanelLines(array &$bookingData, BookingPo $bookingPo, \Illuminate\Support\Collection $allRows, array $lineData, array $excludedIds): void
+    {
+        $supplier = $this->findSupplier($bookingPo->vendor_name);
+        $tolerance = (float) ($supplier?->tolerance_percent ?? 3);
+        $toItem = fn (array $data) => $this->bookingLineItemFromData($data, $supplier, $tolerance);
+
+        $byRow = [];
+        foreach ($lineData as $data) {
+            if (! empty($data['row_id'])) {
+                $byRow[(int) $data['row_id']] = $toItem($data);
+            }
+        }
+
+        $source = [];
+        foreach ((array) ($bookingData['items'] ?? []) as $mergedIndex => $merged) {
+            foreach ((array) ($merged['row_ids'] ?? (isset($merged['row_id']) ? [$merged['row_id']] : [])) as $rowId) {
+                if (isset($byRow[(int) $rowId])) {
+                    $source[] = ['merged_index' => $mergedIndex, 'row_ids' => [(int) $rowId]] + $byRow[(int) $rowId];
+                }
+            }
+        }
+
+        $removed = [];
+        if ($excludedIds) {
+            $gone = $allRows->filter(fn (ExcelRow $row) => in_array($row->id, $excludedIds, true));
+            foreach ($this->lineDataForRows($gone) as $data) {
+                $removed[] = ['removed' => true, 'merged_index' => null, 'row_ids' => [(int) $data['row_id']]] + $toItem($data);
+            }
+        }
+
+        if ($source) {
+            $bookingData['source_lines'] = $source;
+            $bookingData['removed_lines'] = $removed;
+        }
+    }
+
     protected function bookableRows(\Illuminate\Support\Collection $rows, array $excludedIds = []): array
     {
         $kept = $rows->reject(fn (ExcelRow $row) => in_array($row->id, $excludedIds, true))->values();
@@ -1939,6 +1985,7 @@ class BookingController extends Controller
 
         // Lines with nothing to order (Materials to be Ordered = 0) are not booked.
         $excludedIds = $this->excludedRowIds($request);
+        $allGroupRows = $groupRows;
         [$groupRows, $zeroSkipped] = $this->bookableRows($groupRows, $excludedIds);
 
         if ($groupRows->isEmpty()) {
@@ -1985,6 +2032,7 @@ class BookingController extends Controller
         $bookingData['po_number'] = 'Will be generated after confirmation';
         $bookingData['zero_qty_skipped'] = $zeroSkipped;
         $bookingData['excluded_rows'] = $excludedIds;
+        $this->attachPanelLines($bookingData, $bookingPo, $allGroupRows, $lineData, $excludedIds);
 
         return [$bookingPo, $bookingData, $groupRows];
     }

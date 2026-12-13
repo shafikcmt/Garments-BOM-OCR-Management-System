@@ -47,7 +47,7 @@
     $manualPoEnabled = $canEditThisPreview && ! $regenerateMode && ! $adminEditMode
         && (int) \App\Models\AppSetting::get('booking_manual_po_enabled', 0) === 1;
     // In a preview with several lines, the user may take a line off this PO (it stays pending).
-    $canRemoveLines = $canEditThisPreview && ! $regenerateMode && ! $adminEditMode && count($items) > 1;
+    $canRemoveLines = $canEditThisPreview && ! $regenerateMode && ! $adminEditMode && (count($items) > 1 || count($bookingData['source_lines'] ?? []) > 1);
     // Each line can open its source rows in the Work Sheet, to fix Materials Ordered there.
     $wsFileId = $bookingPo->excel_file_id ?? null;
     $showWsLinks = (bool) $wsFileId && \Illuminate\Support\Facades\Route::has('uploaded-files.show')
@@ -1046,10 +1046,15 @@
         {{-- Web-view line controls: kept OUT of the paper sheet, so the sheet stays exactly the
              final PO and the buttons are never clipped by its fixed width. --}}
         @php
-            $pickableLines = collect($items)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))->count();
+            // The panel lists the Work Sheet's own lines (one per sheet row) while the PO sheet stays
+            // merged. Removing a sheet line re-draws the preview, so the merged line's quantity drops.
+            $srcMode = ! empty($bookingData['source_lines']) && $canRemoveLines;
+            $panelItems = $srcMode ? array_merge($bookingData['source_lines'], $bookingData['removed_lines'] ?? []) : $items;
+            $livePanelItems = array_values(array_filter($panelItems, fn ($it) => empty($it['removed'])));
+            $pickableLines = collect($livePanelItems)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))->count();
         @endphp
-        <details class="bf-lines-panel no-print" @if($previewMode) open @endif data-ws-url="{{ $showWsLinks ? route('uploaded-files.show', ['excelFile' => $wsFileId]) : '' }}">
-            <summary><i class="bi bi-list-check me-1" aria-hidden="true"></i>PO lines ({{ count($items) }}){{ $canRemoveLines ? ': remove a line, or fix its quantity in the Workspace' : ': open a line in the Workspace' }}</summary>
+        <details class="bf-lines-panel no-print" @if($previewMode) open @endif @if($srcMode) data-src-mode="1" @endif data-ws-url="{{ $showWsLinks ? route('uploaded-files.show', ['excelFile' => $wsFileId]) : '' }}">
+            <summary><i class="bi bi-list-check me-1" aria-hidden="true"></i>PO lines ({{ count($livePanelItems) }}){{ $canRemoveLines ? ': remove a line, or fix its quantity in the Workspace' : ': open a line in the Workspace' }}</summary>
             @if($showWsLinks && $pickableLines > 1)
                 <div class="bf-lines-toolbar">
                     <label class="bf-pick-all"><input type="checkbox" class="form-check-input bf-line-pick-all"> Select all lines</label>
@@ -1062,11 +1067,11 @@
                     @endif
                 </div>
                 @php
-                    $colourCounts = collect($items)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))
+                    $colourCounts = collect($livePanelItems)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))
                         ->groupBy(fn ($it) => trim((string) ($it['color'] ?? '')))->map->count();
                 @endphp
                 @php
-                    $styleCounts = collect($items)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))
+                    $styleCounts = collect($livePanelItems)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))
                         ->groupBy(fn ($it) => trim((string) ($it['style_order'] ?? '')))->map->count();
                 @endphp
                 @if($colourCounts->count() > 1 || $styleCounts->count() > 1)
@@ -1093,12 +1098,17 @@
                 <table class="bf-lines-table">
                     <thead><tr>@if($showWsLinks && $pickableLines > 1)<th class="bf-col-fit" style="width:34px;"></th>@endif<th class="bf-col-fit">#</th><th>Item / Description</th><th class="bf-col-fit">Color</th><th class="text-end bf-col-fit">Qty</th><th>Action</th></tr></thead>
                     <tbody>
-                        @foreach($items as $index => $item)
+                        @foreach($panelItems as $index => $item)
                             @php $wsLink = $showWsLinks ? $wsLinkFor($item) : null; @endphp
                             @php $pickIds = array_values(array_filter((array) ($item['row_ids'] ?? [$item['row_id'] ?? null]))); @endphp
-                            <tr class="bf-panel-line" data-panel-line="{{ $index }}" data-style="{{ trim((string) ($item['style_order'] ?? '')) }}">
+                            @php
+                                $isRemovedSrc = $srcMode && ! empty($item['removed']);
+                                $sheetLine = $srcMode ? ($item['merged_index'] ?? null) : $index;
+                                $lineHighlighted = $srcMode ? ! empty($items[$item['merged_index'] ?? -1]['highlight'] ?? null) : ! empty($item['highlight']);
+                            @endphp
+                            <tr class="bf-panel-line {{ $isRemovedSrc ? 'bf-line-removed' : '' }}" data-panel-line="{{ $index }}" @if($srcMode) data-src-row="{{ $pickIds[0] ?? '' }}" @endif data-style="{{ trim((string) ($item['style_order'] ?? '')) }}">
                                 @if($showWsLinks && $pickableLines > 1)
-                                    <td class="bf-col-fit">@if(! empty($pickIds))<input type="checkbox" class="form-check-input bf-line-pick" data-style="{{ trim((string) ($item['style_order'] ?? '')) }}" data-color="{{ trim((string) ($item['color'] ?? '')) }}" data-row-ids="{{ implode(',', $pickIds) }}" aria-label="Select line {{ $index + 1 }}">@endif</td>
+                                    <td class="bf-col-fit">@if(! empty($pickIds) && ! $isRemovedSrc)<input type="checkbox" class="form-check-input bf-line-pick" data-style="{{ trim((string) ($item['style_order'] ?? '')) }}" data-color="{{ trim((string) ($item['color'] ?? '')) }}" data-row-ids="{{ implode(',', $pickIds) }}" aria-label="Select line {{ $index + 1 }}">@endif</td>
                                 @endif
                                 <td class="bf-col-fit">{{ $index + 1 }}</td>
                                 <td><strong>{{ $item['item_name'] ?? '' }}</strong> <span class="text-muted">{{ \Illuminate\Support\Str::limit((string) ($item['description'] ?? ''), 70) }}</span></td>
@@ -1109,10 +1119,12 @@
                                         @if($wsLink)
                                             <a href="{{ $wsLink }}" target="_blank" rel="noopener" class="bf-act-btn bf-act-open"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Edit in Workspace</span></a>
                                         @endif
-                                        @if($canEditThisPreview && ! empty($pickIds))
-                                            <button type="button" class="bf-act-btn bf-act-hl bf-line-highlight {{ ! empty($item['highlight']) ? 'is-on' : '' }}" data-line="{{ $index }}" data-row-ids="{{ implode(',', $pickIds) }}" aria-pressed="{{ ! empty($item['highlight']) ? 'true' : 'false' }}"><i class="bi bi-highlighter" aria-hidden="true"></i><span>{{ ! empty($item['highlight']) ? 'Highlighted' : 'Highlight' }}</span></button>
+                                        @if($canEditThisPreview && ! empty($pickIds) && ! $isRemovedSrc && $sheetLine !== null)
+                                            <button type="button" class="bf-act-btn bf-act-hl bf-line-highlight {{ $lineHighlighted ? 'is-on' : '' }}" data-line="{{ $sheetLine }}" data-row-ids="{{ implode(',', $pickIds) }}" aria-pressed="{{ $lineHighlighted ? 'true' : 'false' }}"><i class="bi bi-highlighter" aria-hidden="true"></i><span>{{ $lineHighlighted ? 'Highlighted' : 'Highlight' }}</span></button>
                                         @endif
-                                        @if($canRemoveLines && ! empty($item['row_id']))
+                                        @if($srcMode && ! empty($pickIds))
+                                            <button type="button" class="bf-act-btn bf-act-remove bf-src-remove" data-src-row="{{ $pickIds[0] }}"><i class="bi {{ $isRemovedSrc ? 'bi-arrow-counterclockwise' : 'bi-x-lg' }}" aria-hidden="true"></i><span>{{ $isRemovedSrc ? 'Undo' : 'Remove' }}</span></button>
+                                        @elseif($canRemoveLines && ! empty($item['row_id']))
                                             <button type="button" class="bf-act-btn bf-act-remove bf-line-remove" data-line="{{ $index }}"><i class="bi bi-x-lg" aria-hidden="true"></i><span>Remove</span></button>
                                         @endif
                                     </div>
