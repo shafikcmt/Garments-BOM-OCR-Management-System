@@ -1542,8 +1542,6 @@ document.addEventListener('DOMContentLoaded', function () {
         panel.querySelectorAll('tr.bf-panel-line').forEach(function (tr) {
             const hide = style !== '' && tr.dataset.style !== style;
             tr.hidden = hide;
-            if (hide) tr.querySelector('.bf-line-pick')?.removeAttribute('checked');
-            if (hide) { const cb = tr.querySelector('.bf-line-pick'); if (cb) cb.checked = false; }
         });
         const boxes = visiblePicks(panel);
         panel.querySelectorAll('.bf-colour-chip').forEach(function (chip) {
@@ -1570,11 +1568,42 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         if (event.target.classList.contains('bf-line-pick') || event.target.classList.contains('bf-line-pick-all')) {
             const picked = panel.querySelectorAll('.bf-line-pick:checked').length;
-            const all = visiblePicks(panel).length;
+            const visible = visiblePicks(panel);
+            const all = visible.length;
+            const pickedVisible = visible.filter(function (cb) { return cb.checked; }).length;
             const btn = panel.querySelector('.bf-open-selected');
             if (btn) { btn.disabled = picked === 0; btn.querySelector('.bf-pick-count').textContent = picked; }
+            panel.querySelectorAll('.bf-remove-selected, .bf-keep-selected').forEach(function (b) { b.disabled = picked === 0; });
+            const removeCount = panel.querySelector('.bf-remove-count');
+            if (removeCount) removeCount.textContent = picked;
             const allBox = panel.querySelector('.bf-line-pick-all');
-            if (allBox) { allBox.checked = picked === all && all > 0; allBox.indeterminate = picked > 0 && picked < all; }
+            if (allBox) { allBox.checked = pickedVisible === all && all > 0; allBox.indeterminate = pickedVisible > 0 && pickedVisible < all; }
+        }
+    });
+
+    // Take many lines off the PO at once (each one stays pending and can be put back with Undo).
+    previewContent?.addEventListener('click', function (event) {
+        const bulk = event.target.closest('.bf-remove-selected, .bf-keep-selected, .bf-restore-all');
+        if (!bulk) return;
+        const panel = bulk.closest('.bf-lines-panel');
+        if (!panel) return;
+        const rows = Array.from(panel.querySelectorAll('tr.bf-panel-line'));
+        let touched = 0;
+        rows.forEach(function (tr) {
+            const pick = tr.querySelector('.bf-line-pick');
+            const btn = tr.querySelector('.bf-line-remove');
+            if (!btn) return;
+            const removed = tr.classList.contains('bf-line-removed');
+            const ticked = !!pick?.checked;
+            let wantRemoved = removed;
+            if (bulk.classList.contains('bf-remove-selected')) wantRemoved = removed || ticked;
+            else if (bulk.classList.contains('bf-keep-selected')) wantRemoved = removed || !ticked;
+            else wantRemoved = false;
+            if (wantRemoved !== removed) { btn.click(); touched++; }
+        });
+        if (touched) {
+            const verb = bulk.classList.contains('bf-restore-all') ? 'put back on the PO' : 'taken off the PO';
+            showAlert(touched + ' line(s) ' + verb + '.');
         }
     });
 
