@@ -1549,6 +1549,30 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    // Select every line of one colour (click again to untick), or clear the selection.
+    previewContent?.addEventListener('click', function (event) {
+        const chip = event.target.closest('.bf-colour-chip');
+        const clear = event.target.closest('.bf-colour-clear');
+        if (!chip && !clear) return;
+        const panel = event.target.closest('.bf-lines-panel');
+        if (!panel) return;
+        const boxes = Array.from(panel.querySelectorAll('.bf-line-pick'));
+        if (clear) {
+            boxes.forEach(function (cb) { cb.checked = false; });
+        } else {
+            const same = boxes.filter(function (cb) { return cb.dataset.color === chip.dataset.color; });
+            const turnOn = !same.every(function (cb) { return cb.checked; });
+            same.forEach(function (cb) { cb.checked = turnOn; });
+        }
+        panel.querySelectorAll('.bf-colour-chip').forEach(function (c) {
+            const group = boxes.filter(function (cb) { return cb.dataset.color === c.dataset.color; });
+            const on = group.length > 0 && group.every(function (cb) { return cb.checked; });
+            c.classList.toggle('is-on', on);
+            c.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        if (boxes[0]) boxes[0].dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
     // Row ids of the lines the user highlighted.
     function highlightedRowIds(box) {
         const ids = [];
