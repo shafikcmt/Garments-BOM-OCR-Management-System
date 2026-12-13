@@ -1160,6 +1160,16 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function showAlert(message, type = 'success') {
+        // The page alert sits behind an open preview window, so show a floating note as well.
+        if (document.querySelector('.modal.show')) {
+            const note = document.createElement('div');
+            note.className = 'alert alert-' + type + ' shadow position-fixed top-0 start-50 translate-middle-x mt-3 fw-bold';
+            note.style.zIndex = 2000;
+            note.setAttribute('role', 'status');
+            note.textContent = message;
+            document.body.appendChild(note);
+            setTimeout(function () { note.remove(); }, 4000);
+        }
         if (!alertBox) return;
         alertBox.className = 'alert alert-' + type;
         alertBox.textContent = message;

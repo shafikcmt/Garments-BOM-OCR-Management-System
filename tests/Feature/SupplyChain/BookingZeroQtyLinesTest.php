@@ -435,3 +435,15 @@ it('lets an admin change a generated PO number, rejecting duplicates and non-adm
     $this->actingAs($admin)->post(route('admin.po-generate-control.change_po_no', $po), ['new_po_no' => 'taken-1'])->assertSessionHasErrors('new_po_no');
     expect($po->fresh()->po_no)->toBe('HBB-NEW-1')->and($old)->not->toBe('HBB-NEW-1');
 });
+
+it('orders PO lines by the size in the description, then by colour', function () {
+    $mk = fn ($id, $desc, $colour) => ['row_id' => $id, 'style_order' => 'S', 'item_name' => 'Drawcord', 'description' => $desc, 'color' => $colour, 'booking_qty' => 1];
+    $items = \App\Support\BookingLineMerger::merge([
+        $mk(1, 'same as GN1681 48-133cm', 'Black'),
+        $mk(2, 'same as GN1681 44-133cm', '23'),
+        $mk(3, 'same as GN1681 46-140cm', 'Black'),
+        $mk(4, 'same as GN1681 44-133cm', 'Black'),
+    ]);
+
+    expect(array_column($items, 'row_id'))->toBe([4, 2, 3, 1]);
+});
