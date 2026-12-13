@@ -206,7 +206,7 @@
             }
             .page-pad { padding: 0; }
         }
-    .sub-row td{background:#eef3f8;border-top:1px solid #8aa1b8;}
+    .sub-row td{background:#eef3f8;border-top:1px solid #8aa1b8;white-space:nowrap;}
 </style>
 @if(!($isPdf ?? false))
     <style>
@@ -330,7 +330,7 @@
                     @if(isset($subTotals[$loop->index]))
                         @php $st = $subTotals[$loop->index]; @endphp
                         <tr class="sub-row">
-                            <td colspan="{{ 9 + ($fmt->splits() ? 1 : 0) }}" class="text-right"><strong>Sub Total - {{ $st['label'] }}</strong></td>
+                            <td colspan="{{ 8 + ($fmt->splits() ? 1 : 0) }}" class="text-right"><strong>Sub Total - {{ $st['label'] }}</strong></td>
                             <td class="text-right"><strong>{{ number_format($st['booking'], 2) }}</strong></td>
                             <td class="text-right"><strong>{{ $st['pp'] ? number_format($st['pp'], 2) : '' }}</strong></td>
                             <td class="text-right"><strong>{{ number_format($st['total'], 2) }}</strong></td>

@@ -587,7 +587,7 @@
         .booking-format-preview-box { padding: 6px; }
         .booking-format-preview-box .bf-sheet { max-width: none; }
     }
-.bf-sub-row td{background:#eef3f8;border-top:1px solid #8aa1b8;}
+.bf-sub-row td{background:#eef3f8;border-top:1px solid #8aa1b8;white-space:nowrap;}
 </style>
 
 <div class="booking-format-preview-box">
@@ -1101,7 +1101,7 @@
                     @if(isset($subTotals[$loop->index]))
                         @php $st = $subTotals[$loop->index]; @endphp
                         <tr class="bf-sub-row">
-                            <td colspan="{{ 9 + ($fmt->splits() ? 1 : 0) }}" class="text-right"><strong>Sub Total - {{ $st['label'] }}</strong></td>
+                            <td colspan="{{ 8 + ($fmt->splits() ? 1 : 0) }}" class="text-right"><strong>Sub Total - {{ $st['label'] }}</strong></td>
                             <td class="text-right"><strong>{{ number_format($st['booking'], 2) }}</strong></td>
                             <td class="text-right"><strong>{{ $st['pp'] ? number_format($st['pp'], 2) : '' }}</strong></td>
                             <td class="text-right"><strong>{{ number_format($st['total'], 2) }}</strong></td>
