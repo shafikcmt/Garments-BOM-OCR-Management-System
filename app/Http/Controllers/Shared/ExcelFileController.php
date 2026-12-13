@@ -179,8 +179,18 @@ class ExcelFileController extends Controller
         $canSetPiDecimals = $this->mayChoosePiDecimals($user) && ! $isFileLockedForUser;
         $piDecimals = \App\Support\PaymentRequestSettings::piDecimals();
 
+        // Quantity columns (Materials Ordered, Receipt Qty, (Short)/Excess Ordered, ...) are
+        // totalled the same way, picked by the column name so a newly added qty column joins in.
+        $qtyHeaderIds = ExcelHeader::query()
+            ->whereIn('id', $visibleHeaderIds)
+            ->get(['id', 'header_name'])
+            ->filter(fn ($h) => preg_match('/\b(qty|quantity|ordered|excess|short(age)?|received|receipt|issued|invoiced)\b/i', (string) $h->header_name)
+                && ! preg_match('/status|date|number|\bno\b|remark|reason|term|%|percent/i', (string) $h->header_name))
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $sumHeaderIds = array_values(array_unique(array_merge($piAmountHeaderIds, $budgetAmountHeaderIds, $qtyHeaderIds)));
+
         if ($isFiltered) {
-            foreach (array_merge($piAmountHeaderIds, $budgetAmountHeaderIds) as $sumHeaderId) {
+            foreach ($sumHeaderIds as $sumHeaderId) {
                 $columnTotals[$sumHeaderId] = round(
                     ExcelCell::query()
                         ->whereIn('row_id', $allMatchingRowIds)
