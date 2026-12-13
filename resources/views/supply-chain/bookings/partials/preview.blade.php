@@ -973,6 +973,11 @@
                     <label class="bf-pick-all"><input type="checkbox" class="form-check-input bf-line-pick-all"> Select all lines</label>
                     <button type="button" class="bf-act-btn bf-act-open bf-open-selected" disabled><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Edit selected in Workspace (<b class="bf-pick-count">0</b>)</span></button>
                     <span class="small text-muted">Tick lines, then open them together.</span>
+                    @if($canRemoveLines)
+                        <button type="button" class="bf-act-btn bf-act-remove bf-remove-selected" disabled><i class="bi bi-x-lg" aria-hidden="true"></i><span>Remove selected (<b class="bf-remove-count">0</b>)</span></button>
+                        <button type="button" class="bf-act-btn bf-act-open bf-keep-selected" disabled><i class="bi bi-check2-square" aria-hidden="true"></i><span>Keep only selected</span></button>
+                        <button type="button" class="bf-act-btn bf-restore-all"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Restore all removed</span></button>
+                    @endif
                 </div>
                 @php
                     $colourCounts = collect($items)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))
