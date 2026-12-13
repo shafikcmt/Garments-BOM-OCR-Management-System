@@ -186,4 +186,72 @@ class BookingFormat
 
         return $out;
     }
+
+    /**
+     * Column widths (in %, summing to 100) that follow the text each column really holds, so a
+     * column of short values is narrow and a long Description gets the room. Each column is
+     * at least as wide as the longest word of its heading.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<string, float>  keys: sl, style, item, description, color, size, length, fabric_cw, article,
+     *                               booking_qty, pp_qty, total_qty, uom, remarks, x0..xN (extra columns)
+     */
+    public function columnWidths(array $items): array
+    {
+        $len = fn ($v) => mb_strlen(trim((string) $v));
+        $num = fn ($v) => is_numeric($c = str_replace(',', '', trim((string) $v))) ? (float) $c : 0.0;
+        $word = fn (string $label) => collect(preg_split('/\s+/', trim($label)))->map(fn ($w) => mb_strlen($w))->max() ?: 3;
+
+        $content = ['sl' => 2, 'style' => 0, 'item' => 0, 'description' => 0, 'color' => 0, 'size' => 0, 'length' => 0,
+            'fabric_cw' => 0, 'article' => 0, 'booking_qty' => 0, 'pp_qty' => 0, 'total_qty' => 0, 'uom' => 0, 'remarks' => 0];
+        $extras = $this->extraColumns();
+        foreach ($extras as $i => $_) {
+            $content['x' . $i] = 0;
+        }
+
+        foreach (array_values($items) as $i => $item) {
+            $t = $this->lineText($item);
+            $content['sl'] = max($content['sl'], $len($i + 1));
+            $content['style'] = max($content['style'], $len($item['style_order'] ?? ''));
+            $content['item'] = max($content['item'], $len($item['item_name'] ?? ''));
+            $content['description'] = max($content['description'], $len($t['description']));
+            $content['color'] = max($content['color'], $len($item['color'] ?? ''));
+            $content['size'] = max($content['size'], $len($t['size']));
+            $content['length'] = max($content['length'], $len($t['length']));
+            $content['fabric_cw'] = max($content['fabric_cw'], $len($item['fabric_cw'] ?? ''));
+            $content['article'] = max($content['article'], $len($item['supplier_article'] ?? ''));
+            $content['booking_qty'] = max($content['booking_qty'], $len($item['booking_qty'] ?? ''));
+            $content['pp_qty'] = max($content['pp_qty'], $len($item['pp_qty'] ?? ''));
+            $content['total_qty'] = max($content['total_qty'], $len(number_format($num($item['booking_qty'] ?? 0) + $num($item['pp_qty'] ?? 0), 2)));
+            $content['uom'] = max($content['uom'], $len($item['uom'] ?? ''));
+            $content['remarks'] = max($content['remarks'], $len($item['remarks'] ?? ''));
+        }
+        foreach ($extras as $i => $x) {
+            $content['x' . $i] = $len($x['value']);
+        }
+
+        $labels = [];
+        foreach (array_keys(self::COLUMNS) as $key) {
+            $labels[$key] = $this->column($key);
+        }
+        foreach ($extras as $i => $x) {
+            $labels['x' . $i] = $x['label'];
+        }
+
+        $caps = ['description' => 40, 'remarks' => 24, 'style' => 22, 'item' => 20, 'article' => 16];
+        $weights = [];
+        foreach ($content as $key => $chars) {
+            if ($key === 'length' && ! $this->splits()) {
+                continue;
+            }
+            $cap = $caps[$key] ?? 14;
+            $weights[$key] = max(min($chars, $cap), $word($labels[$key] ?? $key)) + 2.2;
+        }
+        // Remarks stays a usable writing space even when it is empty.
+        $weights['remarks'] = max($weights['remarks'], 9);
+
+        $sum = array_sum($weights);
+
+        return array_map(fn ($w) => round($w / $sum * 100, 2), $weights);
+    }
 }
