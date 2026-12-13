@@ -564,3 +564,14 @@ it('shows the change-PO-number box on the admin PO page', function () {
 
     $this->withoutVite()->actingAs($admin)->get(route('admin.po-generate-control.show', $po))->assertOk()->assertSee('Change PO number')->assertSee('Change PO No.');
 });
+
+it('sizes PO columns by their content, summing to 100%', function () {
+    $fmt = new \App\Support\BookingFormat(new \App\Models\BookingFormatProfile(['split_size_length' => true, 'extra_columns' => [['label' => 'HS', 'value' => '5806']]]));
+    $items = [['style_order' => 'TR_Flex Tap TL', 'item_name' => 'Drawcord', 'description' => 'same as GN1681 Drawstring with dipped cord ends 44-140cm', 'color' => '001 Black', 'supplier_article' => '1000761', 'booking_qty' => 12, 'uom' => 'Pcs']];
+    $w = $fmt->columnWidths($items);
+
+    expect(round(array_sum($w)))->toBe(100.0)
+        ->and($w['description'])->toBeGreaterThan($w['color'])
+        ->and($w['sl'])->toBeLessThan($w['style'])
+        ->and($w)->toHaveKeys(['length', 'x0']);
+});

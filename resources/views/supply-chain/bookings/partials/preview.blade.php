@@ -3,6 +3,7 @@
     $notes = $bookingData['notes'] ?? [];
     $qtyNumber = function ($value) { return (float) str_replace([',', ' '], '', (string) ($value ?? 0)); };
     $fmt = \App\Support\BookingFormat::forBooking($bookingData ?? []);
+    $colW = $fmt->columnWidths((array) ($items ?? []));
     $subTotals = \App\Support\BookingFormat::colourSubtotals((array) ($items ?? []));
     $lineTotalQty = function ($item) use ($qtyNumber) { return $qtyNumber($item['booking_qty'] ?? 0) + $qtyNumber($item['pp_qty'] ?? 0); };
     $totalQty = collect($items)->sum(fn ($item) => $lineTotalQty($item));
@@ -1096,21 +1097,21 @@
             <table class="bf-table">
                 <thead>
                     <tr>
-                        <th style="width:5mm;">{{ $fmt->column('sl') }}</th>
-                        <th style="width:19mm;">{{ $fmt->column('style') }}</th>
-                        <th style="width:17mm;">{{ $fmt->column('item') }}</th>
-                        <th style="width:{{ $fmt->descriptionWidth() }}mm;">{{ $fmt->column('description') }}</th>
-                        <th style="width:12mm;">{{ $fmt->column('color') }}</th>
-                        <th style="width:9mm;">{{ $fmt->column('size') }}</th>
-                        @if($fmt->splits())<th style="width:9mm;">{{ $fmt->column('length') }}</th>@endif
-                        <th style="width:10mm;">{{ $fmt->column('fabric_cw') }}</th>
-                        <th style="width:19mm;">{{ $fmt->column('article') }}</th>
-                        <th style="width:13mm;">{{ $fmt->column('booking_qty') }}</th>
-                        <th style="width:9mm;">{{ $fmt->column('pp_qty') }}</th>
-                        <th style="width:12mm;">{{ $fmt->column('total_qty') }}</th>
-                        <th style="width:7mm;">{{ $fmt->column('uom') }}</th>
-                        @foreach($fmt->extraColumns() as $xc)<th style="width:10mm;">{{ $xc['label'] }}</th>@endforeach
-                        <th style="width:20mm;">{{ $fmt->column('remarks') }}</th>
+                        <th style="width:{{ $colW['sl'] }}%;">{{ $fmt->column('sl') }}</th>
+                        <th style="width:{{ $colW['style'] }}%;">{{ $fmt->column('style') }}</th>
+                        <th style="width:{{ $colW['item'] }}%;">{{ $fmt->column('item') }}</th>
+                        <th style="width:{{ $colW['description'] }}%;">{{ $fmt->column('description') }}</th>
+                        <th style="width:{{ $colW['color'] }}%;">{{ $fmt->column('color') }}</th>
+                        <th style="width:{{ $colW['size'] }}%;">{{ $fmt->column('size') }}</th>
+                        @if($fmt->splits())<th style="width:{{ $colW['length'] }}%;">{{ $fmt->column('length') }}</th>@endif
+                        <th style="width:{{ $colW['fabric_cw'] }}%;">{{ $fmt->column('fabric_cw') }}</th>
+                        <th style="width:{{ $colW['article'] }}%;">{{ $fmt->column('article') }}</th>
+                        <th style="width:{{ $colW['booking_qty'] }}%;">{{ $fmt->column('booking_qty') }}</th>
+                        <th style="width:{{ $colW['pp_qty'] }}%;">{{ $fmt->column('pp_qty') }}</th>
+                        <th style="width:{{ $colW['total_qty'] }}%;">{{ $fmt->column('total_qty') }}</th>
+                        <th style="width:{{ $colW['uom'] }}%;">{{ $fmt->column('uom') }}</th>
+                        @foreach($fmt->extraColumns() as $xi => $xc)<th style="width:{{ $colW['x'.$xi] }}%;">{{ $xc['label'] }}</th>@endforeach
+                        <th style="width:{{ $colW['remarks'] }}%;">{{ $fmt->column('remarks') }}</th>
                         
                     </tr>
                 </thead>
