@@ -352,3 +352,17 @@ it('offers separate Material Color and GMTS Color filters, and a freeze button o
         ->and($count(['gmts_color' => ['Red']]))->toBe(0)
         ->and($count(['gmts_color' => ['001 Black']]))->toBe(1);
 });
+
+it('gives each PO line a link to its source rows in the Work Sheet', function () {
+    [$a, $b] = zqGroup([['Red', 10], ['Blue', 20]]);
+    $user = zqUser();
+
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->json('preview_html');
+    expect($html)->toContain('bf-act-open')->toContain('Edit in Workspace')
+        ->toContain('row_ids=' . $a->id)->toContain('bf-act-remove');
+
+    // The Work Sheet shows only those rows, with a way back to all rows.
+    $res = $this->withoutVite()->actingAs($user)->get(route('uploaded-files.show', ['excelFile' => $a->excel_file_id, 'row_ids' => (string) $b->id]));
+    $res->assertOk()->assertSee('behind the PO line you opened')->assertSee('Show all rows');
+    expect($res->viewData('rows')->total())->toBe(1);
+});

@@ -45,6 +45,22 @@
         && (int) \App\Models\AppSetting::get('booking_manual_po_enabled', 0) === 1;
     // In a preview with several lines, the user may take a line off this PO (it stays pending).
     $canRemoveLines = $canEditThisPreview && ! $regenerateMode && ! $adminEditMode && count($items) > 1;
+    // Each line can open its source rows in the Work Sheet, to fix Materials Ordered there.
+    $wsFileId = $bookingPo->excel_file_id ?? null;
+    $showWsLinks = (bool) $wsFileId && \Illuminate\Support\Facades\Route::has('uploaded-files.show')
+        && (auth()->user()?->hasAnyRole(['supply_chain', 'admin', 'management']) ?? false);
+    $showActions = $canRemoveLines || $showWsLinks;
+    $wsLinkFor = function ($item) use ($wsFileId, $bookingPo) {
+        $ids = array_values(array_filter((array) ($item['row_ids'] ?? [$item['row_id'] ?? null])));
+        if (! empty($ids)) {
+            return route('uploaded-files.show', ['excelFile' => $wsFileId, 'row_ids' => implode(',', $ids)]);
+        }
+        if ($bookingPo->exists && filled($bookingPo->po_no)) {
+            return route('uploaded-files.show', ['excelFile' => $wsFileId, 'search' => $bookingPo->po_no]);
+        }
+
+        return null;
+    };
     $zeroSkipped = (int) ($bookingData['zero_qty_skipped'] ?? 0);
     $sourceChanges = collect($bookingData['source_change_log'] ?? []);
     $generationHistory = collect($bookingData['generation_history'] ?? [])->reverse()->values();
@@ -230,6 +246,20 @@
     .booking-format-preview-box .text-center { text-align: center; }
     .booking-format-preview-box .bf-line-removed td { opacity: .45; text-decoration: line-through; }
     .booking-format-preview-box .bf-line-removed td.no-print { opacity: 1; text-decoration: none; }
+    /* Line actions: two compact pills, never clipped, never icon-only. */
+    .booking-format-preview-box .bf-action-cell { padding: 3px 4px !important; }
+    .booking-format-preview-box .bf-act-group { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+    .booking-format-preview-box .bf-act-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        padding: 4px 9px; border-radius: 999px; border: 1px solid var(--po-line, #D7E3ED);
+        background: #fff; color: #334e5f; font-size: 10.5px; font-weight: 700; line-height: 1.2;
+        white-space: nowrap; text-decoration: none; cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+    }
+    .booking-format-preview-box .bf-act-btn i { font-size: 10px; }
+    .booking-format-preview-box .bf-act-open { color: #006C9D; border-color: #bfe0f1; background: #f2f9fd; }
+    .booking-format-preview-box .bf-act-open:hover { background: #006C9D; color: #fff; border-color: #006C9D; }
+    .booking-format-preview-box .bf-act-remove:hover { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+    .booking-format-preview-box .bf-line-removed .bf-act-remove { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
     .booking-format-preview-box .bf-grand-row td { background: #e0f2fe; color: #003f5f; font-weight: 900; }
     .booking-format-preview-box .bf-notes-box { border: 1px solid var(--hapl-border); margin-top: 2mm; }
     .booking-format-preview-box .bf-notes-box h3 {
@@ -956,7 +986,7 @@
                         <th style="width:12mm;">Total Qty</th>
                         <th style="width:7mm;">UOM</th>
                         <th style="width:20mm;">Remarks</th>
-                        @if($canRemoveLines)<th class="no-print" style="width:16mm;">Action</th>@endif
+                        @if($showActions)<th class="no-print" style="width:27mm;">Action</th>@endif
                     </tr>
                 </thead>
                 <tbody>
@@ -976,23 +1006,29 @@
                             <td class="text-right bf-line-total" data-total="{{ $lineTotalQty($item) }}">{{ number_format($lineTotalQty($item), 2) }}</td>
                             <td class="text-center">{{ $item['uom'] ?? '' }}</td>
                             <td>{{ $item['remarks'] ?? '' }}</td>
-                            @if($canRemoveLines)
-                                <td class="no-print text-center">
-                                    @if(! empty($item['row_id']))
-                                        <button type="button" class="bp-remove bf-line-remove"><i class="bi bi-x-lg" aria-hidden="true"></i>Remove</button>
-                                    @endif
+                            @if($showActions)
+                                <td class="no-print text-center bf-action-cell">
+                                    @php $wsLink = $showWsLinks ? $wsLinkFor($item) : null; @endphp
+                                    <div class="bf-act-group">
+                                        @if($wsLink)
+                                            <a href="{{ $wsLink }}" target="_blank" rel="noopener" class="bf-act-btn bf-act-open"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Edit in Workspace</span></a>
+                                        @endif
+                                        @if($canRemoveLines && ! empty($item['row_id']))
+                                            <button type="button" class="bf-act-btn bf-act-remove bf-line-remove"><i class="bi bi-x-lg" aria-hidden="true"></i><span>Remove</span></button>
+                                        @endif
+                                    </div>
                                 </td>
                             @endif
                         </tr>
                     @empty
                         <tr>
-                            <td class="text-center" colspan="13">No item found.</td>
+                            <td class="text-center" colspan="{{ $showActions ? 14 : 13 }}">No item found.</td>
                         </tr>
                     @endforelse
                     <tr class="bf-grand-row">
                         <td colspan="10" class="text-right">Grand Total</td>
                         <td class="text-right bf-grand-total">{{ $totalQty ? number_format($totalQty, 2) : '' }}</td>
-                        <td colspan="{{ $canRemoveLines ? 3 : 2 }}"></td>
+                        <td colspan="{{ $showActions ? 3 : 2 }}"></td>
                     </tr>
                 </tbody>
             </table>
