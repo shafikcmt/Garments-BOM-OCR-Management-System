@@ -138,4 +138,36 @@ class BookingFormat
             ->values()
             ->all();
     }
+
+    /**
+     * Sub total per colour: for the last line of each colour group (style + item + colour)
+     * with two or more lines, the label and the summed quantities. Keyed by line position.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, array{label:string,booking:float,pp:float,total:float}>
+     */
+    public static function colourSubtotals(array $items): array
+    {
+        $items = array_values($items);
+        $key = fn ($i) => mb_strtolower(trim((string) ($i['style_order'] ?? '')) . '|' . trim((string) ($i['item_name'] ?? '')) . '|' . trim((string) ($i['color'] ?? '')));
+        $num = fn ($v) => is_numeric($c = str_replace(',', '', trim((string) $v))) ? (float) $c : 0.0;
+        $out = [];
+        $start = 0;
+
+        foreach ($items as $i => $item) {
+            $last = ! isset($items[$i + 1]) || $key($items[$i + 1]) !== $key($item);
+            if (! $last) {
+                continue;
+            }
+            if ($i > $start) {
+                $slice = array_slice($items, $start, $i - $start + 1);
+                $booking = array_sum(array_map(fn ($l) => $num($l['booking_qty'] ?? 0), $slice));
+                $pp = array_sum(array_map(fn ($l) => $num($l['pp_qty'] ?? 0), $slice));
+                $out[$i] = ['label' => trim((string) ($item['color'] ?? '')), 'booking' => $booking, 'pp' => $pp, 'total' => $booking + $pp];
+            }
+            $start = $i + 1;
+        }
+
+        return $out;
+    }
 }

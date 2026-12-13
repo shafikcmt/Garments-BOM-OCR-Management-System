@@ -3,6 +3,7 @@
     $notes = $bookingData['notes'] ?? [];
     $qtyNumber = function ($value) { return (float) str_replace([',', ' '], '', (string) ($value ?? 0)); };
     $fmt = \App\Support\BookingFormat::forBooking($bookingData ?? []);
+    $subTotals = \App\Support\BookingFormat::colourSubtotals((array) ($items ?? []));
     $lineTotalQty = function ($item) use ($qtyNumber) { return $qtyNumber($item['booking_qty'] ?? 0) + $qtyNumber($item['pp_qty'] ?? 0); };
     $totalQty = collect($items)->sum(fn ($item) => $lineTotalQty($item));
     $revisionNo = max(0, (int) ($bookingData['revision_no'] ?? 0));
@@ -205,7 +206,8 @@
             }
             .page-pad { padding: 0; }
         }
-    </style>
+    .sub-row td{background:#eef3f8;border-top:1px solid #8aa1b8;}
+</style>
 @if(!($isPdf ?? false))
     <style>
         /* On screen the A4 sheet is shown larger so it reads without squinting.
@@ -325,6 +327,16 @@
                         @foreach($fmt->extraColumns() as $xc)<td>{{ $xc['value'] }}</td>@endforeach
                         <td>{{ $item['remarks'] ?? '' }}</td>
                     </tr>
+                    @if(isset($subTotals[$loop->index]))
+                        @php $st = $subTotals[$loop->index]; @endphp
+                        <tr class="sub-row">
+                            <td colspan="{{ 9 + ($fmt->splits() ? 1 : 0) }}" class="text-right"><strong>Sub Total - {{ $st['label'] }}</strong></td>
+                            <td class="text-right"><strong>{{ number_format($st['booking'], 2) }}</strong></td>
+                            <td class="text-right"><strong>{{ $st['pp'] ? number_format($st['pp'], 2) : '' }}</strong></td>
+                            <td class="text-right"><strong>{{ number_format($st['total'], 2) }}</strong></td>
+                            <td colspan="{{ 1 + count($fmt->extraColumns()) + 1 }}"></td>
+                        </tr>
+                    @endif
                 @empty
                     <tr>
                         <td class="text-center" colspan="{{ 13 + $fmt->addedColumns() }}">No item found.</td>

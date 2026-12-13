@@ -62,7 +62,11 @@ class BookingController extends Controller
     {
         [$pendingRows, $generatedPos, $filterOptions] = $this->indexData($request);
 
-        return view('supply-chain.bookings.index', compact('pendingRows', 'generatedPos', 'filterOptions'));
+        $drafts = auth()->id()
+            ? \App\Models\BookingDraft::where('user_id', auth()->id())->whereNotNull('row_ids')->latest('updated_at')->limit(50)->get()
+            : collect();
+
+        return view('supply-chain.bookings.index', compact('pendingRows', 'generatedPos', 'filterOptions', 'drafts'));
     }
 
     public function data(Request $request)
@@ -98,9 +102,15 @@ class BookingController extends Controller
             return response()->json(['success' => false, 'message' => 'This draft is too large to save.'], 422);
         }
 
+        $sample = ExcelRow::with(['cells.header'])->whereIn('id', $data['rows'])->orderBy('id')->first();
+        $label = $sample
+            ? collect([$this->valueFor($sample, 'vendor'), $this->valueFor($sample, 'buyer'), $this->valueFor($sample, 'style')])
+                ->map(fn ($v) => trim((string) $v))->filter()->implode(' / ')
+            : '';
+
         \App\Models\BookingDraft::updateOrCreate(
             ['user_id' => auth()->id(), 'draft_key' => \App\Models\BookingDraft::keyFor($data['rows'])],
-            ['payload' => $payload]
+            ['payload' => $payload, 'row_ids' => array_values(array_unique(array_map('intval', $data['rows']))), 'label' => mb_substr($label, 0, 250)]
         );
 
         return response()->json(['success' => true, 'message' => 'Draft saved. Open the same booking later to continue.']);
