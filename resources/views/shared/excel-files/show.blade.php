@@ -1684,6 +1684,72 @@
     .po-row-lock-badge,
     .file-row-lock-badge { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 3px 7px; border-radius: 999px; background: #fee2e2; color: #b91c1c; font-size: 10px; font-weight: 800; }
     .file-row-lock-badge { background: #e0f2fe; color: #075985; }
+
+    /* =====================================================================
+     * Workspace modernization: presentation only. No markup hooks, ids,
+     * data attributes or behaviour changed; the sticky ladder, the 78px frozen
+     * first column and the --sheet-head-h measuring script are untouched.
+     * ===================================================================== */
+    /* Dense, ERP-style cells: flat 4px inputs, one 28px height. The selector is
+       repeated on purpose: the global table rules in components.css are
+       !important and carry a long :not() chain, so this must outrank them. */
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table { --ws-cell-h: 28px; font-size: 12px; }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table tbody td { padding: 1px 3px !important; font-size: 12px !important; border-radius: 0 !important; box-shadow: none !important; border-top: 0 !important; border-bottom: 1px solid #EEF3F8 !important; line-height: 1.2; }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table input.form-control {
+        height: var(--ws-cell-h) !important; min-height: var(--ws-cell-h) !important;
+        border-radius: 4px !important; padding: 2px 7px; font-size: 12px; line-height: 1.2;
+        border: 1px solid transparent !important; background: transparent; box-shadow: none;
+        transition: border-color .12s, background-color .12s, box-shadow .12s;
+    }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table tbody tr:hover input.form-control:not(:focus):not([readonly]) { border-color: var(--po-line, #D7E3ED) !important; background: #fff; }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table input.form-control:not(:placeholder-shown):not(:focus) { border-color: #E6EDF4 !important; }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table input.form-control:focus {
+        border-color: var(--po-blue, #006C9D) !important; background: #fff;
+        box-shadow: 0 0 0 2px rgba(0, 108, 157, .22) !important; position: relative; z-index: 2;
+    }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table thead tr.filter-row .filter-input { height: 26px !important; min-height: 26px !important; border-radius: 4px !important; border: 1px solid #DCE6EF !important; }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table input[type="date"].form-control { padding-right: 4px; font-variant-numeric: tabular-nums; }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table input.form-control[type="number"], .excel-data-table .excel-calculated-value { font-variant-numeric: tabular-nums; }
+    .excel-data-table .excel-readonly-cell { min-height: var(--ws-cell-h); display: flex; align-items: center; border-radius: 4px; padding: 2px 7px; font-size: 12px; line-height: 1.2; }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table tbody tr { height: 32px; }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table tbody tr:nth-child(even) td { background: #FBFCFE; }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table tbody tr:hover td { background-color: #F2F8FD !important; }
+    .content .table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table.excel-data-table tbody td:first-child { font-size: 12px !important; font-variant-numeric: tabular-nums; }
+
+    /* Column headers: title first, controls small and quiet beneath. */
+    .excel-data-table thead th { padding: 6px 6px 7px; min-width: 132px; }
+    .excel-data-table thead th .header-title { font-size: 10px; letter-spacing: .05em; margin-bottom: 3px; max-width: 220px; margin-left: auto; margin-right: auto; word-break: break-word; }
+    .excel-data-table thead th .col-pin-btn, .excel-data-table thead th .pi-dec-open, .excel-data-table thead th .col-fill-open {
+        display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+        height: 20px; padding: 0 8px; margin: 2px 2px 0; font-size: 10px; font-weight: 700; line-height: 1;
+        border-radius: 4px; white-space: nowrap;
+    }
+    .excel-data-table thead th .col-pin-btn { background: #fff; border: 1px solid #C9D8E5; color: #3E5C70; }
+    .excel-data-table thead th .col-pin-btn:hover { background: #F2F9FD; border-color: var(--po-blue, #006C9D); color: var(--po-blue-deep, #004B70); }
+    .excel-data-table thead th .col-fill-open, .excel-data-table thead th .pi-dec-open { background: transparent; border: 1px dashed #8FB4CC; color: var(--po-blue-deep, #004B70); }
+    .excel-data-table thead th .col-fill-open:hover, .excel-data-table thead th .pi-dec-open:hover { background: var(--po-blue, #006C9D); border-style: solid; color: #fff; }
+    .excel-data-table thead th .header-meta { gap: 4px; margin-top: 3px; }
+    .excel-data-table thead th .role-chip, .excel-data-table thead th .formula-chip { font-size: 9px; padding: 1px 6px; border-radius: 4px; }
+    .excel-data-table thead tr.filter-row th { padding: 3px 4px; }
+
+    /* Worksheet toolbar and order summary: tighter, one visual grammar. */
+    .excel-work-card { border-radius: 12px; box-shadow: none; }
+    .excel-work-card .table-toolbar { padding: 10px 14px; gap: 8px 14px; background: #fff; min-height: 0; }
+    .excel-work-card .table-toolbar .btn { min-height: 32px; font-size: 12px; border-radius: 6px; }
+    .excel-work-card .table-toolbar .form-control { height: 32px; font-size: 12.5px; border-radius: 6px; }
+    .excel-work-card .header-find-tools { padding-left: 14px; border-left: 1px solid var(--po-line-soft, #EEF3F8); }
+    .excel-work-card .btn-primary { font-weight: 800; }
+    .order-summary-card { border-radius: 12px; box-shadow: none; }
+    .order-summary-card .order-info-box { padding-top: 8px; padding-bottom: 8px; }
+    .order-summary-card .order-info-label { font-size: 10px; letter-spacing: .06em; }
+    @media (max-width: 991px) {
+        .excel-work-card .header-find-tools { border-left: 0; padding-left: 0; width: 100%; }
+        .excel-work-card .table-toolbar > * { max-width: 100%; }
+    }
+    @media (max-width: 575px) {
+        .excel-work-card .table-toolbar .server-search-input { min-width: 0; flex: 1 1 100%; }
+        .excel-table-wrap { max-height: 72vh; }
+    }
 </style>
 
 <div class="container-fluid">
