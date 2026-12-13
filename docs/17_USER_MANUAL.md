@@ -321,6 +321,8 @@ The vendor list is the **Vendor Master**: one record per supplier, used by PO bo
 
 **On a PO.** When a PO is generated for a vendor from the Vendor Master, the vendor's Incoterm, Ship Mode, Tolerance, payment terms and currency are copied onto the PO. You may change them on that PO. Later changes to the vendor never change a PO already generated. A blocked, inactive, unapproved or expired vendor cannot get a new PO; the message says why. A vendor typed in the sheet that is not in the Vendor Master at all can still be used, as before.
 
+**Vendor details are remembered.** Type a vendor's ATTN, e-mail, address, incoterm and ship mode once in the booking preview, then press **Save & Preview** or generate the PO. The next booking for the same vendor fills them in by itself, so you do not type them again. This works even if the vendor is still a Draft in the Vendor Master (a vendor learned from a PO starts as Draft). Drafts are still not allowed to get a *new PO* until approved.
+
 **Export to Excel.** **Export Excel** gives one workbook with sheets *Vendors, Contacts, Addresses, Item Categories* (and *Bank Accounts*, masked, only if you have bank view rights). Only the vendors your search shows, if you typed one.
 
 **Import from Excel.**
