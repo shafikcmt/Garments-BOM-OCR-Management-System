@@ -82,7 +82,7 @@ class BookingController extends Controller
     }
 
     /** Keys a saved draft may carry; anything else is dropped. */
-    private const DRAFT_KEYS = ['booking', 'notes', 'common_instruction_ids', 'save_suggestion', 'item_uom', 'excluded_rows', 'highlight_rows', 'manual_po_no'];
+    private const DRAFT_KEYS = ['booking', 'notes', 'common_instruction_ids', 'save_suggestion', 'item_uom', 'excluded_rows', 'highlight_rows', 'manual_po_no', 'scope_rows'];
 
     public function saveDraft(Request $request)
     {
@@ -2160,6 +2160,13 @@ class BookingController extends Controller
             $this->applyCellFilter($query, 'season', $rowData['season_name'] ?? null);
             $this->applyCellFilter($query, 'ihod', $rowData['ihod'] ?? null);
             $this->applyCellFilter($query, 'vendor', $rowData['vendor_name'] ?? null);
+        }
+
+        // The list was filtered (style, colour, size ...): book only the rows the user saw
+        // in that filtered list, not the whole group behind them.
+        $scope = collect((array) request()->input('scope_rows', []))->map(fn ($id) => (int) $id)->filter()->all();
+        if ($scope) {
+            $query->where(fn ($q) => $q->whereIn('id', $scope)->orWhere('id', $primaryRow->id));
         }
 
         return $query
