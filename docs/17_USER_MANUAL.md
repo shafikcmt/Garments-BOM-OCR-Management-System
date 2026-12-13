@@ -222,6 +222,8 @@ Merchandising and Admin work inquiries for the buyers they hold. Management can 
 
 **Clear filters, and totals before saving:** the **Clear filters** button next to **Search** removes every search and filter at once (it is greyed out when nothing is applied). When you press **Save Changes**, your search and filters stay as they were, so you can carry on with the same rows. While a filter is on, the **Total** under a column heading (PI Amount, quantity columns) changes **as you type**, before you save, and turns amber until the change is saved.
 
+**Filtered list, filtered preview:** when you filter the PO Generate list (for example by Style and GMTS Color) and press **Preview**, the preview and the PO contain only the rows you filtered. A saved draft made under a different filter is not laid over it; open it again with the same filter, or from **Saved Drafts**.
+
 **Added the wrong file?** On **Workspace**, **More**, **Undo last import**. It removes that block of rows again, but only while nobody has edited those rows or used them (for example a PO was raised), and only for the latest import of that file. A locked file, or another buyer's file, cannot take new rows.
 
 **Copy and paste in the sheet.** Drag over cells to select a block (the note beside Search says how many). Then:

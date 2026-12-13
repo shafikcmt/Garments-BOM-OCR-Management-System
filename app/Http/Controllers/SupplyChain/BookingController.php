@@ -140,6 +140,17 @@ class BookingController extends Controller
             return null;
         }
 
+        // A draft remembers which filtered rows it was made for (scope_rows). If the user is now
+        // looking at a different filter, the draft is NOT laid over it: it would bring back the old
+        // style/colour set (the whole group) on top of what they just filtered. Compared as sets.
+        $ids = fn ($v) => collect((array) $v)->map(fn ($id) => (int) $id)->filter()->unique()->sort()->values()->all();
+        $nowScope = $ids($request->input('scope_rows', []));
+        $draftScope = $ids(((array) $draft->payload)['scope_rows'] ?? []);
+
+        if ($nowScope !== $draftScope) {
+            return null;
+        }
+
         $request->merge(\Illuminate\Support\Arr::only((array) $draft->payload, self::DRAFT_KEYS));
 
         return $draft;
