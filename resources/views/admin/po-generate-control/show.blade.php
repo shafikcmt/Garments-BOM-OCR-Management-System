@@ -130,6 +130,19 @@
         </div>
 
         <div class="po-admin-access-card p-3 p-md-4 mb-3">
+            <div class="fw-bold mb-1"><i class="bi bi-hash me-1" aria-hidden="true"></i>Change PO number</div>
+            <div class="small text-muted mb-2">Current number: <strong>{{ $bookingPo->po_no }}</strong>. The new number replaces it in the PO, the PO list and the Work Sheet rows of this PO.</div>
+            <form method="POST" action="{{ route('admin.po-generate-control.change_po_no', $bookingPo) }}" class="d-flex gap-2 flex-wrap align-items-start" onsubmit="return confirm('Change PO number {{ $bookingPo->po_no }} to the new number?');">
+                @csrf
+                <div>
+                    <input type="text" name="new_po_no" value="{{ old('new_po_no') }}" maxlength="60" class="form-control form-control-sm @error('new_po_no') is-invalid @enderror" placeholder="New PO number" style="width:260px" required {{ $poLocked ? 'disabled' : '' }}>
+                    @error('new_po_no')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm rounded-pill fw-bold" {{ $poLocked ? 'disabled' : '' }} title="{{ $poLocked ? 'Unlock this PO first' : 'Change PO number' }}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Change PO No.</button>
+            </form>
+        </div>
+
+        <div class="po-admin-access-card p-3 p-md-4 mb-3">
             <form method="POST" action="{{ route('admin.po-generate-control.access', $bookingPo) }}">
                 @csrf
                 @method('PATCH')

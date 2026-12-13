@@ -553,3 +553,14 @@ it('books only the filtered rows when the list was filtered (scope_rows)', funct
     $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_generate'), ['rows' => [$a->id], 'scope_rows' => [$a->id]])->assertOk();
     expect(zqPoOf($a))->not->toBeNull()->and(zqPoOf($b))->toBeNull();
 });
+
+it('shows the change-PO-number box on the admin PO page', function () {
+    [$a] = zqGroup([['Red', 100]]);
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.generate', $a))->assertOk();
+    $po = BookingPo::firstOrFail();
+    $admin = \App\Models\User::factory()->create();
+    Role::findOrCreate('admin', 'web');
+    $admin->assignRole('admin');
+
+    $this->withoutVite()->actingAs($admin)->get(route('admin.po-generate-control.show', $po))->assertOk()->assertSee('Change PO number')->assertSee('Change PO No.');
+});
