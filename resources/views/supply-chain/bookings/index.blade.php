@@ -171,6 +171,8 @@
         color: var(--booking-ink);
     }
     .booking-filter .ts-dropdown .option.active { background: var(--booking-primary-soft); color: var(--booking-primary); }
+    .booking-filter .ts-wrapper.multi .ts-control { min-height: 44px; flex-wrap: wrap; }
+    .booking-filter .ts-wrapper.multi .ts-control > .item { background: var(--booking-primary-soft); color: var(--booking-primary); border-radius: 6px; font-weight: 700; }
     .booking-filter .ts-dropdown .no-results { padding: 8px 12px; color: var(--booking-muted); font-weight: 600; }
     .booking-toolbar {
         background: #fbfdff;
@@ -620,9 +622,14 @@
 @section('content')
 @php
     $selectedBuyer = request('buyer');
-    $selectedSeason = request('season');
-    $selectedSapCode = request('sap_code');
-    $selectedVendor = request('vendor');
+    // Excel-style filters take several values; a single old-style value still works.
+    $pickedList = fn ($key) => array_values(array_filter((array) request($key), fn ($v) => trim((string) $v) !== ''));
+    $selectedSeason = $pickedList('season');
+    $selectedSapCode = $pickedList('sap_code');
+    $selectedVendor = $pickedList('vendor');
+    $selectedStyle = $pickedList('style');
+    $selectedColor = $pickedList('color');
+    $selectedSize = $pickedList('size');
     $selectedIhodFrom = request('ihod_from');
     $selectedIhodTo = request('ihod_to');
     $selectedKeyword = request('keyword');
@@ -689,28 +696,49 @@
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Season</label>
-                        <select name="season" class="form-select booking-auto-filter">
-                            <option value="">All Season</option>
-                            @foreach($filterOptions['seasons'] as $season)
-                                <option value="{{ $season }}" @selected($selectedSeason === $season)>{{ $season }}</option>
+                        <select name="season[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Season">
+                            @foreach($filterOptions['seasons'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedSeason, true))>{{ $opt }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">SAP Code</label>
-                        <select name="sap_code" class="form-select booking-auto-filter">
-                            <option value="">All SAP Code</option>
-                            @foreach($filterOptions['sap_codes'] as $sapCode)
-                                <option value="{{ $sapCode }}" @selected($selectedSapCode === $sapCode)>{{ $sapCode }}</option>
+                        <select name="sap_code[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All SAP Code">
+                            @foreach($filterOptions['sap_codes'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedSapCode, true))>{{ $opt }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Vendor</label>
-                        <select name="vendor" class="form-select booking-auto-filter">
-                            <option value="">All Vendor / Supplier</option>
-                            @foreach($filterOptions['vendors'] as $vendor)
-                                <option value="{{ $vendor }}" @selected($selectedVendor === $vendor)>{{ $vendor }}</option>
+                        <select name="vendor[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Vendor / Supplier">
+                            @foreach($filterOptions['vendors'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedVendor, true))>{{ $opt }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Style</label>
+                        <select name="style[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Style">
+                            @foreach($filterOptions['styles'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedStyle, true))>{{ $opt }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Color</label>
+                        <select name="color[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Color">
+                            @foreach($filterOptions['colors'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedColor, true))>{{ $opt }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Size</label>
+                        <select name="size[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Size">
+                            @foreach($filterOptions['sizes'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedSize, true))>{{ $opt }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -1338,6 +1366,22 @@ document.addEventListener('DOMContentLoaded', function () {
     // <input type="date"> replaces the native date picker with a tag widget.
     if (window.TomSelect) {
         document.querySelectorAll('select.booking-auto-filter').forEach(function (select) {
+            if (select.multiple) {
+                // Excel-style: tick several values, each shown as a removable chip.
+                new TomSelect(select, {
+                    plugins: ['checkbox_options', 'remove_button', 'clear_button'],
+                    placeholder: select.dataset.placeholder || 'Select...',
+                    maxItems: null,
+                    closeAfterSelect: false,
+                    hidePlaceholder: true,
+                    maxOptions: 1000,
+                    render: {
+                        no_results: function () { return '<div class="no-results">No match found</div>'; }
+                    }
+                });
+                return;
+            }
+
             const placeholder = (select.options[0] && select.options[0].value === '')
                 ? select.options[0].text
                 : 'Search...';
@@ -1358,7 +1402,8 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.booking-auto-filter').forEach(function (select) {
         select.addEventListener('change', function () {
             clearTimeout(filterTimer);
-            filterTimer = setTimeout(() => loadRows(), 150);
+            // A multi-select waits a little longer so several ticks make one reload.
+            filterTimer = setTimeout(() => loadRows(), select.multiple ? 700 : 150);
         });
     });
 
