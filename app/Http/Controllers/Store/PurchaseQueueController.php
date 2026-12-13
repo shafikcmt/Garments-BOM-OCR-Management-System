@@ -76,7 +76,10 @@ class PurchaseQueueController extends Controller
             'filters' => $filters,
             'everything' => $everything,
             'chosen' => $chosen,
-            'canCreate' => $request->user()->can('store.purchase_cs.create'),
+            // Ticking items is for anyone who can start a CS or a PO; each button shows only for what the user may make.
+            'canMakeCs' => $request->user()->can('store.purchase_cs.create'),
+            'canMakePo' => $request->user()->can('store.purchase_po.create'),
+            'canCreate' => $request->user()->can('store.purchase_cs.create') || $request->user()->can('store.purchase_po.create'),
         ]);
     }
 }

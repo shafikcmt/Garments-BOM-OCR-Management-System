@@ -183,9 +183,14 @@
                                 </div>
                                 <div class="tp-group-actions">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" data-toggle-group="{{ $gid }}" aria-expanded="true"><i class="bi bi-chevron-up me-1" aria-hidden="true"></i><span>Hide items</span></button>
-                                    @if($canCreate)
+                                    @if($canMakeCs)
                                         <button type="button" class="btn btn-sm btn-outline-primary" data-only="{{ $gid }}" title="Make CS for {{ $groupReq ? 'this requisition' : $category }} only">
                                             <i class="bi bi-columns-gap me-1" aria-hidden="true"></i>Make CS
+                                        </button>
+                                    @endif
+                                    @if($canMakePo)
+                                        <button type="button" class="btn btn-sm btn-outline-success" data-only-po="{{ $gid }}" title="Make a PO for {{ $groupReq ? 'this requisition' : $category }} without a Comparative Statement">
+                                            <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Make PO
                                         </button>
                                     @endif
                                 </div>
@@ -236,7 +241,12 @@
                         <div class="tp-cta">
                             <span class="tp-cta-count" data-count>0 selected</span>
                             <button type="button" class="btn btn-outline-secondary" data-all="0"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear selection</button>
-                            <button type="submit" class="btn btn-primary" data-submit disabled><i class="bi bi-card-checklist me-1" aria-hidden="true"></i>Review &amp; Make CS</button>
+                            @if($canMakePo)
+                                <button type="submit" class="btn btn-success" data-submit data-po formaction="{{ route('store.purchasing.po.direct.start') }}" disabled><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Make PO (no CS)</button>
+                            @endif
+                            @if($canMakeCs)
+                                <button type="submit" class="btn btn-primary" data-submit disabled><i class="bi bi-card-checklist me-1" aria-hidden="true"></i>Review &amp; Make CS</button>
+                            @endif
                         </div>
                     @else
                         <span class="d-none" data-count></span>
@@ -257,7 +267,7 @@
     var boxes = Array.prototype.slice.call(form.querySelectorAll('[data-line]'));
     var groups = Array.prototype.slice.call(form.querySelectorAll('[data-toggle-group]'));
     var countEl = form.querySelector('[data-count]');
-    var submit = form.querySelector('[data-submit]');
+    var submits = Array.prototype.slice.call(form.querySelectorAll('[data-submit]'));
     var tray = form.querySelector('[data-tray]');
     var trayList = form.querySelector('[data-tray-list]');
     var trayCount = form.querySelector('[data-tray-count]');
@@ -318,7 +328,7 @@
     function refresh() {
         var ids = Object.keys(sel);
         if (countEl) countEl.textContent = ids.length === 0 ? 'Tick items to start' : ids.length + ' item' + (ids.length === 1 ? '' : 's') + ' selected';
-        if (submit) submit.disabled = ids.length === 0;
+        submits.forEach(function (b) { b.disabled = ids.length === 0; });
 
         // A ticked item leaves the list and shows in the Selected items table; unticking brings it back.
         boxes.forEach(function (b) {
@@ -385,6 +395,16 @@
             boxes.forEach(function (b) { if (b.dataset.groupId === btn.dataset.only) setBox(b, true); });
             persist(); refresh();
             form.requestSubmit();
+        });
+    });
+
+    // One category, one purchase order made straight from the list (no Comparative Statement).
+    form.querySelectorAll('[data-only-po]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            sel = {};
+            boxes.forEach(function (b) { if (b.dataset.groupId === btn.dataset.onlyPo) setBox(b, true); });
+            persist(); refresh();
+            form.requestSubmit(form.querySelector('[data-po]'));
         });
     });
 

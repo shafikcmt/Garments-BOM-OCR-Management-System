@@ -704,6 +704,10 @@ Route::prefix('store/purchasing')
             Route::post('/po-presets', [\App\Http\Controllers\Store\PoTermPresetController::class, 'store'])->name('po.presets.store');
             Route::post('/po-presets/{preset}/default', [\App\Http\Controllers\Store\PoTermPresetController::class, 'makeDefault'])->name('po.presets.default');
             Route::delete('/po-presets/{preset}', [\App\Http\Controllers\Store\PoTermPresetController::class, 'destroy'])->name('po.presets.destroy');
+            // A PO made straight from To Purchase items, with no Comparative Statement.
+            Route::post('/po/direct/start', [InternalPurchaseOrderController::class, 'directStart'])->name('po.direct.start');
+            Route::get('/po/direct', [InternalPurchaseOrderController::class, 'directCreate'])->name('po.direct');
+            Route::post('/po/direct', [InternalPurchaseOrderController::class, 'directStore'])->name('po.direct.store');
             Route::get('/po/{order}', [InternalPurchaseOrderController::class, 'show'])->name('po.show');
             Route::get('/po/{order}/edit', [InternalPurchaseOrderController::class, 'edit'])->name('po.edit');
             Route::put('/po/{order}', [InternalPurchaseOrderController::class, 'update'])->name('po.update');

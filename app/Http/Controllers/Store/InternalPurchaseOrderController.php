@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
  */
 class InternalPurchaseOrderController extends Controller
 {
-    public function __construct(private readonly PurchaseOrderService $service)
+    public function __construct(private readonly PurchaseOrderService $service, private readonly \App\Services\PurchaseQueueService $queue)
     {
     }
 
@@ -45,6 +45,74 @@ class InternalPurchaseOrderController extends Controller
             'filters' => $filters,
             'statusLabels' => GsPurchaseOrder::statusLabels(),
         ]);
+    }
+
+    /** Keep the ticked To Purchase items and open the direct-PO form. */
+    public function directStart(Request $request)
+    {
+        abort_unless($request->user()->can('store.purchase_po.create'), 403);
+
+        $ids = $request->validate(['lines' => ['required', 'array', 'min:1'], 'lines.*' => ['integer']], [
+            'lines.required' => 'Tick at least one item on the To Purchase list first.',
+        ])['lines'];
+
+        $request->session()->put('po_direct_lines', array_values($ids));
+
+        return redirect()->route('store.purchasing.po.direct');
+    }
+
+    /** One supplier, the ticked items: quantity and rate for each, then Create PO. No Comparative Statement. */
+    public function directCreate(Request $request)
+    {
+        abort_unless($request->user()->can('store.purchase_po.create'), 403);
+
+        $lines = $this->directLines($request);
+        if ($lines->isEmpty()) {
+            return redirect()->route('store.purchasing.queue')->with('warning', 'Tick at least one item on the To Purchase list first.');
+        }
+
+        return view('store.purchasing.po-direct', [
+            'lines' => $lines,
+            'suppliers' => \App\Models\GeneralStockSupplier::query()->selectable()->get(['id', 'name', 'phone']),
+        ]);
+    }
+
+    public function directStore(Request $request)
+    {
+        abort_unless($request->user()->can('store.purchase_po.create'), 403);
+
+        $data = $request->validate([
+            'supplier' => ['required', 'integer'],
+            'reference_no' => ['nullable', 'string', 'max:100'],
+            'payment_terms' => ['nullable', 'string', 'max:2000'],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+            'lines' => ['required', 'array', 'min:1'],
+            'lines.*.qty' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'lines.*.rate' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+        ], ['supplier.required' => 'Choose the supplier.']);
+
+        $supplier = \App\Models\GeneralStockSupplier::query()->selectable()->findOrFail((int) $data['supplier']);
+        $ids = array_map('intval', array_keys($data['lines']));
+        $lines = $this->queue->lines()->whereIn('id', $ids)->values();
+
+        if ($lines->count() !== count($ids)) {
+            return redirect()->route('store.purchasing.queue')->with('warning', 'Some of those items are no longer waiting to be purchased. Tick them again.');
+        }
+
+        $po = $this->service->createDirect($request->user(), $supplier, $lines, $data['lines'], $data);
+        $request->session()->forget('po_direct_lines');
+
+        return redirect()->route('store.purchasing.po.show', $po)
+            ->with('success', $po->po_no.($po->status === 'checked' ? ' created and checked. It now needs to be authorised.' : ' created as a draft. It needs to be checked, then authorised.'));
+    }
+
+    private function directLines(Request $request)
+    {
+        $ids = collect((array) $request->session()->get('po_direct_lines', []))->map(fn ($v) => (int) $v)->filter()->unique()->all();
+        $lines = $this->queue->lines()->whereIn('id', $ids)->values();
+        $request->session()->put('po_direct_lines', $lines->pluck('id')->all());
+
+        return $lines->sortBy(fn ($l) => $l->category_name.'|'.$l->purchase_requisition_id.'|'.$l->sort_order)->values();
     }
 
     /**

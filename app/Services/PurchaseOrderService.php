@@ -356,6 +356,103 @@ class PurchaseOrderService
         return $orders;
     }
 
+    /**
+     * A purchase order made straight from To Purchase items, with no Comparative Statement
+     * (a repeat buy from a known supplier, an urgent item). It follows the same road after
+     * this: Draft, Check, Authorise, Receive. Its lines count as ordered on the To Purchase
+     * list; cancelling or deleting the PO gives them back.
+     *
+     * @param  Collection<int, \App\Models\PurchaseRequisitionItem>  $lines  from PurchaseQueueService::lines()
+     * @param  array<int|string, array{qty?: mixed, rate?: mixed}>  $inputs  by requisition line id
+     */
+    public function createDirect(User $user, \App\Models\GeneralStockSupplier $supplier, Collection $lines, array $inputs, array $header = []): GsPurchaseOrder
+    {
+        $defaults = \App\Support\PurchasingSettings::poDefaults() + (array) config('purchasing.po_defaults');
+        foreach (['payment_terms' => 'payment', 'delivery_terms' => 'delivery', 'remarks' => 'remark', 'dispatched_through' => 'dispatch', 'destination' => 'destination'] as $field => $kind) {
+            if (($preset = \App\Models\GsPoTermPreset::defaultBody($kind)) !== null) {
+                $defaults[$field] = $preset;
+            }
+        }
+
+        $rows = [];
+        foreach ($lines->values() as $line) {
+            $in = $inputs[$line->id] ?? [];
+            $qty = is_numeric($in['qty'] ?? null) ? round((float) $in['qty'], 4) : (float) $line->outstanding_qty;
+            $rate = is_numeric($in['rate'] ?? null) ? round((float) $in['rate'], 4) : 0.0;
+
+            if ($qty <= 0) {
+                continue;
+            }
+            if ($qty > (float) $line->outstanding_qty + 0.00005) {
+                throw ValidationException::withMessages(['lines' => $line->displayName().': only '.rtrim(rtrim(number_format((float) $line->outstanding_qty, 4, '.', ''), '0'), '.').' is still left to buy.']);
+            }
+            if ($rate <= 0) {
+                throw ValidationException::withMessages(['lines' => $line->displayName().': enter the rate.']);
+            }
+            $rows[] = [$line, $qty, $rate];
+        }
+
+        if ($rows === []) {
+            throw ValidationException::withMessages(['lines' => 'Every quantity is 0, so there is nothing to order.']);
+        }
+
+        return DB::transaction(function () use ($user, $supplier, $rows, $defaults, $header) {
+            $po = new GsPurchaseOrder([
+                'po_date' => now()->toDateString(),
+                'status' => GsPurchaseOrder::STATUS_DRAFT,
+                'general_stock_supplier_id' => $supplier->id,
+                'supplier_name' => $supplier->name,
+                'supplier_address' => $supplier->address,
+                'supplier_phone' => $supplier->phone,
+                'bin_number' => $defaults['bin_number'] ?? null,
+                'invoice_to' => $defaults['invoice_to'] ?? null,
+                'consignee' => $defaults['consignee'] ?? null,
+                'dispatched_through' => $defaults['dispatched_through'] ?? null,
+                'destination' => $defaults['destination'] ?? null,
+                'payment_terms' => filled($header['payment_terms'] ?? null) ? $header['payment_terms'] : ($defaults['payment_terms'] ?? null),
+                'delivery_terms' => $defaults['delivery_terms'] ?? null,
+                'remarks' => filled($header['remarks'] ?? null) ? $header['remarks'] : ($defaults['remarks'] ?? null),
+                'reference_no' => filled($header['reference_no'] ?? null) ? trim($header['reference_no']) : null,
+                'created_by' => $user->id,
+            ]);
+
+            if ($this->makerIsChecker($user)) {
+                $po->status = GsPurchaseOrder::STATUS_CHECKED;
+                $po->checked_by = $user->id;
+                $po->checked_at = now();
+            }
+
+            $total = 0.0;
+            $items = collect();
+            foreach ($rows as $i => [$line, $qty, $rate]) {
+                $amount = round($qty * $rate, 4);
+                $total += $amount;
+                $items->push(new GsPurchaseOrderItem([
+                    'purchase_requisition_item_id' => $line->id,
+                    'stock_item_id' => $line->stock_item_id,
+                    'item_name' => $line->displayName(),
+                    'uom' => $line->uom_snapshot ?: $line->stockItem?->uom,
+                    'qty' => $qty,
+                    'rate' => $rate,
+                    'amount' => $amount,
+                    'due_on' => $defaults['due_on'] ?? null,
+                    'remarks' => $line->specification ? mb_substr((string) $line->specification, 0, 500) : null,
+                    'sort_order' => $i,
+                ]));
+            }
+
+            $po->total_amount = round($total, 2);
+            $po->po_no = $poNo = $this->numbers->nextPo(now(), ['supplier' => $po->supplier_name, 'user' => $user->name]);
+            if (! filled($po->reference_no)) {
+                $po->reference_no = str_contains($poNo, '/') ? substr($poNo, strrpos($poNo, '/') + 1) : null;
+            }
+            $po->save();
+            $po->items()->saveMany($items);
+
+            return $po;
+        });
+    }
+
     /** True for a user holding the Internal PO: Check grant (Admin is left out, so Admin keeps the usual two-person control). */
     private function makerIsChecker(User $user): bool
     {
