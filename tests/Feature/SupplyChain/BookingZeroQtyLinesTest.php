@@ -447,3 +447,41 @@ it('orders PO lines by the size in the description, then by colour', function ()
 
     expect(array_column($items, 'row_id'))->toBe([4, 2, 3, 1]);
 });
+
+it('applies a supplier PO format: renamed headers, separate Size and Length, extra column', function () {
+    $fmt = new \App\Support\BookingFormat(new \App\Models\BookingFormatProfile([
+        'split_size_length' => true,
+        'column_labels' => ['size' => 'Waist'],
+        'extra_columns' => [['label' => 'HS Code', 'value' => '5806']],
+    ]));
+    $line = $fmt->lineText(['description' => 'same as GN1681 102- 154cm']);
+
+    expect($line)->toBe(['description' => 'same as GN1681', 'size' => '102', 'length' => '154cm'])
+        ->and($fmt->column('size'))->toBe('Waist')
+        ->and($fmt->column('color'))->toBe('Color')
+        ->and($fmt->addedColumns())->toBe(2);
+
+    $plain = \App\Support\BookingFormat::forBooking(['to' => 'Nobody']);
+    expect($plain->splits())->toBeFalse()
+        ->and($plain->lineText(['description' => 'a 1-2cm', 'width' => '154cm'])['size'])->toBe('154cm');
+});
+
+it('uses the saved format for the matching supplier and renders it on the PO print', function () {
+    [$a] = zqGroup([['Red', 100]]);
+    $user = zqUser();
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a))->assertOk();
+    $po = BookingPo::firstOrFail();
+    $to = 'Oracle';
+
+    $this->actingAs($user)->post(route('supply_chain.format_profiles.store'), [
+        'name' => 'Test', 'vendor_name' => $to ?: 'Vendor', 'split_size_length' => 1, 'is_active' => 1,
+        'column_labels' => ['size' => 'Waist'],
+        'extra_headers' => [['label' => 'PI NO', 'value' => 'PI-77']],
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($user)->get(route('supply_chain.format_profiles.index'))->assertOk()->assertSee('PO Format by Supplier');
+
+    {
+        $this->actingAs($user)->get(route('supply_chain.bookings.print', $po))->assertOk()->assertSee('Waist')->assertSee('PI-77');
+    }
+});
