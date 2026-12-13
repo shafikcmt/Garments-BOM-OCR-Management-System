@@ -106,6 +106,13 @@ class ExcelFileController extends Controller
 
         $rowsQuery = $excelFile->rows();
 
+        // Opened from a PO line: show only the source rows that line was made from.
+        $focusRowIds = collect(explode(',', (string) request()->query('row_ids', '')))
+            ->map(fn ($id) => (int) trim($id))->filter()->unique()->take(200)->values()->all();
+        if (! empty($focusRowIds)) {
+            $rowsQuery->whereIn('id', $focusRowIds);
+        }
+
         if ($globalSearch !== '') {
             $rowsQuery->where(function ($query) use ($globalSearch, $visibleHeaderIds) {
                 $query->whereLike('row_number', '%' . $globalSearch . '%')
@@ -332,6 +339,7 @@ class ExcelFileController extends Controller
             ->all();
 
         return view('shared.excel-files.show', compact(
+            'focusRowIds',
             'optionLists',
             'excelFile',
             'headers',

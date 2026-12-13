@@ -2143,6 +2143,12 @@
                 </div>
             @endif
 
+            @if(! empty($focusRowIds ?? []))
+                <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 mb-0 rounded-0 border-0 border-bottom">
+                    <span><i class="bi bi-funnel me-1" aria-hidden="true"></i>Showing only the {{ count($focusRowIds) }} row(s) behind the PO line you opened. Update <strong>Materials Ordered</strong> here, then Save Changes.</span>
+                    <a href="{{ route('uploaded-files.show', $excelFile) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-list-ul me-1" aria-hidden="true"></i>Show all rows</a>
+                </div>
+            @endif
             <div class="excel-table-wrap">
                 {{-- data-cell-select opts this table into drag/shift-click range
                      selection and Ctrl+C copy (resources/js/modules/sheet-range-select.js).
