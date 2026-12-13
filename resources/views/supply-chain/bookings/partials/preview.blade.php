@@ -246,6 +246,15 @@
     .booking-format-preview-box .text-center { text-align: center; }
     .booking-format-preview-box .bf-line-removed td { opacity: .45; text-decoration: line-through; }
     .booking-format-preview-box .bf-line-removed td.no-print { opacity: 1; text-decoration: none; }
+    .booking-format-preview-box .bf-lines-panel { margin: 8px 0; border: 1px solid var(--po-line, #D7E3ED); border-radius: 12px; background: #fff; overflow: hidden; }
+    .booking-format-preview-box .bf-lines-panel > summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 700; color: #004B70; background: #f2f9fd; list-style: none; }
+    .booking-format-preview-box .bf-lines-scroll { max-height: 280px; overflow: auto; }
+    .booking-format-preview-box .bf-lines-table { width: 100%; font-size: 12.5px; border-collapse: collapse; }
+    .booking-format-preview-box .bf-lines-table th { position: sticky; top: 0; background: #fff; padding: 7px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #5B7383; border-bottom: 1px solid var(--po-line, #D7E3ED); }
+    .booking-format-preview-box .bf-lines-table td { padding: 7px 12px; border-bottom: 1px solid #eef3f8; vertical-align: middle; font-size: 12.5px; line-height: 1.3; }
+    .booking-format-preview-box .bf-lines-table .bf-act-group { flex-direction: row; flex-wrap: wrap; }
+    .booking-format-preview-box .bf-panel-line.bf-line-removed td:not(.no-print) { opacity: .45; text-decoration: line-through; }
+    .booking-format-preview-box .bf-act-btn { padding: 5px 11px; font-size: 12px; }
     /* Line actions: two compact pills, never clipped, never icon-only. */
     .booking-format-preview-box .bf-action-cell { padding: 3px 4px !important; }
     .booking-format-preview-box .bf-act-group { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
@@ -921,6 +930,40 @@
         </div>{{-- /.booking-preview-edit-panel --}}
     @endif
 
+    @if($showActions)
+        {{-- Web-view line controls: kept OUT of the paper sheet, so the sheet stays exactly the
+             final PO and the buttons are never clipped by its fixed width. --}}
+        <details class="bf-lines-panel no-print" @if($previewMode) open @endif>
+            <summary><i class="bi bi-list-check me-1" aria-hidden="true"></i>PO lines ({{ count($items) }}){{ $canRemoveLines ? ': remove a line, or fix its quantity in the Workspace' : ': open a line in the Workspace' }}</summary>
+            <div class="bf-lines-scroll">
+                <table class="bf-lines-table">
+                    <thead><tr><th>#</th><th>Item / Description</th><th>Color</th><th class="text-end">Qty</th><th>Action</th></tr></thead>
+                    <tbody>
+                        @foreach($items as $index => $item)
+                            @php $wsLink = $showWsLinks ? $wsLinkFor($item) : null; @endphp
+                            <tr class="bf-panel-line" data-panel-line="{{ $index }}">
+                                <td>{{ $index + 1 }}</td>
+                                <td><strong>{{ $item['item_name'] ?? '' }}</strong> <span class="text-muted">{{ \Illuminate\Support\Str::limit((string) ($item['description'] ?? ''), 70) }}</span></td>
+                                <td>{{ $item['color'] ?? '' }}</td>
+                                <td class="text-end">{{ number_format($lineTotalQty($item), 2) }}</td>
+                                <td class="no-print">
+                                    <div class="bf-act-group">
+                                        @if($wsLink)
+                                            <a href="{{ $wsLink }}" target="_blank" rel="noopener" class="bf-act-btn bf-act-open"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Edit in Workspace</span></a>
+                                        @endif
+                                        @if($canRemoveLines && ! empty($item['row_id']))
+                                            <button type="button" class="bf-act-btn bf-act-remove bf-line-remove" data-line="{{ $index }}"><i class="bi bi-x-lg" aria-hidden="true"></i><span>Remove</span></button>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    @endif
+
     <div class="bf-sheet">
         <div class="bf-pad">
             <table class="bf-top-table">
@@ -986,12 +1029,12 @@
                         <th style="width:12mm;">Total Qty</th>
                         <th style="width:7mm;">UOM</th>
                         <th style="width:20mm;">Remarks</th>
-                        @if($showActions)<th class="no-print" style="width:27mm;">Action</th>@endif
+                        
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($items as $index => $item)
-                        <tr @if($canRemoveLines && ! empty($item['row_id'])) data-row-id="{{ implode(',', (array) ($item['row_ids'] ?? [$item['row_id']])) }}" @endif>
+                        <tr data-line="{{ $index }}" @if($canRemoveLines && ! empty($item['row_id'])) data-row-id="{{ implode(',', (array) ($item['row_ids'] ?? [$item['row_id']])) }}" @endif>
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td class="bf-line-style">{{ $item['style_order'] ?? '' }}</td>
                             <td>{{ $item['item_name'] ?? '' }}</td>
@@ -1006,29 +1049,16 @@
                             <td class="text-right bf-line-total" data-total="{{ $lineTotalQty($item) }}">{{ number_format($lineTotalQty($item), 2) }}</td>
                             <td class="text-center">{{ $item['uom'] ?? '' }}</td>
                             <td>{{ $item['remarks'] ?? '' }}</td>
-                            @if($showActions)
-                                <td class="no-print text-center bf-action-cell">
-                                    @php $wsLink = $showWsLinks ? $wsLinkFor($item) : null; @endphp
-                                    <div class="bf-act-group">
-                                        @if($wsLink)
-                                            <a href="{{ $wsLink }}" target="_blank" rel="noopener" class="bf-act-btn bf-act-open"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Edit in Workspace</span></a>
-                                        @endif
-                                        @if($canRemoveLines && ! empty($item['row_id']))
-                                            <button type="button" class="bf-act-btn bf-act-remove bf-line-remove"><i class="bi bi-x-lg" aria-hidden="true"></i><span>Remove</span></button>
-                                        @endif
-                                    </div>
-                                </td>
-                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td class="text-center" colspan="{{ $showActions ? 14 : 13 }}">No item found.</td>
+                            <td class="text-center" colspan="13">No item found.</td>
                         </tr>
                     @endforelse
                     <tr class="bf-grand-row">
                         <td colspan="10" class="text-right">Grand Total</td>
                         <td class="text-right bf-grand-total">{{ $totalQty ? number_format($totalQty, 2) : '' }}</td>
-                        <td colspan="{{ $showActions ? 3 : 2 }}"></td>
+                        <td colspan="2"></td>
                     </tr>
                 </tbody>
             </table>

@@ -358,8 +358,8 @@ it('gives each PO line a link to its source rows in the Work Sheet', function ()
     $user = zqUser();
 
     $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->json('preview_html');
-    expect($html)->toContain('bf-act-open')->toContain('Edit in Workspace')
-        ->toContain('row_ids=' . $a->id)->toContain('bf-act-remove');
+    expect($html)->toContain('bf-lines-panel')->toContain('bf-act-open')->toContain('Edit in Workspace')
+        ->toContain('row_ids=' . $a->id)->toContain('bf-act-remove')->toContain('data-line="0"');
 
     // The Work Sheet shows only those rows, with a way back to all rows.
     $res = $this->withoutVite()->actingAs($user)->get(route('uploaded-files.show', ['excelFile' => $a->excel_file_id, 'row_ids' => (string) $b->id]));

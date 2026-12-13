@@ -1648,7 +1648,11 @@ document.addEventListener('DOMContentLoaded', function () {
         // Take a line off this PO (it stays pending), or put it back.
         const removeLineBtn = event.target.closest('.bf-line-remove');
         if (removeLineBtn) {
-            const lineRow = removeLineBtn.closest('tr');
+            const box = removeLineBtn.closest('.booking-format-preview-box');
+            // The sheet row is the source of truth; the panel row mirrors it.
+            const lineRow = box.querySelector('tr[data-line="' + removeLineBtn.dataset.line + '"]');
+            const panelRow = removeLineBtn.closest('tr');
+            if (!lineRow) return;
             const lineTable = lineRow.closest('table');
             const nowRemoved = !lineRow.classList.contains('bf-line-removed');
             const staying = lineTable.querySelectorAll('tr[data-row-id]:not(.bf-line-removed)').length;
@@ -1657,9 +1661,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             lineRow.classList.toggle('bf-line-removed', nowRemoved);
+            panelRow?.classList.toggle('bf-line-removed', nowRemoved);
             removeLineBtn.innerHTML = nowRemoved
-                ? '<i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Undo'
-                : '<i class="bi bi-x-lg" aria-hidden="true"></i>Remove';
+                ? '<i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Undo</span>'
+                : '<i class="bi bi-x-lg" aria-hidden="true"></i><span>Remove</span>';
             let grand = 0;
             lineTable.querySelectorAll('tbody tr:not(.bf-line-removed) .bf-line-total').forEach(function (cell) {
                 grand += parseFloat(cell.dataset.total) || 0;
