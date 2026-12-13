@@ -16,6 +16,10 @@ class BookingFormatProfileController extends Controller
             'profiles' => BookingFormatProfile::orderBy('name')->get(),
             'columns' => BookingFormat::COLUMNS,
             'headers' => BookingFormat::HEADERS,
+            // Supplier names to pick from: the Work Sheet vendors plus the Supplier master.
+            'supplierNames' => (fn () => $this->dropdownOptions('vendor'))->call(app(BookingController::class))
+                ->merge(\App\Models\Supplier::query()->whereNotNull('supplier_name')->orderBy('supplier_name')->pluck('supplier_name'))
+                ->map(fn ($n) => trim((string) $n))->filter()->unique(fn ($n) => mb_strtolower($n))->sort()->values(),
         ]);
     }
 

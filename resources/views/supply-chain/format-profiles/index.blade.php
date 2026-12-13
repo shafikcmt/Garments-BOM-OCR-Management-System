@@ -21,6 +21,8 @@
         </div>
     </div>
 
+    <datalist id="fpSuppliers">@foreach($supplierNames as $n)<option value="{{ $n }}"></option>@endforeach</datalist>
+
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
     <div class="card border-0 shadow-sm mb-4">
