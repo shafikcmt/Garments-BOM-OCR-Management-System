@@ -1532,16 +1532,45 @@ document.addEventListener('DOMContentLoaded', function () {
         if (opt && opt.dataset.details && text) text.value = opt.dataset.details;
     });
 
+    // Line checkboxes that are not hidden by the Style filter.
+    function visiblePicks(panel) {
+        return Array.from(panel.querySelectorAll('.bf-line-pick')).filter(function (cb) { return !cb.closest('tr')?.hidden; });
+    }
+
+    // Show only one style's lines; the colour buttons count that style only.
+    function applyStyleFilter(panel, style) {
+        panel.querySelectorAll('tr.bf-panel-line').forEach(function (tr) {
+            const hide = style !== '' && tr.dataset.style !== style;
+            tr.hidden = hide;
+            if (hide) tr.querySelector('.bf-line-pick')?.removeAttribute('checked');
+            if (hide) { const cb = tr.querySelector('.bf-line-pick'); if (cb) cb.checked = false; }
+        });
+        const boxes = visiblePicks(panel);
+        panel.querySelectorAll('.bf-colour-chip').forEach(function (chip) {
+            const n = boxes.filter(function (cb) { return cb.dataset.color === chip.dataset.color; }).length;
+            chip.querySelector('b').textContent = n;
+            chip.hidden = n === 0;
+            chip.classList.remove('is-on');
+            chip.setAttribute('aria-pressed', 'false');
+        });
+        const any = panel.querySelector('.bf-line-pick');
+        if (any) any.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
     // Several PO lines at once: tick them, then open all their source rows in one Work Sheet tab.
     previewContent?.addEventListener('change', function (event) {
         const panel = event.target.closest('.bf-lines-panel');
         if (!panel) return;
         if (event.target.classList.contains('bf-line-pick-all')) {
-            panel.querySelectorAll('.bf-line-pick').forEach(function (cb) { cb.checked = event.target.checked; });
+            visiblePicks(panel).forEach(function (cb) { cb.checked = event.target.checked; });
+        }
+        if (event.target.classList.contains('bf-style-filter')) {
+            applyStyleFilter(panel, event.target.value);
+            return;
         }
         if (event.target.classList.contains('bf-line-pick') || event.target.classList.contains('bf-line-pick-all')) {
             const picked = panel.querySelectorAll('.bf-line-pick:checked').length;
-            const all = panel.querySelectorAll('.bf-line-pick').length;
+            const all = visiblePicks(panel).length;
             const btn = panel.querySelector('.bf-open-selected');
             if (btn) { btn.disabled = picked === 0; btn.querySelector('.bf-pick-count').textContent = picked; }
             const allBox = panel.querySelector('.bf-line-pick-all');
@@ -1556,8 +1585,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!chip && !clear) return;
         const panel = event.target.closest('.bf-lines-panel');
         if (!panel) return;
-        const boxes = Array.from(panel.querySelectorAll('.bf-line-pick'));
+        const boxes = visiblePicks(panel);
         if (clear) {
+            panel.querySelectorAll('.bf-line-pick').forEach(function (cb) { cb.checked = false; });
             boxes.forEach(function (cb) { cb.checked = false; });
         } else {
             const same = boxes.filter(function (cb) { return cb.dataset.color === chip.dataset.color; });

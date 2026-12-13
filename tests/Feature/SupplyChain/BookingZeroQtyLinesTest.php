@@ -529,5 +529,5 @@ it('offers colour chips to tick all lines of a colour in the PO lines panel', fu
     $user = zqUser();
     $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_preview'), ['rows' => [$a->id, $b->id]])->assertOk()->json('preview_html');
 
-    expect($html)->toContain('Select by colour')->toContain('data-color="Red"')->toContain('data-color="Blue"');
+    expect($html)->toContain('Select by colour')->toContain('data-color="Red"')->toContain('data-color="Blue"')->toContain('data-style=');
 });
