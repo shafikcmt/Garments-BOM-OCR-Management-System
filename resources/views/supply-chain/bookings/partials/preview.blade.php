@@ -23,11 +23,29 @@
     $deliveryDestinationName = trim((string) ($bookingData['delivery_destination_name'] ?? ''));
     $deliveryDestinationDetails = trim((string) ($bookingData['delivery_destination_details'] ?? ''));
     $hasDeliveryDestination = $deliveryDestinationName !== '' || $deliveryDestinationDetails !== '';
+    // Destinations for this buyer, plus the ones open to every buyer.
+    $destBuyerId = null;
+    $destBuyerName = trim((string) ($bookingData['buyer'] ?? ''));
+    if ($destBuyerName !== '' && \Illuminate\Support\Facades\Schema::hasTable('buyers')) {
+        $destBuyerId = \App\Models\Buyer::withTrashed()->whereLike('buyer_name', addcslashes($destBuyerName, '%_\\'))->value('id');
+    }
+    $deliveryDestinationOptions = collect($deliveryDestinationOptions ?? [])->filter(
+        fn ($d) => empty($d->buyer_id) || (int) $d->buyer_id === (int) $destBuyerId
+            || (string) ($bookingData['delivery_destination_id'] ?? '') === (string) $d->id
+    )->values();
+    $billToOptions = $deliveryDestinationOptions->where('kind', 'bill_to')->values();
+    $deliveryDestinationOptions = $deliveryDestinationOptions->where('kind', '!=', 'bill_to')->values();
     $incotermOptions = \App\Models\SupplierOption::names('incoterm');
     $shipModeOptions = \App\Models\SupplierOption::names('ship_mode');
     $selectedIncoterm = trim((string) ($bookingData['incoterm'] ?? ''));
     $selectedShipMode = trim((string) ($bookingData['ship_mode'] ?? ''));
     $previewFormUid = uniqid('bookingPreviewEdit');
+    // Admin switch (PO Generate Control): the user may type their own PO number in the PO number box.
+    $manualPoEnabled = $canEditThisPreview && ! $regenerateMode && ! $adminEditMode
+        && (int) \App\Models\AppSetting::get('booking_manual_po_enabled', 0) === 1;
+    // In a preview with several lines, the user may take a line off this PO (it stays pending).
+    $canRemoveLines = $canEditThisPreview && ! $regenerateMode && ! $adminEditMode && count($items) > 1;
+    $zeroSkipped = (int) ($bookingData['zero_qty_skipped'] ?? 0);
     $sourceChanges = collect($bookingData['source_change_log'] ?? []);
     $generationHistory = collect($bookingData['generation_history'] ?? [])->reverse()->values();
 @endphp
@@ -210,6 +228,8 @@
     .booking-format-preview-box .bf-table td { font-size: 5.8px; line-height: 1.12; }
     .booking-format-preview-box .text-right { text-align: right; }
     .booking-format-preview-box .text-center { text-align: center; }
+    .booking-format-preview-box .bf-line-removed td { opacity: .45; text-decoration: line-through; }
+    .booking-format-preview-box .bf-line-removed td.no-print { opacity: 1; text-decoration: none; }
     .booking-format-preview-box .bf-grand-row td { background: #e0f2fe; color: #003f5f; font-weight: 900; }
     .booking-format-preview-box .bf-notes-box { border: 1px solid var(--hapl-border); margin-top: 2mm; }
     .booking-format-preview-box .bf-notes-box h3 {
@@ -524,6 +544,11 @@
 @if($canEditThisPreview)
     <form class="booking-preview-edit-form">
 @endif
+    @if($canEditThisPreview && $zeroSkipped > 0)
+        <div class="bf-batch-banner no-print" role="status">
+            <span class="bf-batch-note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ $zeroSkipped }} line(s) with Materials to be Ordered = 0 are not on this PO and stay pending.</span>
+        </div>
+    @endif
     @if($batchMode)
         <div class="bf-batch-banner no-print" role="status">
             <span class="bf-batch-count"><i class="bi bi-collection me-1" aria-hidden="true"></i>Selected Orders: {{ $selectedOrderCount ?? count($batchRowIds) }}</span>
@@ -539,6 +564,14 @@
                     <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit Preview
                 @endif
             </button>
+            @if(! $regenerateMode && ! $adminEditMode)
+                <button type="button" class="btn btn-primary btn-sm booking-preview-save-btn {{ $editPanelOpen ? '' : 'd-none' }}"
+                        data-preview-url="{{ ! empty($batchMode) ? route($bookingRoutePrefix.'.batch_preview') : route($bookingRoutePrefix.'.preview', $bookingPo->excel_row_id) }}"
+                        @if(! empty($batchMode)) data-rows="{{ implode(',', $batchRowIds) }}" @endif>
+                    <i class="bi bi-save me-1" aria-hidden="true"></i>Save &amp; Preview
+                </button>
+            @endif
+            <span class="bf-prev-excluded d-none" data-ids="{{ implode(',', $bookingData['excluded_rows'] ?? []) }}"></span>
         </div>
     @endif
 
@@ -689,13 +722,38 @@
                     <label class="form-label">Style No</label>
                     <input type="text" name="booking[order_style_no]" value="{{ $bookingData['order_style_no'] ?? '' }}" class="form-control fw-bold">
                 </div>
+                @if($manualPoEnabled)
+                    <div class="col-md-6">
+                        <label class="form-label">Manual PO No. <span class="text-muted fw-normal">(optional)</span></label>
+                        <input type="text" class="form-control fw-bold bf-manual-po-input" maxlength="60" placeholder="Leave blank for automatic PO number" autocomplete="off">
+                        <div class="form-text">Your number replaces the automatic one when you press Generate PO.</div>
+                    </div>
+                @endif
                 <div class="col-md-6">
                     <label class="form-label">Tolerance %</label>
                     <input type="text" name="booking[tolerance]" value="{{ $bookingData['tolerance'] ?? '' }}" class="form-control">
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Consignee / Bill To</label>
-                    <textarea name="booking[consignee]" rows="4" class="form-control">{{ $bookingData['consignee'] ?? '' }}</textarea>
+                    @if(! $regenerateMode && ! $adminEditMode)
+                        <select class="form-select mb-2 bf-bill-select" aria-label="Choose a saved Bill To">
+                            <option value="">Choose a saved Bill To (optional)</option>
+                            @foreach($billToOptions as $bill)
+                                <option value="{{ $bill->id }}" data-details="{{ $bill->details }}">{{ $bill->title }}</option>
+                            @endforeach
+                        </select>
+                    @endif
+                    <textarea name="booking[consignee]" rows="4" class="form-control booking-consignee-text">{{ $bookingData['consignee'] ?? '' }}</textarea>
+                    @if(! $regenerateMode && ! $adminEditMode)
+                        <details class="mt-2 bf-new-destination" data-kind="bill_to" data-url="{{ route($bookingRoutePrefix.'.destinations.store') }}" data-buyer-id="{{ $destBuyerId }}">
+                            <summary class="small fw-semibold text-primary" style="cursor:pointer;"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Save this as a new Bill To{{ $destBuyerName !== '' ? ' for '.$destBuyerName : '' }}</summary>
+                            <div class="mt-2">
+                                <input type="text" class="form-control form-control-sm mb-2 bf-nd-title" maxlength="255" placeholder="Title (e.g. Buyer HQ)">
+                                <button type="button" class="btn btn-outline-primary btn-sm bf-nd-save"><i class="bi bi-save me-1" aria-hidden="true"></i>Save Bill To</button>
+                                <div class="form-text">The address above is saved under this title.</div>
+                            </div>
+                        </details>
+                    @endif
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Delivery / Ship To Dropdown</label>
@@ -712,6 +770,16 @@
                     </select>
                     <input type="hidden" name="booking[delivery_destination_name]" value="{{ $deliveryDestinationName }}" class="booking-delivery-destination-name">
                     <textarea name="booking[delivery_destination_details]" rows="4" class="form-control mt-2 booking-delivery-destination-details" placeholder="Select or write delivery / ship to details here.">{{ $deliveryDestinationDetails }}</textarea>
+                    @if(! $regenerateMode && ! $adminEditMode)
+                        <details class="mt-2 bf-new-destination" data-kind="ship_to" data-url="{{ route($bookingRoutePrefix.'.destinations.store') }}" data-buyer-id="{{ $destBuyerId }}">
+                            <summary class="small fw-semibold text-primary" style="cursor:pointer;"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add new Bill To / Ship To{{ $destBuyerName !== '' ? ' for '.$destBuyerName : '' }}</summary>
+                            <div class="mt-2">
+                                <input type="text" class="form-control form-control-sm mb-2 bf-nd-title" maxlength="255" placeholder="Title (e.g. Buyer nominated warehouse)">
+                                <textarea class="form-control form-control-sm mb-2 bf-nd-details" rows="3" maxlength="2000" placeholder="Full address, contact, BIN / TIN"></textarea>
+                                <button type="button" class="btn btn-outline-primary btn-sm bf-nd-save"><i class="bi bi-save me-1" aria-hidden="true"></i>Save Destination</button>
+                            </div>
+                        </details>
+                    @endif
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Best Regards Name</label>
@@ -719,6 +787,32 @@
                 </div>
             </div>{{-- /.row --}}
             </div>{{-- /.bp-section Booking details --}}
+
+            @if(! $regenerateMode && ! $adminEditMode)
+                @php
+                    $uomChoices = collect(\App\Models\SupplierOption::names('uom', collect($items)->pluck('uom')))->values();
+                @endphp
+                <div class="bp-section">
+                    <div class="bp-section-head">Line UOM</div>
+                    <datalist id="{{ $previewFormUid }}-uoms">
+                        @foreach($uomChoices as $u)<option value="{{ $u }}"></option>@endforeach
+                    </datalist>
+                    <div class="row g-2">
+                        @foreach($items as $index => $item)
+                            <div class="col-md-6 d-flex align-items-center gap-2">
+                                <div class="small flex-grow-1 text-truncate" title="{{ ($item['item_name'] ?? '') }} {{ ($item['color'] ?? '') }}">
+                                    <span class="text-muted">{{ $index + 1 }}.</span> {{ $item['item_name'] ?? '' }} {{ $item['color'] ?? '' }}
+                                </div>
+                                <input type="text" list="{{ $previewFormUid }}-uoms" class="form-control form-control-sm bf-uom-input" style="max-width:120px;"
+                                       maxlength="20" placeholder="UOM" autocomplete="off"
+                                       data-line-key="{{ ! empty($item['row_id']) ? $item['row_id'] : 'i'.$index }}"
+                                       value="{{ $item['uom'] ?? '' }}" aria-label="UOM for line {{ $index + 1 }}">
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="form-text">Pick a unit from the list or type a new one. A new unit is remembered and offered next time.</div>
+                </div>
+            @endif
 
             {{-- Section 3 of 3. --}}
             <div class="bp-section">
@@ -785,6 +879,15 @@
                 </div>
             </div>{{-- /.row --}}
             </div>{{-- /.bp-section Instructions --}}
+            @if(! $regenerateMode && ! $adminEditMode)
+                <div class="text-end pt-2">
+                    <button type="button" class="btn btn-primary btn-sm booking-preview-save-btn"
+                            data-preview-url="{{ ! empty($batchMode) ? route($bookingRoutePrefix.'.batch_preview') : route($bookingRoutePrefix.'.preview', $bookingPo->excel_row_id) }}"
+                            @if(! empty($batchMode)) data-rows="{{ implode(',', $batchRowIds) }}" @endif>
+                        <i class="bi bi-save me-1" aria-hidden="true"></i>Save &amp; Preview
+                    </button>
+                </div>
+            @endif
         </div>{{-- /.booking-preview-edit-panel --}}
     @endif
 
@@ -847,17 +950,18 @@
                         <th style="width:12mm;">Color</th>
                         <th style="width:9mm;">Size</th>
                         <th style="width:10mm;">Fabric CW</th>
-                        <th style="width:19mm;">Supplier / Article</th>
+                        <th style="width:19mm;">SAP Code / Article</th>
                         <th style="width:13mm;">Booking Qty</th>
                         <th style="width:9mm;">PP Qty</th>
                         <th style="width:12mm;">Total Qty</th>
                         <th style="width:7mm;">UOM</th>
                         <th style="width:20mm;">Remarks</th>
+                        @if($canRemoveLines)<th class="no-print" style="width:16mm;">Action</th>@endif
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($items as $index => $item)
-                        <tr>
+                        <tr @if($canRemoveLines && ! empty($item['row_id'])) data-row-id="{{ implode(',', (array) ($item['row_ids'] ?? [$item['row_id']])) }}" @endif>
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td class="bf-line-style">{{ $item['style_order'] ?? '' }}</td>
                             <td>{{ $item['item_name'] ?? '' }}</td>
@@ -869,9 +973,16 @@
                             <td>{{ $item['supplier_article'] ?? '' }}</td>
                             <td class="text-right">{{ $item['booking_qty'] ?? '' }}</td>
                             <td class="text-right">{{ $item['pp_qty'] ?? '' }}</td>
-                            <td class="text-right">{{ number_format($lineTotalQty($item), 2) }}</td>
+                            <td class="text-right bf-line-total" data-total="{{ $lineTotalQty($item) }}">{{ number_format($lineTotalQty($item), 2) }}</td>
                             <td class="text-center">{{ $item['uom'] ?? '' }}</td>
                             <td>{{ $item['remarks'] ?? '' }}</td>
+                            @if($canRemoveLines)
+                                <td class="no-print text-center">
+                                    @if(! empty($item['row_id']))
+                                        <button type="button" class="bp-remove bf-line-remove"><i class="bi bi-x-lg" aria-hidden="true"></i>Remove</button>
+                                    @endif
+                                </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
@@ -880,8 +991,8 @@
                     @endforelse
                     <tr class="bf-grand-row">
                         <td colspan="10" class="text-right">Grand Total</td>
-                        <td class="text-right">{{ $totalQty ? number_format($totalQty, 2) : '' }}</td>
-                        <td colspan="2"></td>
+                        <td class="text-right bf-grand-total">{{ $totalQty ? number_format($totalQty, 2) : '' }}</td>
+                        <td colspan="{{ $canRemoveLines ? 3 : 2 }}"></td>
                     </tr>
                 </tbody>
             </table>

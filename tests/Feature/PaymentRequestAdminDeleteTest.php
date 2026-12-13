@@ -21,7 +21,7 @@ it('lets admin delete a draft PRA', function () {
     $pra = praDel('draft');
 
     $this->actingAs(praDelUser('admin'))->delete(route('admin.payment_requests.destroy', $pra))
-        ->assertRedirect(route('supply_chain.payment_requests.index'));
+        ->assertRedirect(route('admin.payment_requests.index'));
 
     expect(PaymentRequest::find($pra->id))->toBeNull();
 });
@@ -40,4 +40,18 @@ it('does not let a non-admin delete a PRA', function () {
     $this->actingAs(praDelUser('supply_chain'))->delete(route('admin.payment_requests.destroy', $pra))->assertForbidden();
 
     expect(PaymentRequest::find($pra->id))->not->toBeNull();
+});
+
+it('gives admin their own list of every PRA, with Delete only where it is allowed', function () {
+    $draft = praDel('draft');
+    $running = praDel('pending_approval');
+
+    $page = $this->actingAs(praDelUser('admin'))->get(route('admin.payment_requests.index'))->assertOk();
+    $page->assertSee($draft->request_no)->assertSee($running->request_no);
+    expect(substr_count($page->getContent(), 'value="DELETE"'))->toBe(1);
+
+    $this->actingAs(praDelUser('admin'))->get(route('admin.payment_requests.index', ['status' => 'deletable']))
+        ->assertOk()->assertSee($draft->request_no)->assertDontSee($running->request_no);
+
+    $this->actingAs(praDelUser('supply_chain'))->get(route('admin.payment_requests.index'))->assertForbidden();
 });

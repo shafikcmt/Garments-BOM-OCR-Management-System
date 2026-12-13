@@ -1,0 +1,336 @@
+<?php
+
+use App\Models\AppSetting;
+use App\Models\BookingPo;
+use App\Models\ExcelCell;
+use App\Models\ExcelFile;
+use App\Models\ExcelHeader;
+use App\Models\ExcelRow;
+use App\Models\User;
+use Spatie\Permission\Models\Role;
+
+/**
+ * A line whose Materials to be Ordered is 0 has nothing to book, so it must not
+ * land on a PO; and the user can take any other line off a PO in the preview.
+ * Lines left off stay pending (no PO number) for a later booking.
+ */
+function zqUser(): User
+{
+    Role::findOrCreate('supply_chain', 'web');
+
+    return User::factory()->create()->assignRole('supply_chain');
+}
+
+function zqHeaders(): void
+{
+    $owner = Role::findOrCreate('supply_chain', 'web');
+    $position = 1;
+
+    foreach ([
+        'buyer_name' => 'Buyer Name', 'season_name' => 'Season Name', 'vendor_name' => 'Vendor Name',
+        'style_name' => 'Style Name', 'material_description' => 'Material Description',
+        'color' => 'Color', 'po_no' => 'Material PO Number', 'materials_ordered' => 'Materials to be Ordered',
+    ] as $key => $name) {
+        ExcelHeader::firstOrCreate(['header_key' => $key], [
+            'header_name' => $name, 'owner_role_id' => $owner->id, 'position' => $position++,
+            'field_type' => 'text', 'is_active' => true,
+        ]);
+    }
+}
+
+/** The PO number written to a row's workspace (null while the row is still pending). */
+function zqPoOf(ExcelRow $row): ?string
+{
+    $value = ExcelCell::where('row_id', $row->id)->where('header_id', ExcelHeader::where('header_key', 'po_no')->value('id'))->value('value');
+
+    return filled($value) ? $value : null;
+}
+
+/** Rows of one booking group (same buyer, season and vendor) with the given quantities and colours. */
+function zqGroup(array $lines): array
+{
+    zqHeaders();
+
+    $file = ExcelFile::create([
+        'file_name' => 'bom.xlsx', 'original_file_name' => 'bom.xlsx', 'file_path' => 'bom.xlsx',
+        'uploaded_by' => User::factory()->create()->id, 'buyer_id' => null, 'total_rows' => count($lines),
+    ]);
+
+    $rows = [];
+    foreach ($lines as $i => [$colour, $qty]) {
+        $row = ExcelRow::create(['excel_file_id' => $file->id, 'row_number' => $i + 1, 'origin' => ExcelRow::ORIGIN_IMPORTED]);
+        foreach ([
+            'buyer_name' => 'HUGO BOSS', 'season_name' => 'WI-27', 'vendor_name' => 'Suzhou Oracle',
+            'style_name' => 'TR_Flex', 'material_description' => 'Fabric Shell', 'color' => $colour,
+            'materials_ordered' => (string) $qty,
+        ] as $key => $value) {
+            ExcelCell::create(['row_id' => $row->id, 'header_id' => ExcelHeader::where('header_key', $key)->value('id'), 'value' => $value]);
+        }
+        $rows[] = $row->fresh();
+    }
+
+    return $rows;
+}
+
+it('leaves zero-quantity lines off the booking preview and says how many were left out', function () {
+    [$a, $b, $c] = zqGroup([['001 Black', 1591], ['23', 0], ['216', 0]]);
+
+    $json = $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a))->assertOk()->json();
+
+    expect($json['group_rows'])->toBe(1)
+        ->and($json['preview_html'])->toContain('001 Black')->not->toContain('216')
+        ->and($json['preview_html'])->toContain('2 line(s) with Materials to be Ordered = 0');
+
+    // Previewing from a zero-quantity row books the same group, without that row.
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $b))->assertOk()
+        ->assertJsonPath('group_rows', 1);
+});
+
+it('refuses a booking when every line has nothing to order', function () {
+    [$a, $b] = zqGroup([['001 Black', 0], ['23', 0]]);
+
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a))
+        ->assertStatus(422)->assertJsonPath('success', false)
+        ->assertJsonFragment(['message' => 'Nothing to book: Materials to be Ordered is 0 for the selected line(s), so no PO was made. Update the quantity first.']);
+
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.generate', $a))->assertStatus(422);
+    expect(BookingPo::count())->toBe(0);
+});
+
+it('generates a PO without the zero-quantity lines and leaves them pending', function () {
+    [$a, $b, $c] = zqGroup([['001 Black', 1591], ['23', 0], ['216', 0]]);
+
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.generate', $a))->assertOk()->assertJsonPath('success', true);
+
+    $po = BookingPo::firstOrFail();
+    expect($po->booking_data['items'])->toHaveCount(1)
+        ->and($po->booking_data['items'][0]['color'])->toBe('001 Black')
+        ->and((float) $po->qty)->toBe(1591.0)
+        ->and(zqPoOf($a))->toBe($po->po_no)
+        ->and(zqPoOf($b))->toBeNull()
+        ->and(zqPoOf($c))->toBeNull();
+});
+
+it('lets the user take a line off the PO in the preview, and keeps it pending', function () {
+    [$a, $b, $c] = zqGroup([['001 Black', 1000], ['23', 500], ['216', 200]]);
+    $user = zqUser();
+
+    // The preview offers Remove on each line and carries the row it came from.
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->assertOk()->json('preview_html');
+    expect($html)->toContain('bf-line-remove')->toContain('data-row-id="'.$b->id.'"');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a), ['excluded_rows' => [$b->id]])->assertOk();
+
+    $po = BookingPo::firstOrFail();
+    expect(collect($po->booking_data['items'])->pluck('color')->all())->toBe(['001 Black', '216'])
+        ->and((float) $po->qty)->toBe(1200.0)
+        ->and(zqPoOf($b))->toBeNull()               // still pending, free for another booking
+        ->and(zqPoOf($c))->toBe($po->po_no);
+
+    // Removing every line is refused.
+    [$d, $e] = zqGroup([['Red', 10], ['Blue', 20]]);
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $d), ['excluded_rows' => [$d->id, $e->id]])->assertStatus(422);
+});
+
+
+
+it('saves a UOM edited per line in the booking preview', function () {
+    [$a, $b] = zqGroup([['Red', 10], ['Blue', 20]]);
+
+    $html = $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a))->assertOk()->json('preview_html');
+    expect($html)->toContain('bf-uom-input')->toContain('Line UOM');
+
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.generate', $a), ['item_uom' => [(string) $b->id => 'Yds']])->assertOk();
+
+    $items = collect(BookingPo::firstOrFail()->booking_data['items']);
+    // The new unit is remembered for the dropdown next time.
+    expect(\App\Models\SupplierOption::where('type', 'uom')->where('name', 'Yds')->exists())->toBeTrue();
+    expect($items->firstWhere('color', 'Blue')['uom'])->toBe('Yds')
+        ->and($items->firstWhere('color', 'Red')['uom'])->not->toBe('Yds');
+});
+
+it('ignores a manual PO number while the admin switch is off', function () {
+    [$a] = zqGroup([['Red', 10]]);
+
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.generate', $a), ['manual_po_no' => 'MY-PO-1'])->assertOk();
+
+    expect(BookingPo::firstOrFail()->po_no)->not->toBe('MY-PO-1');
+});
+
+it('uses the manual PO number when the switch is on, rejects duplicates and falls back when blank', function () {
+    AppSetting::put('booking_manual_po_enabled', '1');
+    [$a] = zqGroup([['Red', 10]]);
+    [$b] = zqGroup([['Blue', 10]]);
+    // Put the second row in a different booking group (other vendor) so each books on its own.
+    ExcelCell::where('row_id', $b->id)->where('header_id', ExcelHeader::where('header_key', 'vendor_name')->value('id'))->update(['value' => 'Other Vendor']);
+    $user = zqUser();
+
+    expect($this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->json('preview_html'))->toContain('bf-manual-po-input');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a), ['manual_po_no' => ' MY-PO-1 '])->assertOk();
+    expect(BookingPo::firstOrFail()->po_no)->toBe('MY-PO-1')->and(zqPoOf($a))->toBe('MY-PO-1');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $b), ['manual_po_no' => 'my-po-1'])->assertStatus(422);
+    expect(BookingPo::count())->toBe(1);
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $b), ['manual_po_no' => ''])->assertOk();
+    expect(BookingPo::count())->toBe(2);
+});
+
+it('lets only an admin switch manual PO entry on or off', function () {
+    $admin = \App\Models\User::factory()->create();
+    \Spatie\Permission\Models\Role::findOrCreate('admin', 'web');
+    $admin->assignRole('admin');
+
+    $this->actingAs($admin)->post(route('admin.po-generate-control.settings'), ['manual_po_enabled' => '1'])->assertRedirect();
+    expect((int) AppSetting::get('booking_manual_po_enabled', 0))->toBe(1);
+
+    $this->actingAs($admin)->post(route('admin.po-generate-control.settings'))->assertRedirect();
+    expect((int) AppSetting::get('booking_manual_po_enabled', 0))->toBe(0);
+
+    $this->actingAs(zqUser())->post(route('admin.po-generate-control.settings'), ['manual_po_enabled' => '1'])->assertForbidden();
+});
+
+it('shows edits on the preview with Save & Preview, without creating a PO', function () {
+    [$a, $b] = zqGroup([['Red', 10], ['Blue', 20]]);
+    $user = zqUser();
+
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->json('preview_html');
+    expect($html)->toContain('booking-preview-save-btn');
+
+    $json = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a), [
+        'booking' => ['tolerance' => '7% edited tolerance', 'best_regards' => 'Edited Name'],
+        'item_uom' => [(string) $b->id => 'Mtr'],
+        'excluded_rows' => [$a->id],
+        'notes' => ['Edited instruction line'],
+    ])->assertOk()->json();
+
+    expect($json['preview_html'])->toContain('7% edited tolerance')->toContain('Edited Name')
+        ->toContain('Edited instruction line')->toContain('value="Mtr"')->not->toContain('>Red<')
+        ->toContain('data-ids="' . $a->id . '"');
+    expect(BookingPo::count())->toBe(0);
+});
+
+it('shows a buyer its own destinations plus the all-buyer ones, and lets Supply Chain add one', function () {
+    $hugo = \App\Models\Buyer::create(['buyer_code' => 'HB', 'buyer_name' => 'HUGO BOSS', 'is_active' => true]);
+    $other = \App\Models\Buyer::create(['buyer_code' => 'ZZ', 'buyer_name' => 'OTHER BUYER', 'is_active' => true]);
+    \App\Models\BookingDeliveryDestination::create(['title' => 'Hugo Only Warehouse', 'details' => 'x', 'buyer_id' => $hugo->id, 'is_active' => true]);
+    \App\Models\BookingDeliveryDestination::create(['title' => 'Other Only Warehouse', 'details' => 'x', 'buyer_id' => $other->id, 'is_active' => true]);
+    \App\Models\BookingDeliveryDestination::create(['title' => 'Shared Factory', 'details' => 'x', 'is_active' => true]);
+    \App\Models\BookingDeliveryDestination::create(['title' => 'Hugo Head Office Bill', 'details' => 'Bill addr', 'buyer_id' => $hugo->id, 'kind' => 'bill_to', 'is_active' => true]);
+    [$a] = zqGroup([['Red', 10]]);
+    $user = zqUser();
+
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->json('preview_html');
+    expect($html)->toContain('bf-bill-select')->toContain('Hugo Head Office Bill')->toContain('Hugo Only Warehouse')->toContain('Shared Factory')->not->toContain('Other Only Warehouse')
+        ->toContain('bf-nd-save');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.destinations.store'), [
+        'buyer_id' => $hugo->id, 'kind' => 'bill_to', 'title' => 'New Hugo Place', 'details' => 'Address line',
+    ])->assertOk()->assertJsonPath('destination.title', 'New Hugo Place');
+    expect(\App\Models\BookingDeliveryDestination::where('title', 'New Hugo Place')->value('buyer_id'))->toBe($hugo->id)
+        ->and(\App\Models\BookingDeliveryDestination::where('title', 'New Hugo Place')->value('kind'))->toBe('bill_to');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.destinations.store'), ['title' => '', 'details' => ''])->assertStatus(422);
+});
+
+
+it('stores vendor details and new units when Save & Preview is pressed, without making a PO', function () {
+    [$a] = zqGroup([['Red', 10]]);
+
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a), [
+        'save_edits' => true,
+        'booking' => ['to' => 'Suzhou Oracle', 'attn' => 'Bill Jia', 'email' => 'bill@example.com', 'address' => 'Suzhou, China'],
+        'item_uom' => [(string) $a->id => 'Cone'],
+    ])->assertOk();
+
+    $supplier = \App\Models\Supplier::where('legal_name', 'Suzhou Oracle')->first();
+    expect($supplier)->not->toBeNull()
+        ->and($supplier->contact_person)->toBe('Bill Jia')->and($supplier->email)->toBe('bill@example.com');
+    expect(\App\Models\SupplierOption::where('type', 'uom')->where('name', 'Cone')->exists())->toBeTrue()
+        ->and(BookingPo::count())->toBe(0);
+
+    // Without save_edits it is only a preview: nothing is stored.
+    $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a), ['booking' => ['attn' => 'Someone Else']])->assertOk();
+    expect(\App\Models\Supplier::where('legal_name', 'Suzhou Oracle')->value('contact_person'))->toBe('Bill Jia');
+});
+
+it('lets Supply Chain manage Bill To / Ship To from the side menu', function () {
+    $user = zqUser();
+    $buyer = \App\Models\Buyer::create(['buyer_code' => 'HB', 'buyer_name' => 'HUGO BOSS', 'is_active' => true]);
+
+    $this->actingAs($user)->withoutVite()->get(route('supply_chain.destinations.index'))->assertOk()->assertSee('Bill To / Ship To');
+    $this->actingAs($user)->withoutVite()->get(route('supply_chain.dashboard'))->assertOk()->assertSee(route('supply_chain.destinations.index'), false);
+
+    $this->actingAs($user)->post(route('supply_chain.destinations.store'), ['buyer_id' => $buyer->id, 'kind' => 'bill_to', 'title' => 'HQ', 'details' => 'Addr'])->assertRedirect();
+    $d = \App\Models\BookingDeliveryDestination::where('title', 'HQ')->firstOrFail();
+    expect($d->kind)->toBe('bill_to')->and($d->buyer_id)->toBe($buyer->id);
+
+    $this->actingAs($user)->put(route('supply_chain.destinations.update', $d), ['buyer_id' => '', 'kind' => 'ship_to', 'title' => 'HQ2', 'details' => 'Addr2'])->assertRedirect();
+    expect($d->fresh()->title)->toBe('HQ2')->and($d->fresh()->buyer_id)->toBeNull();
+
+    $this->actingAs($user)->delete(route('supply_chain.destinations.destroy', $d))->assertRedirect();
+    expect(\App\Models\BookingDeliveryDestination::count())->toBe(1); // the migration's default remains
+});
+
+it('merges source rows with the same style, SAP code, item, description and colour into one line', function () {
+    [$a, $b, $c, $d] = zqGroup([['001 Black', 1000], ['001 Black', 500], ['402', 300], ['001 Black', 200]]);
+    $user = zqUser();
+
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->assertOk()->json('preview_html');
+    // 3 black rows are one line (1,700.00), 402 is its own line; Remove carries all three row ids.
+    expect($html)->toContain('1,700.00')->toContain('data-row-id="' . $a->id . ',' . $b->id . ',' . $d->id . '"')
+        ->and(substr_count($html, 'bf-line-remove'))->toBeGreaterThanOrEqual(2);
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a))->assertOk();
+    $po = BookingPo::firstOrFail();
+    expect($po->booking_data['items'])->toHaveCount(2)
+        ->and((float) $po->qty)->toBe(2000.0)
+        ->and(collect($po->booking_data['items'])->pluck('booking_qty')->map(fn ($q) => (float) $q)->all())->toBe([1700.0, 300.0])
+        ->and(zqPoOf($d))->toBe($po->po_no);
+});
+
+it('keeps lines apart when the colour or the unit differs, and merges older POs on display', function () {
+    $items = \App\Support\BookingLineMerger::merge([
+        ['row_id' => 1, 'style_order' => 'S', 'item_name' => 'I', 'description' => 'D', 'color' => 'Red', 'supplier_article' => '1', 'uom' => 'Mtr', 'booking_qty' => 10, 'remarks' => 'a'],
+        ['row_id' => 2, 'style_order' => 's ', 'item_name' => 'i', 'description' => 'D', 'color' => 'red', 'supplier_article' => '1', 'uom' => 'Mtr', 'booking_qty' => '5', 'remarks' => 'b'],
+        ['row_id' => 3, 'style_order' => 'S', 'item_name' => 'I', 'description' => 'D', 'color' => 'Red', 'supplier_article' => '1', 'uom' => 'Yds', 'booking_qty' => 7],
+        ['row_id' => 4, 'style_order' => 'S', 'item_name' => 'I', 'description' => 'D', 'color' => 'Blue', 'supplier_article' => '1', 'uom' => 'Mtr', 'booking_qty' => 3],
+    ]);
+
+    expect($items)->toHaveCount(3)
+        ->and((float) $items[0]['booking_qty'])->toBe(15.0)
+        ->and($items[0]['remarks'])->toBe('a; b')
+        ->and($items[0]['row_ids'])->toBe([1, 2]);
+});
+
+it('keeps the PO quantity equal to its Grand Total after an edit', function () {
+    [$a, $b] = zqGroup([['Red', 1000], ['Blue', 500]]);
+    $user = zqUser();
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a))->assertOk();
+    $po = BookingPo::firstOrFail();
+    expect((float) $po->qty)->toBe(1500.0);
+
+    // An edit that saves the PO must not shrink it to the first line.
+    $admin = \App\Models\User::factory()->create();
+    Role::findOrCreate('admin', 'web');
+    $admin->assignRole('admin');
+    $this->actingAs($admin)->postJson(route('admin.po-generate-control.update', $po), ['booking' => ['tolerance' => '5%']])->assertStatus(200);
+    expect((float) $po->fresh()->qty)->toBe(1500.0);
+});
+
+it('filters the pending list by several colours at once, and offers style, colour and size filters', function () {
+    [$a, $b, $c] = zqGroup([['Red', 10], ['Blue', 20], ['Green', 30]]);
+    $user = zqUser();
+
+    $page = $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index'))->assertOk();
+    $page->assertSee('name="style[]"', false)->assertSee('name="color[]"', false)->assertSee('name="size[]"', false)->assertSee('name="sap_code[]"', false);
+
+    $rows = $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index', ['color' => ['Red', 'Green']]))->viewData('pendingRows');
+    $items = collect($rows->items())->flatMap(fn ($r) => (array) ($r->booking_group_items ?? []))->all();
+    // Red and Green rows match; the group still holds both rows of the vendor, but Blue alone does not.
+    expect($rows->total())->toBeGreaterThanOrEqual(1);
+
+    $none = $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index', ['color' => ['Purple']]))->viewData('pendingRows');
+    expect($none->total())->toBe(0);
+});

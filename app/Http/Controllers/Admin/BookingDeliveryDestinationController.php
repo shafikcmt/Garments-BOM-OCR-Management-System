@@ -11,6 +11,7 @@ class BookingDeliveryDestinationController extends Controller
     public function index()
     {
         $destinations = BookingDeliveryDestination::query()
+            ->with('buyer')
             ->orderBy('sort_order')
             ->orderBy('title')
             ->paginate(15);
@@ -20,7 +21,7 @@ class BookingDeliveryDestinationController extends Controller
 
     public function create()
     {
-        return view('admin.booking-delivery-destinations.create');
+        return view('admin.booking-delivery-destinations.create', ['buyers' => \App\Models\Buyer::orderBy('buyer_name')->get(['id', 'buyer_name'])]);
     }
 
     public function store(Request $request)
@@ -36,6 +37,7 @@ class BookingDeliveryDestinationController extends Controller
     {
         return view('admin.booking-delivery-destinations.edit', [
             'destination' => $bookingDeliveryDestination,
+            'buyers' => \App\Models\Buyer::orderBy('buyer_name')->get(['id', 'buyer_name']),
         ]);
     }
 
@@ -60,12 +62,15 @@ class BookingDeliveryDestinationController extends Controller
     private function validatedData(Request $request): array
     {
         $data = $request->validate([
+            'buyer_id' => ['nullable', 'integer', 'exists:buyers,id'],
+            'kind' => ['required', 'in:ship_to,bill_to'],
             'title' => ['required', 'string', 'max:255'],
             'details' => ['required', 'string'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
+        $data['buyer_id'] = $data['buyer_id'] ?? null;
         $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
         $data['is_active'] = $request->boolean('is_active');
 

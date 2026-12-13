@@ -36,6 +36,8 @@
                     <tr>
                         <th style="width:60px;">#</th>
                         <th>Title</th>
+                        <th style="width:150px;">Buyer</th>
+                        <th style="width:90px;">Type</th>
                         <th>Details</th>
                         <th style="width:90px;">Sort</th>
                         <th style="width:110px;">Status</th>
@@ -47,6 +49,8 @@
                         <tr>
                             <td>{{ $loop->iteration + ($destinations->currentPage() - 1) * $destinations->perPage() }}</td>
                             <td class="fw-semibold">{{ $destination->title }}</td>
+                            <td>{{ $destination->buyer?->buyer_name ?? 'All buyers' }}</td>
+                            <td>{{ $destination->kind === 'bill_to' ? 'Bill To' : 'Ship To' }}</td>
                             <td class="text-muted small">{!! nl2br(e(\Illuminate\Support\Str::limit($destination->details, 220))) !!}</td>
                             <td>{{ $destination->sort_order }}</td>
                             <td>
@@ -69,7 +73,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-4">No delivery destination found.</td>
+                            <td colspan="8" class="text-center text-muted py-4">No delivery destination found.</td>
                         </tr>
                     @endforelse
                 </tbody>

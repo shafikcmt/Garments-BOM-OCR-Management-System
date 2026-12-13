@@ -1,4 +1,22 @@
 <div class="row g-3">
+    <div class="col-md-6">
+        <label class="form-label">Buyer</label>
+        <select name="buyer_id" class="form-select @error('buyer_id') is-invalid @enderror">
+            <option value="">All buyers</option>
+            @foreach($buyers as $buyer)
+                <option value="{{ $buyer->id }}" @selected((string) old('buyer_id', $destination->buyer_id ?? '') === (string) $buyer->id)>{{ $buyer->buyer_name }}</option>
+            @endforeach
+        </select>
+        <div class="form-text">Pick a buyer to show this destination only on that buyer's bookings.</div>
+        @error('buyer_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    </div>
+    <div class="col-md-6">
+        <label class="form-label">Used as</label>
+        <select name="kind" class="form-select">
+            <option value="ship_to" @selected(old('kind', $destination->kind ?? 'ship_to') === 'ship_to')>Ship To (Delivery)</option>
+            <option value="bill_to" @selected(old('kind', $destination->kind ?? 'ship_to') === 'bill_to')>Bill To (Consignee)</option>
+        </select>
+    </div>
     <div class="col-md-8">
         <label class="form-label">Destination Title <span class="text-danger">*</span></label>
         <input type="text" name="title" class="form-control @error('title') is-invalid @enderror"

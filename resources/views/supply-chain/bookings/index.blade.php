@@ -171,6 +171,8 @@
         color: var(--booking-ink);
     }
     .booking-filter .ts-dropdown .option.active { background: var(--booking-primary-soft); color: var(--booking-primary); }
+    .booking-filter .ts-wrapper.multi .ts-control { min-height: 44px; flex-wrap: wrap; }
+    .booking-filter .ts-wrapper.multi .ts-control > .item { background: var(--booking-primary-soft); color: var(--booking-primary); border-radius: 6px; font-weight: 700; }
     .booking-filter .ts-dropdown .no-results { padding: 8px 12px; color: var(--booking-muted); font-weight: 600; }
     .booking-toolbar {
         background: #fbfdff;
@@ -620,9 +622,14 @@
 @section('content')
 @php
     $selectedBuyer = request('buyer');
-    $selectedSeason = request('season');
-    $selectedSapCode = request('sap_code');
-    $selectedVendor = request('vendor');
+    // Excel-style filters take several values; a single old-style value still works.
+    $pickedList = fn ($key) => array_values(array_filter((array) request($key), fn ($v) => trim((string) $v) !== ''));
+    $selectedSeason = $pickedList('season');
+    $selectedSapCode = $pickedList('sap_code');
+    $selectedVendor = $pickedList('vendor');
+    $selectedStyle = $pickedList('style');
+    $selectedColor = $pickedList('color');
+    $selectedSize = $pickedList('size');
     $selectedIhodFrom = request('ihod_from');
     $selectedIhodTo = request('ihod_to');
     $selectedKeyword = request('keyword');
@@ -689,28 +696,49 @@
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Season</label>
-                        <select name="season" class="form-select booking-auto-filter">
-                            <option value="">All Season</option>
-                            @foreach($filterOptions['seasons'] as $season)
-                                <option value="{{ $season }}" @selected($selectedSeason === $season)>{{ $season }}</option>
+                        <select name="season[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Season">
+                            @foreach($filterOptions['seasons'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedSeason, true))>{{ $opt }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">SAP Code</label>
-                        <select name="sap_code" class="form-select booking-auto-filter">
-                            <option value="">All SAP Code</option>
-                            @foreach($filterOptions['sap_codes'] as $sapCode)
-                                <option value="{{ $sapCode }}" @selected($selectedSapCode === $sapCode)>{{ $sapCode }}</option>
+                        <select name="sap_code[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All SAP Code">
+                            @foreach($filterOptions['sap_codes'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedSapCode, true))>{{ $opt }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Vendor</label>
-                        <select name="vendor" class="form-select booking-auto-filter">
-                            <option value="">All Vendor / Supplier</option>
-                            @foreach($filterOptions['vendors'] as $vendor)
-                                <option value="{{ $vendor }}" @selected($selectedVendor === $vendor)>{{ $vendor }}</option>
+                        <select name="vendor[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Vendor / Supplier">
+                            @foreach($filterOptions['vendors'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedVendor, true))>{{ $opt }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Style</label>
+                        <select name="style[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Style">
+                            @foreach($filterOptions['styles'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedStyle, true))>{{ $opt }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Color</label>
+                        <select name="color[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Color">
+                            @foreach($filterOptions['colors'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedColor, true))>{{ $opt }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Size</label>
+                        <select name="size[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Size">
+                            @foreach($filterOptions['sizes'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedSize, true))>{{ $opt }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -935,7 +963,7 @@
                                     <div class="fw-semibold">{{ $po->style_name ?: ($poData['order_style_no'] ?? '-') }}</div>
                                     <div class="small text-muted">{{ $po->item_name ?: ($poData['item_type'] ?? '-') }}</div>
                                 </td>
-                                <td class="po-num fw-bold">{{ $po->qty !== null && $po->qty !== '' ? $po->qty : '-' }}</td>
+                                <td class="po-num fw-bold">{{ $po->qty !== null && $po->qty !== '' ? number_format((float) $po->qty, 2) : '-' }}</td>
                                 <td>
                                     <span class="po-status-pill po-status-generated"><i class="bi bi-check2-circle" aria-hidden="true"></i>Generated</span>
                                     <div class="small text-muted mt-1">{{ optional($po->generated_at)->format('d M Y, h:i A') ?: '-' }}</div>
@@ -1338,6 +1366,22 @@ document.addEventListener('DOMContentLoaded', function () {
     // <input type="date"> replaces the native date picker with a tag widget.
     if (window.TomSelect) {
         document.querySelectorAll('select.booking-auto-filter').forEach(function (select) {
+            if (select.multiple) {
+                // Excel-style: tick several values, each shown as a removable chip.
+                new TomSelect(select, {
+                    plugins: ['checkbox_options', 'remove_button', 'clear_button'],
+                    placeholder: select.dataset.placeholder || 'Select...',
+                    maxItems: null,
+                    closeAfterSelect: false,
+                    hidePlaceholder: true,
+                    maxOptions: 1000,
+                    render: {
+                        no_results: function () { return '<div class="no-results">No match found</div>'; }
+                    }
+                });
+                return;
+            }
+
             const placeholder = (select.options[0] && select.options[0].value === '')
                 ? select.options[0].text
                 : 'Search...';
@@ -1358,7 +1402,8 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.booking-auto-filter').forEach(function (select) {
         select.addEventListener('change', function () {
             clearTimeout(filterTimer);
-            filterTimer = setTimeout(() => loadRows(), 150);
+            // A multi-select waits a little longer so several ticks make one reload.
+            filterTimer = setTimeout(() => loadRows(), select.multiple ? 700 : 150);
         });
     });
 
@@ -1431,12 +1476,102 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    previewContent?.addEventListener('change', function (event) {
+        const billSelect = event.target.closest('.bf-bill-select');
+        if (!billSelect) return;
+        const opt = billSelect.selectedOptions[0];
+        const text = billSelect.closest('.col-md-6')?.querySelector('.booking-consignee-text');
+        if (opt && opt.dataset.details && text) text.value = opt.dataset.details;
+    });
+
     previewContent?.addEventListener('click', async function (event) {
+        // Picking a saved Bill To fills the consignee box.
+        // (handled in the change listener below)
+
+        // Add a new Bill To / Ship To for this buyer, then pick it.
+        const ndBtn = event.target.closest('.bf-nd-save');
+        if (ndBtn) {
+            const wrap = ndBtn.closest('.bf-new-destination');
+            const col = ndBtn.closest('.col-md-6');
+            const isBill = wrap.dataset.kind === 'bill_to';
+            const title = wrap.querySelector('.bf-nd-title').value.trim();
+            const details = isBill
+                ? (col.querySelector('.booking-consignee-text')?.value || '').trim()
+                : (wrap.querySelector('.bf-nd-details')?.value || '').trim();
+            if (!title || !details) { showAlert(isBill ? 'Enter a title and the Bill To address above.' : 'Enter a title and the full details.', 'warning'); return; }
+            ndBtn.disabled = true;
+            try {
+                const data = await postJson(wrap.dataset.url, { buyer_id: wrap.dataset.buyerId || null, kind: wrap.dataset.kind, title: title, details: details });
+                if (isBill) {
+                    const select = col.querySelector('.bf-bill-select');
+                    const option = new Option(data.destination.title, data.destination.id, true, true);
+                    option.dataset.details = data.destination.details;
+                    select?.add(option);
+                } else {
+                    const select = col.querySelector('.booking-delivery-destination-select');
+                    const option = new Option(data.destination.title, data.destination.id, true, true);
+                    option.dataset.title = data.destination.title;
+                    option.dataset.details = data.destination.details;
+                    select.add(option);
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    wrap.querySelector('.bf-nd-details').value = '';
+                }
+                wrap.querySelector('.bf-nd-title').value = '';
+                wrap.removeAttribute('open');
+                showAlert('Saved for this buyer.');
+            } catch (error) {
+                showAlert(error.message, 'danger');
+            } finally {
+                ndBtn.disabled = false;
+            }
+            return;
+        }
+
+        // Save & Preview: re-draw the preview with the edits applied; no PO is made.
+        const saveBtn = event.target.closest('.booking-preview-save-btn');
+        if (saveBtn) {
+            if (saveBtn.disabled) return;
+            const box = saveBtn.closest('.booking-format-preview-box');
+            const form = box?.querySelector('.booking-preview-edit-form');
+            const payload = form ? formDataToObject(form) : {};
+            const excluded = [];
+            const prev = (box?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',');
+            prev.forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) excluded.push(n); });
+            box?.querySelectorAll('tr.bf-line-removed[data-row-id]').forEach(function (tr) {
+                // A merged line holds several source rows: "12,15,18".
+                tr.dataset.rowId.split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) excluded.push(n); });
+            });
+            payload.excluded_rows = excluded;
+            payload.save_edits = true;
+            const uoms = box?.querySelectorAll('.bf-uom-input[data-line-key]') || [];
+            if (uoms.length) {
+                payload.item_uom = {};
+                uoms.forEach(function (input) { payload.item_uom[input.dataset.lineKey] = input.value; });
+            }
+            if (saveBtn.dataset.rows) {
+                payload.rows = saveBtn.dataset.rows.split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            }
+            saveBtn.disabled = true;
+            showLoading(true);
+            try {
+                const data = await postJson(saveBtn.dataset.previewUrl, payload);
+                showPreview(data.preview_html);
+                showAlert('Saved. Vendor details and instructions are stored. Check the preview, then press Generate PO.');
+            } catch (error) {
+                showAlert(error.message, 'danger');
+                saveBtn.disabled = false;
+            } finally {
+                showLoading(false);
+            }
+            return;
+        }
+
         const editToggle = event.target.closest('.booking-preview-edit-toggle');
         if (editToggle) {
             const box = editToggle.closest('.booking-format-preview-box');
             const panel = box?.querySelector('.booking-preview-edit-panel');
             panel?.classList.toggle('d-none');
+            box?.querySelector('.booking-preview-save-btn')?.classList.toggle('d-none', !panel || panel.classList.contains('d-none'));
             editToggle.innerHTML = panel && !panel.classList.contains('d-none')
                 ? '<i class="bi bi-eye me-1" aria-hidden="true"></i>Hide Edit'
                 : '<i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit Preview';
@@ -1501,6 +1636,30 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
+        // Take a line off this PO (it stays pending), or put it back.
+        const removeLineBtn = event.target.closest('.bf-line-remove');
+        if (removeLineBtn) {
+            const lineRow = removeLineBtn.closest('tr');
+            const lineTable = lineRow.closest('table');
+            const nowRemoved = !lineRow.classList.contains('bf-line-removed');
+            const staying = lineTable.querySelectorAll('tr[data-row-id]:not(.bf-line-removed)').length;
+            if (nowRemoved && staying <= 1) {
+                showAlert('At least one line must stay on the PO.', 'warning');
+                return;
+            }
+            lineRow.classList.toggle('bf-line-removed', nowRemoved);
+            removeLineBtn.innerHTML = nowRemoved
+                ? '<i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Undo'
+                : '<i class="bi bi-x-lg" aria-hidden="true"></i>Remove';
+            let grand = 0;
+            lineTable.querySelectorAll('tbody tr:not(.bf-line-removed) .bf-line-total').forEach(function (cell) {
+                grand += parseFloat(cell.dataset.total) || 0;
+            });
+            const grandCell = lineTable.querySelector('.bf-grand-total');
+            if (grandCell) grandCell.textContent = grand ? grand.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+            return;
+        }
+
         const generateBtn = event.target.closest('.preview-generate-po-btn');
         if (!generateBtn || generateBtn.classList.contains('is-loading')) return;
 
@@ -1509,6 +1668,29 @@ document.addEventListener('DOMContentLoaded', function () {
         const isRegenerate = generateBtn.dataset.regenerate === '1';
         const isBatch = generateBtn.dataset.batch === '1';
         const payload = editForm && (isRegenerate || (editPanel && !editPanel.classList.contains('d-none'))) ? formDataToObject(editForm) : {};
+
+        // Lines the user took off this PO: they stay pending and are not booked.
+        payload.excluded_rows = [];
+        (generateBtn.closest('.booking-format-preview-box')?.querySelectorAll('tr.bf-line-removed[data-row-id]') || []).forEach(function (tr) {
+            // A merged line holds several source rows: "12,15,18".
+            tr.dataset.rowId.split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) payload.excluded_rows.push(n); });
+        });
+        // Lines already taken off by an earlier Save & Preview.
+        (generateBtn.closest('.booking-format-preview-box')?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',').forEach(function (v) {
+            const n = parseInt(v, 10); if (!Number.isNaN(n) && payload.excluded_rows.indexOf(n) === -1) payload.excluded_rows.push(n);
+        });
+
+        // Per-line UOM edits made directly in the preview table.
+        const uomInputs = generateBtn.closest('.booking-format-preview-box')?.querySelectorAll('.bf-uom-input[data-line-key]') || [];
+        if (uomInputs.length) {
+            payload.item_uom = {};
+            uomInputs.forEach(function (input) { payload.item_uom[input.dataset.lineKey] = input.value; });
+        }
+
+        const manualPoInput = generateBtn.closest('.booking-format-preview-box')?.querySelector('.bf-manual-po-input');
+        if (manualPoInput && manualPoInput.value.trim() !== '') {
+            payload.manual_po_no = manualPoInput.value.trim();
+        }
 
         if (isBatch) {
             payload.rows = (generateBtn.dataset.rows || '')

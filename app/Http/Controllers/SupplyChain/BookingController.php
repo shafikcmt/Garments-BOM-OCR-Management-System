@@ -79,8 +79,22 @@ class BookingController extends Controller
 
     public function preview(Request $request, ExcelRow $excelRow)
     {
-        [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($excelRow);
+        try {
+            [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($excelRow, $request);
+        } catch (\App\Exceptions\NothingToBookException $exception) {
+            return response()->json(['success' => false, 'message' => $exception->getMessage()], 422);
+        }
+
+        // "Save & Preview": show the user's unsaved edits on the preview, without making a PO.
+        $edited = ! $bookingPo->exists && $this->requestHasBookingEdits($request);
+        if ($edited) {
+            $validated = $this->validateBookingEditRequest($request);
+            $bookingData = $this->applyEditsToPreviewData($bookingPo, $bookingData, $validated);
+            $this->persistPreviewEdits($request, $bookingPo, $bookingData, $validated);
+        }
+
         $previewMode = ! $bookingPo->exists;
+        $editPanelOpen = $edited;
         $generateUrl = $previewMode ? $this->bookingRoute('generate', $excelRow) : null;
 
         $instructionOptions = $this->bookingInstructionOptions($bookingPo, $bookingData);
@@ -90,7 +104,7 @@ class BookingController extends Controller
             'success' => true,
             'message' => 'Booking format preview ready. PO number has not been created yet.',
             'group_rows' => $groupRows->count(),
-            'preview_html' => view('supply-chain.bookings.partials.preview', compact('bookingPo', 'bookingData', 'previewMode', 'generateUrl', 'instructionOptions', 'deliveryDestinationOptions'))->render(),
+            'preview_html' => view('supply-chain.bookings.partials.preview', compact('bookingPo', 'bookingData', 'previewMode', 'generateUrl', 'instructionOptions', 'deliveryDestinationOptions', 'editPanelOpen'))->render(),
         ]);
     }
 
@@ -118,6 +132,7 @@ class BookingController extends Controller
         $seenGroups = [];
         $previewHtml = '';
         $previewCount = 0;
+        $nothingToBook = 0;
         // Instruction options are resolved per booking inside the loop, not once
         // up here: a bulk preview can span several buyers, and one shared list
         // would hand every PO in the batch the first buyer's clauses. The
@@ -133,7 +148,12 @@ class BookingController extends Controller
             }
 
             $seenGroups[$groupKey] = true;
-            [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($row);
+            try {
+                [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($row);
+            } catch (\App\Exceptions\NothingToBookException $exception) {
+                $nothingToBook++;
+                continue;
+            }
             $previewMode = ! $bookingPo->exists;
             $generateUrl = $previewMode ? $this->bookingRoute('generate', $row) : null;
             $instructionOptions = $this->bookingInstructionOptions($bookingPo, $bookingData);
@@ -141,9 +161,14 @@ class BookingController extends Controller
             $previewCount++;
         }
 
+        if ($previewCount === 0 && $nothingToBook > 0) {
+            return response()->json(['success' => false, 'message' => $this->nothingToBookMessage()], 422);
+        }
+
         return response()->json([
             'success' => true,
-            'message' => $previewCount . ' booking preview(s) ready. Click Generate PO inside each preview to create PO number.',
+            'message' => $previewCount . ' booking preview(s) ready. Click Generate PO inside each preview to create PO number.'
+                . ($nothingToBook ? ' ' . $nothingToBook . ' order(s) with Materials to be Ordered = 0 were left out.' : ''),
             'preview_html' => $previewHtml,
         ]);
     }
@@ -158,7 +183,15 @@ class BookingController extends Controller
         }
 
         $editData = $this->requestHasBookingEdits($request) ? $this->validateBookingEditRequest($request) : null;
-        $bookingPo = $this->generateBookingForRow($excelRow, $editData, $request);
+
+        try {
+            $bookingPo = $this->generateBookingForRow($excelRow, $editData, $request);
+        } catch (\App\Exceptions\NothingToBookException $exception) {
+            return $this->isAjaxRequest($request)
+                ? response()->json(['success' => false, 'message' => $exception->getMessage()], 422)
+                : redirect()->route($this->bookingRouteName('index'))->with('warning', e($exception->getMessage()));
+        }
+
         $bookingPo = $this->syncBookingPoSourceControl($bookingPo, true);
         $bookingPo = $this->appendBookingGenerationHistory($bookingPo, 'generated');
         $this->markBookingPoCompleted($bookingPo);
@@ -299,6 +332,7 @@ class BookingController extends Controller
         $generated = [];
         $seenGroups = [];
         $previewPo = null;
+        $skippedNoQty = 0;
 
         foreach ($rows as $row) {
             $rowData = $this->extractRowData($row);
@@ -309,7 +343,12 @@ class BookingController extends Controller
             }
 
             $seenGroups[$groupKey] = true;
-            $po = $this->generateBookingForRow($row);
+            try {
+                $po = $this->generateBookingForRow($row);
+            } catch (\App\Exceptions\NothingToBookException $exception) {
+                $skippedNoQty++;
+                continue;
+            }
             $po = $this->syncBookingPoSourceControl($po, true);
             $po = $this->appendBookingGenerationHistory($po, 'generated');
             $this->markBookingPoCompleted($po);
@@ -317,7 +356,12 @@ class BookingController extends Controller
             $previewPo ??= $po;
         }
 
-        $message = count($generated) . ' booking group(s) PO generated and completed successfully.';
+        if (empty($generated) && $skippedNoQty > 0) {
+            return response()->json(['success' => false, 'message' => $this->nothingToBookMessage()], 422);
+        }
+
+        $message = count($generated) . ' booking group(s) PO generated and completed successfully.'
+            . ($skippedNoQty ? ' ' . $skippedNoQty . ' group(s) with Materials to be Ordered = 0 were left out.' : '');
 
         $previewHtml = '';
         if ($previewPo) {
@@ -377,11 +421,15 @@ class BookingController extends Controller
             ], 422);
         }
 
-        $lineData = $rows
-            ->map(fn (ExcelRow $row) => $this->extractRowData($row))
-            ->filter(fn (array $data) => $this->hasAnyBookingSourceData($data))
-            ->values()
-            ->all();
+        // Lines with nothing to order are not booked.
+        $excludedIds = $this->excludedRowIds($request);
+        [$rows, $zeroSkipped] = $this->bookableRows($rows, $excludedIds);
+
+        if ($rows->isEmpty()) {
+            return response()->json(['success' => false, 'message' => $this->nothingToBookMessage()], 422);
+        }
+
+        $lineData = $this->lineDataForRows($rows);
 
         if (empty($lineData)) {
             return response()->json([
@@ -422,6 +470,15 @@ class BookingController extends Controller
 
         $bookingData = $this->defaultBookingData($bookingPo, $lineData);
         $bookingData['po_number'] = 'Will be generated after confirmation';
+        $bookingData['zero_qty_skipped'] = $zeroSkipped;
+        $bookingData['excluded_rows'] = $excludedIds;
+
+        $edited = $this->requestHasBookingEdits($request);
+        if ($edited) {
+            $validated = $this->validateBookingEditRequest($request);
+            $bookingData = $this->applyEditsToPreviewData($bookingPo, $bookingData, $validated);
+            $this->persistPreviewEdits($request, $bookingPo, $bookingData, $validated);
+        }
 
         $selectedOrderCount = $rowIds->count();
 
@@ -434,6 +491,7 @@ class BookingController extends Controller
                 'bookingPo' => $bookingPo,
                 'bookingData' => $bookingData,
                 'previewMode' => true,
+                'editPanelOpen' => $edited,
                 'generateUrl' => $this->bookingRoute('batch_generate'),
                 'instructionOptions' => $this->bookingInstructionOptions($bookingPo, $bookingData),
                 'deliveryDestinationOptions' => $this->deliveryDestinationOptions(),
@@ -495,22 +553,26 @@ class BookingController extends Controller
                     }
                 }
 
+                // Zero-quantity lines and lines the user removed in the preview stay off the PO
+                // and stay pending.
+                [$lockedRows] = $this->bookableRows($lockedRows, $this->excludedRowIds($request));
+
+                if ($lockedRows->isEmpty()) {
+                    throw new \App\Exceptions\NothingToBookException($this->nothingToBookMessage());
+                }
+
                 $primaryRow = $lockedRows->first();
                 $primaryData = $this->extractRowData($primaryRow);
 
                 $buyerCode = $this->makeCode($primaryData['buyer_name'] ?? '', 2);
                 $seasonCode = $this->makeSeasonCode($primaryData['season_name'] ?? '');
                 $generatedAt = now();
-                $poNo = $this->makeUniquePoNo($buyerCode, $seasonCode);
+                $poNo = $this->resolvePoNo($request, $buyerCode, $seasonCode);
 
-                $lineData = $lockedRows
-                    ->map(fn (ExcelRow $row) => $this->extractRowData($row))
-                    ->filter(fn (array $data) => $this->hasAnyBookingSourceData($data))
-                    ->values()
-                    ->all();
+                $lineData = $this->lineDataForRows($lockedRows);
 
                 if (empty($lineData)) {
-                    $lineData = [$primaryData];
+                    $lineData = [['row_id' => $primaryRow->id] + $primaryData];
                 }
 
                 $totalQty = collect($lineData)->sum(fn (array $data) => (float) ($this->numericValue($data['qty'] ?? null) ?? 0));
@@ -1386,6 +1448,9 @@ class BookingController extends Controller
                 'seasons' => $this->dropdownOptions('season'),
                 'sap_codes' => $this->dropdownOptions('sap_code'),
                 'vendors' => $this->dropdownOptions('vendor'),
+                'styles' => $this->dropdownOptions('style'),
+                'colors' => $this->dropdownOptions('color'),
+                'sizes' => $this->dropdownOptions('size'),
                 'ihods' => $this->dropdownOptions('ihod'),
             ];
         }
@@ -1619,6 +1684,9 @@ class BookingController extends Controller
         $this->applyCellFilter($pendingRowsQuery, 'season', $request->input('season'));
         $this->applyCellFilter($pendingRowsQuery, 'sap_code', $request->input('sap_code'));
         $this->applyCellFilter($pendingRowsQuery, 'vendor', $request->input('vendor'));
+        $this->applyCellFilter($pendingRowsQuery, 'style', $request->input('style'));
+        $this->applyCellFilter($pendingRowsQuery, 'color', $request->input('color'));
+        $this->applyCellFilter($pendingRowsQuery, 'size', $request->input('size'));
         // IHOD is a DATE (the contract shipment date), so it takes a From/To
         // range rather than the substring match the text filters above use.
         $this->applyDateRangeCellFilter(
@@ -1699,7 +1767,58 @@ class BookingController extends Controller
         return $request->ajax() || $request->wantsJson();
     }
 
-    protected function previewBookingForRow(ExcelRow $excelRow): array
+    /**
+     * Does this row have something to order? Booking Qty is Materials Ordered / To Be
+     * Ordered; a line where that is 0 has nothing to book, so it must not appear on a PO.
+     */
+    protected function rowHasBookingQty(ExcelRow $row): bool
+    {
+        $qty = $this->numericValue($this->extractRowData($row)['qty'] ?? null);
+
+        return $qty !== null && $qty > 0.000001;
+    }
+
+    /**
+     * Rows ids the user took off this PO in the preview ("Remove from this PO").
+     *
+     * @return list<int>
+     */
+    protected function excludedRowIds(?Request $request): array
+    {
+        return collect((array) ($request?->input('excluded_rows', []) ?? []))
+            ->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+    }
+
+    /**
+     * Keep only the rows that belong on the PO: not zero-quantity, not removed by the user.
+     *
+     * @param  list<int>  $excludedIds
+     * @return array{0: \Illuminate\Support\Collection, 1: int} [rows to book, how many zero-quantity rows were left out]
+     */
+    protected function bookableRows(\Illuminate\Support\Collection $rows, array $excludedIds = []): array
+    {
+        $kept = $rows->reject(fn (ExcelRow $row) => in_array($row->id, $excludedIds, true))->values();
+        $bookable = $kept->filter(fn (ExcelRow $row) => $this->rowHasBookingQty($row))->values();
+
+        return [$bookable, $kept->count() - $bookable->count()];
+    }
+
+    protected function nothingToBookMessage(): string
+    {
+        return 'Nothing to book: Materials to be Ordered is 0 for the selected line(s), so no PO was made. Update the quantity first.';
+    }
+
+    /** A line as the PO builder takes it: the sheet values plus the row it came from. */
+    protected function lineDataForRows(\Illuminate\Support\Collection $rows): array
+    {
+        return $rows
+            ->map(fn (ExcelRow $row) => ['row_id' => $row->id] + $this->extractRowData($row))
+            ->filter(fn (array $data) => $this->hasAnyBookingSourceData($data))
+            ->values()
+            ->all();
+    }
+
+    protected function previewBookingForRow(ExcelRow $excelRow, ?Request $request = null): array
     {
         $excelRow->loadMissing(['excelFile', 'cells.header', 'bookingPo']);
 
@@ -1720,16 +1839,20 @@ class BookingController extends Controller
             $groupRows = collect([$excelRow]);
         }
 
+        // Lines with nothing to order (Materials to be Ordered = 0) are not booked.
+        $excludedIds = $this->excludedRowIds($request);
+        [$groupRows, $zeroSkipped] = $this->bookableRows($groupRows, $excludedIds);
+
+        if ($groupRows->isEmpty()) {
+            throw new \App\Exceptions\NothingToBookException($this->nothingToBookMessage());
+        }
+
         $primaryRow = $groupRows->firstWhere('id', $excelRow->id) ?: $groupRows->first();
         $primaryData = $this->extractRowData($primaryRow);
-        $lineData = $groupRows
-            ->map(fn (ExcelRow $row) => $this->extractRowData($row))
-            ->filter(fn (array $data) => $this->hasAnyBookingSourceData($data))
-            ->values()
-            ->all();
+        $lineData = $this->lineDataForRows($groupRows);
 
         if (empty($lineData)) {
-            $lineData = [$primaryData];
+            $lineData = [['row_id' => $primaryRow->id] + $primaryData];
         }
 
         $totalQty = collect($lineData)->sum(fn (array $data) => (float) ($this->numericValue($data['qty'] ?? null) ?? 0));
@@ -1762,6 +1885,8 @@ class BookingController extends Controller
 
         $bookingData = $this->defaultBookingData($bookingPo, $lineData);
         $bookingData['po_number'] = 'Will be generated after confirmation';
+        $bookingData['zero_qty_skipped'] = $zeroSkipped;
+        $bookingData['excluded_rows'] = $excludedIds;
 
         return [$bookingPo, $bookingData, $groupRows];
     }
@@ -1811,22 +1936,26 @@ class BookingController extends Controller
                 $groupRows = collect([$excelRow]);
             }
 
+            // Zero-quantity lines, and any line the user removed in the preview, stay
+            // off this PO and stay pending (they are not linked to the PO number).
+            [$groupRows] = $this->bookableRows($groupRows, $this->excludedRowIds($request));
+
+            if ($groupRows->isEmpty()) {
+                throw new \App\Exceptions\NothingToBookException($this->nothingToBookMessage());
+            }
+
             $primaryRow = $groupRows->firstWhere('id', $excelRow->id) ?: $groupRows->first();
             $primaryData = $this->extractRowData($primaryRow);
 
             $buyerCode = $this->makeCode($primaryData['buyer_name'] ?? '', 2);
             $seasonCode = $this->makeSeasonCode($primaryData['season_name'] ?? '');
             $generatedAt = now();
-            $poNo = $this->makeUniquePoNo($buyerCode, $seasonCode);
+            $poNo = $this->resolvePoNo($request, $buyerCode, $seasonCode);
 
-            $lineData = $groupRows
-                ->map(fn (ExcelRow $row) => $this->extractRowData($row))
-                ->filter(fn (array $data) => $this->hasAnyBookingSourceData($data))
-                ->values()
-                ->all();
+            $lineData = $this->lineDataForRows($groupRows);
 
             if (empty($lineData)) {
-                $lineData = [$primaryData];
+                $lineData = [['row_id' => $primaryRow->id] + $primaryData];
             }
 
             $totalQty = collect($lineData)->sum(fn (array $data) => (float) ($this->numericValue($data['qty'] ?? null) ?? 0));
@@ -2233,8 +2362,31 @@ class BookingController extends Controller
         $this->applyCellFilter($query, 'buyer', $value);
     }
 
-    protected function applyCellFilter($query, string $group, ?string $value): void
+    protected function applyCellFilter($query, string $group, $value): void
     {
+        // Several picked values (Excel-style filter): the row must match ANY of them exactly.
+        if (is_array($value)) {
+            $values = collect($value)->map(fn ($v) => mb_strtolower(trim((string) $v)))->filter(fn ($v) => $v !== '')->unique()->values()->all();
+
+            if (empty($values)) {
+                return;
+            }
+
+            $headerIds = $this->headerIdsForGroup($group);
+
+            if (empty($headerIds)) {
+                $query->whereRaw('1 = 0');
+                return;
+            }
+
+            $query->whereHas('cells', function ($cellQuery) use ($headerIds, $values) {
+                $cellQuery->whereIn('header_id', $headerIds)
+                    ->whereRaw('LOWER(TRIM(value)) IN (' . implode(',', array_fill(0, count($values), '?')) . ')', $values);
+            });
+
+            return;
+        }
+
         $value = trim((string) $value);
 
         if ($value === '') {
@@ -2986,6 +3138,29 @@ class BookingController extends Controller
         return str_pad(substr($value, -4), 4, 'X', STR_PAD_LEFT);
     }
 
+    /**
+     * PO number for a new booking: the user's manual number when the admin switch is on and
+     * the field is filled, otherwise the automatic one. A manual number must be unique.
+     */
+    protected function resolvePoNo(?Request $request, string $buyerCode, string $seasonCode): string
+    {
+        $manual = trim((string) ($request?->input('manual_po_no') ?? ''));
+
+        if ($manual === '' || (int) \App\Models\AppSetting::get('booking_manual_po_enabled', 0) !== 1) {
+            return $this->makeUniquePoNo($buyerCode, $seasonCode);
+        }
+
+        if (mb_strlen($manual) > 60) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['manual_po_no' => 'Manual PO number may not be longer than 60 characters.']);
+        }
+
+        if (BookingPo::whereRaw('lower(po_no) = ?', [mb_strtolower($manual)])->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['manual_po_no' => 'PO number "' . $manual . '" already exists. Use a different number.']);
+        }
+
+        return $manual;
+    }
+
     protected function makeUniquePoNo(string $buyerCode, string $seasonCode): string
     {
         $prefix = $buyerCode . $seasonCode;
@@ -3104,7 +3279,8 @@ class BookingController extends Controller
                 ->values();
         }
 
-        $items = $items->all();
+        // Same material on several source rows is one PO line.
+        $items = \App\Support\BookingLineMerger::merge($items->all());
 
         if (empty($items)) {
             $items = [$this->bookingLineItemFromData([], $supplier, (float) $tolerancePercent)];
@@ -3153,6 +3329,8 @@ BIN: 005635381-0406 TIN: 780096271681",
         [$size, $width] = $this->sizeWidthPairForItem($rowData);
 
         return [
+            // The sheet row this line came from, so the preview can take it off the PO.
+            'row_id' => $rowData['row_id'] ?? null,
             'style_order' => $rowData['style_name'] ?? '[Style]',
             'item_type' => $rowData['item_type'] ?? ($rowData['item_name'] ?? ($supplier?->item_type ?: '[Type]')),
             'item_name' => $rowData['item_name'] ?? '[Item]',
@@ -3260,6 +3438,9 @@ BIN: 005635381-0406 TIN: 780096271681",
             ->values()
             ->all();
 
+        // Older POs hold one line per source row; show them merged too.
+        $data['items'] = \App\Support\BookingLineMerger::merge($data['items']);
+
         return $data;
     }
 
@@ -3358,7 +3539,7 @@ BIN: 005635381-0406 TIN: 780096271681",
             'vendor_name' => $data['to'] ?? $bookingPo->vendor_name,
             'style_name' => $firstItem['style_order'] ?? $bookingPo->style_name,
             'item_name' => $firstItem['item_name'] ?? $bookingPo->item_name,
-            'qty' => $this->numericValue($firstItem['booking_qty'] ?? $bookingPo->qty),
+            'qty' => $this->poQtyFromItems($data['items'] ?? [], $bookingPo->qty),
             'uom' => $firstItem['uom'] ?? $bookingPo->uom,
             'item_type' => $firstItem['item_type'] ?? $bookingPo->item_type,
             'description' => $firstItem['description'] ?? $bookingPo->description,
@@ -3507,6 +3688,34 @@ BIN: 005635381-0406 TIN: 780096271681",
             ->values();
     }
 
+    /**
+     * Supply Chain adds a Bill To / Ship To place for one buyer straight from the booking preview.
+     */
+    public function storeDestination(Request $request)
+    {
+        $data = $request->validate([
+            'buyer_id' => ['nullable', 'integer', 'exists:buyers,id'],
+            'kind' => ['nullable', 'in:ship_to,bill_to'],
+            'title' => ['required', 'string', 'max:255'],
+            'details' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $destination = BookingDeliveryDestination::create([
+            'buyer_id' => $data['buyer_id'] ?? null,
+            'kind' => $data['kind'] ?? 'ship_to',
+            'title' => trim($data['title']),
+            'details' => trim($data['details']),
+            'is_active' => true,
+            'sort_order' => 50,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Destination added.',
+            'destination' => ['id' => $destination->id, 'title' => $destination->title, 'details' => $destination->details],
+        ]);
+    }
+
     protected function deliveryDestinationOptions()
     {
         if (! Schema::hasTable('booking_delivery_destinations')) {
@@ -3646,7 +3855,7 @@ BIN: 005635381-0406 TIN: 780096271681",
 
     protected function requestHasBookingEdits(Request $request): bool
     {
-        foreach (['booking', 'items', 'notes', 'common_instruction_ids', 'save_suggestion'] as $key) {
+        foreach (['booking', 'items', 'notes', 'common_instruction_ids', 'save_suggestion', 'item_uom'] as $key) {
             if ($request->has($key)) {
                 return true;
             }
@@ -3661,6 +3870,8 @@ BIN: 005635381-0406 TIN: 780096271681",
             'booking' => ['nullable', 'array'],
             'items' => ['nullable', 'array'],
             'items.*' => ['nullable', 'array'],
+            'item_uom' => ['nullable', 'array'],
+            'item_uom.*' => ['nullable', 'string', 'max:20'],
             'notes' => ['nullable', 'array'],
             'common_instruction_ids' => ['nullable', 'array'],
             'common_instruction_ids.*' => ['integer'],
@@ -3670,6 +3881,105 @@ BIN: 005635381-0406 TIN: 780096271681",
             'save_suggestion' => ['nullable', 'array'],
             'save_suggestion.*' => ['nullable', 'boolean'],
         ]);
+    }
+
+    /**
+     * The same edits Generate PO would save, laid over an unsaved preview so the user can
+     * check the result first. Nothing is stored.
+     */
+    protected function applyEditsToPreviewData(BookingPo $bookingPo, array $data, array $validated): array
+    {
+        $bookingInput = $validated['booking'] ?? [];
+
+        foreach ($this->bookingScalarKeys() as $key) {
+            if ($key !== 'po_number' && array_key_exists($key, $bookingInput)) {
+                $data[$key] = $this->cleanText($bookingInput[$key]);
+            }
+        }
+
+        $data = $this->applyDeliveryDestinationDefaults($data);
+
+        foreach (($validated['item_uom'] ?? []) as $lineKey => $uom) {
+            $uom = $this->cleanText($uom);
+            foreach ($data['items'] ?? [] as $i => $line) {
+                $key = ! empty($line['row_id']) ? (string) $line['row_id'] : 'i' . $i;
+                if ($key === (string) $lineKey || in_array((int) $lineKey, array_map('intval', (array) ($line['row_ids'] ?? [])), true) && $uom !== null) {
+                    $data['items'][$i]['uom'] = $uom;
+                }
+            }
+        }
+
+        if (array_key_exists('notes', $validated) || ! empty($validated['common_instruction_ids'])) {
+            $selected = $this->instructionTextsByIds(
+                $validated['common_instruction_ids'] ?? [],
+                $this->instructionBuyerIdForBooking($bookingPo, $data)
+            );
+            $data['notes'] = collect($selected)
+                ->merge(collect($validated['notes'] ?? [])->map(fn ($n) => $this->cleanText($n))->filter()->values())
+                ->filter()
+                ->unique(fn ($note) => $this->normalize($note))
+                ->values()
+                ->all();
+        }
+
+        $data['po_number'] = 'Will be generated after confirmation';
+
+        return $data;
+    }
+
+    /**
+     * "Save & Preview" stores what is stored when a PO is generated: vendor details to the
+     * vendor database, ticked instructions to the suggestion list, new units to the UOM list.
+     * No PO is created.
+     */
+    protected function persistPreviewEdits(Request $request, BookingPo $bookingPo, array $data, array $validated): void
+    {
+        if (! $request->boolean('save_edits')) {
+            return;
+        }
+
+        $this->syncSupplierFromBookingData($bookingPo, $data);
+
+        $saveFlags = collect($validated['save_suggestion'] ?? []);
+        foreach (collect($validated['notes'] ?? [])->map(fn ($n) => $this->cleanText($n))->filter() as $key => $text) {
+            if (filter_var($saveFlags->get($key), FILTER_VALIDATE_BOOLEAN)) {
+                $this->saveCommonInstruction($text);
+            }
+        }
+
+        foreach (($validated['item_uom'] ?? []) as $uom) {
+            if ($uom = $this->cleanText($uom)) {
+                $this->rememberUom($uom);
+            }
+        }
+    }
+
+    /** The PO's quantity is the Grand Total of its lines (booking + PP), as printed on the PO. */
+    protected function poQtyFromItems(array $items, $fallback = null): ?float
+    {
+        $total = 0.0;
+        foreach ($items as $item) {
+            $total += ($this->numericValue($item['booking_qty'] ?? null) ?? 0) + ($this->numericValue($item['pp_qty'] ?? null) ?? 0);
+        }
+
+        return $total > 0 ? round($total, 4) : $this->numericValue($fallback);
+    }
+
+    /** A unit typed once is offered in the UOM dropdown from then on. */
+    protected function rememberUom(string $uom): void
+    {
+        $uom = mb_substr(trim($uom), 0, 100);
+        if ($uom === '' || ! Schema::hasTable('supplier_options')) {
+            return;
+        }
+
+        $exists = \App\Models\SupplierOption::where('type', 'uom')->whereLike('name', addcslashes($uom, '%_\\'))->exists();
+        if (! $exists) {
+            \App\Models\SupplierOption::create([
+                'type' => 'uom', 'name' => $uom,
+                'sort_order' => (int) \App\Models\SupplierOption::where('type', 'uom')->max('sort_order') + 1,
+            ]);
+        }
     }
 
     protected function applyBookingEditDataToPo(BookingPo $bookingPo, array $validated, ?Request $request = null): BookingPo
@@ -3694,10 +4004,29 @@ BIN: 005635381-0406 TIN: 780096271681",
 
         if (! empty($itemsInput)) {
             $cleanItems = [];
-            foreach ($itemsInput as $item) {
-                $cleanItems[] = $this->cleanItem($item);
+            $previousItems = array_values($data['items'] ?? []);
+            foreach ($itemsInput as $i => $item) {
+                $clean = $this->cleanItem($item);
+                // Keep the link to the source row so line-level edits (UOM, Remove) still match.
+                if (! empty($previousItems[$i]['row_id'])) {
+                    $clean['row_id'] = $previousItems[$i]['row_id'];
+                    $clean['row_ids'] = $previousItems[$i]['row_ids'] ?? [$previousItems[$i]['row_id']];
+                }
+                $cleanItems[] = $clean;
             }
             $data['items'] = $cleanItems;
+        }
+
+        // UOM edited per line in the preview table; keyed by source row id (else "i<index>").
+        foreach (($validated['item_uom'] ?? []) as $lineKey => $uom) {
+            $uom = $this->cleanText($uom);
+            foreach ($data['items'] ?? [] as $i => $line) {
+                $key = ! empty($line['row_id']) ? (string) $line['row_id'] : 'i' . $i;
+                if ($key === (string) $lineKey || in_array((int) $lineKey, array_map('intval', (array) ($line['row_ids'] ?? [])), true) && $uom !== null && $uom !== '') {
+                    $data['items'][$i]['uom'] = $uom;
+                    $this->rememberUom($uom);
+                }
+            }
         }
 
         $selectedInstructionTexts = $this->instructionTextsByIds(
@@ -3734,7 +4063,7 @@ BIN: 005635381-0406 TIN: 780096271681",
             'vendor_name' => $data['to'] ?? $bookingPo->vendor_name,
             'style_name' => $firstItem['style_order'] ?? $bookingPo->style_name,
             'item_name' => $firstItem['item_name'] ?? $bookingPo->item_name,
-            'qty' => $this->numericValue($firstItem['booking_qty'] ?? $bookingPo->qty),
+            'qty' => $this->poQtyFromItems($data['items'] ?? [], $bookingPo->qty),
             'uom' => $firstItem['uom'] ?? $bookingPo->uom,
             'item_type' => $firstItem['item_type'] ?? $bookingPo->item_type,
             'description' => $firstItem['description'] ?? $bookingPo->description,
