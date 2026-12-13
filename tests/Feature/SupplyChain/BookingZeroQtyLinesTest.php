@@ -575,3 +575,22 @@ it('sizes PO columns by their content, summing to 100%', function () {
         ->and($w['sl'])->toBeLessThan($w['style'])
         ->and($w)->toHaveKeys(['length', 'x0']);
 });
+
+it('does not let a draft saved for a wider filter widen a narrower filtered preview', function () {
+    [$a, $b] = zqGroup([['Red', 100], ['Blue', 50]]);
+    $user = zqUser();
+
+    // Draft made while the list showed BOTH colours.
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.draft.save'), [
+        'rows' => [$a->id],
+        'payload' => ['scope_rows' => [$a->id, $b->id], 'notes' => ['kept']],
+    ])->assertOk();
+
+    // Now the user filters to Red only: the old draft must not bring Blue back.
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_preview'), ['rows' => [$a->id], 'scope_rows' => [$a->id]])->assertOk()->json('preview_html');
+    expect($html)->toContain('Red')->not->toContain('Blue')->not->toContain('Your saved draft is loaded');
+
+    // Same filter as the draft: it is still loaded.
+    $same = $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_preview'), ['rows' => [$a->id], 'scope_rows' => [$a->id, $b->id]])->assertOk()->json('preview_html');
+    expect($same)->toContain('Your saved draft is loaded')->toContain('Blue');
+});
