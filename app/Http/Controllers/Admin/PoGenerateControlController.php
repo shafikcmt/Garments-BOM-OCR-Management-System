@@ -103,6 +103,82 @@ class PoGenerateControlController extends SupplyChainBookingController
         ));
     }
 
+    public function changePoNumber(Request $request, BookingPo $bookingPo)
+    {
+        abort_if(! $this->canControlPo(), 403);
+        $this->authorizeBookingPo($bookingPo);
+
+        if ($this->isPoLocked($bookingPo)) {
+            return back()->with('error', 'This PO is locked. Unlock it from Admin Control first, then change the PO number.');
+        }
+
+        $data = $request->validate([
+            'new_po_no' => ['required', 'string', 'max:60'],
+        ]);
+
+        $newNo = trim(preg_replace('/\s+/', ' ', $data['new_po_no']));
+        $oldNo = (string) $bookingPo->po_no;
+
+        if ($newNo === '') {
+            return back()->withErrors(['new_po_no' => 'PO number is required.'])->withInput();
+        }
+
+        if ($newNo === $oldNo) {
+            return back()->with('error', 'The new PO number is the same as the current one.');
+        }
+
+        $duplicate = BookingPo::query()
+            ->where('id', '!=', $bookingPo->id)
+            ->whereRaw('lower(po_no) = ?', [mb_strtolower($newNo)])
+            ->exists();
+
+        if ($duplicate) {
+            return back()->withErrors(['new_po_no' => "PO number {$newNo} already exists. Please use a different number."])->withInput();
+        }
+
+        DB::transaction(function () use ($bookingPo, $oldNo, $newNo) {
+            $batchId = (string) Str::uuid();
+            $poHeader = $this->findHeader('po_no');
+
+            // Workspace rows that carry the old PO number (plus the PO's own source row).
+            $rowIds = collect();
+            if ($poHeader) {
+                $rowIds = ExcelCell::query()
+                    ->where('header_id', $poHeader->id)
+                    ->where('value', $oldNo)
+                    ->pluck('row_id');
+            }
+            if ($bookingPo->excel_row_id) {
+                $rowIds->push($bookingPo->excel_row_id);
+            }
+
+            $bookingPo->po_no = $newNo;
+            $data = $bookingPo->booking_data ?: [];
+            if (array_key_exists('po_number', $data)) {
+                $data['po_number'] = $newNo;
+            }
+            $bookingPo->booking_data = $data;
+            $bookingPo->save();
+
+            foreach (ExcelRow::whereIn('id', $rowIds->unique()->all())->get() as $row) {
+                $this->writeWorkspaceCell($row, $poHeader, $newNo, $batchId);
+            }
+
+            $bookingPo = $this->appendBookingGenerationHistory($bookingPo, 'po_number_changed');
+            $data = $bookingPo->booking_data ?: [];
+            $history = $data['generation_history'] ?? [];
+            if ($history) {
+                $last = count($history) - 1;
+                $history[$last]['changes'] = [['key' => 'po_no', 'label' => 'PO No.', 'before' => $oldNo, 'after' => $newNo]];
+                $data['generation_history'] = $history;
+                $bookingPo->booking_data = $data;
+                $bookingPo->save();
+            }
+        });
+
+        return back()->with('success', "PO number changed from {$oldNo} to {$newNo}.");
+    }
+
     public function saveSettings(Request $request)
     {
         abort_if(! $this->canControlPo(), 403);

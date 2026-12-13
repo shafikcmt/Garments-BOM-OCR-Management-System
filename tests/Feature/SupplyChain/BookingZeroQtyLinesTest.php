@@ -405,3 +405,45 @@ it('prints a highlighted line with a highlight band', function () {
 
     $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.print', $po))->assertOk()->assertSee('line-hl', false);
 });
+
+it('lets an admin change a generated PO number, rejecting duplicates and non-admins', function () {
+    [$a] = zqGroup([['Red', 1000]]);
+    [$b] = zqGroup([['Blue', 500]]);
+    \App\Models\ExcelCell::where('row_id', $b->id)->whereHas('header', fn ($q) => $q->where('header_key', 'vendor_name'))->update(['value' => 'Other Vendor']);
+    $user = zqUser();
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a))->assertOk();
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $b))->assertOk();
+    $po = BookingPo::orderBy('id')->firstOrFail();
+    $old = $po->po_no;
+
+    $this->actingAs($user)->post(route('admin.po-generate-control.change_po_no', $po), ['new_po_no' => 'HBB-NEW-1'])->assertForbidden();
+
+    $admin = \App\Models\User::factory()->create();
+    Role::findOrCreate('admin', 'web');
+    $admin->assignRole('admin');
+
+    $this->actingAs($admin)->post(route('admin.po-generate-control.change_po_no', $po), ['new_po_no' => '  HBB-NEW-1 '])->assertSessionHas('success');
+    $po->refresh();
+    expect($po->po_no)->toBe('HBB-NEW-1')
+        ->and(collect($po->booking_data['generation_history'])->last()['action'])->toBe('po_number_changed');
+
+    $cellValue = zqPoOf($po->excelRow);
+    expect($cellValue)->toBe('HBB-NEW-1');
+
+    $other = BookingPo::where('id', '!=', $po->id)->firstOrFail();
+    $other->update(['po_no' => 'TAKEN-1']);
+    $this->actingAs($admin)->post(route('admin.po-generate-control.change_po_no', $po), ['new_po_no' => 'taken-1'])->assertSessionHasErrors('new_po_no');
+    expect($po->fresh()->po_no)->toBe('HBB-NEW-1')->and($old)->not->toBe('HBB-NEW-1');
+});
+
+it('orders PO lines by the size in the description, then by colour', function () {
+    $mk = fn ($id, $desc, $colour) => ['row_id' => $id, 'style_order' => 'S', 'item_name' => 'Drawcord', 'description' => $desc, 'color' => $colour, 'booking_qty' => 1];
+    $items = \App\Support\BookingLineMerger::merge([
+        $mk(1, 'same as GN1681 48-133cm', 'Black'),
+        $mk(2, 'same as GN1681 44-133cm', '23'),
+        $mk(3, 'same as GN1681 46-140cm', 'Black'),
+        $mk(4, 'same as GN1681 44-133cm', 'Black'),
+    ]);
+
+    expect(array_column($items, 'row_id'))->toBe([4, 2, 3, 1]);
+});

@@ -61,7 +61,7 @@ class BookingLineMerger
             unset($target);
         }
 
-        return array_map(function (array $line) {
+        return self::sequence(array_map(function (array $line) {
             $ids = $line['row_ids'] ?? [];
             if (empty($ids)) {
                 unset($line['row_ids']);
@@ -70,7 +70,79 @@ class BookingLineMerger
             }
 
             return $line;
-        }, $merged);
+        }, $merged));
+    }
+
+    /**
+     * Keep each style / item together (first appearance first), then order its lines by the
+     * numbers in the description (44, 46, 48 ... or 44-133cm), size, width, and colour.
+     * Colours keep the order they first appear in the source.
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     * @return array<int, array<string, mixed>>
+     */
+    private static function sequence(array $lines): array
+    {
+        $groupPos = [];
+        $colourPos = [];
+        foreach ($lines as $i => $line) {
+            $g = self::norm($line['style_order'] ?? '') . '|' . self::norm($line['item_name'] ?? '');
+            $groupPos[$g] ??= count($groupPos);
+            $c = self::norm($line['color'] ?? '');
+            $colourPos[$c] ??= count($colourPos);
+        }
+
+        $decorated = [];
+        foreach ($lines as $i => $line) {
+            $g = self::norm($line['style_order'] ?? '') . '|' . self::norm($line['item_name'] ?? '');
+            $decorated[] = [
+                'group' => $groupPos[$g],
+                'nums' => array_merge(
+                    self::numbersIn((string) ($line['description'] ?? '')),
+                    self::numbersIn((string) ($line['size'] ?? '')),
+                    self::numbersIn((string) ($line['width'] ?? '')),
+                ),
+                'colour' => $colourPos[self::norm($line['color'] ?? '')],
+                'pos' => $i,
+                'line' => $line,
+            ];
+        }
+
+        usort($decorated, function ($a, $b) {
+            if ($a['group'] !== $b['group']) {
+                return $a['group'] <=> $b['group'];
+            }
+            $n = max(count($a['nums']), count($b['nums']));
+            for ($k = 0; $k < $n; $k++) {
+                $x = $a['nums'][$k] ?? -1;
+                $y = $b['nums'][$k] ?? -1;
+                if ($x !== $y) {
+                    return $x <=> $y;
+                }
+            }
+            if ($a['colour'] !== $b['colour']) {
+                return $a['colour'] <=> $b['colour'];
+            }
+
+            return $a['pos'] <=> $b['pos'];
+        });
+
+        return array_column($decorated, 'line');
+    }
+
+    private static function norm(mixed $v): string
+    {
+        return mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $v)));
+    }
+
+    /** @return list<float> */
+    private static function numbersIn(string $text): array
+    {
+        // Ignore article codes such as GN1681 (digits stuck to letters at the start).
+        $text = preg_replace('/[A-Za-z]+\d+/', ' ', $text);
+        preg_match_all('/\d+(?:\.\d+)?/', (string) $text, $m);
+
+        return array_map('floatval', $m[0] ?? []);
     }
 
     /** @return list<int> */
