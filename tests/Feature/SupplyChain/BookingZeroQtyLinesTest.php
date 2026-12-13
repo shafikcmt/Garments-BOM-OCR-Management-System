@@ -380,7 +380,7 @@ it('saves a booking draft, brings it back on the next preview, and forgets it on
 
     $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->assertOk()->json('preview_html');
     expect($html)->toContain('Your saved draft is loaded')->toContain('9% draft tolerance')->toContain('value="Roll"')
-        ->and($html)->toContain('class="bf-hl"')->not->toContain('>Green<')
+        ->and($html)->toContain('class="bf-hl"')->toContain('Undo')
         ->and($html)->toContain('preview-save-draft-btn');
 
     // Another user does not see it, and "ignore_draft" shows the fresh preview.
@@ -605,4 +605,23 @@ it('wires the Saved Drafts Open and Delete buttons at page level, not inside the
     // The panel sits outside the preview modal, so its click handler must be on the document.
     expect($page)->toContain('bf-draft-open')->toContain('bf-draft-delete')
         ->and($page)->toMatch("/document\.addEventListener\('click', async function \(event\) \{\s*const draftOpenBtn/");
+});
+
+it('lists the work sheet lines in the panel while the PO sheet stays merged, and removing one lowers the merged qty', function () {
+    [$a, $b, $c] = zqGroup([['Red', 100], ['Red', 50], ['Blue', 20]]);
+    $user = zqUser();
+
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_preview'), ['rows' => [$a->id]])->assertOk()->json('preview_html');
+
+    // Panel: three work sheet lines. PO sheet: Red is one merged line of 150.
+    expect(substr_count($html, 'data-src-row="'.$a->id.'"'))->toBeGreaterThanOrEqual(1)
+        ->and(substr_count($html, 'bf-src-remove'))->toBe(3)
+        ->and($html)->toContain('data-panel-line="2"')->and($html)->not->toContain('data-panel-line="3"')
+        ->and($html)->toContain('PO lines (3)')
+        ->and($html)->toContain('150.00');
+
+    // Take the second Red line off: the merged Red line is 100 and the line stays listed (flagged, with Undo).
+    $after = $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_preview'), ['rows' => [$a->id], 'excluded_rows' => [$b->id]])->assertOk()->json('preview_html');
+    expect($after)->toContain('PO lines (2)')->toContain('Undo')->toContain('bf-line-removed')
+        ->and($after)->not->toContain('150.00');
 });

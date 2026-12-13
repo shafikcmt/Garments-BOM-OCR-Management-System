@@ -224,6 +224,8 @@ Merchandising and Admin work inquiries for the buyers they hold. Management can 
 
 **Filtered list, filtered preview:** when you filter the PO Generate list (for example by Style and GMTS Color) and press **Preview**, the preview and the PO contain only the rows you filtered. A saved draft made under a different filter is not laid over it; open it again with the same filter, or from **Saved Drafts**.
 
+**PO lines list = your Work Sheet lines:** in the booking preview, the **PO lines** list shows the lines exactly as they are in the Work Sheet (one line per sheet row), even when the PO sheet below merges lines of the same material into one. **Remove** a line (or **Remove selected**, **Keep only selected**) and the preview redraws: the merged PO line, its total and the grand total go down by that line's quantity. A removed line stays in the list with **Undo**; **Restore all removed** puts everything back.
+
 **Added the wrong file?** On **Workspace**, **More**, **Undo last import**. It removes that block of rows again, but only while nobody has edited those rows or used them (for example a PO was raised), and only for the latest import of that file. A locked file, or another buyer's file, cannot take new rows.
 
 **Copy and paste in the sheet.** Drag over cells to select a block (the note beside Search says how many). Then:
