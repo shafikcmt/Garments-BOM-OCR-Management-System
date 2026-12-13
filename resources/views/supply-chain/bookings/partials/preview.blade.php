@@ -248,6 +248,9 @@
     .booking-format-preview-box .bf-line-removed td.no-print { opacity: 1; text-decoration: none; }
     .booking-format-preview-box .bf-lines-panel { margin: 8px 0; border: 1px solid var(--po-line, #D7E3ED); border-radius: 12px; background: #fff; overflow: hidden; }
     .booking-format-preview-box .bf-lines-panel > summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 700; color: #004B70; background: #f2f9fd; list-style: none; }
+    .booking-format-preview-box .bf-lines-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #eef3f8; background: #fbfdff; }
+    .booking-format-preview-box .bf-pick-all { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; margin: 0; cursor: pointer; }
+    .booking-format-preview-box .bf-open-selected[disabled] { opacity: .5; cursor: not-allowed; }
     .booking-format-preview-box .bf-lines-scroll { max-height: 280px; overflow: auto; }
     .booking-format-preview-box .bf-lines-table { width: 100%; font-size: 12.5px; border-collapse: collapse; }
     .booking-format-preview-box .bf-lines-table th { position: sticky; top: 0; background: #fff; padding: 7px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #5B7383; border-bottom: 1px solid var(--po-line, #D7E3ED); }
@@ -836,6 +839,12 @@
                     <datalist id="{{ $previewFormUid }}-uoms">
                         @foreach($uomChoices as $u)<option value="{{ $u }}"></option>@endforeach
                     </datalist>
+                    <div class="bf-uom-bulk d-flex flex-wrap align-items-center gap-2 mb-3 p-2 rounded-3" style="background:#f2f9fd;border:1px solid #d7e8f3;">
+                        <span class="small fw-bold" style="color:#004B70;">Same unit for all {{ count($items) }} lines</span>
+                        <input type="text" list="{{ $previewFormUid }}-uoms" class="form-control form-control-sm bf-uom-all" style="max-width:140px;" maxlength="20" placeholder="e.g. Mtr" autocomplete="off" aria-label="UOM for all lines">
+                        <button type="button" class="btn btn-primary btn-sm bf-uom-apply-all"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>Apply to all</button>
+                        <span class="small text-muted">You can still change a single line below.</span>
+                    </div>
                     <div class="row g-2">
                         @foreach($items as $index => $item)
                             <div class="col-md-6 d-flex align-items-center gap-2">
@@ -933,15 +942,29 @@
     @if($showActions)
         {{-- Web-view line controls: kept OUT of the paper sheet, so the sheet stays exactly the
              final PO and the buttons are never clipped by its fixed width. --}}
-        <details class="bf-lines-panel no-print" @if($previewMode) open @endif>
+        @php
+            $pickableLines = collect($items)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))->count();
+        @endphp
+        <details class="bf-lines-panel no-print" @if($previewMode) open @endif data-ws-url="{{ $showWsLinks ? route('uploaded-files.show', ['excelFile' => $wsFileId]) : '' }}">
             <summary><i class="bi bi-list-check me-1" aria-hidden="true"></i>PO lines ({{ count($items) }}){{ $canRemoveLines ? ': remove a line, or fix its quantity in the Workspace' : ': open a line in the Workspace' }}</summary>
+            @if($showWsLinks && $pickableLines > 1)
+                <div class="bf-lines-toolbar">
+                    <label class="bf-pick-all"><input type="checkbox" class="form-check-input bf-line-pick-all"> Select all lines</label>
+                    <button type="button" class="bf-act-btn bf-act-open bf-open-selected" disabled><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Edit selected in Workspace (<b class="bf-pick-count">0</b>)</span></button>
+                    <span class="small text-muted">Tick lines, then open them together.</span>
+                </div>
+            @endif
             <div class="bf-lines-scroll">
                 <table class="bf-lines-table">
-                    <thead><tr><th>#</th><th>Item / Description</th><th>Color</th><th class="text-end">Qty</th><th>Action</th></tr></thead>
+                    <thead><tr>@if($showWsLinks && $pickableLines > 1)<th style="width:34px;"></th>@endif<th>#</th><th>Item / Description</th><th>Color</th><th class="text-end">Qty</th><th>Action</th></tr></thead>
                     <tbody>
                         @foreach($items as $index => $item)
                             @php $wsLink = $showWsLinks ? $wsLinkFor($item) : null; @endphp
+                            @php $pickIds = array_values(array_filter((array) ($item['row_ids'] ?? [$item['row_id'] ?? null]))); @endphp
                             <tr class="bf-panel-line" data-panel-line="{{ $index }}">
+                                @if($showWsLinks && $pickableLines > 1)
+                                    <td>@if(! empty($pickIds))<input type="checkbox" class="form-check-input bf-line-pick" data-row-ids="{{ implode(',', $pickIds) }}" aria-label="Select line {{ $index + 1 }}">@endif</td>
+                                @endif
                                 <td>{{ $index + 1 }}</td>
                                 <td><strong>{{ $item['item_name'] ?? '' }}</strong> <span class="text-muted">{{ \Illuminate\Support\Str::limit((string) ($item['description'] ?? ''), 70) }}</span></td>
                                 <td>{{ $item['color'] ?? '' }}</td>

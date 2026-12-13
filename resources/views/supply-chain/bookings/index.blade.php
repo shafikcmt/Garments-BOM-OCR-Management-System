@@ -1493,7 +1493,49 @@ document.addEventListener('DOMContentLoaded', function () {
         if (opt && opt.dataset.details && text) text.value = opt.dataset.details;
     });
 
+    // Several PO lines at once: tick them, then open all their source rows in one Work Sheet tab.
+    previewContent?.addEventListener('change', function (event) {
+        const panel = event.target.closest('.bf-lines-panel');
+        if (!panel) return;
+        if (event.target.classList.contains('bf-line-pick-all')) {
+            panel.querySelectorAll('.bf-line-pick').forEach(function (cb) { cb.checked = event.target.checked; });
+        }
+        if (event.target.classList.contains('bf-line-pick') || event.target.classList.contains('bf-line-pick-all')) {
+            const picked = panel.querySelectorAll('.bf-line-pick:checked').length;
+            const all = panel.querySelectorAll('.bf-line-pick').length;
+            const btn = panel.querySelector('.bf-open-selected');
+            if (btn) { btn.disabled = picked === 0; btn.querySelector('.bf-pick-count').textContent = picked; }
+            const allBox = panel.querySelector('.bf-line-pick-all');
+            if (allBox) { allBox.checked = picked === all && all > 0; allBox.indeterminate = picked > 0 && picked < all; }
+        }
+    });
+
     previewContent?.addEventListener('click', async function (event) {
+        // Same unit for every line.
+        const uomAllBtn = event.target.closest('.bf-uom-apply-all');
+        if (uomAllBtn) {
+            const wrap = uomAllBtn.closest('.bp-section');
+            const value = (wrap.querySelector('.bf-uom-all')?.value || '').trim();
+            if (!value) { showAlert('Type or pick a unit first.', 'warning'); return; }
+            wrap.querySelectorAll('.bf-uom-input').forEach(function (input) { input.value = value; });
+            showAlert('Unit set for all lines. Press Save & Preview or Generate PO to keep it.');
+            return;
+        }
+
+        const openSelected = event.target.closest('.bf-open-selected');
+        if (openSelected) {
+            if (openSelected.disabled) return;
+            const panel = openSelected.closest('.bf-lines-panel');
+            const ids = [];
+            panel.querySelectorAll('.bf-line-pick:checked').forEach(function (cb) {
+                cb.dataset.rowIds.split(',').forEach(function (v) { if (v && ids.indexOf(v) === -1) ids.push(v); });
+            });
+            if (panel.dataset.wsUrl && ids.length) {
+                window.open(panel.dataset.wsUrl + '?row_ids=' + ids.join(','), '_blank', 'noopener');
+            }
+            return;
+        }
+
         // Picking a saved Bill To fills the consignee box.
         // (handled in the change listener below)
 
