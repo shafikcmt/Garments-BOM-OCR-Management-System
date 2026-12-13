@@ -935,7 +935,7 @@
                                     <div class="fw-semibold">{{ $po->style_name ?: ($poData['order_style_no'] ?? '-') }}</div>
                                     <div class="small text-muted">{{ $po->item_name ?: ($poData['item_type'] ?? '-') }}</div>
                                 </td>
-                                <td class="po-num fw-bold">{{ $po->qty !== null && $po->qty !== '' ? $po->qty : '-' }}</td>
+                                <td class="po-num fw-bold">{{ $po->qty !== null && $po->qty !== '' ? number_format((float) $po->qty, 2) : '-' }}</td>
                                 <td>
                                     <span class="po-status-pill po-status-generated"><i class="bi bi-check2-circle" aria-hidden="true"></i>Generated</span>
                                     <div class="small text-muted mt-1">{{ optional($po->generated_at)->format('d M Y, h:i A') ?: '-' }}</div>

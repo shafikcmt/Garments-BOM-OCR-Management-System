@@ -3510,7 +3510,7 @@ BIN: 005635381-0406 TIN: 780096271681",
             'vendor_name' => $data['to'] ?? $bookingPo->vendor_name,
             'style_name' => $firstItem['style_order'] ?? $bookingPo->style_name,
             'item_name' => $firstItem['item_name'] ?? $bookingPo->item_name,
-            'qty' => $this->numericValue($firstItem['booking_qty'] ?? $bookingPo->qty),
+            'qty' => $this->poQtyFromItems($data['items'] ?? [], $bookingPo->qty),
             'uom' => $firstItem['uom'] ?? $bookingPo->uom,
             'item_type' => $firstItem['item_type'] ?? $bookingPo->item_type,
             'description' => $firstItem['description'] ?? $bookingPo->description,
@@ -3925,6 +3925,17 @@ BIN: 005635381-0406 TIN: 780096271681",
         }
     }
 
+    /** The PO's quantity is the Grand Total of its lines (booking + PP), as printed on the PO. */
+    protected function poQtyFromItems(array $items, $fallback = null): ?float
+    {
+        $total = 0.0;
+        foreach ($items as $item) {
+            $total += ($this->numericValue($item['booking_qty'] ?? null) ?? 0) + ($this->numericValue($item['pp_qty'] ?? null) ?? 0);
+        }
+
+        return $total > 0 ? round($total, 4) : $this->numericValue($fallback);
+    }
+
     /** A unit typed once is offered in the UOM dropdown from then on. */
     protected function rememberUom(string $uom): void
     {
@@ -4023,7 +4034,7 @@ BIN: 005635381-0406 TIN: 780096271681",
             'vendor_name' => $data['to'] ?? $bookingPo->vendor_name,
             'style_name' => $firstItem['style_order'] ?? $bookingPo->style_name,
             'item_name' => $firstItem['item_name'] ?? $bookingPo->item_name,
-            'qty' => $this->numericValue($firstItem['booking_qty'] ?? $bookingPo->qty),
+            'qty' => $this->poQtyFromItems($data['items'] ?? [], $bookingPo->qty),
             'uom' => $firstItem['uom'] ?? $bookingPo->uom,
             'item_type' => $firstItem['item_type'] ?? $bookingPo->item_type,
             'description' => $firstItem['description'] ?? $bookingPo->description,

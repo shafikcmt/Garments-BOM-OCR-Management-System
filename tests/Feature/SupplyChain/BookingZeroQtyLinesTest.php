@@ -303,3 +303,18 @@ it('keeps lines apart when the colour or the unit differs, and merges older POs 
         ->and($items[0]['remarks'])->toBe('a; b')
         ->and($items[0]['row_ids'])->toBe([1, 2]);
 });
+
+it('keeps the PO quantity equal to its Grand Total after an edit', function () {
+    [$a, $b] = zqGroup([['Red', 1000], ['Blue', 500]]);
+    $user = zqUser();
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a))->assertOk();
+    $po = BookingPo::firstOrFail();
+    expect((float) $po->qty)->toBe(1500.0);
+
+    // An edit that saves the PO must not shrink it to the first line.
+    $admin = \App\Models\User::factory()->create();
+    Role::findOrCreate('admin', 'web');
+    $admin->assignRole('admin');
+    $this->actingAs($admin)->postJson(route('admin.po-generate-control.update', $po), ['booking' => ['tolerance' => '5%']])->assertStatus(200);
+    expect((float) $po->fresh()->qty)->toBe(1500.0);
+});
