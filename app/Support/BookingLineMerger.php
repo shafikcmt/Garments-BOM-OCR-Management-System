@@ -53,6 +53,10 @@ class BookingLineMerger
             ], fn ($r) => $r !== '')));
             $target['remarks'] = implode('; ', $remarks);
 
+            if (! empty($item['highlight'])) {
+                $target['highlight'] = true;
+            }
+
             $target['row_ids'] = array_values(array_unique(array_merge($target['row_ids'] ?? [], $rowIds)));
             unset($target);
         }

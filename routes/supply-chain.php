@@ -64,6 +64,8 @@ Route::prefix('supply-chain')
         Route::put('/destinations/{destination}', [\App\Http\Controllers\SupplyChain\BookingDestinationController::class, 'update'])->name('destinations.update');
         Route::delete('/destinations/{destination}', [\App\Http\Controllers\SupplyChain\BookingDestinationController::class, 'destroy'])->name('destinations.destroy');
         Route::post('/booking-generate/destinations', [BookingController::class, 'storeDestination'])->name('bookings.destinations.store');
+        Route::post('/booking-generate/draft', [BookingController::class, 'saveDraft'])->name('bookings.draft.save');
+        Route::post('/booking-generate/draft/discard', [BookingController::class, 'discardDraft'])->name('bookings.draft.discard');
         Route::post('/booking-generate/bulk-preview', [BookingController::class, 'bulkPreview'])->name('bookings.bulk_preview');
         Route::post('/booking-generate/bulk-generate', [BookingController::class, 'bulkGenerate'])->name('bookings.bulk_generate');
         Route::post('/booking-generate/batch-preview', [BookingController::class, 'batchPreview'])->name('bookings.batch_preview');

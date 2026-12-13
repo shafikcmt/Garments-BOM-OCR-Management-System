@@ -368,3 +368,40 @@ it('gives each PO line a link to its source rows in the Work Sheet', function ()
     $res->assertOk()->assertSee('behind the PO line you opened')->assertSee('Show all rows');
     expect($res->viewData('rows')->total())->toBe(1);
 });
+
+it('saves a booking draft, brings it back on the next preview, and forgets it once the PO is made', function () {
+    [$a, $b, $c] = zqGroup([['Red', 10], ['Blue', 20], ['Green', 30]]);
+    $user = zqUser();
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.draft.save'), [
+        'rows' => [$a->id],
+        'payload' => ['booking' => ['tolerance' => '9% draft tolerance'], 'excluded_rows' => [$c->id], 'highlight_rows' => [$b->id], 'item_uom' => [(string) $b->id => 'Roll']],
+    ])->assertOk()->assertJsonPath('success', true);
+
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->assertOk()->json('preview_html');
+    expect($html)->toContain('Your saved draft is loaded')->toContain('9% draft tolerance')->toContain('value="Roll"')
+        ->and($html)->toContain('class="bf-hl"')->not->toContain('>Green<')
+        ->and($html)->toContain('preview-save-draft-btn');
+
+    // Another user does not see it, and "ignore_draft" shows the fresh preview.
+    $other = $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.preview', $a))->json('preview_html');
+    expect($other)->not->toContain('Your saved draft is loaded');
+    $fresh = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a), ['ignore_draft' => true])->json('preview_html');
+    expect($fresh)->not->toContain('Your saved draft is loaded');
+
+    // Generating with the highlight puts it on the PO and clears the draft.
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a), ['highlight_rows' => [$b->id]])->assertOk();
+    $items = collect(BookingPo::firstOrFail()->booking_data['items']);
+    expect($items->firstWhere('color', 'Blue')['highlight'] ?? false)->toBeTrue()
+        ->and($items->firstWhere('color', 'Red')['highlight'] ?? false)->toBeFalse();
+    expect(\App\Models\BookingDraft::count())->toBe(0);
+});
+
+it('prints a highlighted line with a highlight band', function () {
+    [$a, $b] = zqGroup([['Red', 10], ['Blue', 20]]);
+    $user = zqUser();
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a), ['highlight_rows' => [$b->id]])->assertOk();
+    $po = BookingPo::firstOrFail();
+
+    $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.print', $po))->assertOk()->assertSee('line-hl', false);
+});

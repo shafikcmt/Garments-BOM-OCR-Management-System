@@ -105,7 +105,7 @@
         <th class="remarks-col">Remarks</th>
     </tr>
     @foreach($items as $index => $item)
-        <tr>
+        <tr @if(! empty($item['highlight'])) style="background:#fff3b0;" @endif>
             <td>{{ $index + 1 }}</td>
             <td>{{ $item['style_order'] ?? '' }}</td>
             <td>{{ $item['item_name'] ?? '' }}</td>
