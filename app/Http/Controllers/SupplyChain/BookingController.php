@@ -77,8 +77,69 @@ class BookingController extends Controller
         ]);
     }
 
+    /** Keys a saved draft may carry; anything else is dropped. */
+    private const DRAFT_KEYS = ['booking', 'notes', 'common_instruction_ids', 'save_suggestion', 'item_uom', 'excluded_rows', 'highlight_rows', 'manual_po_no'];
+
+    public function saveDraft(Request $request)
+    {
+        $data = $request->validate([
+            'rows' => ['required', 'array', 'min:1', 'max:200'],
+            'rows.*' => ['integer'],
+            'payload' => ['nullable', 'array'],
+        ]);
+
+        foreach (ExcelRow::with('excelFile')->whereIn('id', $data['rows'])->get() as $row) {
+            $this->assertBuyerAccessForRow($row);
+        }
+
+        $payload = \Illuminate\Support\Arr::only($data['payload'] ?? [], self::DRAFT_KEYS);
+
+        if (strlen(json_encode($payload)) > 200000) {
+            return response()->json(['success' => false, 'message' => 'This draft is too large to save.'], 422);
+        }
+
+        \App\Models\BookingDraft::updateOrCreate(
+            ['user_id' => auth()->id(), 'draft_key' => \App\Models\BookingDraft::keyFor($data['rows'])],
+            ['payload' => $payload]
+        );
+
+        return response()->json(['success' => true, 'message' => 'Draft saved. Open the same booking later to continue.']);
+    }
+
+    public function discardDraft(Request $request)
+    {
+        $data = $request->validate(['rows' => ['required', 'array', 'min:1'], 'rows.*' => ['integer']]);
+        \App\Models\BookingDraft::forget(auth()->id(), $data['rows']);
+
+        return response()->json(['success' => true, 'message' => 'Draft discarded.']);
+    }
+
+    /**
+     * Lay a saved draft over a preview request that carries no edits of its own.
+     * Returns the draft (for the "draft saved" banner) or null.
+     */
+    protected function mergeDraftIntoRequest(Request $request, array $rowIds): ?\App\Models\BookingDraft
+    {
+        if ($request->boolean('ignore_draft') || $this->requestHasBookingEdits($request) || $request->has('excluded_rows')) {
+            return null;
+        }
+
+        $draft = \App\Models\BookingDraft::forUser(auth()->id(), $rowIds);
+
+        if (! $draft) {
+            return null;
+        }
+
+        $request->merge(\Illuminate\Support\Arr::only((array) $draft->payload, self::DRAFT_KEYS));
+
+        return $draft;
+    }
+
     public function preview(Request $request, ExcelRow $excelRow)
     {
+        $draftRows = [$excelRow->id];
+        $draft = $this->mergeDraftIntoRequest($request, $draftRows);
+
         try {
             [$bookingPo, $bookingData, $groupRows] = $this->previewBookingForRow($excelRow, $request);
         } catch (\App\Exceptions\NothingToBookException $exception) {
@@ -87,6 +148,10 @@ class BookingController extends Controller
 
         // "Save & Preview": show the user's unsaved edits on the preview, without making a PO.
         $edited = ! $bookingPo->exists && $this->requestHasBookingEdits($request);
+        if (filled($request->input('manual_po_no'))) {
+            $bookingData['manual_po_no'] = trim((string) $request->input('manual_po_no'));
+            $edited = $edited || $draft !== null;
+        }
         if ($edited) {
             $validated = $this->validateBookingEditRequest($request);
             $bookingData = $this->applyEditsToPreviewData($bookingPo, $bookingData, $validated);
@@ -104,7 +169,7 @@ class BookingController extends Controller
             'success' => true,
             'message' => 'Booking format preview ready. PO number has not been created yet.',
             'group_rows' => $groupRows->count(),
-            'preview_html' => view('supply-chain.bookings.partials.preview', compact('bookingPo', 'bookingData', 'previewMode', 'generateUrl', 'instructionOptions', 'deliveryDestinationOptions', 'editPanelOpen'))->render(),
+            'preview_html' => view('supply-chain.bookings.partials.preview', compact('bookingPo', 'bookingData', 'previewMode', 'generateUrl', 'instructionOptions', 'deliveryDestinationOptions', 'editPanelOpen', 'draft', 'draftRows'))->render(),
         ]);
     }
 
@@ -195,6 +260,7 @@ class BookingController extends Controller
         $bookingPo = $this->syncBookingPoSourceControl($bookingPo, true);
         $bookingPo = $this->appendBookingGenerationHistory($bookingPo, 'generated');
         $this->markBookingPoCompleted($bookingPo);
+        \App\Models\BookingDraft::forget(auth()->id(), [$excelRow->id]);
 
         $message = 'PO generated successfully: ' . $bookingPo->po_no . '. Booking completed and hidden from pending list.';
 
@@ -422,6 +488,8 @@ class BookingController extends Controller
         }
 
         // Lines with nothing to order are not booked.
+        $draftRows = $rowIds->all();
+        $draft = $this->mergeDraftIntoRequest($request, $draftRows);
         $excludedIds = $this->excludedRowIds($request);
         [$rows, $zeroSkipped] = $this->bookableRows($rows, $excludedIds);
 
@@ -474,6 +542,10 @@ class BookingController extends Controller
         $bookingData['excluded_rows'] = $excludedIds;
 
         $edited = $this->requestHasBookingEdits($request);
+        if (filled($request->input('manual_po_no'))) {
+            $bookingData['manual_po_no'] = trim((string) $request->input('manual_po_no'));
+            $edited = $edited || $draft !== null;
+        }
         if ($edited) {
             $validated = $this->validateBookingEditRequest($request);
             $bookingData = $this->applyEditsToPreviewData($bookingPo, $bookingData, $validated);
@@ -492,6 +564,8 @@ class BookingController extends Controller
                 'bookingData' => $bookingData,
                 'previewMode' => true,
                 'editPanelOpen' => $edited,
+                'draft' => $draft,
+                'draftRows' => $draftRows,
                 'generateUrl' => $this->bookingRoute('batch_generate'),
                 'instructionOptions' => $this->bookingInstructionOptions($bookingPo, $bookingData),
                 'deliveryDestinationOptions' => $this->deliveryDestinationOptions(),
@@ -629,6 +703,7 @@ class BookingController extends Controller
         $bookingPo = $this->syncBookingPoSourceControl($bookingPo, true);
         $bookingPo = $this->appendBookingGenerationHistory($bookingPo, 'generated');
         $this->markBookingPoCompleted($bookingPo);
+        \App\Models\BookingDraft::forget(auth()->id(), $rowIds->all());
 
         $bookingData = $this->bookingData($bookingPo);
         $message = 'PO generated successfully. One PO number has been assigned to all selected orders: ' . $bookingPo->po_no . '.';
@@ -3862,7 +3937,7 @@ BIN: 005635381-0406 TIN: 780096271681",
 
     protected function requestHasBookingEdits(Request $request): bool
     {
-        foreach (['booking', 'items', 'notes', 'common_instruction_ids', 'save_suggestion', 'item_uom'] as $key) {
+        foreach (['booking', 'items', 'notes', 'common_instruction_ids', 'save_suggestion', 'item_uom', 'highlight_rows'] as $key) {
             if ($request->has($key)) {
                 return true;
             }
@@ -3877,6 +3952,8 @@ BIN: 005635381-0406 TIN: 780096271681",
             'booking' => ['nullable', 'array'],
             'items' => ['nullable', 'array'],
             'items.*' => ['nullable', 'array'],
+            'highlight_rows' => ['nullable', 'array'],
+            'highlight_rows.*' => ['integer'],
             'item_uom' => ['nullable', 'array'],
             'item_uom.*' => ['nullable', 'string', 'max:20'],
             'notes' => ['nullable', 'array'],
@@ -3929,6 +4006,10 @@ BIN: 005635381-0406 TIN: 780096271681",
                 ->all();
         }
 
+        if (! empty($validated['highlight_rows'])) {
+            $data['items'] = $this->applyHighlights($data['items'] ?? [], $validated['highlight_rows']);
+        }
+
         $data['po_number'] = 'Will be generated after confirmation';
 
         return $data;
@@ -3970,6 +4051,19 @@ BIN: 005635381-0406 TIN: 780096271681",
         }
 
         return $total > 0 ? round($total, 4) : $this->numericValue($fallback);
+    }
+
+    /** Mark the lines the user chose to highlight on the PO sheet. */
+    protected function applyHighlights(array $items, array $rowIds): array
+    {
+        $ids = array_map('intval', $rowIds);
+
+        foreach ($items as $i => $line) {
+            $lineIds = array_map('intval', array_values(array_filter((array) ($line['row_ids'] ?? [$line['row_id'] ?? null]))));
+            $items[$i]['highlight'] = ! empty(array_intersect($lineIds, $ids));
+        }
+
+        return $items;
     }
 
     /** A unit typed once is offered in the UOM dropdown from then on. */
@@ -4019,6 +4113,9 @@ BIN: 005635381-0406 TIN: 780096271681",
                     $clean['row_id'] = $previousItems[$i]['row_id'];
                     $clean['row_ids'] = $previousItems[$i]['row_ids'] ?? [$previousItems[$i]['row_id']];
                 }
+                if (! empty($previousItems[$i]['highlight'])) {
+                    $clean['highlight'] = true;
+                }
                 $cleanItems[] = $clean;
             }
             $data['items'] = $cleanItems;
@@ -4034,6 +4131,10 @@ BIN: 005635381-0406 TIN: 780096271681",
                     $this->rememberUom($uom);
                 }
             }
+        }
+
+        if (! empty($validated['highlight_rows'])) {
+            $data['items'] = $this->applyHighlights($data['items'] ?? [], $validated['highlight_rows']);
         }
 
         $selectedInstructionTexts = $this->instructionTextsByIds(

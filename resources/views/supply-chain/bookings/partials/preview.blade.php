@@ -248,6 +248,11 @@
     .booking-format-preview-box .bf-line-removed td.no-print { opacity: 1; text-decoration: none; }
     .booking-format-preview-box .bf-lines-panel { margin: 8px 0; border: 1px solid var(--po-line, #D7E3ED); border-radius: 12px; background: #fff; overflow: hidden; }
     .booking-format-preview-box .bf-lines-panel > summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 700; color: #004B70; background: #f2f9fd; list-style: none; }
+    .booking-format-preview-box .bf-act-hl.is-on { background: #fff3b0; border-color: #e6c84a; color: #7a5a00; }
+    .booking-format-preview-box .bf-hl td { background: #fff3b0 !important; }
+    .booking-format-preview-box .bf-panel-line.bf-hl td { background: #fffbe0 !important; }
+    .booking-format-preview-box .bf-lines-table th { z-index: 3; }
+    .booking-format-preview-box .bf-draft-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: #eefaf3; border: 1px solid #bfe8cf; color: #166534; font-size: 12.5px; font-weight: 600; }
     .booking-format-preview-box .bf-lines-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #eef3f8; background: #fbfdff; }
     .booking-format-preview-box .bf-pick-all { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; margin: 0; cursor: pointer; }
     .booking-format-preview-box .bf-open-selected[disabled] { opacity: .5; cursor: not-allowed; }
@@ -597,6 +602,15 @@
             <span class="bf-batch-note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>One PO number will be generated for all selected orders.</span>
         </div>
     @endif
+    @if(! empty($draft ?? null) && $canEditThisPreview)
+        <div class="bf-draft-banner no-print">
+            <span><i class="bi bi-bookmark-check me-1" aria-hidden="true"></i>Your saved draft is loaded ({{ $draft->updated_at?->format('d M Y, h:i A') }}). Edits, removed lines and highlights are as you left them.</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary bf-draft-discard"
+                    data-discard-url="{{ route($bookingRoutePrefix.'.draft.discard') }}" data-rows="{{ implode(',', $draftRows ?? []) }}"
+                    data-preview-url="{{ ! empty($batchMode) ? route($bookingRoutePrefix.'.batch_preview') : route($bookingRoutePrefix.'.preview', ($draftRows[0] ?? $bookingPo->excel_row_id)) }}"><i class="bi bi-trash me-1" aria-hidden="true"></i>Discard draft</button>
+        </div>
+    @endif
+
     @if($canEditThisPreview)
         <div class="bf-action-bar no-print">
             <button type="button" class="btn btn-outline-primary btn-sm booking-preview-edit-toggle">
@@ -767,7 +781,7 @@
                 @if($manualPoEnabled)
                     <div class="col-md-6">
                         <label class="form-label">Manual PO No. <span class="text-muted fw-normal">(optional)</span></label>
-                        <input type="text" class="form-control fw-bold bf-manual-po-input" maxlength="60" placeholder="Leave blank for automatic PO number" autocomplete="off">
+                        <input type="text" class="form-control fw-bold bf-manual-po-input" maxlength="60" placeholder="Leave blank for automatic PO number" autocomplete="off" value="{{ $bookingData['manual_po_no'] ?? '' }}">
                         <div class="form-text">Your number replaces the automatic one when you press Generate PO.</div>
                     </div>
                 @endif
@@ -974,6 +988,9 @@
                                         @if($wsLink)
                                             <a href="{{ $wsLink }}" target="_blank" rel="noopener" class="bf-act-btn bf-act-open"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Edit in Workspace</span></a>
                                         @endif
+                                        @if($canEditThisPreview && ! empty($pickIds))
+                                            <button type="button" class="bf-act-btn bf-act-hl bf-line-highlight {{ ! empty($item['highlight']) ? 'is-on' : '' }}" data-line="{{ $index }}" data-row-ids="{{ implode(',', $pickIds) }}" aria-pressed="{{ ! empty($item['highlight']) ? 'true' : 'false' }}"><i class="bi bi-highlighter" aria-hidden="true"></i><span>{{ ! empty($item['highlight']) ? 'Highlighted' : 'Highlight' }}</span></button>
+                                        @endif
                                         @if($canRemoveLines && ! empty($item['row_id']))
                                             <button type="button" class="bf-act-btn bf-act-remove bf-line-remove" data-line="{{ $index }}"><i class="bi bi-x-lg" aria-hidden="true"></i><span>Remove</span></button>
                                         @endif
@@ -1057,7 +1074,7 @@
                 </thead>
                 <tbody>
                     @forelse($items as $index => $item)
-                        <tr data-line="{{ $index }}" @if($canRemoveLines && ! empty($item['row_id'])) data-row-id="{{ implode(',', (array) ($item['row_ids'] ?? [$item['row_id']])) }}" @endif>
+                        <tr data-line="{{ $index }}" class="{{ ! empty($item['highlight']) ? 'bf-hl' : '' }}" @if($canRemoveLines && ! empty($item['row_id'])) data-row-id="{{ implode(',', (array) ($item['row_ids'] ?? [$item['row_id']])) }}" @endif>
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td class="bf-line-style">{{ $item['style_order'] ?? '' }}</td>
                             <td>{{ $item['item_name'] ?? '' }}</td>
@@ -1118,6 +1135,12 @@
                 <span>{{ $footerHelp }}</span>
             </div>
             <div class="bf-action-footer-buttons">
+                @if(! $regenerateMode && ! $adminEditMode && ! empty($draftRows ?? []))
+                    <button type="button" class="btn btn-outline-primary preview-save-draft-btn"
+                            data-url="{{ route($bookingRoutePrefix.'.draft.save') }}" data-rows="{{ implode(',', $draftRows) }}">
+                        <i class="bi bi-bookmark-check me-1" aria-hidden="true"></i>Save Draft
+                    </button>
+                @endif
                 <button type="button" class="btn bf-btn-cancel booking-preview-cancel" data-bs-dismiss="modal" aria-label="Close preview">
                     <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Cancel
                 </button>

@@ -1510,7 +1510,82 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    // Row ids of the lines the user highlighted.
+    function highlightedRowIds(box) {
+        const ids = [];
+        (box?.querySelectorAll('.bf-line-highlight.is-on') || []).forEach(function (btn) {
+            btn.dataset.rowIds.split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n) && ids.indexOf(n) === -1) ids.push(n); });
+        });
+        return ids;
+    }
+
     previewContent?.addEventListener('click', async function (event) {
+        // Highlight (or un-highlight) a line on the PO sheet.
+        const hlBtn = event.target.closest('.bf-line-highlight');
+        if (hlBtn) {
+            const box = hlBtn.closest('.booking-format-preview-box');
+            const on = !hlBtn.classList.contains('is-on');
+            hlBtn.classList.toggle('is-on', on);
+            hlBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            hlBtn.querySelector('span').textContent = on ? 'Highlighted' : 'Highlight';
+            hlBtn.closest('tr')?.classList.toggle('bf-hl', on);
+            box?.querySelector('tr[data-line="' + hlBtn.dataset.line + '"]')?.classList.toggle('bf-hl', on);
+            return;
+        }
+
+        // Save the whole unfinished preview as a draft for this user.
+        const draftBtn = event.target.closest('.preview-save-draft-btn');
+        if (draftBtn) {
+            if (draftBtn.disabled) return;
+            const box = draftBtn.closest('.booking-format-preview-box');
+            const form = box?.querySelector('.booking-preview-edit-form');
+            const panel = form?.querySelector('.booking-preview-edit-panel');
+            const payload = form && panel && !panel.classList.contains('d-none') ? formDataToObject(form) : {};
+            const excluded = [];
+            (box?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) excluded.push(n); });
+            box?.querySelectorAll('tr.bf-line-removed[data-row-id]').forEach(function (tr) {
+                tr.dataset.rowId.split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) excluded.push(n); });
+            });
+            payload.excluded_rows = excluded;
+            const uoms = box?.querySelectorAll('.bf-uom-input[data-line-key]') || [];
+            if (uoms.length) { payload.item_uom = {}; uoms.forEach(function (input) { payload.item_uom[input.dataset.lineKey] = input.value; }); }
+            const highlights = highlightedRowIds(box);
+            if (highlights.length) payload.highlight_rows = highlights;
+            const manualPo = box?.querySelector('.bf-manual-po-input');
+            if (manualPo && manualPo.value.trim() !== '') payload.manual_po_no = manualPo.value.trim();
+            const rows = (draftBtn.dataset.rows || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            draftBtn.disabled = true;
+            try {
+                const data = await postJson(draftBtn.dataset.url, { rows: rows, payload: payload });
+                showAlert(data.message || 'Draft saved.');
+            } catch (error) {
+                showAlert(error.message, 'danger');
+            } finally {
+                draftBtn.disabled = false;
+            }
+            return;
+        }
+
+        // Throw the draft away and show the preview fresh.
+        const discardBtn = event.target.closest('.bf-draft-discard');
+        if (discardBtn) {
+            const rows = (discardBtn.dataset.rows || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            discardBtn.disabled = true;
+            showLoading(true);
+            try {
+                await postJson(discardBtn.dataset.discardUrl, { rows: rows });
+                const data = await postJson(discardBtn.dataset.previewUrl, { ignore_draft: true, rows: rows });
+                showPreview(data.preview_html);
+                showAlert('Draft discarded.');
+            } catch (error) {
+                showAlert(error.message, 'danger');
+                discardBtn.disabled = false;
+            } finally {
+                showLoading(false);
+            }
+            return;
+        }
+
         // Same unit for every line.
         const uomAllBtn = event.target.closest('.bf-uom-apply-all');
         if (uomAllBtn) {
@@ -1594,6 +1669,10 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             payload.excluded_rows = excluded;
             payload.save_edits = true;
+            const hl = highlightedRowIds(box);
+            if (hl.length) payload.highlight_rows = hl;
+            const manualKeep = box?.querySelector('.bf-manual-po-input');
+            if (manualKeep && manualKeep.value.trim() !== '') payload.manual_po_no = manualKeep.value.trim();
             const uoms = box?.querySelectorAll('.bf-uom-input[data-line-key]') || [];
             if (uoms.length) {
                 payload.item_uom = {};
@@ -1735,6 +1814,9 @@ document.addEventListener('DOMContentLoaded', function () {
         (generateBtn.closest('.booking-format-preview-box')?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',').forEach(function (v) {
             const n = parseInt(v, 10); if (!Number.isNaN(n) && payload.excluded_rows.indexOf(n) === -1) payload.excluded_rows.push(n);
         });
+
+        const hlIds = highlightedRowIds(generateBtn.closest('.booking-format-preview-box'));
+        if (hlIds.length) payload.highlight_rows = hlIds;
 
         // Per-line UOM edits made directly in the preview table.
         const uomInputs = generateBtn.closest('.booking-format-preview-box')?.querySelectorAll('.bf-uom-input[data-line-key]') || [];

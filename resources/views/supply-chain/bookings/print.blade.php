@@ -18,6 +18,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PO/WO/ Booking - {{ $bookingPo->po_no }}</title>
     <style>
+        tr.line-hl td { background: #fff3b0; }
         @page { size: A4 portrait; margin: 6mm; }
         * { box-sizing: border-box; }
         html, body {
@@ -302,7 +303,7 @@
             </thead>
             <tbody>
                 @forelse($items as $index => $item)
-                    <tr>
+                    <tr @if(! empty($item['highlight'])) class="line-hl" style="background:#fff3b0;" @endif>
                         <td class="text-center">{{ $index + 1 }}</td>
                         <td class="line-style">{{ $item['style_order'] ?? '' }}</td>
                         <td>{{ $item['item_name'] ?? '' }}</td>
