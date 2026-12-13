@@ -978,8 +978,22 @@
                     $colourCounts = collect($items)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))
                         ->groupBy(fn ($it) => trim((string) ($it['color'] ?? '')))->map->count();
                 @endphp
-                @if($colourCounts->count() > 1)
+                @php
+                    $styleCounts = collect($items)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))
+                        ->groupBy(fn ($it) => trim((string) ($it['style_order'] ?? '')))->map->count();
+                @endphp
+                @if($colourCounts->count() > 1 || $styleCounts->count() > 1)
                     <div class="bf-lines-toolbar bf-colour-bar">
+                        @if($styleCounts->count() > 1)
+                            <label class="small fw-bold text-muted mb-0"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Style:
+                                <select class="form-select form-select-sm d-inline-block w-auto bf-style-filter">
+                                    <option value="">All styles</option>
+                                    @foreach($styleCounts as $styleName => $count)
+                                        <option value="{{ $styleName }}">{{ $styleName !== '' ? $styleName : '(no style)' }} ({{ $count }})</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @endif
                         <span class="small fw-bold text-muted"><i class="bi bi-palette me-1" aria-hidden="true"></i>Select by colour:</span>
                         @foreach($colourCounts as $colour => $count)
                             <button type="button" class="bf-colour-chip" data-color="{{ $colour }}" aria-pressed="false">{{ $colour !== '' ? $colour : '(no colour)' }} <b>{{ $count }}</b></button>
@@ -995,9 +1009,9 @@
                         @foreach($items as $index => $item)
                             @php $wsLink = $showWsLinks ? $wsLinkFor($item) : null; @endphp
                             @php $pickIds = array_values(array_filter((array) ($item['row_ids'] ?? [$item['row_id'] ?? null]))); @endphp
-                            <tr class="bf-panel-line" data-panel-line="{{ $index }}">
+                            <tr class="bf-panel-line" data-panel-line="{{ $index }}" data-style="{{ trim((string) ($item['style_order'] ?? '')) }}">
                                 @if($showWsLinks && $pickableLines > 1)
-                                    <td>@if(! empty($pickIds))<input type="checkbox" class="form-check-input bf-line-pick" data-color="{{ trim((string) ($item['color'] ?? '')) }}" data-row-ids="{{ implode(',', $pickIds) }}" aria-label="Select line {{ $index + 1 }}">@endif</td>
+                                    <td>@if(! empty($pickIds))<input type="checkbox" class="form-check-input bf-line-pick" data-style="{{ trim((string) ($item['style_order'] ?? '')) }}" data-color="{{ trim((string) ($item['color'] ?? '')) }}" data-row-ids="{{ implode(',', $pickIds) }}" aria-label="Select line {{ $index + 1 }}">@endif</td>
                                 @endif
                                 <td>{{ $index + 1 }}</td>
                                 <td><strong>{{ $item['item_name'] ?? '' }}</strong> <span class="text-muted">{{ \Illuminate\Support\Str::limit((string) ($item['description'] ?? ''), 70) }}</span></td>
