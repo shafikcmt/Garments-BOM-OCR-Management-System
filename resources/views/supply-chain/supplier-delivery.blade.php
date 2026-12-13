@@ -23,7 +23,7 @@
 
     <x-card title="Suppliers" class="mb-3" body-class="p-0">
         <div class="table-responsive" style="max-height:340px; overflow-y:auto;">
-            <table class="table table-sm align-middle mb-0" style="min-width:0">
+            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                 <thead class="sticky-top bg-white"><tr><th>Supplier</th><th class="text-end">PO lines</th><th class="text-end">Delivered</th><th class="text-end">Overdue</th><th class="text-end">No date</th><th class="text-end">Open</th><th class="text-end">On time</th><th class="text-end">Avg days late</th></tr></thead>
                 <tbody>
                 @forelse($suppliers as $s)
@@ -55,7 +55,7 @@
     <x-card body-class="p-0">
         <x-slot:title>{{ $label[$status] }} <span class="badge bg-light text-muted border ms-1">{{ $linesTotal }}</span></x-slot:title>
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0" style="min-width:0">
+            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                 <thead><tr><th>Supplier</th><th>PO no.</th><th>Style</th><th>Item</th><th class="text-end">PO qty</th><th class="text-end">Received</th><th>Promised</th><th>Delivered</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                 @forelse($lines as $l)

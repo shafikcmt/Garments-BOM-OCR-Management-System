@@ -78,7 +78,7 @@
                     <h5 class="mb-3">Approver Pool <span class="badge bg-primary-subtle text-primary ms-1">{{ $approvers->count() }}</span></h5>
 
                     <div class="table-responsive">
-                        <table class="table align-middle mb-0">
+                        <table class="table gx-table align-middle mb-0">
                             <thead>
                                 <tr class="text-muted small text-uppercase">
                                     <th>Approver</th>

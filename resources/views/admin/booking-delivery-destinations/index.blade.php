@@ -31,7 +31,7 @@
 
     <div class="card border-0 shadow-sm">
         <div class="card-body table-responsive">
-            <table class="table table-bordered align-middle mb-0">
+            <table class="table gx-table align-middle mb-0">
                 <thead>
                     <tr>
                         <th style="width:60px;">#</th>

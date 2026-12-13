@@ -31,7 +31,7 @@
     <x-card class="mb-3" body-class="p-0">
         <x-slot:title>POs on this shipment <span class="badge bg-light text-muted border ms-1">{{ $shipment->links->count() }}</span></x-slot:title>
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0" style="min-width:0">
+            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                 <thead><tr><th>PO no.</th><th>Vendor</th><th>Style</th><th>Item</th><th class="text-end">PO qty</th><th class="text-end" style="width:170px">Qty on this shipment</th><th></th></tr></thead>
                 <tbody>
                 @forelse($shipment->links as $l)
@@ -68,7 +68,7 @@
                         <p class="text-muted small mt-2 mb-0">No matching PO of this buyer that is not already on the shipment.</p>
                     @else
                         <div class="table-responsive mt-2">
-                            <table class="table table-sm align-middle mb-0" style="min-width:0">
+                            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                                 <tbody>
                                 @foreach($found as $po)
                                     <tr>

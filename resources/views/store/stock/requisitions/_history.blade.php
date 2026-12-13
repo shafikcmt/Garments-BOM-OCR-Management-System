@@ -39,7 +39,7 @@
             <p class="text-muted small mb-0">No history recorded yet.</p>
         @else
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table gx-table table-sm align-middle mb-0">
                     <thead>
                         <tr>
                             <th style="width:150px;">Date &amp; Time</th>

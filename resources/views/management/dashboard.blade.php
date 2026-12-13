@@ -15,7 +15,7 @@
     </x-page-header>
 
     {{-- 1. What needs THIS person's decision. Same counts as the sidebar badges. --}}
-    <h2 class="h6 text-uppercase text-muted fw-semibold mb-2">Needs your decision</h2>
+    <h2 class="gx-dash-section">Needs your decision</h2>
     <div class="row g-3 mb-4">
         <div class="col-12 col-sm-6 col-xl-3">
             <x-stat-card class="h-100" icon="cash-coin" tone="warning"
@@ -37,7 +37,7 @@
 
     {{-- 2. Company position: orders and the material pipeline, all buyers. --}}
     @if($orders || $supply)
-        <h2 class="h6 text-uppercase text-muted fw-semibold mb-2">Company position</h2>
+        <h2 class="gx-dash-section">Company position</h2>
         <div class="row g-3 mb-4">
             @if($orders)
                 @php $ok = $orders['kpis']; @endphp
@@ -76,7 +76,7 @@
     @endif
 
     {{-- 3. Payment request (PRA) position. --}}
-    <h2 class="h6 text-uppercase text-muted fw-semibold mb-2">Payment requests</h2>
+    <h2 class="gx-dash-section">Payment requests</h2>
     <div class="row g-3 mb-3">
         <div class="col-12 col-sm-4">
             <x-stat-card class="h-100" icon="clock-history" tone="primary" label="Pending approval" :value="$stats['pending']" :spark="collect($trend)->pluck('value')->all()" />

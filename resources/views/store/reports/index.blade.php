@@ -92,11 +92,11 @@
                     <label class="form-label fw-semibold small mb-1">Material / SAP Code</label>
                     <input name="material" value="{{ $filters['material'] }}" class="form-control" placeholder="Type to search…">
                 </div>
-                <div class="col-6 col-md-3 col-xl-1">
+                <div class="col-6 col-md-3 col-xl-2">
                     <label class="form-label fw-semibold small mb-1">From</label>
                     <input type="date" name="date_from" value="{{ $filters['date_from'] }}" class="form-control">
                 </div>
-                <div class="col-6 col-md-3 col-xl-1">
+                <div class="col-6 col-md-3 col-xl-2">
                     <label class="form-label fw-semibold small mb-1">To</label>
                     <input type="date" name="date_to" value="{{ $filters['date_to'] }}" class="form-control">
                 </div>
@@ -155,7 +155,7 @@
     .store-report-preview .report-table th.col-sl,
     .store-report-preview .report-table th.col-group { text-align: left; }
     .store-report-preview .report-table th .sub {
-        display: block; font-size: 9.5px; font-weight: 600; text-transform: none;
+        display: block; font-size: 11px; font-weight: 600; text-transform: none;
         letter-spacing: 0; color: #94a3b8; margin-top: 2px;
     }
     .store-report-preview .report-table td {

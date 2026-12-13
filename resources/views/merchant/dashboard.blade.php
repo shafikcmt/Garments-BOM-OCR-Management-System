@@ -160,7 +160,7 @@
                     <div class="md-empty"><i class="bi bi-truck" aria-hidden="true"></i>No shipments in the next 30 days.</div>
                 @else
                     <div class="table-responsive">
-                        <table class="table align-middle mb-0 md-table">
+                        <table class="table align-middle mb-0 md-table gx-table">
                             <thead>
                                 <tr>
                                     <th>Style / Color / PO</th>

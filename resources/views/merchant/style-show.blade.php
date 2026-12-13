@@ -80,7 +80,7 @@
             <a href="{{ route('costing.show', $mother) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-calculator me-1" aria-hidden="true"></i>Open Pre-costing</a>
         </x-slot:actions>
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0" style="min-width:0">
+            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                 <thead><tr><th>Costing</th><th>Revision</th><th class="text-end">Total cost</th><th class="text-end">Quoted price</th><th class="text-end">Margin</th></tr></thead>
                 <tbody>
                 @foreach(\App\Models\Costing::MODES as $key => $label)
@@ -139,7 +139,7 @@
 
         @if($bomApproval && $bomApproval->steps->isNotEmpty())
             <div class="table-responsive">
-                <table class="table table-sm mb-0" style="min-width:0">
+                <table class="table gx-table table-sm mb-0" style="min-width:0">
                     <thead><tr><th>When</th><th>Step</th><th>By</th><th>Comment</th></tr></thead>
                     <tbody>
                     @foreach($bomApproval->steps->reverse() as $step)
@@ -164,7 +164,7 @@
         <x-slot:title>Documents <span class="badge bg-light text-muted border ms-1">{{ $documents->count() }}</span></x-slot:title>
         @if($documents->isNotEmpty())
             <div class="table-responsive mb-3">
-                <table class="table table-sm align-middle mb-0" style="min-width:0">
+                <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                     <thead><tr><th>Category</th><th>Title</th><th>File</th><th>Added</th><th>By</th><th></th></tr></thead>
                     <tbody>
                     @foreach($documents as $d)
@@ -218,7 +218,7 @@
         <x-slot:actions><a href="{{ route('merchant.samples.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-ul me-1" aria-hidden="true"></i>All Samples</a></x-slot:actions>
         @if($samples->isNotEmpty())
             <div class="table-responsive mb-3">
-                <table class="table table-sm align-middle mb-0" style="min-width:0">
+                <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                     <thead><tr><th>Type</th><th>Colour / Size</th><th class="text-end">Qty</th><th>Needed By</th><th>Sent</th><th>Status</th><th>Buyer Comment</th><th></th></tr></thead>
                     <tbody>
                     @foreach($samples as $s)
@@ -287,7 +287,7 @@
         @endif
         @if($tnaTasks->isNotEmpty())
             <div class="table-responsive mb-3">
-                <table class="table table-sm align-middle mb-0" style="min-width:0">
+                <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                     <thead><tr><th>Task</th><th>Given to</th><th>Due</th><th>Status</th></tr></thead>
                     <tbody>
                     @foreach($tnaTasks as $t)
@@ -331,7 +331,7 @@
     <x-card title="Follow-up" class="mb-3" body-class="p-3">
         @if($followUpTasks->isNotEmpty())
             <div class="table-responsive mb-3">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table gx-table table-sm align-middle mb-0">
                     <thead><tr><th>Task</th><th>Assigned to</th><th>Due</th><th></th></tr></thead>
                     <tbody>
                     @foreach($followUpTasks as $t)
@@ -406,7 +406,7 @@
                 <a href="{{ route('merchant.sizes.show', $mother) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-grid-3x3 me-1" aria-hidden="true"></i>Size Breakdown</a>
             </x-slot:actions>
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table gx-table table-sm align-middle mb-0">
                     <thead><tr>
                         <th>Color</th><th>Customer PO</th><th>Child</th><th>Ship date</th><th class="text-end">Order qty</th>
                         <th class="text-end">Materials</th><th class="text-end">Ordered</th><th class="text-end">Received</th><th class="text-end">Late</th>
@@ -437,7 +437,7 @@
                 <p class="text-muted mb-0">No changes to the order since it came in.</p>
             @else
                 <div class="table-responsive" style="max-height:340px; overflow-y:auto;">
-                    <table class="table table-sm align-middle mb-0" style="min-width:0">
+                    <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                         <thead><tr><th>When</th><th>Who</th><th>Colour / PO</th><th>Field</th><th>Old</th><th>New</th></tr></thead>
                         <tbody>
                         @foreach($orderChanges as $c)
@@ -465,7 +465,7 @@
                 </select>
             </div>
             <div class="table-responsive" style="max-height:560px">
-                <table class="table table-sm align-middle mb-0" id="matTable">
+                <table class="table gx-table table-sm align-middle mb-0" id="matTable">
                     <thead class="sticky-top bg-white"><tr>
                         <th>Material</th><th>SAP code</th><th>Color</th><th class="text-end">BOM qty</th>
                         <th>PO no.</th><th>Vendor</th><th class="text-end">Ordered</th><th>PI</th><th>Payment</th><th class="text-end">Received</th><th>Stage</th>

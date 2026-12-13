@@ -142,8 +142,7 @@
                 if (!collapseToggle) return;
                 collapseToggle.setAttribute('aria-expanded', String(!collapsed));
                 collapseToggle.querySelector('.sidebar-link-text').textContent =
-                    collapsed ? 'Expand Menu' : 'Collapse Menu';
-                collapseToggle.setAttribute('data-tip', 'Expand Menu');
+                    collapsed ? 'Expand' : 'Collapse Menu';
             }
 
             function setCollapsed(collapsed) {

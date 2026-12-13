@@ -15,12 +15,13 @@
         position: relative;
         overflow: hidden;
         border: 1px solid rgba(191, 219, 254, .9);
-        border-radius: 24px;
-        background: linear-gradient(135deg, #ffffff 0%, #f8fbff 55%, #eef5ff 100%);
-        box-shadow: 0 22px 55px rgba(15, 23, 42, .07);
+        border-radius: 16px;
+        background: #ffffff;
+        box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.05);
         padding: 24px;
     }
     .supplier-hero::after {
+        display: none; /* decorative circle removed, matches .app-hero-card */
         content: '';
         position: absolute;
         top: -72px;
@@ -281,7 +282,7 @@
         </div>
 
         <div class="supplier-table-wrap">
-            <table class="table table-hover align-middle supplier-table" id="supplierControlTable">
+            <table class="table gx-table table-hover align-middle supplier-table" id="supplierControlTable">
                 <thead>
                     <tr>
                         <th style="width:70px;">SL</th>

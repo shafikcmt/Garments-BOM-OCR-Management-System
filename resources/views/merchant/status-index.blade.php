@@ -24,7 +24,7 @@
 
     <x-card body-class="p-3">
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
+            <table class="table gx-table table-sm align-middle mb-0">
                 <thead><tr>
                     <th>Buyer</th><th>Season</th><th class="text-end">Styles</th><th class="text-end">Order lines</th>
                     <th class="text-end">Order qty</th><th class="text-end">Materials</th>

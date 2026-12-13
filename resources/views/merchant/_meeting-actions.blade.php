@@ -1,7 +1,7 @@
 {{-- Action rows of a meeting. Needs $people (id, name) and $today. Rows with an empty action are ignored. --}}
 @php($rows = old('actions', [['title' => '', 'assigned_to' => '', 'due_date' => '']]))
 <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0" style="min-width:0">
+    <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
         <thead><tr><th>Action</th><th style="width:220px">Given to</th><th style="width:160px">Due</th><th style="width:100px"></th></tr></thead>
         <tbody data-actions>
         @foreach($rows as $i => $a)

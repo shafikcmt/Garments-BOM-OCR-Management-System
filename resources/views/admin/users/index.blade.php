@@ -195,7 +195,7 @@
                 <div class="table-responsive gx-table-scroll">
                     <table class="table table-sm align-middle mb-0 gx-file-table">
                         <thead>
-                            <tr class="text-muted text-uppercase" style="font-size:10px;">
+                            <tr class="text-muted text-uppercase" style="font-size:11px;">
                                 <th>Permission</th>
                                 @foreach($permissionMatrix['roles'] as $role)
                                     <th class="text-center" title="{{ $role->name }}">{{ Str::of($role->name)->headline()->substr(0, 4) }}</th>

@@ -97,7 +97,7 @@
                     <p class="text-muted small mb-0">No required columns are configured yet, so there is nothing to track.</p>
                 @else
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0">
+                        <table class="table gx-table table-sm align-middle mb-0">
                             <thead>
                                 <tr class="text-muted small text-uppercase">
                                     <th>Department</th>

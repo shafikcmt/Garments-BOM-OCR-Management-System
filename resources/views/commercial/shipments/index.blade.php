@@ -42,7 +42,7 @@
 
     <x-card body-class="p-0">
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0" style="min-width:0">
+            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                 <thead><tr><th>Shipment</th><th>Buyer</th><th>BL / AWB</th><th>Mode</th><th>Port</th><th>ETD</th><th>ETA</th><th>ATA</th><th>In-house</th><th class="text-end">POs</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                 @forelse($shipments as $s)

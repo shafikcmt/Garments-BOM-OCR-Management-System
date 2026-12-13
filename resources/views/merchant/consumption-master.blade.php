@@ -86,7 +86,7 @@
             <p class="text-muted p-3 mb-0">No standard materials yet.@if($canEdit) Add one above, or learn them from a style that already has a BOM.@endif</p>
         @else
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0" style="min-width:0">
+                <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                     <thead><tr><th>Buyer</th><th>Product group</th><th>Type</th><th>Description</th><th>SAP code</th><th>Color</th><th>Unit</th><th class="text-end">Consumption</th><th class="text-end">Wastage %</th><th></th></tr></thead>
                     <tbody>
                     @foreach($rows as $r)

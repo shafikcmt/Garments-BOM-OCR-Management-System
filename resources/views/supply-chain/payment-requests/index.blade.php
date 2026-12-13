@@ -28,9 +28,14 @@
         text-overflow: ellipsis;
     }
     .payment-request-table thead th {
-        white-space: nowrap;
-        font-size: .58rem;
-        letter-spacing: .015em;
+        /* Wrap long headers onto two lines instead of cutting them ("PAY TE…"). */
+        white-space: normal;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
+        vertical-align: bottom;
+        font-size: .66rem;
+        line-height: 1.2;
+        letter-spacing: .01em;
         text-transform: uppercase;
         color: #1c2d5a;
     }
@@ -46,11 +51,17 @@
         white-space: nowrap;
     }
     @media (max-width: 1199.98px) {
-        .payment-request-table thead th { font-size: .52rem; letter-spacing: 0; }
+        .payment-request-table thead th { font-size: .62rem; letter-spacing: 0; }
         .payment-request-table tbody td { font-size: .62rem; }
         .payment-request-table th, .payment-request-table td { padding: .38rem .22rem; }
         .payment-request-table .payment-code { font-size: .56rem; }
         .payment-request-table .row-create-btn { font-size: .55rem; padding: .22rem .32rem; }
+    }
+    /* Tablet and phone: keep the table at a readable width and let the card scroll sideways
+       instead of clipping the right-hand columns (including Action). */
+    @media (max-width: 991.98px) {
+        .payment-request-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .payment-request-table { min-width: 980px; }
     }
 </style>
 @endsection
@@ -95,7 +106,7 @@
 <div class="container-fluid py-2">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-            <div class="text-uppercase text-primary fw-bold" style="font-size:10px;letter-spacing:.1em;">Supply Chain</div>
+            <div class="text-uppercase text-primary fw-bold" style="font-size:11px;letter-spacing:.1em;">Supply Chain</div>
             <h5 class="fw-bold mb-0" style="letter-spacing:-.02em;">Payment Request Approval</h5>
         </div>
         <a href="#payment-request-list" class="btn btn-outline-primary btn-sm" style="min-height:32px;">
@@ -114,13 +125,13 @@
         <div class="card border-0 shadow-sm flex-fill" style="border-radius:12px;min-width:160px;">
             <div class="card-body p-3 d-flex align-items-center gap-3">
                 <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:36px;height:36px;background:#eff6ff;color:#2563eb;font-size:16px;"><i class="bi bi-currency-dollar" aria-hidden="true"></i></div>
-                <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;">PI Amount</div><div style="font-size:1.15rem;font-weight:800;color:#0f172a;letter-spacing:-.03em;">{{ number_format((float) ($kpis['total_pi_amount'] ?? 0), 2) }}</div></div>
+                <div><div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;">PI Amount</div><div style="font-size:1.15rem;font-weight:800;color:#0f172a;letter-spacing:-.03em;">{{ number_format((float) ($kpis['total_pi_amount'] ?? 0), 2) }}</div></div>
             </div>
         </div>
         <div class="card border-0 shadow-sm flex-fill" style="border-radius:12px;min-width:140px;">
             <div class="card-body p-3 d-flex align-items-center gap-3">
                 <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:36px;height:36px;background:#f0fdf4;color:#15803d;font-size:16px;"><i class="bi bi-file-earmark-check" aria-hidden="true"></i></div>
-                <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;">PO Count</div><div style="font-size:1.15rem;font-weight:800;color:#0f172a;letter-spacing:-.03em;">{{ $kpis['total_po_count'] ?? 0 }}</div></div>
+                <div><div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;">PO Count</div><div style="font-size:1.15rem;font-weight:800;color:#0f172a;letter-spacing:-.03em;">{{ $kpis['total_po_count'] ?? 0 }}</div></div>
             </div>
         </div>
         @php
@@ -131,13 +142,13 @@
         <div class="card border-0 shadow-sm flex-fill" style="border-radius:12px;min-width:200px;{{ $kpiOverBudget ? 'background:#fff5f5;box-shadow:0 0 0 1px #fecaca inset;' : '' }}">
             <div class="card-body p-3 d-flex align-items-center gap-3">
                 <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:36px;height:36px;background:{{ $kpiOverBudget ? '#fff1f2' : '#fef9ec' }};color:{{ $kpiOverBudget ? '#e11d48' : '#b45309' }};font-size:16px;"><i class="bi {{ $kpiOverBudget ? 'bi-exclamation-triangle-fill' : 'bi-bar-chart' }}"></i></div>
-                <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;">Budget / Savings @if($kpiOverBudget)<span class="text-danger">· Over budget</span>@endif</div><div style="font-size:1rem;font-weight:800;color:{{ $kpiOverBudget ? '#e11d48' : '#0f172a' }};letter-spacing:-.03em;">{{ number_format($totalBudget, 2) }} <span style="color:#cbd5e1;">/</span> {{ number_format($totalSavings, 2) }}</div></div>
+                <div><div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;">Budget / Savings @if($kpiOverBudget)<span class="text-danger">· Over budget</span>@endif</div><div style="font-size:1rem;font-weight:800;color:{{ $kpiOverBudget ? '#e11d48' : '#0f172a' }};letter-spacing:-.03em;">{{ number_format($totalBudget, 2) }} <span style="color:#cbd5e1;">/</span> {{ number_format($totalSavings, 2) }}</div></div>
             </div>
         </div>
         <div class="card border-0 shadow-sm flex-fill" style="border-radius:12px;min-width:180px;">
             <div class="card-body p-3 d-flex align-items-center gap-3">
                 <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:36px;height:36px;background:#fff1f2;color:#e11d48;font-size:16px;"><i class="bi bi-calendar-check" aria-hidden="true"></i></div>
-                <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;">Earliest Pay. Required</div><div style="font-size:1rem;font-weight:800;color:#0f172a;letter-spacing:-.03em;">{{ $kpis['earliest_payment_required_date'] ?: '—' }}</div></div>
+                <div><div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;">Earliest Pay. Required</div><div style="font-size:1rem;font-weight:800;color:#0f172a;letter-spacing:-.03em;">{{ $kpis['earliest_payment_required_date'] ?: '—' }}</div></div>
             </div>
         </div>
     </div>
@@ -161,42 +172,42 @@
             {{-- Primary filters row --}}
             <div class="d-flex flex-wrap gap-2 align-items-end p-3" style="background:#fff;">
                 <div style="min-width:180px;flex:1 1 180px;">
-                    <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Buyer</label>
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Buyer</label>
                     <input list="buyerOptions" name="buyer" value="{{ request('buyer') }}" class="form-control form-control-sm" placeholder="All buyers" style="min-height:34px;">
                     <datalist id="buyerOptions">
                         @foreach($filterOptions['buyers'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                     </datalist>
                 </div>
                 <div style="min-width:180px;flex:1 1 180px;">
-                    <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Supplier / Vendor</label>
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Supplier / Vendor</label>
                     <input list="supplierOptions" name="supplier" value="{{ request('supplier') }}" class="form-control form-control-sm" placeholder="All suppliers" style="min-height:34px;">
                     <datalist id="supplierOptions">
                         @foreach($filterOptions['suppliers'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                     </datalist>
                 </div>
                 <div style="min-width:150px;flex:1 1 150px;">
-                    <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Season</label>
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Season</label>
                     <input list="seasonOptions" name="season" value="{{ request('season') }}" class="form-control form-control-sm" placeholder="All seasons" style="min-height:34px;">
                     <datalist id="seasonOptions">
                         @foreach($filterOptions['seasons'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                     </datalist>
                 </div>
                 <div style="min-width:140px;flex:1 1 140px;">
-                    <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">PI Status</label>
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">PI Status</label>
                     <input list="piStatusOptions" name="pi_status" value="{{ request('pi_status') }}" class="form-control form-control-sm" placeholder="All" style="min-height:34px;">
                     <datalist id="piStatusOptions">
                         @foreach($filterOptions['pi_statuses'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                     </datalist>
                 </div>
                 <div style="min-width:140px;flex:1 1 140px;">
-                    <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Payment Status</label>
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Payment Status</label>
                     <input list="paymentStatusOptions" name="payment_status" value="{{ request('payment_status') }}" class="form-control form-control-sm" placeholder="All" style="min-height:34px;">
                     <datalist id="paymentStatusOptions">
                         @foreach($filterOptions['payment_statuses'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                     </datalist>
                 </div>
                 <div style="min-width:200px;flex:1 1 200px;">
-                    <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Payment Required Date</label>
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Payment Required Date</label>
                     <div class="input-group input-group-sm" style="min-height:34px;">
                         <input type="date" name="payment_required_date_from" value="{{ request('payment_required_date_from') }}" class="form-control" style="min-height:34px;">
                         <input type="date" name="payment_required_date_to" value="{{ request('payment_required_date_to') }}" class="form-control" style="min-height:34px;">
@@ -208,49 +219,49 @@
             <div class="collapse" id="advancedFilters">
                 <div class="d-flex flex-wrap gap-2 align-items-end p-3 pt-0" style="background:#fff;border-top:1px solid #f1f5f9;">
                     <div style="min-width:140px;flex:1 1 140px;">
-                        <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Shipment Month</label>
+                        <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Shipment Month</label>
                         <input list="shipmentMonthOptions" name="shipment_month" value="{{ request('shipment_month') }}" class="form-control form-control-sm" placeholder="All" style="min-height:34px;">
                         <datalist id="shipmentMonthOptions">
                             @foreach($filterOptions['shipment_months'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                         </datalist>
                     </div>
                     <div style="min-width:140px;flex:1 1 140px;">
-                        <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Vendor Type</label>
+                        <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Vendor Type</label>
                         <input list="vendorTypeOptions" name="vendor_type" value="{{ request('vendor_type') }}" class="form-control form-control-sm" placeholder="All" style="min-height:34px;">
                         <datalist id="vendorTypeOptions">
                             @foreach($filterOptions['vendor_types'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                         </datalist>
                     </div>
                     <div style="min-width:140px;flex:1 1 140px;">
-                        <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Final Status</label>
+                        <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Final Status</label>
                         <input list="finalStatusOptions" name="final_status" value="{{ request('final_status') }}" class="form-control form-control-sm" placeholder="All" style="min-height:34px;">
                         <datalist id="finalStatusOptions">
                             @foreach($filterOptions['final_statuses'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                         </datalist>
                     </div>
                     <div style="min-width:140px;flex:1 1 140px;">
-                        <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Payment Term</label>
+                        <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Payment Term</label>
                         <input list="paymentTermOptions" name="payment_term" value="{{ request('payment_term') }}" class="form-control form-control-sm" placeholder="All" style="min-height:34px;">
                         <datalist id="paymentTermOptions">
                             @foreach($filterOptions['payment_terms'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                         </datalist>
                     </div>
                     <div style="min-width:140px;flex:1 1 140px;">
-                        <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Material Type</label>
+                        <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Material Type</label>
                         <input list="materialTypeOptions" name="material_type" value="{{ request('material_type') }}" class="form-control form-control-sm" placeholder="All" style="min-height:34px;">
                         <datalist id="materialTypeOptions">
                             @foreach($filterOptions['material_types'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                         </datalist>
                     </div>
                     <div style="min-width:140px;flex:1 1 140px;">
-                        <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">PO Number</label>
+                        <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">PO Number</label>
                         <input list="poNoOptions" name="po_no" value="{{ request('po_no') }}" class="form-control form-control-sm" placeholder="All" style="min-height:34px;">
                         <datalist id="poNoOptions">
                             @foreach($filterOptions['po_numbers'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                         </datalist>
                     </div>
                     <div style="min-width:140px;flex:1 1 140px;">
-                        <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">PI Number</label>
+                        <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">PI Number</label>
                         <input list="piNumberOptions" name="pi_number" value="{{ request('pi_number') }}" class="form-control form-control-sm" placeholder="All" style="min-height:34px;">
                         <datalist id="piNumberOptions">
                             @foreach($filterOptions['pi_numbers'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
@@ -260,7 +271,7 @@
                     @foreach($dateFilters as $field)
                         @if($field['name'] !== 'payment_required_date')
                         <div style="min-width:200px;flex:1 1 200px;">
-                            <label class="form-label mb-1" style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">{{ $field['label'] }}</label>
+                            <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">{{ $field['label'] }}</label>
                             <div class="input-group input-group-sm" style="min-height:34px;">
                                 <input type="date" name="{{ $field['name'] }}_from" value="{{ request($field['name'] . '_from') }}" class="form-control" style="min-height:34px;">
                                 <input type="date" name="{{ $field['name'] }}_to" value="{{ request($field['name'] . '_to') }}" class="form-control" style="min-height:34px;">

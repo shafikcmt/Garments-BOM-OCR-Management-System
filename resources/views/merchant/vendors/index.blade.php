@@ -91,7 +91,7 @@
             </div>
         @else
             <div class="table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="table gx-table align-middle mb-0">
                     <thead>
                         <tr>
                             <th>Vendor</th>

@@ -63,7 +63,7 @@
 
     <div class="card border-0 shadow-sm" style="border-radius:var(--gx-radius);">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 pra-status-table">
+            <table class="table gx-table table-hover align-middle mb-0 pra-status-table">
                 <thead class="table-light">
                     <tr>
                         <th style="width:34px;"></th>

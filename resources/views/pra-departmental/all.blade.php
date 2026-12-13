@@ -7,6 +7,7 @@
 <style>
     .pra-all .po-panel-body { padding: 0; }
     .pra-all .pra-sub { font-size: 12.5px; color: var(--po-muted); margin-top: 2px; }
+    .pra-all .po-table tbody td:first-child { white-space: nowrap; }
 </style>
 @endsection
 

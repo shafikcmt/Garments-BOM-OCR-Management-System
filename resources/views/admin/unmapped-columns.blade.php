@@ -26,7 +26,7 @@
 
     <x-card body-class="p-0">
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0" style="min-width:0">
+            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                 <thead><tr><th>Column title</th><th>Buyers</th><th class="text-end">Files</th><th>Last seen</th><th class="text-end" style="min-width:420px">Action</th></tr></thead>
                 <tbody>
                 @forelse($groups as $g)

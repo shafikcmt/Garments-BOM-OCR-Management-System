@@ -26,7 +26,7 @@
         <div class="col-lg-7">
             <x-card title="Payments" body-class="p-3">
                 <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table gx-table table-sm align-middle mb-0">
                     <thead><tr><th>Paid on</th><th class="text-end">Amount</th><th>Type</th><th>Paid to</th><th class="text-end">Adjusted</th><th>Adjusted on</th><th>Remarks</th>@if($canEdit)<th></th>@endif</tr></thead>
                     <tbody>
                     @forelse($row['payments'] as $p)

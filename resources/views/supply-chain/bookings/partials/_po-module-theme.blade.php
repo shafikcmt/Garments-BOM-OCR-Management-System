@@ -81,7 +81,7 @@
      * the tracking and tabular figures instead.
      */
     .po-micro {
-        font-size: 10px;
+        font-size:11px;
         font-weight: 800;
         letter-spacing: .09em;
         text-transform: uppercase;
@@ -264,9 +264,9 @@
         z-index: 2;
         background: var(--po-tint) !important;
         color: var(--po-blue-deep) !important;
-        font-size: 11.5px;
+        font-size: var(--gx-th-fs, 12px);
         font-weight: 700;
-        letter-spacing: .06em;
+        letter-spacing: .05em;
         text-transform: uppercase;
         white-space: nowrap;
         vertical-align: middle;
@@ -275,8 +275,8 @@
     }
     .po-table tbody td {
         vertical-align: middle;
-        font-size: 14px;
-        padding: 16px;
+        font-size: 13.5px;
+        padding: 14px 16px;
         line-height: 1.4;
         color: var(--po-ink);
         border-top: 1px solid var(--po-line-soft);
@@ -294,7 +294,7 @@
 
     /* --- Controls ---------------------------------------------------------- */
     .po-field-label {
-        font-size: 10px;
+        font-size:11px;
         font-weight: 800;
         letter-spacing: .09em;
         text-transform: uppercase;

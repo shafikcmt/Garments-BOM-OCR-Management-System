@@ -23,7 +23,7 @@
             </p>
         @else
             <div class="table-responsive mb-4">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table gx-table table-sm align-middle mb-0">
                     <thead>
                         <tr>
                             <th scope="col">Name</th>

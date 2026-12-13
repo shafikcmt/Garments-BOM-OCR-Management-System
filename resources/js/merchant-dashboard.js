@@ -36,8 +36,8 @@ const palette = {
 };
 
 // Stage colours, from "not started" (red) to "done" (green).
-const stageColours = ['#ef4444', '#f59e0b', '#eab308', '#3b82f6', '#10b981', '#059669'];
-const buyerColours = ['#2563eb', '#7c3aed', '#0891b2', '#16a34a', '#f59e0b', '#db2777', '#94a3b8'];
+const stageColours = ['#dc2626', '#d97706', '#ca8a04', '#2563eb', '#16a34a', '#15803d'];
+const buyerColours = ['#2563eb', '#7c3aed', '#0891b2', '#16a34a', '#d97706', '#db2777', '#94a3b8'];
 
 const number = (v) => Number(v || 0).toLocaleString();
 

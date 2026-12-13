@@ -29,7 +29,7 @@
 
     <x-card title="History" body-class="p-0">
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0" style="min-width:0">
+            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                 <thead><tr><th>Date</th><th>Status</th><th>Buyer comment</th><th>Recorded by</th></tr></thead>
                 <tbody>
                 @forelse($sample->logs as $l)

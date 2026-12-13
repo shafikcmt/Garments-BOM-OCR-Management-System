@@ -115,7 +115,7 @@
                 </x-slot:title>
                 @if($pay['overdue_list'])
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0" style="min-width:0">
+                        <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                             <thead><tr><th>Request</th><th>Supplier</th><th class="text-end">Amount</th><th>Required</th></tr></thead>
                             <tbody>
                             @foreach($pay['overdue_list'] as $o)

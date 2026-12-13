@@ -78,7 +78,7 @@
     }
     .po-admin-access-card .form-label {
         color: var(--po-muted);
-        font-size: 10px;
+        font-size:11px;
         font-weight: 800;
         text-transform: uppercase;
         letter-spacing: .09em;

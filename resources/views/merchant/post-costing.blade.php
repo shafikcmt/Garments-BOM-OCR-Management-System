@@ -46,7 +46,7 @@
 
         <x-card title="By material" body-class="p-0" class="mb-3">
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0" style="min-width:0">
+                <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                     <thead><tr><th>Material</th><th>Unit</th><th class="text-end">Received qty</th><th class="text-end">Received value</th><th class="text-end">Issued qty</th><th class="text-end">Issued value</th><th class="text-end">In stock value</th></tr></thead>
                     <tbody>
                     @foreach($data['materials'] as $r)

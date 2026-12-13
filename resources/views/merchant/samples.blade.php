@@ -53,7 +53,7 @@
     <x-card class="mb-3" body-class="p-3">
         <x-slot:title>Samples <span class="badge bg-light text-muted border ms-1">{{ $samples->count() }}</span></x-slot:title>
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
+            <table class="table gx-table table-sm align-middle mb-0">
                 <thead><tr><th>Style</th><th>Type</th><th>Colour / Size</th><th class="text-end">Qty</th><th>Needed By</th><th>Sent</th><th>Status</th><th>Buyer Comment</th><th></th></tr></thead>
                 <tbody>
                 @forelse($samples as $s)

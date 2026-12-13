@@ -41,7 +41,7 @@
         <x-card class="mb-3" body-class="p-0">
             <x-slot:title>{{ $title }} <span class="badge bg-{{ $tone }} ms-1">{{ $summary[$key]->count() }}</span></x-slot:title>
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0" style="min-width:0">
+                <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                     <thead><tr><th>Shipment</th><th>Buyer</th><th>BL / AWB</th><th>Port</th><th>{{ $dateLabel }}</th><th>Forwarder</th><th></th></tr></thead>
                     <tbody>
                     @forelse($summary[$key] as $s)

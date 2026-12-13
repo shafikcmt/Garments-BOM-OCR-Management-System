@@ -36,7 +36,7 @@
 
     <x-card body-class="p-3">
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
+            <table class="table gx-table table-sm align-middle mb-0">
                 <thead><tr><th>Template</th><th>Buyer</th><th class="text-end">Tasks</th><th>Status</th><th>Applies</th><th class="text-end">Action</th></tr></thead>
                 <tbody>
                 @forelse($templates as $t)

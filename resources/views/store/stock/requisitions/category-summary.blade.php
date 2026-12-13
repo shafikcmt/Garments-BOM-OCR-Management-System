@@ -127,7 +127,7 @@
                 </div>
 
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
+                    <table class="table gx-table align-middle mb-0">
                         <thead><tr>
                             <th>Category</th><th class="text-end">Items</th><th class="text-end">Qty Requested</th>
                             <th class="text-end">To Be Procured</th><th class="text-end">Amount</th><th style="min-width:170px">Share of spend</th>

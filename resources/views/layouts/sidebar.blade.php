@@ -1117,12 +1117,11 @@
              mechanisms would fight each other.
 
              Carries a visible "Collapse Menu" label while expanded. Once
-             collapsed there is no room for text, so it falls back to the same
-             hover-label the icon rail uses — the established convention for a
-             collapsed rail, not a bare unlabelled action button. --}}
+             collapsed it shows a short "Expand" label under the icon, so the
+             control is never icon-only. --}}
         <div class="sidebar-footer d-none d-lg-block">
             <button type="button" class="sidebar-collapse-btn" id="sidebarCollapseToggle"
-                    data-tip="Expand Menu" aria-expanded="true" aria-controls="appSidebar">
+                    aria-expanded="true" aria-controls="appSidebar">
                 <span class="sidebar-icon"><i class="bi bi-chevron-double-left" aria-hidden="true"></i></span>
                 <span class="sidebar-link-text">Collapse Menu</span>
             </button>

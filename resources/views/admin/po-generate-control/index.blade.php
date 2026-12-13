@@ -37,7 +37,7 @@
     }
     .po-control-eyebrow {
         color: var(--po-muted);
-        font-size: 10px;
+        font-size:11px;
         letter-spacing: .09em;
         font-weight: 800;
         text-transform: uppercase;
@@ -55,7 +55,7 @@
         height: 100%;
     }
     .po-stat-card .po-control-icon { width: 40px; height: 40px; flex: 0 0 40px; border-radius: var(--po-r-control); font-size: 18px; }
-    .po-stat-label { color: var(--po-muted); font-size: 10px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    .po-stat-label { color: var(--po-muted); font-size:11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
     .po-stat-value {
         color: var(--po-ink);
         font-size: 26px;
@@ -109,7 +109,7 @@
         color: var(--po-blue-deep);
         border: 0;
         border-bottom: 1px solid var(--po-line);
-        font-size: 10px;
+        font-size:11px;
         font-weight: 800;
         letter-spacing: .09em;
         text-transform: uppercase;
@@ -204,7 +204,7 @@
         background: var(--po-tint);
         color: var(--po-blue-deep);
         border-bottom: 1px solid #BAE0F2;
-        font-size: 10px;
+        font-size:11px;
         font-weight: 900;
         letter-spacing: .08em;
         text-transform: uppercase;
@@ -257,7 +257,7 @@
     .po-change-table { margin-bottom: 0; }
     .po-change-table th {
         color: #475569;
-        font-size: 10px;
+        font-size:11px;
         text-transform: uppercase;
         letter-spacing: .06em;
     }

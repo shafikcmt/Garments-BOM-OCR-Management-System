@@ -1908,7 +1908,7 @@
                     <div class="gx-activity-scroll">
                         <table class="table table-sm mb-0" style="font-size:12px;">
                             <thead>
-                                <tr class="text-muted text-uppercase" style="font-size:10px;">
+                                <tr class="text-muted text-uppercase" style="font-size:11px;">
                                     <th>When</th><th>Who</th><th>Field</th><th>Change</th>
                                 </tr>
                             </thead>

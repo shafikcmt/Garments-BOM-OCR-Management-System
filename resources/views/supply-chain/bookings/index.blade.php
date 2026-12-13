@@ -65,7 +65,7 @@
         font-size: 15px;
     }
     .booking-filter label {
-        font-size: 10px;
+        font-size: 11px;
         font-weight: 800;
         color: var(--po-muted);
         text-transform: uppercase;
@@ -207,7 +207,7 @@
         z-index: 2;
         background: var(--po-tint) !important;
         color: var(--po-blue-deep) !important;
-        font-size: 10px;
+        font-size: 11px;
         font-weight: 800;
         letter-spacing: .09em;
         text-transform: uppercase;
@@ -465,7 +465,7 @@
         gap: 4px;
         border-radius: 999px;
         padding: 3px 8px;
-        font-size: 10px;
+        font-size: 11px;
         font-weight: 800;
         white-space: nowrap;
     }
@@ -575,8 +575,8 @@
         min-width:320px;
     }
     .po-change-table { margin-bottom:0; }
-    .po-change-table th { color:#475569; font-size:10px; text-transform:uppercase; letter-spacing:.05em; }
-    .po-change-table td { font-size:11px; color:#334155; padding:6px 8px; vertical-align:top; }
+    .po-change-table th { color:#475569; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+    .po-change-table td { font-size:12px; color:#334155; padding:6px 8px; vertical-align:top; }
     .po-history-list { display:flex; flex-direction:column; gap:6px; }
     .po-history-entry { border:1px solid #e2e8f0; border-radius:12px; padding:8px 10px; background:#f8fafc; }
     .po-history-entry .title { color:#0f172a; font-size:12px; font-weight:900; text-transform:capitalize; }

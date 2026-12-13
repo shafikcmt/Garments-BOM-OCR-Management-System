@@ -80,7 +80,7 @@
 
             <x-card title="Colour x Size" body-class="p-3">
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0" style="min-width:0">
+                    <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                         <thead><tr>
                             <th>GMTS Color</th><th>Customer PO</th><th>Ship Date</th>
                             @foreach($sizes as $size)<th class="text-center" style="min-width:76px">{{ $size }}</th>@endforeach

@@ -41,7 +41,7 @@
             @foreach($sizes as $s)<input type="hidden" name="sizes[]" value="{{ $s }}">@endforeach
             <x-card body-class="p-0">
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0" style="min-width:0">
+                    <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                         <thead>
                             <tr>
                                 <th>Material</th><th>Unit</th><th class="text-end">BOM cons. (incl. waste)</th>

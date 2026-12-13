@@ -90,7 +90,7 @@
         <x-card title="1. Order lines" class="mb-3" body-class="p-3">
             <x-slot:actions><button type="button" class="btn btn-outline-primary btn-sm" id="addLine"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Order Line</button></x-slot:actions>
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table gx-table table-sm align-middle mb-0">
                     <thead><tr><th>GMTS color</th><th>Customer PO</th><th style="width:150px">Ship date</th><th style="width:140px">Garment qty *</th>
                         @if($mother->children->isNotEmpty())<th style="width:170px">Child style</th>@endif<th style="width:100px"></th></tr></thead>
                     <tbody id="lineBody">
@@ -106,7 +106,7 @@
         <x-card title="2. Materials" class="mb-3" body-class="p-3">
             <x-slot:actions><button type="button" class="btn btn-outline-primary btn-sm" id="addMaterial"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Material</button></x-slot:actions>
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table gx-table table-sm align-middle mb-0">
                     <thead><tr><th style="width:150px">Type</th><th>Description *</th><th style="width:130px">SAP code</th><th style="width:150px">Material color</th>
                         <th style="width:80px">Unit</th><th style="width:130px">Consumption *</th><th style="width:110px">Wastage %</th><th style="width:100px"></th></tr></thead>
                     <tbody id="materialBody">

@@ -16,14 +16,15 @@
     --gx-tone-bg: var(--gx-secondary-bg);
     display: block;
     position: relative;
-    padding: 18px 18px 14px;
-    border-radius: var(--gx-radius);
+    padding: 14px 16px 12px;
+    border-radius: 12px;
     background: var(--gx-card);
     border: 1px solid var(--gx-surface-border);
-    box-shadow: var(--gx-surface-shadow);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
     text-decoration: none;
     color: inherit;
     overflow: hidden;
+    min-width: 0;
     transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
 
@@ -31,14 +32,14 @@
 .gx-stat--warning { --gx-tone: var(--gx-warning); --gx-tone-bg: var(--gx-warning-bg); }
 .gx-stat--danger  { --gx-tone: var(--gx-danger);  --gx-tone-bg: var(--gx-danger-bg); }
 
-a.gx-stat:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(15, 23, 42, .10); }
+a.gx-stat:hover { border-color: var(--gx-tone, var(--gx-secondary)); box-shadow: 0 4px 14px rgba(15, 23, 42, .07); }
 
 /* A tile without an href is not clickable, so it answers the pointer without
    the lift that reads as "press me" — the shadow deepens and the border picks
    up the tile's own tone. Until now these tiles were simply inert, which on the
    Merchandising dashboard meant every one of the four was. */
 .gx-stat:not(a):hover {
-    box-shadow: 0 18px 40px rgba(15, 23, 42, .10);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .07);
     border-color: var(--gx-tone, var(--gx-secondary));
 }
 /* The icon tile picks up the tone as well, so the whole card acknowledges the
@@ -61,16 +62,16 @@ a.gx-stat:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(15, 
 
 .gx-stat-icon {
     /* Fixed basis, so the circle keeps its shape next to a label that wraps. */
-    flex: 0 0 42px;
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     background: var(--gx-tone-bg);
     color: var(--gx-tone);
-    font-size: 19px;
+    font-size: 17px;
     transition: background-color .2s ease, color .2s ease;
 }
 
@@ -90,15 +91,17 @@ a.gx-stat:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(15, 
 .gx-stat-delta.is-down { color: var(--gx-danger-700); background: var(--gx-danger-bg); }
 
 .gx-stat-value {
-    font-size: 30px;
+    font-size: 26px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: -.02em;
     color: var(--gx-primary);
 }
 
-.gx-stat-label { font-size: 13px; font-weight: 600; color: var(--gx-text-muted); margin-top: 4px; }
-.gx-stat-sub   { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+.gx-stat-label { font-size: 13px; font-weight: 600; color: var(--gx-text-muted); margin-top: 2px; line-height: 1.3; }
+.gx-stat-sub   { font-size: 12px; color: var(--gx-text-muted); margin-top: 2px; }
 
 /* --- Sparkline ----------------------------------------------------------- */
 .gx-spark { display: block; width: 100%; height: 28px; margin-top: 10px; overflow: visible; }
@@ -360,4 +363,14 @@ a.gx-stat:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(15, 
 
 @media (prefers-reduced-motion: reduce) {
     .gx-alert-row { transition: none !important; }
+}
+
+/* Section heading on a dashboard ("Needs your decision"): a quiet overline, not a page heading. */
+.gx-dash-section {
+    margin: 4px 0 8px;
+    font-size: var(--gx-th-fs, 12px);
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--gx-th-color, #64748b);
 }

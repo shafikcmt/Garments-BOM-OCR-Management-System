@@ -35,7 +35,7 @@
     <div class="card border-0 shadow-sm" style="border-radius:var(--gx-radius);">
         <div class="card-body p-4">
             <div class="table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="table gx-table align-middle mb-0">
                     <thead>
                         <tr class="text-muted small text-uppercase">
                             <th>PRA</th>

@@ -52,7 +52,7 @@
 
     <x-card title="Styles" body-class="p-3">
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
+            <table class="table gx-table table-sm align-middle mb-0">
                 <thead><tr>
                     <th>Style</th><th class="text-end">Order qty</th>
                     <th class="text-end">Materials</th>

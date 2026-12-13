@@ -58,7 +58,7 @@
 
         <div class="card border-0 shadow-sm" style="border-radius:var(--gx-radius);">
             <div class="table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="table gx-table align-middle mb-0">
                     <thead>
                         <tr>
                             <th style="width:44px;"><input type="checkbox" class="form-check-input" id="sbAll" aria-label="Select all PRAs"></th>

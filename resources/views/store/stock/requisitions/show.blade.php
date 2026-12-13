@@ -441,7 +441,7 @@
                 <form method="POST" action="{{ route('store.stock.requisitions.stage-quantities', $requisition) }}">
                     @csrf
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-3">
+                        <table class="table gx-table table-sm align-middle mb-3">
                             <thead>
                                 <tr>
                                     <th style="width:44px;">SL</th>

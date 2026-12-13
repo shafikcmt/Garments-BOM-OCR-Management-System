@@ -34,18 +34,18 @@
         </form>
 
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
+            <table class="table gx-table table-sm align-middle mb-0">
                 <thead>
                     <tr>
                         <th>PRA No.</th><th>Supplier</th><th>Buyer / Season</th>
                         <th class="text-end">Lines</th><th class="text-end">Amount</th><th>Required by</th>
-                        <th>Payment</th><th style="min-width:300px">{{ $tab === 'paid' ? 'Reference' : 'Action' }}</th>
+                        <th>Payment</th><th style="min-width:340px">{{ $tab === 'paid' ? 'Reference' : 'Action' }}</th>
                     </tr>
                 </thead>
                 <tbody>
                 @forelse($requests as $pra)
                     <tr>
-                        <td class="fw-semibold">{{ $pra->request_no }}</td>
+                        <td class="fw-semibold text-nowrap">{{ $pra->request_no }}</td>
                         <td>{{ $pra->supplier_name ?: '—' }}</td>
                         <td>{{ trim(($pra->buyer_name ?: '') . ' ' . ($pra->season_name ?: '')) ?: '—' }}</td>
                         <td class="text-end">{{ $pra->items_count }}</td>

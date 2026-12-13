@@ -1,6 +1,6 @@
 {{-- One round of the stage tracker. Expects: $rows, $states, $requisition. --}}
 <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0">
+    <table class="table gx-table table-sm align-middle mb-0">
         <thead>
             <tr>
                 <th style="width:40px;">#</th>

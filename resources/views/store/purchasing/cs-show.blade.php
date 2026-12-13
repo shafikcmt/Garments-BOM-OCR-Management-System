@@ -137,7 +137,7 @@
                 <h6 class="mb-1">Quantity to order</h6>
                 <p class="small text-muted mb-2">Change a quantity before making the purchase order. The rate stays as approved. Enter 0 to leave a line out for now. Quantities you do not change are ordered as approved.</p>
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0" style="min-width:0">
+                    <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                         <thead><tr><th>Item</th><th>Supplier</th><th class="text-end">Approved qty</th><th class="text-end">Rate</th><th class="text-end" style="width:140px;">Order qty</th><th class="text-end">Amount</th></tr></thead>
                         <tbody>
                         @foreach($pendingLines as $line)
@@ -170,7 +170,7 @@
                 <h6 class="mb-1">Purchase orders by supplier</h6>
                 <p class="small text-muted mb-2">The items go to the supplier chosen for each line, one purchase order per supplier. Make them together with the button above, or one supplier at a time here.</p>
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0" style="min-width:0">
+                    <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                         <thead><tr><th>Supplier</th><th class="text-end">Items to order</th><th class="text-end">Amount</th><th>Purchase orders made</th><th></th></tr></thead>
                         <tbody>
                         @foreach($poPlan as $row)
@@ -222,7 +222,7 @@
 
                 @if($livePos->isNotEmpty())
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0" style="min-width:0">
+                        <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                             <thead><tr><th>PO No.</th><th>Supplier</th><th>Status</th><th class="text-end">Amount (Tk)</th><th></th></tr></thead>
                             <tbody>
                             @foreach($livePos as $po)
@@ -280,7 +280,7 @@
             <div class="gx-stock-card-body">
                 <h6 class="mb-2">Price comparison</h6>
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-2" style="min-width:0">
+                    <table class="table gx-table table-sm align-middle mb-2" style="min-width:0">
                         <thead><tr><th>Supplier</th><th class="text-end">Items quoted</th><th class="text-end">Total of its quote</th><th class="text-end">Lowest on</th><th class="text-end">Chosen on</th><th class="text-end">Chosen amount</th></tr></thead>
                         <tbody>
                         @foreach($comparison['suppliers'] as $row)
@@ -303,7 +303,7 @@
                         <strong>{{ $money($comparison['extra']) }}</strong>@if($comparison['extra_pct'] !== null) ({{ $comparison['extra_pct'] }}%)@endif more.
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0" style="min-width:0">
+                        <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                             <thead><tr><th>Item where the chosen supplier is not the lowest</th><th class="text-end">Qty</th><th>Chosen</th><th class="text-end">Price</th><th>Lowest</th><th class="text-end">Price</th><th class="text-end">Extra cost</th></tr></thead>
                             <tbody>
                             @foreach($comparison['not_lowest'] as $r)

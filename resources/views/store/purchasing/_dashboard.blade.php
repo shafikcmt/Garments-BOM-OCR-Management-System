@@ -101,7 +101,7 @@
         <div class="col-12 col-xl-7">
             <x-card class="gx-fade-in h-100" title="Latest purchase orders" body-class="p-0">
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
+                    <table class="table gx-table table-sm align-middle mb-0">
                         <thead><tr><th class="ps-4">PO No</th><th>Supplier</th><th class="text-end">Total</th><th class="pe-4">Status</th></tr></thead>
                         <tbody>
                             @forelse($purchasing['recent_orders'] as $o)

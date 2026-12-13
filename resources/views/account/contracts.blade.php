@@ -67,7 +67,7 @@
             <span class="acc-copy-msg w-100" data-copy-msg role="status"></span>
         </div>
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0" id="scTable" style="min-width:0">
+            <table class="table gx-table table-sm align-middle mb-0" id="scTable" style="min-width:0">
                 <thead><tr><th>SC/LC No.</th><th>LC Date</th><th>Last Shipment</th><th class="text-end">Amount</th><th>Importer</th><th>Buyer</th><th>Season</th><th class="text-end">BTB %</th><th>Lien Bank</th><th>Status</th>@if($canEdit)<th></th>@endif</tr></thead>
                 <tbody>
                 @forelse($contracts as $c)

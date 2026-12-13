@@ -107,7 +107,7 @@
             <h6 class="fw-bold mb-1 text-warning"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>PI lines whose SC/LC is not in the list</h6>
             <div class="small text-muted mb-2">These are prepared payment requests that carry an SC/LC number (or none) that is not in the SC/LC list above, so they are not counted in any limit. Add the SC/LC to the list.</div>
             <div class="table-responsive">
-                <table class="table table-sm mb-0" style="min-width:0">
+                <table class="table gx-table table-sm mb-0" style="min-width:0">
                     <thead><tr><th>SC/LC No.</th><th class="text-end">PI lines</th><th class="text-end">Approved for payment</th><th class="text-end">Done</th></tr></thead>
                     <tbody>@foreach($unmatched as $u)<tr><td>{{ $u['sc_no'] }}</td><td class="text-end">{{ $u['lines'] }}</td><td class="text-end">{{ $money($u['approved']) }}</td><td class="text-end">{{ $money($u['done']) }}</td></tr>@endforeach</tbody>
                 </table>

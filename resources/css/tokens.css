@@ -14,25 +14,25 @@
 :root {
     /* --- Brand palette ---------------------------------------------------- */
     --gx-primary: #0F172A;      /* Slate 900   — professional dark  */
-    --gx-secondary: #3B82F6;    /* Blue 500    — trust / technology */
-    --gx-accent: #10B981;       /* Emerald 500 — success / approval */
-    --gx-warning: #F59E0B;      /* Amber 500   — pending / review   */
-    --gx-danger: #EF4444;       /* Red 500     — errors / rejection */
+    --gx-secondary: #2563EB;    /* Primary blue — trust / technology */
+    --gx-accent: #16A34A;       /* Success green — approval */
+    --gx-warning: #D97706;      /* Warning amber — pending / review */
+    --gx-danger: #DC2626;       /* Danger red — errors / rejection */
 
     /* Surfaces and text */
-    --gx-bg: #F8FAFC;           /* Slate 50 */
+    --gx-bg: #F5F7FB;           /* App background */
     --gx-card: #FFFFFF;
-    --gx-text: #1E293B;         /* Slate 800 */
+    --gx-text: #172033;         /* Primary text */
     --gx-text-muted: #64748B;   /* Slate 500 */
 
     /* Hover / active / tint steps for each hue */
     --gx-secondary-600: #2563EB;  --gx-secondary-700: #1D4ED8;
     --gx-secondary-bg: #DBEAFE;   --gx-secondary-border: #BFDBFE;
 
-    --gx-accent-600: #059669;     --gx-accent-700: #047857;
-    --gx-accent-bg: #D1FAE5;      --gx-accent-border: #A7F3D0;
+    --gx-accent-600: #16A34A;     --gx-accent-700: #15803D;
+    --gx-accent-bg: #DCFCE7;      --gx-accent-border: #BBF7D0;
 
-    --gx-warning-600: #D97706;    --gx-warning-700: #B45309;
+    --gx-warning-600: #B45309;    --gx-warning-700: #92400E;
     --gx-warning-bg: #FEF3C7;     --gx-warning-border: #FDE68A;
 
     --gx-danger-600: #DC2626;     --gx-danger-700: #B91C1C;
@@ -51,31 +51,51 @@
     --gx-surface-border: rgba(226, 232, 240, .92);
     --gx-surface-shadow: 0 14px 34px rgba(15, 23, 42, .055);
 
+
+    /* --- Extended tokens (shared by every module) ------------------------- */
+    --gx-info: #0284C7;  --gx-info-bg: #E0F2FE;  --gx-info-border: #BAE6FD;
+    --gx-border: #E2E8F0;
+    --gx-sidebar: #101828;  --gx-sidebar-2: #18243A;
+
+    /* Type scale */
+    --gx-fs-title: 24px;  --gx-fs-section: 17px;  --gx-fs-card: 15px;
+    --gx-fs-body: 14px;   --gx-fs-table: 13px;    --gx-fs-small: 12px;
+
+    /* Control and table dimensions */
+    --gx-input-h: 38px;   --gx-btn-h: 38px;   --gx-btn-h-sm: 32px;
+    --gx-row-pad-y: 10px; --gx-row-pad-x: 14px;
+    --gx-th-fs: 12px;     --gx-td-fs: 13px;   --gx-meta-fs: 11.5px;   /* table header / cell / badge+meta text */
+    --gx-th-color: #64748B;  --gx-th-bg: #F8FAFC;  --gx-row-line: #EEF2F7;  --gx-row-hover: #F1F6FF;
+
+    /* Motion and focus */
+    --gx-transition: .15s ease;
+    --gx-focus-ring: 0 0 0 3px rgba(37, 99, 235, .28);
+
     /* --- Bootstrap binding ------------------------------------------------
      * Utilities that read a variable (.text-*, .bg-*-subtle, .alert-*,
      * .text-bg-*) pick these up automatically. The -rgb triplets are required
      * because Bootstrap composes those utilities with rgba().
      */
     --bs-primary: var(--gx-secondary);
-    --bs-primary-rgb: 59, 130, 246;
+    --bs-primary-rgb: 37, 99, 235;
     --bs-primary-bg-subtle: var(--gx-secondary-bg);
     --bs-primary-border-subtle: var(--gx-secondary-border);
     --bs-primary-text-emphasis: var(--gx-secondary-700);
 
     --bs-success: var(--gx-accent);
-    --bs-success-rgb: 16, 185, 129;
+    --bs-success-rgb: 22, 163, 74;
     --bs-success-bg-subtle: var(--gx-accent-bg);
     --bs-success-border-subtle: var(--gx-accent-border);
     --bs-success-text-emphasis: var(--gx-accent-700);
 
     --bs-warning: var(--gx-warning);
-    --bs-warning-rgb: 245, 158, 11;
+    --bs-warning-rgb: 217, 119, 6;
     --bs-warning-bg-subtle: var(--gx-warning-bg);
     --bs-warning-border-subtle: var(--gx-warning-border);
     --bs-warning-text-emphasis: var(--gx-warning-700);
 
     --bs-danger: var(--gx-danger);
-    --bs-danger-rgb: 239, 68, 68;
+    --bs-danger-rgb: 220, 38, 38;
     --bs-danger-bg-subtle: var(--gx-danger-bg);
     --bs-danger-border-subtle: var(--gx-danger-border);
     --bs-danger-text-emphasis: var(--gx-danger-700);
@@ -121,7 +141,7 @@
     --bs-btn-active-border-color: var(--gx-secondary-700);
     --bs-btn-disabled-bg: var(--gx-secondary);
     --bs-btn-disabled-border-color: var(--gx-secondary);
-    --bs-btn-focus-shadow-rgb: 59, 130, 246;
+    --bs-btn-focus-shadow-rgb: 37, 99, 235;
 }
 
 .btn-outline-primary {
@@ -134,7 +154,7 @@
     --bs-btn-active-border-color: var(--gx-secondary-600);
     --bs-btn-disabled-color: var(--gx-secondary-700);
     --bs-btn-disabled-border-color: var(--gx-secondary);
-    --bs-btn-focus-shadow-rgb: 59, 130, 246;
+    --bs-btn-focus-shadow-rgb: 37, 99, 235;
 }
 
 .btn-success {
@@ -147,7 +167,7 @@
     --bs-btn-active-border-color: var(--gx-accent-700);
     --bs-btn-disabled-bg: var(--gx-accent);
     --bs-btn-disabled-border-color: var(--gx-accent);
-    --bs-btn-focus-shadow-rgb: 16, 185, 129;
+    --bs-btn-focus-shadow-rgb: 22, 163, 74;
 }
 
 .btn-danger {
@@ -159,7 +179,7 @@
     --bs-btn-active-border-color: var(--gx-danger-700);
     --bs-btn-disabled-bg: var(--gx-danger);
     --bs-btn-disabled-border-color: var(--gx-danger);
-    --bs-btn-focus-shadow-rgb: 239, 68, 68;
+    --bs-btn-focus-shadow-rgb: 220, 38, 38;
 }
 
 .btn-outline-danger {
@@ -171,7 +191,7 @@
     --bs-btn-active-border-color: var(--gx-danger-600);
     --bs-btn-disabled-color: var(--gx-danger-700);
     --bs-btn-disabled-border-color: var(--gx-danger);
-    --bs-btn-focus-shadow-rgb: 239, 68, 68;
+    --bs-btn-focus-shadow-rgb: 220, 38, 38;
 }
 
 /* Amber is too light for white text — Bootstrap ships this variant with dark
@@ -189,5 +209,5 @@
     --bs-btn-disabled-color: var(--gx-primary);
     --bs-btn-disabled-bg: var(--gx-warning);
     --bs-btn-disabled-border-color: var(--gx-warning);
-    --bs-btn-focus-shadow-rgb: 245, 158, 11;
+    --bs-btn-focus-shadow-rgb: 217, 119, 6;
 }

@@ -28,7 +28,7 @@
 
     <x-card body-class="p-0">
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0" style="min-width:0">
+            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                 <thead><tr><th>Date</th><th>Buyer / Style</th><th>Sample</th><th>Verdict</th><th>Buyer said</th><th></th></tr></thead>
                 <tbody>
                 @forelse($logs as $l)

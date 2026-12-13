@@ -115,7 +115,7 @@
             <div class="gx-stock-card-body">
                 <h6 class="mb-2">Receiving progress</h6>
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
+                    <table class="table gx-table table-sm align-middle mb-0">
                         <thead><tr><th>Item</th><th class="text-end">Ordered</th><th class="text-end">Received</th><th class="text-end">Still to come</th></tr></thead>
                         <tbody>
                             @foreach($order->items as $line)

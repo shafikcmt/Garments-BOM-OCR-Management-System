@@ -66,7 +66,7 @@
             <details class="mt-3">
                 <summary class="small fw-semibold">Column matching</summary>
                 <div class="table-responsive mt-2" style="max-height:320px">
-                    <table class="table table-sm mb-0">
+                    <table class="table gx-table table-sm mb-0">
                         <thead><tr><th>Column in the buyer's file</th><th>System column</th></tr></thead>
                         <tbody>
                         @foreach($profile->columns as $column)
