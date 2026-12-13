@@ -10,7 +10,7 @@
     </div>
     <div class="col-md-4">
         <label class="form-label">Supplier name <span class="text-danger">*</span></label>
-        <input type="text" name="vendor_name" value="{{ $p?->vendor_name }}" maxlength="255" class="form-control" placeholder="Must match the TO name, e.g. Wilson" required>
+        <input type="text" name="vendor_name" list="fpSuppliers" value="{{ $p?->vendor_name }}" maxlength="255" class="form-control" placeholder="Pick from the list or type, e.g. Wilson" required>
     </div>
     <div class="col-md-4 d-flex flex-column justify-content-end gap-1">
         <div class="form-check"><input class="form-check-input" type="checkbox" name="split_size_length" value="1" id="split{{ $p?->id ?? 'new' }}" @checked($p?->split_size_length)><label class="form-check-label" for="split{{ $p?->id ?? 'new' }}">Separate Size and Length columns <span class="text-muted small">(reads "102-154cm" from the description)</span></label></div>
