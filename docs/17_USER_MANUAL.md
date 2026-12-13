@@ -218,6 +218,8 @@ Merchandising and Admin work inquiries for the buyers they hold. Management can 
 4. Press **Add N Rows to File**. The new rows appear at the end of the file; formula columns are calculated, the BOM is updated, and an approved BOM that gained lines goes back for approval.
 **Same Material PI Number on many rows:** after the PO is generated, open the file in **Workspace**. Under the **Material PI Number** column heading press **Fill all rows**, type the PI number and press OK. Every editable row on that page gets it (use the search first to show only the rows you want). Press **Save Changes** to keep it. Rows on other pages are not changed. You can also drag over cells and paste (Ctrl+V) one value.
 
+**Totals while filtering:** when you search or filter the Workspace, the column headings of **PI Amount**, **Budget Amount** and every quantity column (for example **Materials Ordered**, **(Short)/Excess Ordered**, **Receipt Qty**) show a **Total** of all matching rows, on every page. Clear the filter and the totals go away.
+
 **Added the wrong file?** On **Workspace**, **More**, **Undo last import**. It removes that block of rows again, but only while nobody has edited those rows or used them (for example a PO was raised), and only for the latest import of that file. A locked file, or another buyer's file, cannot take new rows.
 
 **Copy and paste in the sheet.** Drag over cells to select a block (the note beside Search says how many). Then:
