@@ -374,6 +374,7 @@
 
             <div class="table-responsive">
                 <table class="table table-bordered align-middle pra-table mb-0">
+                    @php $praExtra = \App\Support\PraExtraColumns::forRows($approvalRows); @endphp
                     <thead>
                         <tr>
                             {{-- Column order is business-defined: IHOD leads,
@@ -394,6 +395,7 @@
                             <th class="c-vendor text-center">Vendor</th>
                             <th class="c-po text-center">PO No.</th>
                             <th class="c-pi text-center">PI No.</th>
+                            @foreach($praExtra as $xc)<th class="text-center">{{ $xc->label }}</th>@endforeach
                             {{-- Renamed from "Type". Same value: material_type, which
                                  falls back to the material description. --}}
                             <th class="c-type text-center">Item Name</th>
@@ -431,6 +433,7 @@
                                 <td class="text-center">{{ $row['vendor_name'] ?: '-' }}</td>
                                 <td class="text-center">{{ $row['material_po_number'] ?: '-' }}</td>
                                 <td class="text-center">{{ $row['material_pi_number'] ?: '-' }}</td>
+                                @foreach($praExtra as $xc)<td class="text-center">{{ ($row['extra'][$xc->id] ?? '') ?: '-' }}</td>@endforeach
                                 {{-- Item Name prints once per run of rows sharing it (like Style). --}}
                                 @if(($row['item_rowspan'] ?? 1) > 0)
                                     <td class="text-center pra-style-cell" style="font-weight:400;" rowspan="{{ $row['item_rowspan'] ?? 1 }}">{{ $row['material_type'] ?: '-' }}</td>
@@ -446,7 +449,7 @@
                                 <td class="text-end fw-semibold {{ $rowSaving !== null && $rowSaving < 0 ? 'text-danger' : '' }}">{{ $rowSaving === null ? '-' : ($rowSaving < 0 ? '-$ ' . $money(abs($rowSaving)) : '$ ' . $money($rowSaving)) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="12" class="text-center py-5 text-muted">No payment request item found.</td></tr>
+                            <tr><td colspan="{{ 12 + $praExtra->count() }}" class="text-center py-5 text-muted">No payment request item found.</td></tr>
                         @endforelse
                     </tbody>
                     <tfoot>
@@ -456,7 +459,7 @@
                              normal PRA look wildly over budget. Otherwise blank. --}}
                         @php $budgetDone = (bool) ($summary['budget_complete'] ?? false); $savingSum = (float) ($summary['saving_sum'] ?? 0); @endphp
                         <tr>
-                            <td colspan="9">Grand Total</td>
+                            <td colspan="{{ 9 + $praExtra->count() }}">Grand Total</td>
                             <td class="text-end">$ {{ $money($summary['total_pi_amount'] ?? 0) }}</td>
                             <td class="text-end">{{ $budgetDone ? '$ ' . $money($summary['budget_sum'] ?? 0) : '' }}</td>
                             <td class="text-end {{ $budgetDone && $savingSum < 0 ? 'text-danger' : '' }}">{{ $budgetDone ? ($savingSum < 0 ? '-$ ' . $money(abs($savingSum)) : '$ ' . $money($savingSum)) : '' }}</td>

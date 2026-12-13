@@ -54,6 +54,7 @@
         <td colspan="8" class="no-border"></td>
         <td colspan="5" class="no-border right"><strong>Total PI Amount: $ {{ $money($summary['total_pi_amount'] ?? 0) }}</strong></td>
     </tr>
+    @php $praExtra = \App\Support\PraExtraColumns::forRows($approvalRows); @endphp
     <tr>
         {{-- Same column order as the preview and the PDF. Comments has no
              counterpart on those two and stays where it was, before the
@@ -64,6 +65,7 @@
         <th>Vendor Name</th>
         <th>Material PO Number</th>
         <th>Material PI Number</th>
+        @foreach($praExtra as $xc)<th>{{ $xc->label }}</th>@endforeach
         <th>Item Name</th>
         <th>Payment Term</th>
         <th>Committed Ex Mill</th>
@@ -87,6 +89,7 @@
             <td class="center">{{ $row['vendor_name'] ?: '-' }}</td>
             <td class="center">{{ $row['material_po_number'] ?: '-' }}</td>
             <td class="center">{{ $row['material_pi_number'] ?: '-' }}</td>
+            @foreach($praExtra as $xc)<td class="center">{{ ($row['extra'][$xc->id] ?? '') ?: '-' }}</td>@endforeach
             @if(($row['item_rowspan'] ?? 1) > 0)
                 <td class="center" style="vertical-align:middle;" rowspan="{{ $row['item_rowspan'] ?? 1 }}">{{ $row['material_type'] ?: '-' }}</td>
             @endif
@@ -99,10 +102,10 @@
             <td class="right">{{ isset($row['budget']) ? $money((float) $row['budget'] - (float) ($row['pi_amount'] ?? 0)) : '-' }}</td>
         </tr>
     @empty
-        <tr><td colspan="13" class="center">No payment request item found.</td></tr>
+        <tr><td colspan="{{ 13 + $praExtra->count() }}" class="center">No payment request item found.</td></tr>
     @endforelse
     @php $budgetDone = (bool) ($summary['budget_complete'] ?? false); @endphp
-    <tr class="grand"><td colspan="10">Grand Total</td><td class="right">{{ $money($summary['total_pi_amount'] ?? 0) }}</td><td class="right">{{ $budgetDone ? $money($summary['budget_sum'] ?? 0) : '' }}</td><td class="right">{{ $budgetDone ? $money($summary['saving_sum'] ?? 0) : '' }}</td></tr>
+    <tr class="grand"><td colspan="{{ 10 + $praExtra->count() }}">Grand Total</td><td class="right">{{ $money($summary['total_pi_amount'] ?? 0) }}</td><td class="right">{{ $budgetDone ? $money($summary['budget_sum'] ?? 0) : '' }}</td><td class="right">{{ $budgetDone ? $money($summary['saving_sum'] ?? 0) : '' }}</td></tr>
     <tr><td colspan="13" class="no-border"></td></tr>
     @php $signBlocks = \App\Support\PaymentRequestSettings::signatureBlocksFor($paymentRequest, true); @endphp
     @php

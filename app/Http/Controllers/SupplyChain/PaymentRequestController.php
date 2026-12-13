@@ -2012,7 +2012,19 @@ class PaymentRequestController extends Controller
             'shipment_month' => data_get($item->data, 'shipment_month'),
             'delivery_term' => $item->delivery_term,
             'source_count' => 1,
+            // Admin-defined extra columns (e.g. Consolidator PI), read from the source Workspace row.
+            'extra' => \App\Support\PraExtraColumns::valuesForRow((int) $item->excel_row_id ?: null, $this->praExtraColumnSet()),
         ];
+    }
+
+    protected ?\Illuminate\Support\Collection $praExtraSet = null;
+
+    /** Every active extra column; the views pick the ones that apply to the PRA's buyers. */
+    protected function praExtraColumnSet(): \Illuminate\Support\Collection
+    {
+        return $this->praExtraSet ??= \Illuminate\Support\Facades\Schema::hasTable('pra_extra_columns')
+            ? \App\Models\PraExtraColumn::query()->where('is_active', true)->get()
+            : collect();
     }
 
     /** @var array<int, string|null> */
@@ -2078,7 +2090,24 @@ class PaymentRequestController extends Controller
             'shipment_month' => $this->joinUnique($rows->pluck('shipment_month')), 
             'delivery_term' => $this->joinUnique($rows->pluck('delivery_term')), 
             'source_count' => $rows->sum(fn ($row) => (int) ($row['source_count'] ?? 1)),
+            'extra' => $this->mergeExtra($rows),
         ];
+    }
+
+    /** Extra column values of merged lines: the distinct values, joined. */
+    protected function mergeExtra($rows): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            foreach ((array) ($row['extra'] ?? []) as $id => $value) {
+                $value = trim((string) $value);
+                if ($value !== '' && ! in_array($value, $out[$id] ?? [], true)) {
+                    $out[$id][] = $value;
+                }
+            }
+        }
+
+        return array_map(fn ($values) => implode(', ', $values), $out);
     }
 
     protected function summaryFromApprovalRows($rows): array

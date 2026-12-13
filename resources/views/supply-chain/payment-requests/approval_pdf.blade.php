@@ -172,6 +172,7 @@
 
 <div class="total">Total PI Amount: $ {{ $money($summary['total_pi_amount'] ?? 0) }}</div>
 
+@php $praExtra = \App\Support\PraExtraColumns::forRows($approvalRows); @endphp
 <table class="report">
     <thead>
         <tr>
@@ -184,6 +185,7 @@
             <th class="w-vendor">Vendor</th>
             <th class="w-po">PO No.</th>
             <th class="w-pi">PI No.</th>
+            @foreach($praExtra as $xc)<th>{{ $xc->label }}</th>@endforeach
             {{-- Renamed from "Type"; same material_type value. --}}
             <th class="w-type">Item Name</th>
             <th class="w-term">Pay Term</th>
@@ -209,6 +211,7 @@
                 <td class="center">{{ $row['vendor_name'] ?: '-' }}</td>
                 <td class="center">{{ $row['material_po_number'] ?: '-' }}</td>
                 <td class="center">{{ $row['material_pi_number'] ?: '-' }}</td>
+                @foreach($praExtra as $xc)<td class="center">{{ ($row['extra'][$xc->id] ?? '') ?: '-' }}</td>@endforeach
                 @if(($row['item_rowspan'] ?? 1) > 0)
                     <td class="center" style="vertical-align:middle;" rowspan="{{ $row['item_rowspan'] ?? 1 }}">{{ $row['material_type'] ?: '-' }}</td>
                 @endif
@@ -220,11 +223,11 @@
                 <td class="right" @if($rowSaving !== null && $rowSaving < 0) style="color:#b42318;" @endif>{{ $rowSaving === null ? '-' : ($rowSaving < 0 ? '-$' . $money(abs($rowSaving)) : '$' . $money($rowSaving)) }}</td>
             </tr>
         @empty
-            <tr><td colspan="12" class="center">No payment request item found.</td></tr>
+            <tr><td colspan="{{ 12 + $praExtra->count() }}" class="center">No payment request item found.</td></tr>
         @endforelse
         @php $budgetDone = (bool) ($summary['budget_complete'] ?? false); $savingSum = (float) ($summary['saving_sum'] ?? 0); @endphp
         <tr class="grand">
-            <td colspan="9">Grand Total</td>
+            <td colspan="{{ 9 + $praExtra->count() }}">Grand Total</td>
             <td class="right">${{ $money($summary['total_pi_amount'] ?? 0) }}</td>
             <td class="right">{{ $budgetDone ? '$' . $money($summary['budget_sum'] ?? 0) : '' }}</td>
             <td class="right">{{ $budgetDone ? ($savingSum < 0 ? '-$' . $money(abs($savingSum)) : '$' . $money($savingSum)) : '' }}</td>
