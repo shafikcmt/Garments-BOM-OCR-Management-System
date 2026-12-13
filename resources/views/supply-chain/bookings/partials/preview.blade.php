@@ -593,6 +593,87 @@
         .booking-format-preview-box .bf-sheet { max-width: none; }
     }
 .bf-sub-row td{background:#eef3f8;border-top:1px solid #8aa1b8;white-space:nowrap;}
+
+    /* ===== Preview chrome modernization (UI only; the .bf-sheet paper is untouched) ===== */
+    /* B. Banners: one calm, compact style. Amber = needs attention, green = draft. */
+    .booking-format-preview-box .bf-batch-banner {
+        margin-bottom: 10px; padding: 8px 12px; border-radius: 10px;
+        border: 1px solid #F5D9A6; background: #FFF8EB; box-shadow: none;
+    }
+    .booking-format-preview-box .bf-batch-note, .booking-format-preview-box .bf-batch-count { color: #8A5A00; font-size: 12.5px; font-weight: 700; line-height: 1.35; }
+    .booking-format-preview-box .bf-draft-banner { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; font-size: 12.5px; }
+
+    /* C. Edit panel: even field height, labels and rhythm. */
+    .booking-format-preview-box .booking-preview-edit-panel .form-control:not(textarea),
+    .booking-format-preview-box .booking-preview-edit-panel .form-select { min-height: 38px; height: 38px; }
+    .booking-format-preview-box .booking-preview-edit-panel .form-control-sm.bf-uom-input { height: 32px; min-height: 32px; }
+    .booking-format-preview-box .booking-preview-edit-panel label.form-label { margin-bottom: 4px; }
+    .booking-format-preview-box .booking-preview-edit-panel .row { --bs-gutter-y: .75rem; --bs-gutter-x: .75rem; }
+    .booking-format-preview-box .booking-preview-save-btn { min-height: 38px; padding: 0 20px; font-weight: 800; }
+    .booking-format-preview-box .booking-preview-add-note { min-height: 34px; font-weight: 700; }
+    .booking-format-preview-box .booking-preview-note-row { align-items: flex-start; }
+    .booking-format-preview-box .bp-remove { min-height: 32px; white-space: nowrap; }
+    .booking-format-preview-box .bp-note-index { flex: 0 0 auto; }
+
+    /* D. PO lines panel: one control height, toolbar that wraps on purpose. */
+    .booking-format-preview-box .bf-lines-toolbar { gap: 8px 10px; padding: 8px 12px; align-items: center; }
+    .booking-format-preview-box .bf-lines-toolbar .bf-act-btn { min-height: 32px; padding: 0 12px; font-size: 12px; flex: 0 0 auto; }
+    .booking-format-preview-box .bf-lines-toolbar .bf-act-btn i { font-size: 12px; }
+    .booking-format-preview-box .bf-lines-toolbar .bf-pick-all { min-height: 32px; margin-right: 4px; }
+    .booking-format-preview-box .bf-lines-toolbar .form-select.bf-style-filter { height: 32px; min-height: 32px; padding: 0 28px 0 10px; font-size: 12px; width: auto; max-width: 220px; display: inline-block; vertical-align: middle; }
+    .booking-format-preview-box .bf-act-btn[disabled] { opacity: .5; cursor: not-allowed; }
+    .booking-format-preview-box .bf-lines-table td.no-print { white-space: nowrap; width: 1%; }
+    .booking-format-preview-box .bf-lines-table .bf-act-group { flex-direction: row; flex-wrap: nowrap; gap: 6px; }
+    .booking-format-preview-box .bf-lines-table .bf-act-btn { min-height: 28px; padding: 0 10px; font-size: 11.5px; }
+    .booking-format-preview-box .bf-lines-scroll { overflow: auto; -webkit-overflow-scrolling: touch; }
+    .booking-format-preview-box .bf-lines-table { min-width: 640px; table-layout: auto; }
+    .booking-format-preview-box .bf-lines-table .bf-col-fit { width: 1%; white-space: nowrap; }
+
+    /* E. Colour chips: one height, clear on/off, scrolls sideways instead of wrapping into a wall. */
+    .booking-format-preview-box .bf-colour-bar { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+    .booking-format-preview-box .bf-colour-bar > * { flex: 0 0 auto; }
+    .booking-format-preview-box .bf-colour-chip, .booking-format-preview-box .bf-colour-clear {
+        display: inline-flex; align-items: center; height: 30px; padding: 0 12px; font-size: 12px; line-height: 1;
+        transition: background .15s, border-color .15s, color .15s;
+    }
+    .booking-format-preview-box .bf-colour-chip:hover { border-color: #0d6e9a; background: #F2F9FD; }
+    .booking-format-preview-box .bf-colour-chip.is-on { box-shadow: 0 0 0 2px rgba(13,110,154,.22); }
+    .booking-format-preview-box .bf-colour-chip.is-on:hover { background: #0b5f86; }
+    .booking-format-preview-box .bf-colour-clear { color: #5B7383; }
+    .booking-format-preview-box .bf-colour-clear:hover { color: #B91C1C; border-color: #FECACA; background: #FEF2F2; }
+    .booking-format-preview-box .bf-colour-chip:focus-visible, .booking-format-preview-box .bf-colour-clear:focus-visible,
+    .booking-format-preview-box .bf-act-btn:focus-visible { outline: 2px solid #0284C7; outline-offset: 2px; }
+
+    /* F/G. UOM rows and instruction cards. */
+    .booking-format-preview-box .bf-uom-input { max-width: 120px; }
+    .booking-format-preview-box .bp-subcard { border-radius: 10px; }
+
+    /* H. Sheet surround: contained, scrolls sideways on narrow screens. */
+    .booking-format-preview-box .bf-sheet-scroll, .booking-format-preview-box .bf-zoom-wrap { max-width: 100%; }
+
+    /* I. Footer: sits at the bottom of the scroll area, never over content. */
+    .booking-format-preview-box .bf-action-footer { bottom: -14px; margin: 14px -14px -14px; padding: 10px 16px; border-radius: 0; }
+    .booking-format-preview-box .bf-action-footer-buttons .btn { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+    .booking-format-preview-box .bf-action-footer-buttons .preview-save-draft-btn { order: 1; }
+    .booking-format-preview-box .bf-action-footer-buttons .booking-preview-cancel { order: 2; }
+    .booking-format-preview-box .bf-action-footer-buttons .preview-generate-po-btn { order: 3; }
+    @media (max-width: 767px) {
+        .booking-format-preview-box .booking-preview-edit-panel .col-md-3,
+        .booking-format-preview-box .booking-preview-edit-panel .col-md-4,
+        .booking-format-preview-box .booking-preview-edit-panel .col-md-5,
+        .booking-format-preview-box .booking-preview-edit-panel .col-md-6,
+        .booking-format-preview-box .booking-preview-edit-panel .col-md-7 { flex: 0 0 100%; max-width: 100%; }
+        .booking-format-preview-box .booking-preview-note-row { flex-wrap: wrap; }
+    }
+    @media (max-width: 575px) {
+        .booking-format-preview-box .bf-action-footer { bottom: -8px; margin: 12px -8px -8px; padding: 8px 10px; }
+        .booking-format-preview-box .bf-action-footer-help { display: none; }
+        .booking-format-preview-box .bf-action-footer-buttons { width: 100%; }
+        .booking-format-preview-box .bf-action-footer-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+        .booking-format-preview-box .bf-action-footer-buttons .btn { flex: 1 1 calc(50% - 4px); }
+        .booking-format-preview-box .bf-action-footer-buttons .preview-generate-po-btn { order: 0; flex-basis: 100%; }
+        .booking-format-preview-box .bf-lines-toolbar .bf-act-btn { flex: 1 1 auto; }
+    }
 </style>
 
 <div class="booking-format-preview-box">
@@ -754,11 +835,11 @@
                     <label class="form-label">From</label>
                     <input type="text" name="booking[from]" value="{{ $bookingData['from'] ?? '' }}" class="form-control">
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label">Item Type</label>
                     <input type="text" name="booking[item_type]" value="{{ $bookingData['item_type'] ?? '' }}" class="form-control">
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label">Incoterm</label>
                     <select name="booking[incoterm]" class="form-select">
                         <option value="">Select incoterm if required</option>
@@ -770,7 +851,7 @@
                         @endif
                     </select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label">Ship Mode</label>
                     <select name="booking[ship_mode]" class="form-select">
                         <option value="">Select ship mode if required</option>
@@ -1010,19 +1091,19 @@
             @endif
             <div class="bf-lines-scroll">
                 <table class="bf-lines-table">
-                    <thead><tr>@if($showWsLinks && $pickableLines > 1)<th style="width:34px;"></th>@endif<th>#</th><th>Item / Description</th><th>Color</th><th class="text-end">Qty</th><th>Action</th></tr></thead>
+                    <thead><tr>@if($showWsLinks && $pickableLines > 1)<th class="bf-col-fit" style="width:34px;"></th>@endif<th class="bf-col-fit">#</th><th>Item / Description</th><th class="bf-col-fit">Color</th><th class="text-end bf-col-fit">Qty</th><th>Action</th></tr></thead>
                     <tbody>
                         @foreach($items as $index => $item)
                             @php $wsLink = $showWsLinks ? $wsLinkFor($item) : null; @endphp
                             @php $pickIds = array_values(array_filter((array) ($item['row_ids'] ?? [$item['row_id'] ?? null]))); @endphp
                             <tr class="bf-panel-line" data-panel-line="{{ $index }}" data-style="{{ trim((string) ($item['style_order'] ?? '')) }}">
                                 @if($showWsLinks && $pickableLines > 1)
-                                    <td>@if(! empty($pickIds))<input type="checkbox" class="form-check-input bf-line-pick" data-style="{{ trim((string) ($item['style_order'] ?? '')) }}" data-color="{{ trim((string) ($item['color'] ?? '')) }}" data-row-ids="{{ implode(',', $pickIds) }}" aria-label="Select line {{ $index + 1 }}">@endif</td>
+                                    <td class="bf-col-fit">@if(! empty($pickIds))<input type="checkbox" class="form-check-input bf-line-pick" data-style="{{ trim((string) ($item['style_order'] ?? '')) }}" data-color="{{ trim((string) ($item['color'] ?? '')) }}" data-row-ids="{{ implode(',', $pickIds) }}" aria-label="Select line {{ $index + 1 }}">@endif</td>
                                 @endif
-                                <td>{{ $index + 1 }}</td>
+                                <td class="bf-col-fit">{{ $index + 1 }}</td>
                                 <td><strong>{{ $item['item_name'] ?? '' }}</strong> <span class="text-muted">{{ \Illuminate\Support\Str::limit((string) ($item['description'] ?? ''), 70) }}</span></td>
-                                <td>{{ $item['color'] ?? '' }}</td>
-                                <td class="text-end">{{ number_format($lineTotalQty($item), 2) }}</td>
+                                <td class="bf-col-fit">{{ $item['color'] ?? '' }}</td>
+                                <td class="text-end bf-col-fit">{{ number_format($lineTotalQty($item), 2) }}</td>
                                 <td class="no-print">
                                     <div class="bf-act-group">
                                         @if($wsLink)
