@@ -505,9 +505,21 @@ it('uses the saved format for the matching supplier and renders it on the PO pri
         'extra_headers' => [['label' => 'PI NO', 'value' => 'PI-77']],
     ])->assertSessionHasNoErrors();
 
-    $this->actingAs($user)->get(route('supply_chain.format_profiles.index'))->assertOk()->assertSee('PO Format by Supplier');
+    $this->actingAs($user)->get(route('supply_chain.format_profiles.index'))->assertOk()->assertSee('PO Format by Item');
 
     {
         $this->actingAs($user)->get(route('supply_chain.bookings.print', $po))->assertOk()->assertSee('Waist')->assertSee('PI-77');
     }
+});
+
+it('picks the PO format by item first, and by supplier when it is named too', function () {
+    \App\Models\BookingFormatProfile::create(['name' => 'Any drawcord', 'item_name' => 'Drawcord', 'split_size_length' => true]);
+    \App\Models\BookingFormatProfile::create(['name' => 'Wilson drawcord', 'item_name' => 'Drawcord', 'vendor_name' => 'Wilson', 'column_labels' => ['size' => 'Waist']]);
+    \App\Models\BookingFormatProfile::create(['name' => 'Zip', 'item_name' => 'Zipper', 'column_labels' => ['size' => 'Z']]);
+
+    $data = fn ($to, $item) => ['to' => $to, 'items' => [['item_name' => $item]]];
+
+    expect(\App\Support\BookingFormat::forBooking($data('Wilson Ltd', 'Drawcord'))->column('size'))->toBe('Waist')
+        ->and(\App\Support\BookingFormat::forBooking($data('SBS', 'Drawcord'))->splits())->toBeTrue()
+        ->and(\App\Support\BookingFormat::forBooking($data('SBS', 'Button'))->column('size'))->toBe('Size');
 });

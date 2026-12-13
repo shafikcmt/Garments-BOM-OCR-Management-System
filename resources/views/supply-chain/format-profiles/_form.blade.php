@@ -8,9 +8,13 @@
         <label class="form-label">Format name <span class="text-danger">*</span></label>
         <input type="text" name="name" value="{{ $p?->name }}" maxlength="255" class="form-control" placeholder="e.g. Wilson drawcord" required>
     </div>
-    <div class="col-md-4">
-        <label class="form-label">Supplier name <span class="text-danger">*</span></label>
-        <input type="text" name="vendor_name" list="fpSuppliers" value="{{ $p?->vendor_name }}" maxlength="255" class="form-control" placeholder="Pick from the list or type, e.g. Wilson" required>
+    <div class="col-md-2">
+        <label class="form-label">Item <span class="text-muted small">(main)</span></label>
+        <input type="text" name="item_name" list="fpItems" value="{{ $p?->item_name }}" maxlength="255" class="form-control" placeholder="e.g. Drawcord">
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">Supplier <span class="text-muted small">(optional)</span></label>
+        <input type="text" name="vendor_name" list="fpSuppliers" value="{{ $p?->vendor_name }}" maxlength="255" class="form-control" placeholder="e.g. Wilson">
     </div>
     <div class="col-md-4 d-flex flex-column justify-content-end gap-1">
         <div class="form-check"><input class="form-check-input" type="checkbox" name="split_size_length" value="1" id="split{{ $p?->id ?? 'new' }}" @checked($p?->split_size_length)><label class="form-check-label" for="split{{ $p?->id ?? 'new' }}">Separate Size and Length columns <span class="text-muted small">(reads "102-154cm" from the description)</span></label></div>

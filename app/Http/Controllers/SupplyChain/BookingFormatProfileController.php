@@ -17,6 +17,7 @@ class BookingFormatProfileController extends Controller
             'columns' => BookingFormat::COLUMNS,
             'headers' => BookingFormat::HEADERS,
             // Supplier names to pick from: the Work Sheet vendors plus the Supplier master.
+            'itemNames' => (fn () => $this->dropdownOptions('item'))->call(app(BookingController::class)),
             'supplierNames' => (fn () => $this->dropdownOptions('vendor'))->call(app(BookingController::class))
                 ->merge(\App\Models\Supplier::query()->whereNotNull('supplier_name')->orderBy('supplier_name')->pluck('supplier_name'))
                 ->map(fn ($n) => trim((string) $n))->filter()->unique(fn ($n) => mb_strtolower($n))->sort()->values(),
@@ -48,7 +49,8 @@ class BookingFormatProfileController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'vendor_name' => ['required', 'string', 'max:255'],
+            'vendor_name' => ['nullable', 'string', 'max:255', 'required_without:item_name'],
+            'item_name' => ['nullable', 'string', 'max:255', 'required_without:vendor_name'],
             'column_labels' => ['nullable', 'array'],
             'column_labels.*' => ['nullable', 'string', 'max:40'],
             'header_labels' => ['nullable', 'array'],
@@ -66,7 +68,8 @@ class BookingFormatProfileController extends Controller
 
         return [
             'name' => trim($data['name']),
-            'vendor_name' => trim($data['vendor_name']),
+            'vendor_name' => trim((string) ($data['vendor_name'] ?? '')) ?: null,
+            'item_name' => trim((string) ($data['item_name'] ?? '')) ?: null,
             'is_active' => $request->boolean('is_active'),
             'split_size_length' => $request->boolean('split_size_length'),
             'column_labels' => $clean($data['column_labels'] ?? [], BookingFormat::COLUMNS),

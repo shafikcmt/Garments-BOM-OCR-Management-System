@@ -31,27 +31,43 @@ class BookingFormat
     {
     }
 
-    /** The profile for the supplier named on the booking, or the standard format. */
+    /**
+     * The format for a booking. A format can be set for an item (e.g. Drawcord), a supplier,
+     * or both. It applies only when everything it names matches; the most specific wins
+     * (item + supplier, then item only, then supplier only). Otherwise the standard format.
+     */
     public static function forBooking(array $bookingData): self
     {
         $to = mb_strtolower(trim((string) ($bookingData['to'] ?? '')));
+        $itemNames = collect([(string) ($bookingData['item_type'] ?? '')])
+            ->merge(collect($bookingData['items'] ?? [])->flatMap(fn ($i) => [(string) ($i['item_name'] ?? ''), (string) ($i['item_type'] ?? '')]))
+            ->map(fn ($v) => mb_strtolower(trim($v)))->filter()->unique()->values();
 
-        if ($to === '') {
-            return new self();
+        $best = null;
+        $bestScore = 0;
+
+        foreach (BookingFormatProfile::query()->where('is_active', true)->orderBy('id')->get() as $p) {
+            $vendor = mb_strtolower(trim((string) $p->vendor_name));
+            $item = mb_strtolower(trim((string) $p->item_name));
+
+            if ($vendor === '' && $item === '') {
+                continue;
+            }
+            if ($vendor !== '' && ! ($to !== '' && ($vendor === $to || str_contains($to, $vendor)))) {
+                continue;
+            }
+            if ($item !== '' && ! $itemNames->contains(fn ($n) => $n === $item || str_contains($n, $item))) {
+                continue;
+            }
+
+            $score = ($item !== '' ? 2 : 0) + ($vendor !== '' ? 1 : 0);
+            if ($score > $bestScore) {
+                $best = $p;
+                $bestScore = $score;
+            }
         }
 
-        $profile = BookingFormatProfile::query()
-            ->where('is_active', true)
-            ->whereNotNull('vendor_name')
-            ->orderBy('id')
-            ->get()
-            ->first(function ($p) use ($to) {
-                $name = mb_strtolower(trim((string) $p->vendor_name));
-
-                return $name !== '' && ($name === $to || str_contains($to, $name));
-            });
-
-        return new self($profile);
+        return new self($best);
     }
 
     public function column(string $key): string

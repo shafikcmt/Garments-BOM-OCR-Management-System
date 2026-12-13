@@ -15,12 +15,13 @@
             <span class="app-stat-icon" style="width:46px;height:46px;border-radius:15px;font-size:20px;"><i class="bi bi-layout-text-window" aria-hidden="true"></i></span>
             <div>
                 <div class="app-hero-eyebrow">Supply Chain / PO Generate</div>
-                <h3 class="app-hero-title mb-0">PO Format by Supplier</h3>
-                <div class="text-muted small">A supplier without a format here gets the standard PO sheet.</div>
+                <h3 class="app-hero-title mb-0">PO Format by Item</h3>
+                <div class="text-muted small">Set a format for an item (e.g. Drawcord), and optionally one supplier. A PO with no matching format gets the standard PO sheet.</div>
             </div>
         </div>
     </div>
 
+    <datalist id="fpItems">@foreach($itemNames as $n)<option value="{{ $n }}"></option>@endforeach</datalist>
     <datalist id="fpSuppliers">@foreach($supplierNames as $n)<option value="{{ $n }}"></option>@endforeach</datalist>
 
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
@@ -43,7 +44,7 @@
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <strong>{{ $profile->name }}</strong>
-                            <span class="text-muted">- {{ $profile->vendor_name }}</span>
+                            <span class="text-muted">- {{ collect([$profile->item_name ? 'Item: '.$profile->item_name : null, $profile->vendor_name ? 'Supplier: '.$profile->vendor_name : null])->filter()->implode(' | ') }}</span>
                             @if($profile->split_size_length)<span class="badge text-bg-info ms-2">Size + Length</span>@endif
                             @unless($profile->is_active)<span class="badge text-bg-secondary ms-2">Inactive</span>@endunless
                         </div>
