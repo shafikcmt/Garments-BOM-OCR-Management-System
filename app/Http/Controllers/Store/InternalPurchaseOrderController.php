@@ -73,7 +73,7 @@ class InternalPurchaseOrderController extends Controller
 
         return view('store.purchasing.po-direct', [
             'lines' => $lines,
-            'suppliers' => \App\Models\GeneralStockSupplier::query()->selectable()->get(['id', 'name', 'phone']),
+            'suppliers' => \App\Models\GeneralStockSupplier::query()->selectable()->get(['id', 'name', 'phone', 'address', 'contact_person']),
         ]);
     }
 
@@ -86,6 +86,10 @@ class InternalPurchaseOrderController extends Controller
             'reference_no' => ['nullable', 'string', 'max:100'],
             'payment_terms' => ['nullable', 'string', 'max:2000'],
             'remarks' => ['nullable', 'string', 'max:2000'],
+            'supplier_phone' => ['nullable', 'string', 'max:50'],
+            'supplier_address' => ['nullable', 'string', 'max:1000'],
+            'contact_person' => ['nullable', 'string', 'max:255'],
+            'save_supplier' => ['nullable', 'boolean'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.qty' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'lines.*.rate' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
@@ -97,6 +101,15 @@ class InternalPurchaseOrderController extends Controller
 
         if ($lines->count() !== count($ids)) {
             return redirect()->route('store.purchasing.queue')->with('warning', 'Some of those items are no longer waiting to be purchased. Tick them again.');
+        }
+
+        // The supplier's phone / address / contact can be corrected here; ticking "save" keeps the change on the supplier.
+        if ($request->boolean('save_supplier')) {
+            $supplier->update([
+                'phone' => $data['supplier_phone'] ?? null,
+                'address' => $data['supplier_address'] ?? null,
+                'contact_person' => $data['contact_person'] ?? null,
+            ]);
         }
 
         $po = $this->service->createDirect($request->user(), $supplier, $lines, $data['lines'], $data);

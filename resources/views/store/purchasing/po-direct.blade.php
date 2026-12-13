@@ -32,10 +32,10 @@
                         <select name="supplier" id="dpSupplier" class="form-select @error('supplier') is-invalid @enderror" required>
                             <option value="">Choose supplier</option>
                             @foreach($suppliers as $s)
-                                <option value="{{ $s->id }}" @selected((int) old('supplier') === $s->id)>{{ $s->name }}{{ $s->phone ? ' — '.$s->phone : '' }}</option>
+                                <option value="{{ $s->id }}" data-phone="{{ $s->phone }}" data-address="{{ $s->address }}" data-contact="{{ $s->contact_person }}" @selected((int) old('supplier') === $s->id)>{{ $s->name }}{{ $s->phone ? ' — '.$s->phone : '' }}</option>
                             @endforeach
                         </select>
-                        <div class="form-text">Not in the list? Add the supplier first on the Suppliers screen.</div>
+                        <div class="form-text">Not in the list? <a href="{{ route('store.purchasing.suppliers.index') }}" target="_blank" rel="noopener">Add or edit suppliers</a> (opens in a new tab), then reload this page.</div>
                     </div>
                     <div class="col-12 col-md-3">
                         <label class="form-label small mb-1" for="dpRef">Reference No.</label>
@@ -45,6 +45,33 @@
                         <label class="form-label small mb-1" for="dpPay">Payment terms</label>
                         <input type="text" name="payment_terms" id="dpPay" class="form-control" maxlength="2000" value="{{ old('payment_terms') }}" placeholder="Leave empty to use the default">
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card gx-stock-card mb-3" id="dpSupplierCard" hidden>
+            <div class="gx-stock-card-body">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <h6 class="mb-0"><i class="bi bi-shop me-1" aria-hidden="true"></i>Supplier details on this PO</h6>
+                    <span class="small text-muted">Correct them here if they changed. They print on the PO.</span>
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small mb-1" for="dpContact">Contact person</label>
+                        <input type="text" name="contact_person" id="dpContact" class="form-control" maxlength="255" value="{{ old('contact_person') }}">
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small mb-1" for="dpPhone">Phone</label>
+                        <input type="text" name="supplier_phone" id="dpPhone" class="form-control" maxlength="50" value="{{ old('supplier_phone') }}">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label small mb-1" for="dpAddress">Address</label>
+                        <input type="text" name="supplier_address" id="dpAddress" class="form-control" maxlength="1000" value="{{ old('supplier_address') }}">
+                    </div>
+                </div>
+                <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" name="save_supplier" id="dpSave" value="1" @checked(old('save_supplier'))>
+                    <label class="form-check-label small" for="dpSave">Also save these details on the supplier</label>
                 </div>
             </div>
         </div>
@@ -129,6 +156,21 @@
     }
     rows.forEach(function (r) { r.addEventListener('input', calc); });
     calc();
+
+    // Choosing a supplier fills in its details, which can be corrected before the PO is made.
+    var sel = document.getElementById('dpSupplier'), card = document.getElementById('dpSupplierCard');
+    var fresh = {{ old('supplier') ? 'true' : 'false' }};   // coming back after an error: keep what was typed
+    function showSupplier() {
+        var o = sel.options[sel.selectedIndex];
+        card.hidden = !sel.value;
+        if (!sel.value) return;
+        if (fresh) { fresh = false; return; }
+        document.getElementById('dpContact').value = o.dataset.contact || '';
+        document.getElementById('dpPhone').value = o.dataset.phone || '';
+        document.getElementById('dpAddress').value = o.dataset.address || '';
+    }
+    sel.addEventListener('change', showSupplier);
+    showSupplier();
 })();
 </script>
 @endsection

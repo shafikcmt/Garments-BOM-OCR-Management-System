@@ -137,6 +137,12 @@
                                 <strong class="small">Selected items <span data-tray-count></span></strong>
                                 <span class="small text-muted d-none d-md-inline">Kept while you search or filter.</span>
                                 <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-all="0"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear selection</button>
+                                @if($canMakeCs)
+                                    <button type="submit" class="btn btn-sm btn-primary" data-submit><i class="bi bi-columns-gap me-1" aria-hidden="true"></i>Make CS from these</button>
+                                @endif
+                                @if($canMakePo)
+                                    <button type="submit" class="btn btn-sm btn-success" data-submit formaction="{{ route('store.purchasing.po.direct.start') }}"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Make PO from these (no CS)</button>
+                                @endif
                             </div>
                             <div class="tp-selected-scroll">
                                 <table class="table table-sm tp-table mb-0">
@@ -188,11 +194,6 @@
                                             <i class="bi bi-columns-gap me-1" aria-hidden="true"></i>Make CS
                                         </button>
                                     @endif
-                                    @if($canMakePo)
-                                        <button type="button" class="btn btn-sm btn-outline-success" data-only-po="{{ $gid }}" title="Make a PO for {{ $groupReq ? 'this requisition' : $category }} without a Comparative Statement">
-                                            <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Make PO
-                                        </button>
-                                    @endif
                                 </div>
                             </div>
                             <div class="tp-group-body table-responsive" data-body="{{ $gid }}">
@@ -242,7 +243,7 @@
                             <span class="tp-cta-count" data-count>0 selected</span>
                             <button type="button" class="btn btn-outline-secondary" data-all="0"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear selection</button>
                             @if($canMakePo)
-                                <button type="submit" class="btn btn-success" data-submit data-po formaction="{{ route('store.purchasing.po.direct.start') }}" disabled><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Make PO (no CS)</button>
+                                <button type="submit" class="btn btn-success" data-submit formaction="{{ route('store.purchasing.po.direct.start') }}" disabled><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Make PO (no CS)</button>
                             @endif
                             @if($canMakeCs)
                                 <button type="submit" class="btn btn-primary" data-submit disabled><i class="bi bi-card-checklist me-1" aria-hidden="true"></i>Review &amp; Make CS</button>
@@ -395,16 +396,6 @@
             boxes.forEach(function (b) { if (b.dataset.groupId === btn.dataset.only) setBox(b, true); });
             persist(); refresh();
             form.requestSubmit();
-        });
-    });
-
-    // One category, one purchase order made straight from the list (no Comparative Statement).
-    form.querySelectorAll('[data-only-po]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            sel = {};
-            boxes.forEach(function (b) { if (b.dataset.groupId === btn.dataset.onlyPo) setBox(b, true); });
-            persist(); refresh();
-            form.requestSubmit(form.querySelector('[data-po]'));
         });
     });
 
