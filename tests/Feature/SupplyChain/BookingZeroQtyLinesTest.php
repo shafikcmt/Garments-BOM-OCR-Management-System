@@ -255,6 +255,22 @@ it('stores vendor details and new units when Save & Preview is pressed, without 
     expect(\App\Models\Supplier::where('legal_name', 'Suzhou Oracle')->value('contact_person'))->toBe('Bill Jia');
 });
 
+it('pre-fills the vendor details saved once on the next booking of the same vendor', function () {
+    [$a] = zqGroup([['Red', 10]]);
+    $user = zqUser();
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a), [
+        'save_edits' => true,
+        'booking' => ['attn' => 'Chris Remembered', 'email' => 'chris@remember.test', 'address' => 'Remembered Street 9', 'incoterm' => 'FOB', 'ship_mode' => 'AIR / SEA'],
+    ])->assertOk();
+
+    // The vendor learned from the PO is a draft, which used to hide it from the pre-fill.
+    expect(\App\Models\Supplier::where('contact_person', 'Chris Remembered')->value('approval_status'))->not->toBe('approved');
+
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->json('preview_html');
+    expect($html)->toContain('Chris Remembered')->toContain('chris@remember.test')->toContain('Remembered Street 9');
+});
+
 it('lets Supply Chain manage Bill To / Ship To from the side menu', function () {
     $user = zqUser();
     $buyer = \App\Models\Buyer::create(['buyer_code' => 'HB', 'buyer_name' => 'HUGO BOSS', 'is_active' => true]);

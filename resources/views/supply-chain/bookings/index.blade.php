@@ -1673,16 +1673,97 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     /* PO lines panel in "sheet lines" mode: the panel lists the Work Sheet's own lines while the PO sheet
-       is merged. Taking a sheet line off (or putting it back) asks the server to draw the preview again,
-       so the merged line's quantity, total and sub totals are worked out by the same code as the PO. */
-    async function redrawWithExcluded(box, excludedIds) {
+       is merged. Remove / Undo change the panel INSTANTLY; the PO sheet below is redrawn by the server
+       (same merge code as the PO) once, a moment after the last click, so many clicks cost one redraw. */
+    const srcDesired = new Map();   // sheet row id -> removed? (clicks not yet confirmed by a redraw)
+    let srcTimer = null;
+    let srcBusy = false;
+
+    function srcBox() { return previewContent?.querySelector('.booking-format-preview-box') || null; }
+    function srcPanel() { return srcBox()?.querySelector('.bf-lines-panel[data-src-mode="1"]') || null; }
+
+    function srcApplyLocal(tr, removed) {
+        tr.classList.toggle('bf-line-removed', removed);
+        const btn = tr.querySelector('.bf-src-remove');
+        if (btn) {
+            btn.innerHTML = removed
+                ? '<i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Undo</span>'
+                : '<i class="bi bi-x-lg" aria-hidden="true"></i><span>Remove</span>';
+        }
+        const pick = tr.querySelector('.bf-line-pick');
+        if (pick) { if (removed) pick.checked = false; pick.disabled = removed; }
+    }
+
+    function srcRefreshCounts(panel) {
+        const rows = Array.from(panel.querySelectorAll('tr.bf-panel-line[data-src-row]'));
+        const live = rows.filter(function (tr) { return !tr.classList.contains('bf-line-removed'); }).length;
+        const summary = panel.querySelector('summary');
+        if (summary) summary.innerHTML = summary.innerHTML.replace(/PO lines \(\d+\)/, 'PO lines (' + live + ')');
+        panel.querySelectorAll('.bf-colour-chip').forEach(function (chip) {
+            const n = rows.filter(function (tr) { return !tr.classList.contains('bf-line-removed') && tr.querySelector('.bf-line-pick')?.dataset.color === chip.dataset.color; }).length;
+            const b = chip.querySelector('b'); if (b) b.textContent = n;
+            chip.hidden = n === 0;
+        });
+        const any = panel.querySelector('.bf-line-pick');
+        if (any) any.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function srcExcludedFromDom(panel) {
+        const box = panel.closest('.booking-format-preview-box');
+        const set = new Set();
+        (box?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) set.add(n); });
+        panel.querySelectorAll('tr.bf-panel-line[data-src-row]').forEach(function (tr) {
+            const id = parseInt(tr.dataset.srcRow, 10);
+            if (Number.isNaN(id)) return;
+            if (tr.classList.contains('bf-line-removed')) set.add(id); else set.delete(id);
+        });
+        return Array.from(set).sort(function (x, y) { return x - y; });
+    }
+
+    function srcBadge(panel, on) {
+        let badge = panel.querySelector('.bf-src-updating');
+        if (on && !badge) {
+            badge = document.createElement('span');
+            badge.className = 'bf-src-updating small text-muted';
+            badge.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Updating the PO\u2026';
+            (panel.querySelector('.bf-lines-toolbar') || panel.querySelector('summary')).appendChild(badge);
+        } else if (!on && badge) {
+            badge.remove();
+        }
+    }
+
+    // Final say on which sheet rows are off the PO: the panel as the user sees it (covers clicks not yet redrawn).
+    function srcFixExcluded(box, list) {
+        const panel = box?.querySelector('.bf-lines-panel[data-src-mode="1"]');
+        if (!panel) return list;
+        const set = new Set(list);
+        panel.querySelectorAll('tr.bf-panel-line[data-src-row]').forEach(function (tr) {
+            const id = parseInt(tr.dataset.srcRow, 10);
+            if (Number.isNaN(id)) return;
+            if (tr.classList.contains('bf-line-removed')) set.add(id); else set.delete(id);
+        });
+        return Array.from(set);
+    }
+
+    function srcSchedule() {
+        clearTimeout(srcTimer);
+        srcTimer = setTimeout(srcRedraw, 600);
+    }
+
+    async function srcRedraw() {
+        if (srcBusy) { srcSchedule(); return; }
+        const box = srcBox();
+        const panel = srcPanel();
+        if (!box || !panel) { srcDesired.clear(); return; }
         const saveBtn = box.querySelector('.booking-preview-save-btn');
+        if (!saveBtn || !saveBtn.dataset.previewUrl) { showAlert('Open the preview again to change lines.', 'warning'); srcDesired.clear(); return; }
+
+        const excluded = srcExcludedFromDom(panel);
         const form = box.querySelector('.booking-preview-edit-form');
         const editPanel = form?.querySelector('.booking-preview-edit-panel');
         const panelWasOpen = !!editPanel && !editPanel.classList.contains('d-none');
-        if (!saveBtn || !saveBtn.dataset.previewUrl) { showAlert('Open the preview again to change lines.', 'warning'); return; }
         const payload = panelWasOpen && form ? formDataToObject(form) : {};
-        payload.excluded_rows = excludedIds;
+        payload.excluded_rows = srcFixExcluded(srcBox(), excluded);
         const hl = highlightedRowIds(box);
         if (hl.length) payload.highlight_rows = hl;
         const manual = box.querySelector('.bf-manual-po-input');
@@ -1692,60 +1773,77 @@ document.addEventListener('DOMContentLoaded', function () {
         if (saveBtn.dataset.rows) {
             payload.rows = saveBtn.dataset.rows.split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
         }
-        showLoading(true);
+
+        const keepTop = previewContent.scrollTop;
+        const keepList = panel.querySelector('.bf-lines-scroll')?.scrollTop || 0;
+        srcBusy = true;
+        srcBadge(panel, true);
         try {
             const data = await postJson(saveBtn.dataset.previewUrl, payload);
             showPreview(data.preview_html);
-            // The redraw carries edits back, which opens the edit panel; keep it as the user had it.
-            const fresh = previewContent.querySelector('.booking-format-preview-box');
-            const freshPanel = fresh?.querySelector('.booking-preview-edit-panel');
-            if (fresh && freshPanel && !panelWasOpen && !freshPanel.classList.contains('d-none')) {
+            const fresh = srcBox();
+            const freshPanel = srcPanel();
+            const freshEdit = fresh?.querySelector('.booking-preview-edit-panel');
+            if (fresh && freshEdit && !panelWasOpen && !freshEdit.classList.contains('d-none')) {
                 fresh.querySelector('.booking-preview-edit-toggle')?.click();
+            }
+            previewContent.scrollTop = keepTop;
+            const list = freshPanel?.querySelector('.bf-lines-scroll');
+            if (list) list.scrollTop = keepList;
+            // Clicks made while the server was working: put them on the new panel and go round again.
+            if (freshPanel && srcDesired.size) {
+                srcDesired.forEach(function (removed, id) {
+                    const tr = freshPanel.querySelector('tr.bf-panel-line[data-src-row="' + id + '"]');
+                    if (tr) srcApplyLocal(tr, removed);
+                });
+                srcRefreshCounts(freshPanel);
+                if (JSON.stringify(srcExcludedFromDom(freshPanel)) !== JSON.stringify(excluded)) {
+                    srcBadge(freshPanel, true);
+                    srcSchedule();
+                } else {
+                    srcDesired.clear();
+                }
             }
         } catch (error) {
             showAlert(error.message, 'danger');
+            srcBadge(panel, false);
         } finally {
-            showLoading(false);
+            srcBusy = false;
         }
-    }
-
-    function sourceExcludedIds(panel, changeFn) {
-        const box = panel.closest('.booking-format-preview-box');
-        const set = new Set();
-        (box?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) set.add(n); });
-        panel.querySelectorAll('tr.bf-panel-line[data-src-row]').forEach(function (tr) {
-            const id = parseInt(tr.dataset.srcRow, 10);
-            if (Number.isNaN(id)) return;
-            const pick = tr.querySelector('.bf-line-pick');
-            const removedNow = changeFn(tr, tr.classList.contains('bf-line-removed'), !!pick?.checked);
-            if (removedNow) set.add(id); else set.delete(id);
-        });
-        return Array.from(set);
     }
 
     previewContent?.addEventListener('click', function (event) {
         const panel = event.target.closest('.bf-lines-panel[data-src-mode="1"]');
         if (!panel) return;
-        const box = panel.closest('.booking-format-preview-box');
         const one = event.target.closest('.bf-src-remove');
         const bulk = event.target.closest('.bf-remove-selected, .bf-keep-selected, .bf-restore-all');
         if (!one && !bulk) return;
-        let change;
-        if (one) {
-            const target = one.closest('tr');
-            change = function (tr, removed) { return tr === target ? !removed : removed; };
-        } else if (bulk.classList.contains('bf-remove-selected')) {
-            change = function (tr, removed, ticked) { return removed || ticked; };
-        } else if (bulk.classList.contains('bf-keep-selected')) {
-            change = function (tr, removed, ticked) { return removed || !ticked; };
-        } else {
-            change = function () { return false; };
-        }
-        const excluded = sourceExcludedIds(panel, change);
-        const stay = Array.from(panel.querySelectorAll('tr.bf-panel-line[data-src-row]')).filter(function (tr) { return excluded.indexOf(parseInt(tr.dataset.srcRow, 10)) === -1; }).length;
-        if (stay < 1) { showAlert('At least one line must stay on the PO.', 'warning'); return; }
         event.stopImmediatePropagation();
-        redrawWithExcluded(box, excluded);
+
+        const rows = Array.from(panel.querySelectorAll('tr.bf-panel-line[data-src-row]'));
+        const wanted = new Map();
+        rows.forEach(function (tr) {
+            const removed = tr.classList.contains('bf-line-removed');
+            const ticked = !!tr.querySelector('.bf-line-pick')?.checked;
+            let want = removed;
+            if (one) want = tr === one.closest('tr') ? !removed : removed;
+            else if (bulk.classList.contains('bf-remove-selected')) want = removed || ticked;
+            else if (bulk.classList.contains('bf-keep-selected')) want = removed || !ticked;
+            else want = false;
+            if (want !== removed) wanted.set(tr, want);
+        });
+        if (!wanted.size) return;
+
+        const staying = rows.filter(function (tr) { return wanted.has(tr) ? !wanted.get(tr) : !tr.classList.contains('bf-line-removed'); }).length;
+        if (staying < 1) { showAlert('At least one line must stay on the PO.', 'warning'); return; }
+
+        wanted.forEach(function (removed, tr) {
+            srcApplyLocal(tr, removed);
+            srcDesired.set(parseInt(tr.dataset.srcRow, 10), removed);
+        });
+        srcRefreshCounts(panel);
+        srcBadge(panel, true);
+        srcSchedule();
     }, true);
 
     // Select every line of one colour (click again to untick), or clear the selection.
@@ -1845,7 +1943,7 @@ document.addEventListener('DOMContentLoaded', function () {
             box?.querySelectorAll('tr.bf-line-removed[data-row-id]').forEach(function (tr) {
                 tr.dataset.rowId.split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) excluded.push(n); });
             });
-            payload.excluded_rows = excluded;
+            payload.excluded_rows = srcFixExcluded(srcBox(), excluded);
             if (activeScope) payload.scope_rows = activeScope;
             const uoms = box?.querySelectorAll('.bf-uom-input[data-line-key]') || [];
             if (uoms.length) { payload.item_uom = {}; uoms.forEach(function (input) { payload.item_uom[input.dataset.lineKey] = input.value; }); }
@@ -1967,7 +2065,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 // A merged line holds several source rows: "12,15,18".
                 tr.dataset.rowId.split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) excluded.push(n); });
             });
-            payload.excluded_rows = excluded;
+            payload.excluded_rows = srcFixExcluded(srcBox(), excluded);
             payload.save_edits = true;
             const hl = highlightedRowIds(box);
             if (hl.length) payload.highlight_rows = hl;
@@ -2114,6 +2212,9 @@ document.addEventListener('DOMContentLoaded', function () {
         (generateBtn.closest('.booking-format-preview-box')?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',').forEach(function (v) {
             const n = parseInt(v, 10); if (!Number.isNaN(n) && payload.excluded_rows.indexOf(n) === -1) payload.excluded_rows.push(n);
         });
+
+        // Sheet-line Remove / Undo clicks the server has not redrawn yet still count.
+        payload.excluded_rows = srcFixExcluded(srcBox(), payload.excluded_rows);
 
         const hlIds = highlightedRowIds(generateBtn.closest('.booking-format-preview-box'));
         if (hlIds.length) payload.highlight_rows = hlIds;

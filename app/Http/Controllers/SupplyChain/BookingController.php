@@ -3719,7 +3719,11 @@ BIN: 005635381-0406 TIN: 780096271681",
             return null;
         }
 
-        return $this->vendorLookup($vendorName, true);
+        // Prefer a usable (approved, active) vendor, but fall back to any record of
+        // that name: a vendor learned from an earlier PO starts as a draft, and its
+        // saved ATTN / e-mail / address must still pre-fill the next booking. This
+        // is only a pre-fill; whether the vendor may be used is checked elsewhere.
+        return $this->vendorLookup($vendorName, true) ?: $this->findSupplierAnyStatus($vendorName);
     }
 
     /**
