@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\GsComparativeStatement;
 use App\Models\GsCsItem;
+use App\Models\GsPurchaseOrder;
+use App\Models\GsPurchaseOrderItem;
 use App\Models\PurchaseRequisition;
 use App\Models\PurchaseRequisitionItem;
 use Illuminate\Support\Collection;
@@ -14,8 +16,9 @@ use Illuminate\Support\Collection;
  *
  * Quantity to buy is the line's To Be Procured qty, the figure the approvers
  * finalised (RequisitionWorkflow rewrites it when an approver changes a qty).
- * A line already on a live CS, whatever that CS's stage, counts as taken;
- * cancelling the CS gives the quantity back to the queue.
+ * A line already on a live CS, whatever that CS's stage, or on a purchase order
+ * made straight from this list, counts as taken; cancelling the CS or the PO gives
+ * the quantity back to the queue.
  *
  * Read-only: nothing here writes.
  */
@@ -98,7 +101,7 @@ class PurchaseQueueService
             return [];
         }
 
-        return GsCsItem::query()
+        $onStatements = GsCsItem::query()
             ->whereIn('purchase_requisition_item_id', $itemIds)
             ->whereHas('statement', fn ($q) => $q->where('status', '<>', GsComparativeStatement::STATUS_CANCELLED)
                 ->when($exceptStatementId, fn ($w) => $w->where('id', '<>', $exceptStatementId)))
@@ -106,6 +109,24 @@ class PurchaseQueueService
             ->groupBy('purchase_requisition_item_id')
             ->map(fn (Collection $rows) => (float) $rows->sum('qty'))
             ->all();
+
+        // A purchase order made straight from this list (no Comparative Statement) also takes the
+        // quantity, until that PO is cancelled or deleted. A PO that came from a CS is already
+        // counted through the CS above.
+        $direct = GsPurchaseOrderItem::query()
+            ->whereIn('purchase_requisition_item_id', $itemIds)
+            ->whereNull('gs_cs_item_id')
+            ->whereHas('order', fn ($q) => $q->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED))
+            ->get(['purchase_requisition_item_id', 'qty'])
+            ->groupBy('purchase_requisition_item_id')
+            ->map(fn (Collection $rows) => (float) $rows->sum('qty'))
+            ->all();
+
+        foreach ($direct as $id => $qty) {
+            $onStatements[$id] = ($onStatements[$id] ?? 0.0) + $qty;
+        }
+
+        return $onStatements;
     }
 
     private function approvedSheets($query, array $filters)
