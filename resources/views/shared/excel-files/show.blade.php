@@ -38,7 +38,7 @@
         'Contract Shipment Date' => $blankOrderInfoBox,
     ];
 
-    $updateQueryString = http_build_query(request()->only('page', 'per_page', 'search', 'filters'));
+    $updateQueryString = http_build_query(request()->only('page', 'per_page', 'search', 'filters', 'pick', 'row_ids'));
     $globalSearchValue = request()->query('search', '');
     $filterValues = (array) request()->query('filters', []);
 
@@ -1678,6 +1678,8 @@
     .pi-decimals-ctl button { height: 22px; border: 1px solid #006C9D; background: #006C9D; color: #fff; border-radius: 6px; font-size: 10.5px; font-weight: 700; padding: 0 8px; }
     .pick-badge { margin-top: 3px; display: inline-block; padding: 1px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; font-size: 10.5px; font-weight: 800; }
     .pi-total-chip { margin-top: 4px; display: inline-block; padding: 2px 9px; border-radius: 999px; background: #e7f6ec; color: #17673a; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .pi-total-chip.is-live { background: #fff4d6; color: #8a5a00; }
+    .pi-total-chip b { font-weight: 800; }
     .pi-total-chip span { font-weight: 600; opacity: .8; }
     .po-row-lock-badge,
     .file-row-lock-badge { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 3px 7px; border-radius: 999px; background: #fee2e2; color: #b91c1c; font-size: 10px; font-weight: 800; }
@@ -2097,9 +2099,13 @@
                         Search
                     </button>
                     @if($globalSearchValue || count($filterValues) || ! empty($pickValues))
-                        <a href="{{ route('uploaded-files.show', $excelFile->id) }}?per_page={{ $perPage }}" class="btn btn-outline-secondary btn-sm">
-                            Clear
+                        <a href="{{ route('uploaded-files.show', $excelFile->id) }}?per_page={{ $perPage }}" class="btn btn-danger btn-sm" title="Remove every search and filter">
+                            <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Clear filters
                         </a>
+                    @else
+                        <button type="button" class="btn btn-outline-secondary btn-sm" disabled title="No search or filter is applied">
+                            <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Clear filters
+                        </button>
                     @endif
 
                     {{-- Shown by sheet-range-select.js only while a block of two
@@ -2224,8 +2230,8 @@
                                     @endif
                                     {{-- Sum of this column over every row the search/filter matches. --}}
                                     @if(isset($columnTotals[$header->id]))
-                                        <div class="pi-total-chip" title="Total {{ $header->header_name }} of the {{ $filteredRowCount }} matching row(s), all pages">
-                                            Total {{ number_format($columnTotals[$header->id], 2) }} <span>({{ $filteredRowCount }} {{ \Illuminate\Support\Str::plural('row', $filteredRowCount) }})</span>
+                                        <div class="pi-total-chip" data-total-header="{{ $header->id }}" data-total-base="{{ $columnTotals[$header->id] }}" title="Total {{ $header->header_name }} of the {{ $filteredRowCount }} matching row(s), all pages. Updates as you edit, before you save.">
+                                            Total <b class="pi-total-num">{{ number_format($columnTotals[$header->id], 2) }}</b> <span>({{ $filteredRowCount }} {{ \Illuminate\Support\Str::plural('row', $filteredRowCount) }})</span>
                                         </div>
                                     @endif
                                 </th>
@@ -3872,8 +3878,44 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function updateLiveFormulas() {
         calculateLiveFormulas();
+        refreshLiveTotals();
     }
 
+    /* ---- Live column totals --------------------------------------------------
+     * The Total chip under a heading is the server total of every matching row
+     * (all pages). While cells on this page are edited, the chip is moved by the
+     * difference between each cell now and as the page was loaded, so the user
+     * sees the new total before pressing Save Changes. */
+    const totalBaselines = new Map();
+    function totalCellsFor(headerId) {
+        return document.querySelectorAll('input.excel-editable-cell[data-header-id="' + headerId + '"], .excel-readonly-cell[data-cell-display][data-header-id="' + headerId + '"]');
+    }
+    function cellTotalValue(el) {
+        const raw = el.tagName === 'INPUT' ? el.value : el.dataset.cellValue;
+        return num(raw);
+    }
+    function captureTotalBaselines() {
+        document.querySelectorAll('.pi-total-chip[data-total-header]').forEach(chip => {
+            totalCellsFor(chip.dataset.totalHeader).forEach(el => {
+                totalBaselines.set(el, el.tagName === 'INPUT' ? num(el.dataset.originalValue ?? el.value) : num(el.dataset.cellValue));
+            });
+        });
+    }
+    function refreshLiveTotals() {
+        document.querySelectorAll('.pi-total-chip[data-total-header]').forEach(chip => {
+            let delta = 0;
+            totalCellsFor(chip.dataset.totalHeader).forEach(el => {
+                if (totalBaselines.has(el)) delta += cellTotalValue(el) - totalBaselines.get(el);
+            });
+            delta = Math.round(delta * 100) / 100;
+            const total = (Number(chip.dataset.totalBase) || 0) + delta;
+            const out = chip.querySelector('.pi-total-num');
+            if (out) out.textContent = total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            chip.classList.toggle('is-live', delta !== 0);
+        });
+    }
+
+    captureTotalBaselines();
     buildEditableGrid();
     updateLiveFormulas();
 

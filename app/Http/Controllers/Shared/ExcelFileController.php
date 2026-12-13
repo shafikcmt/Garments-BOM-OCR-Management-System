@@ -891,6 +891,11 @@ class ExcelFileController extends Controller
         $queryParams = array_filter([
             'page' => $request->query('page'),
             'per_page' => $request->query('per_page'),
+            // Keep the user's search and filters after Save, so they stay on the rows they were working on.
+            'search' => $request->query('search'),
+            'filters' => $request->query('filters'),
+            'pick' => $request->query('pick'),
+            'row_ids' => $request->query('row_ids'),
         ], fn ($value) => filled($value));
 
         if (count($changedCells) > 0) {
