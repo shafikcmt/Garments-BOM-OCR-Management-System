@@ -539,3 +539,17 @@ it('offers remove-selected, keep-only-selected and restore-all in the PO lines p
 
     expect($html)->toContain('bf-remove-selected')->toContain('bf-keep-selected')->toContain('bf-restore-all');
 });
+
+it('books only the filtered rows when the list was filtered (scope_rows)', function () {
+    [$a, $b] = zqGroup([['Red', 100], ['Blue', 50]]);
+    $user = zqUser();
+
+    $all = $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_preview'), ['rows' => [$a->id]])->assertOk()->json('preview_html');
+    expect($all)->toContain('Red')->toContain('Blue');
+
+    $only = $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_preview'), ['rows' => [$a->id], 'scope_rows' => [$a->id]])->assertOk()->json('preview_html');
+    expect($only)->toContain('Red')->not->toContain('Blue');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_generate'), ['rows' => [$a->id], 'scope_rows' => [$a->id]])->assertOk();
+    expect(zqPoOf($a))->not->toBeNull()->and(zqPoOf($b))->toBeNull();
+});

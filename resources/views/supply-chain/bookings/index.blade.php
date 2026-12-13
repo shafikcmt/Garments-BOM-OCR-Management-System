@@ -664,7 +664,7 @@
                                 <td>{{ $draft->updated_at?->format('d M Y H:i') }}</td>
                                 <td class="text-end">
                                     @if($draftRows)
-                                        <button type="button" class="btn btn-primary btn-sm bf-draft-open" data-rows="{{ implode(',', $draftRows) }}"><i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Open</button>
+                                        <button type="button" class="btn btn-primary btn-sm bf-draft-open" data-rows="{{ implode(',', $draftRows) }}" data-scope="{{ implode(',', (array) ($draft->payload['scope_rows'] ?? [])) }}"><i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Open</button>
                                     @endif
                                     <button type="button" class="btn btn-outline-danger btn-sm bf-draft-delete" data-rows="{{ implode(',', $draftRows) }}" data-key="{{ $draft->id }}" data-url="{{ route('supply_chain.bookings.draft.discard') }}"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                 </td>
@@ -1309,7 +1309,32 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    // Source rows the user saw in the FILTERED pending list. A preview, draft or PO built from a
+    // filtered list holds only those rows, never the rest of the group behind them.
+    let activeScope = null;
+
+    function pageHasFilters() {
+        const skip = ['page', 'per_page', 'group_mode', '_token'];
+        const params = new URLSearchParams(new FormData(document.getElementById('bookingFilterForm') || document.createElement('form')));
+        for (const [key, value] of params.entries()) {
+            if (skip.indexOf(key) === -1 && String(value).trim() !== '') return true;
+        }
+        return false;
+    }
+
+    function scopeFromRows(trs) {
+        if (!pageHasFilters()) return null;
+        const ids = [];
+        trs.forEach(function (tr) {
+            (tr?.dataset.members || '').split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n) && ids.indexOf(n) === -1) ids.push(n); });
+        });
+        return ids.length ? ids : null;
+    }
+
     async function postJson(url, payload = {}) {
+        if (activeScope && payload && typeof payload === 'object' && !('scope_rows' in payload)) {
+            payload = Object.assign({ scope_rows: activeScope }, payload);
+        }
         // Preview and generate must combine rows by the same rule the list shows.
         const groupModeSelect = document.getElementById('groupMode');
         if (groupModeSelect && payload && typeof payload === 'object' && !('group_mode' in payload)) {
@@ -1489,6 +1514,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (previewBtn) {
             previewBtn.disabled = true;
             showLoading(true);
+            activeScope = scopeFromRows([previewBtn.closest('tr')]);
             try {
                 const data = await postJson(previewBtn.dataset.url, {});
                 showAlert(data.message || 'Booking preview ready.');
@@ -1510,6 +1536,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         showLoading(true);
+        activeScope = scopeFromRows(selectedRows().map(cb => cb.closest('tr')));
         try {
             const data = await postJson(batchPreviewUrl, { rows: ids });
             const readyMessage = ids.length > 1
@@ -1669,6 +1696,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 tr.dataset.rowId.split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) excluded.push(n); });
             });
             payload.excluded_rows = excluded;
+            if (activeScope) payload.scope_rows = activeScope;
             const uoms = box?.querySelectorAll('.bf-uom-input[data-line-key]') || [];
             if (uoms.length) { payload.item_uom = {}; uoms.forEach(function (input) { payload.item_uom[input.dataset.lineKey] = input.value; }); }
             const highlights = highlightedRowIds(box);
@@ -1692,6 +1720,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const draftOpenBtn = event.target.closest('.bf-draft-open');
         if (draftOpenBtn) {
             const rows = (draftOpenBtn.dataset.rows || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            const scope = (draftOpenBtn.dataset.scope || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            activeScope = scope.length ? scope : null;
             showLoading(true);
             try {
                 const data = await postJson(batchPreviewUrl, { rows: rows });
@@ -2023,6 +2053,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
             const data = await postJson(generateBtn.dataset.url, payload);
             showAlert(data.message || 'PO generated successfully.');
+            activeScope = null;
             if (data.preview_html) {
                 showPreview(data.preview_html);
             }

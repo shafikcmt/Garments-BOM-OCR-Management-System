@@ -20,7 +20,7 @@
         }
         $qtyNumber = is_numeric(str_replace(',', '', (string) $displayQty)) ? (float) str_replace(',', '', (string) $displayQty) : null;
     @endphp
-    <tr data-row-id="{{ $row->id }}" data-po-id="{{ $po?->id }}" data-status="{{ $isApplied ? 'applied' : 'pending' }}">
+    <tr data-row-id="{{ $row->id }}" data-members="{{ implode(',', (array) ($row->booking_member_ids ?? [])) }}" data-po-id="{{ $po?->id }}" data-status="{{ $isApplied ? 'applied' : 'pending' }}">
         <td class="text-center">
             <input type="checkbox"
                    class="form-check-input booking-row-check"
