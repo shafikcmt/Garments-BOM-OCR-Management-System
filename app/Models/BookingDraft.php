@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 /** One user's saved, not-yet-generated booking preview. */
 class BookingDraft extends Model
 {
-    protected $fillable = ['user_id', 'draft_key', 'payload'];
+    protected $fillable = ['user_id', 'draft_key', 'payload', 'row_ids', 'label'];
 
-    protected $casts = ['payload' => 'array'];
+    protected $casts = ['payload' => 'array', 'row_ids' => 'array'];
 
     /** Same key for the same set of source rows, whatever order they were picked in. */
     public static function keyFor(array $rowIds): string

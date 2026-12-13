@@ -436,7 +436,7 @@ it('lets an admin change a generated PO number, rejecting duplicates and non-adm
     expect($po->fresh()->po_no)->toBe('HBB-NEW-1')->and($old)->not->toBe('HBB-NEW-1');
 });
 
-it('orders PO lines by the size in the description, then by colour', function () {
+it('groups PO lines by colour, then orders them by the size in the description', function () {
     $mk = fn ($id, $desc, $colour) => ['row_id' => $id, 'style_order' => 'S', 'item_name' => 'Drawcord', 'description' => $desc, 'color' => $colour, 'booking_qty' => 1];
     $items = \App\Support\BookingLineMerger::merge([
         $mk(1, 'same as GN1681 48-133cm', 'Black'),
@@ -445,7 +445,33 @@ it('orders PO lines by the size in the description, then by colour', function ()
         $mk(4, 'same as GN1681 44-133cm', 'Black'),
     ]);
 
-    expect(array_column($items, 'row_id'))->toBe([4, 2, 3, 1]);
+    expect(array_column($items, 'row_id'))->toBe([4, 3, 1, 2]);
+});
+
+it('adds a sub total for each colour with more than one line', function () {
+    $items = [
+        ['style_order' => 'S', 'item_name' => 'I', 'color' => 'Red', 'booking_qty' => 10, 'pp_qty' => 1],
+        ['style_order' => 'S', 'item_name' => 'I', 'color' => 'Red', 'booking_qty' => '5', 'pp_qty' => ''],
+        ['style_order' => 'S', 'item_name' => 'I', 'color' => 'Blue', 'booking_qty' => 7],
+    ];
+    $sub = \App\Support\BookingFormat::colourSubtotals($items);
+
+    expect(array_keys($sub))->toBe([1])
+        ->and($sub[1])->toMatchArray(['label' => 'Red', 'booking' => 15.0, 'pp' => 1.0, 'total' => 16.0]);
+});
+
+it('lists saved drafts on the booking page and opens or deletes them', function () {
+    [$a] = zqGroup([['Red', 100]]);
+    $user = zqUser();
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.draft.save'), ['rows' => [$a->id], 'payload' => ['excluded_rows' => []]])->assertOk();
+
+    $draft = \App\Models\BookingDraft::firstOrFail();
+    expect($draft->row_ids)->toBe([$a->id])->and($draft->label)->not->toBe(null);
+
+    $this->actingAs($user)->get(route('supply_chain.bookings.index'))->assertOk()->assertSee('Saved Drafts');
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.draft.discard'), ['rows' => [$a->id]])->assertOk();
+    expect(\App\Models\BookingDraft::count())->toBe(0);
 });
 
 it('applies a supplier PO format: renamed headers, separate Size and Length, extra column', function () {

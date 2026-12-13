@@ -74,9 +74,9 @@ class BookingLineMerger
     }
 
     /**
-     * Keep each style / item together (first appearance first), then order its lines by the
-     * numbers in the description (44, 46, 48 ... or 44-133cm), size, width, and colour.
-     * Colours keep the order they first appear in the source.
+     * Keep each style / item together (first appearance first), then group by colour (colours keep
+     * the order they first appear in the source) and order each colour's lines by the numbers
+     * in the description (44, 46, 48 ... or 44-133cm), size and width.
      *
      * @param  array<int, array<string, mixed>>  $lines
      * @return array<int, array<string, mixed>>
@@ -112,6 +112,10 @@ class BookingLineMerger
             if ($a['group'] !== $b['group']) {
                 return $a['group'] <=> $b['group'];
             }
+            // Colour by colour (in Work Sheet order); inside a colour, size by size.
+            if ($a['colour'] !== $b['colour']) {
+                return $a['colour'] <=> $b['colour'];
+            }
             $n = max(count($a['nums']), count($b['nums']));
             for ($k = 0; $k < $n; $k++) {
                 $x = $a['nums'][$k] ?? -1;
@@ -119,9 +123,6 @@ class BookingLineMerger
                 if ($x !== $y) {
                     return $x <=> $y;
                 }
-            }
-            if ($a['colour'] !== $b['colour']) {
-                return $a['colour'] <=> $b['colour'];
             }
 
             return $a['pos'] <=> $b['pos'];

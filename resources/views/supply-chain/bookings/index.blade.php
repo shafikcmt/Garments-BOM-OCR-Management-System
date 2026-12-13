@@ -648,6 +648,35 @@
         </div>
     </div>
 
+    @if(isset($drafts) && $drafts->isNotEmpty())
+        <div class="card border-0 shadow-sm mb-3" id="savedDraftsPanel">
+            <div class="card-body py-2">
+                <div class="fw-bold mb-2"><i class="bi bi-bookmark-check me-1" aria-hidden="true"></i>Saved Drafts <span class="badge text-bg-secondary">{{ $drafts->count() }}</span></div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>Booking</th><th>Lines</th><th>Saved</th><th class="text-end">Action</th></tr></thead>
+                        <tbody>
+                        @foreach($drafts as $draft)
+                            @php $draftRows = (array) ($draft->row_ids ?? []); @endphp
+                            <tr>
+                                <td>{{ $draft->label ?: 'Booking draft' }}</td>
+                                <td>{{ count($draftRows) ?: '-' }}</td>
+                                <td>{{ $draft->updated_at?->format('d M Y H:i') }}</td>
+                                <td class="text-end">
+                                    @if($draftRows)
+                                        <button type="button" class="btn btn-primary btn-sm bf-draft-open" data-rows="{{ implode(',', $draftRows) }}"><i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Open</button>
+                                    @endif
+                                    <button type="button" class="btn btn-outline-danger btn-sm bf-draft-delete" data-rows="{{ implode(',', $draftRows) }}" data-key="{{ $draft->id }}" data-url="{{ route('supply_chain.bookings.draft.discard') }}"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
+                                </td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- KPI cards. The docket rail on the left edge says which state each
          figure counts — blue for the pending queue, emerald for what is already
          generated — so the two are distinguishable before the label is read. --}}
@@ -1572,6 +1601,36 @@ document.addEventListener('DOMContentLoaded', function () {
                 showAlert(error.message, 'danger');
             } finally {
                 draftBtn.disabled = false;
+            }
+            return;
+        }
+
+        // Saved drafts list: open one in the preview, or delete it.
+        const draftOpenBtn = event.target.closest('.bf-draft-open');
+        if (draftOpenBtn) {
+            const rows = (draftOpenBtn.dataset.rows || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            showLoading(true);
+            try {
+                const data = await postJson(batchPreviewUrl, { rows: rows });
+                showPreview(data.preview_html);
+            } catch (error) {
+                showAlert(error.message, 'danger');
+            } finally {
+                showLoading(false);
+            }
+            return;
+        }
+
+        const draftDeleteBtn = event.target.closest('.bf-draft-delete');
+        if (draftDeleteBtn) {
+            if (!confirm('Delete this saved draft?')) return;
+            const rows = (draftDeleteBtn.dataset.rows || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            try {
+                if (rows.length) await postJson(draftDeleteBtn.dataset.url, { rows: rows });
+                draftDeleteBtn.closest('tr')?.remove();
+                showAlert('Draft deleted.');
+            } catch (error) {
+                showAlert(error.message, 'danger');
             }
             return;
         }

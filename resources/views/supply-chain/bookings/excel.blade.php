@@ -3,6 +3,7 @@
     $notes = $bookingData['notes'] ?? [];
     $qtyNumber = function ($value) { return (float) str_replace([',', ' '], '', (string) ($value ?? 0)); };
     $fmt = \App\Support\BookingFormat::forBooking($bookingData ?? []);
+    $subTotals = \App\Support\BookingFormat::colourSubtotals((array) ($items ?? []));
     $lineTotalQty = function ($item) use ($qtyNumber) { return $qtyNumber($item['booking_qty'] ?? 0) + $qtyNumber($item['pp_qty'] ?? 0); };
     $totalQty = collect($items)->sum(fn ($item) => $lineTotalQty($item));
     $revisionNo = max(0, (int) ($bookingData['revision_no'] ?? 0));
@@ -124,6 +125,16 @@
             @foreach($fmt->extraColumns() as $xc)<td>{{ $xc['value'] }}</td>@endforeach
             <td class="remarks-col">{{ $item['remarks'] ?? '' }}</td>
         </tr>
+        @if(isset($subTotals[$loop->index]))
+            @php $st = $subTotals[$loop->index]; @endphp
+            <tr style="background:#eef3f8;font-weight:bold;">
+                <td colspan="{{ 8 + ($fmt->splits() ? 0 : 0) }}">Sub Total - {{ $st['label'] }}</td>
+                <td>{{ number_format($st['booking'], 2) }}</td>
+                <td>{{ $st['pp'] ? number_format($st['pp'], 2) : '' }}</td>
+                <td>{{ number_format($st['total'], 2) }}</td>
+                <td colspan="{{ 1 + count($fmt->extraColumns()) + 1 }}"></td>
+            </tr>
+        @endif
     @endforeach
     <tr class="total">
         <td colspan="10">Grand Total</td>
