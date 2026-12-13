@@ -19,7 +19,7 @@
     $isAdminStore = request()->routeIs('production_items.*') || request()->routeIs('store.material.bulk-issues.*')
         || request()->routeIs('store.reports.*')
         || request()->routeIs('store.stock.*');
-    $isSupplyBooking = request()->routeIs('supply_chain.bookings.*') || request()->routeIs('supply_chain.destinations.*');
+    $isSupplyBooking = request()->routeIs('supply_chain.bookings.*') || request()->routeIs('supply_chain.destinations.*') || request()->routeIs('supply_chain.format_profiles.*');
     $isSupplyPayment = request()->routeIs('supply_chain.payment_requests.*');
     $isSupplyEmails = request()->routeIs('supply_chain.sent_emails.*');
     $supplyBookingUrl = route('supply_chain.bookings.index');
@@ -789,6 +789,7 @@
                             <a href="{{ $supplyBookingUrl }}#pending-generated-po" data-hash="pending-generated-po" class="sidebar-sub-link {{ $isSupplyBooking ? 'is-active' : '' }}">Booking Preview</a>
                             <a href="{{ $supplyBookingUrl }}#recent-generated-po" data-hash="recent-generated-po" class="sidebar-sub-link">Generated PO List</a>
                             <a href="{{ route('supply_chain.destinations.index') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.destinations.*') ? 'is-active' : '' }}">Bill To / Ship To</a>
+                            <a href="{{ route('supply_chain.format_profiles.index') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.format_profiles.*') ? 'is-active' : '' }}">PO Format</a>
                         </div>
                     </li>
                     <li class="sidebar-group {{ $isSupplyPayment ? 'is-open' : '' }}">

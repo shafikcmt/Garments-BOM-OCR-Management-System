@@ -63,6 +63,10 @@ Route::prefix('supply-chain')
         Route::post('/destinations', [\App\Http\Controllers\SupplyChain\BookingDestinationController::class, 'store'])->name('destinations.store');
         Route::put('/destinations/{destination}', [\App\Http\Controllers\SupplyChain\BookingDestinationController::class, 'update'])->name('destinations.update');
         Route::delete('/destinations/{destination}', [\App\Http\Controllers\SupplyChain\BookingDestinationController::class, 'destroy'])->name('destinations.destroy');
+        Route::get('/format-profiles', [\App\Http\Controllers\SupplyChain\BookingFormatProfileController::class, 'index'])->name('format_profiles.index');
+        Route::post('/format-profiles', [\App\Http\Controllers\SupplyChain\BookingFormatProfileController::class, 'store'])->name('format_profiles.store');
+        Route::put('/format-profiles/{profile}', [\App\Http\Controllers\SupplyChain\BookingFormatProfileController::class, 'update'])->name('format_profiles.update');
+        Route::delete('/format-profiles/{profile}', [\App\Http\Controllers\SupplyChain\BookingFormatProfileController::class, 'destroy'])->name('format_profiles.destroy');
         Route::post('/booking-generate/destinations', [BookingController::class, 'storeDestination'])->name('bookings.destinations.store');
         Route::post('/booking-generate/draft', [BookingController::class, 'saveDraft'])->name('bookings.draft.save');
         Route::post('/booking-generate/draft/discard', [BookingController::class, 'discardDraft'])->name('bookings.draft.discard');

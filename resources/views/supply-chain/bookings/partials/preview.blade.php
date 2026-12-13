@@ -2,6 +2,7 @@
     $items = $bookingData['items'] ?? [];
     $notes = $bookingData['notes'] ?? [];
     $qtyNumber = function ($value) { return (float) str_replace([',', ' '], '', (string) ($value ?? 0)); };
+    $fmt = \App\Support\BookingFormat::forBooking($bookingData ?? []);
     $lineTotalQty = function ($item) use ($qtyNumber) { return $qtyNumber($item['booking_qty'] ?? 0) + $qtyNumber($item['pp_qty'] ?? 0); };
     $totalQty = collect($items)->sum(fn ($item) => $lineTotalQty($item));
     $previewMode = $previewMode ?? false;
@@ -1019,8 +1020,8 @@
             </table>
 
             <table class="bf-info-table">
-                <tr><th>TO</th><td>{{ $bookingData['to'] ?? '' }}</td><th>PO/WO/ NUMBER</th><td>{{ $poNo }} @if($revisionLabel)<span class="bf-revision-pill">{{ $revisionLabel }}</span>@endif</td></tr>
-                <tr><th>ATTN</th><td>{{ $bookingData['attn'] ?? '' }}</td><th>DATE</th><td>{{ $bookingData['date'] ?? '' }}</td></tr>
+                <tr><th>{{ $fmt->head('to') }}</th><td>{{ $bookingData['to'] ?? '' }}</td><th>{{ $fmt->head('po_number') }}</th><td>{{ $poNo }} @if($revisionLabel)<span class="bf-revision-pill">{{ $revisionLabel }}</span>@endif</td></tr>
+                <tr><th>{{ $fmt->head('attn') }}</th><td>{{ $bookingData['attn'] ?? '' }}</td><th>{{ $fmt->head('date') }}</th><td>{{ $bookingData['date'] ?? '' }}</td></tr>
                 {{-- RIGHT COLUMN, directly under DATE, which it is derived from.
                      The left half is one blank spacer cell (colspan=2) rather
                      than an empty th+td pair: the empty th was painting the
@@ -1029,14 +1030,15 @@
                      structure changes. --}}
                 <tr>
                     <td class="bf-info-blank" colspan="2"></td>
-                    <th class="bf-info-tight">REQUIRED EX-MILL</th>
+                    <th class="bf-info-tight">{{ $fmt->head('required_ex_mill') }}</th>
                     <td>{{ $bookingData['required_ex_mill'] ?? '' }}</td>
                 </tr>
-                <tr><th>E-MAIL</th><td>{{ $bookingData['email'] ?? '' }}</td><th>BUYER</th><td>{{ $bookingData['buyer'] ?? '' }}</td></tr>
-                <tr><th>ADDRESS</th><td>{{ $bookingData['address'] ?? '' }}</td><th>SEASON</th><td>{{ $bookingData['season'] ?? '' }}</td></tr>
-                <tr><th>FROM</th><td>{{ $bookingData['from'] ?? '' }}</td><th>STYLE NO</th><td class="bf-style-value">{{ $bookingData['order_style_no'] ?? '' }}</td></tr>
-                <tr><th>INCOTERM</th><td>{{ $bookingData['incoterm'] ?? '' }}</td><th>ITEM TYPE</th><td>{{ $bookingData['item_type'] ?? '' }}</td></tr>
-                <tr><th>SHIP MODE</th><td>{{ $bookingData['ship_mode'] ?? '' }}</td><th>TOLERANCE %</th><td>{{ $bookingData['tolerance'] ?? '' }}</td></tr>
+                <tr><th>{{ $fmt->head('email') }}</th><td>{{ $bookingData['email'] ?? '' }}</td><th>{{ $fmt->head('buyer') }}</th><td>{{ $bookingData['buyer'] ?? '' }}</td></tr>
+                <tr><th>{{ $fmt->head('address') }}</th><td>{{ $bookingData['address'] ?? '' }}</td><th>{{ $fmt->head('season') }}</th><td>{{ $bookingData['season'] ?? '' }}</td></tr>
+                <tr><th>{{ $fmt->head('from') }}</th><td>{{ $bookingData['from'] ?? '' }}</td><th>{{ $fmt->head('style_no') }}</th><td class="bf-style-value">{{ $bookingData['order_style_no'] ?? '' }}</td></tr>
+                <tr><th>{{ $fmt->head('incoterm') }}</th><td>{{ $bookingData['incoterm'] ?? '' }}</td><th>{{ $fmt->head('item_type') }}</th><td>{{ $bookingData['item_type'] ?? '' }}</td></tr>
+                <tr><th>{{ $fmt->head('ship_mode') }}</th><td>{{ $bookingData['ship_mode'] ?? '' }}</td><th>{{ $fmt->head('tolerance') }}</th><td>{{ $bookingData['tolerance'] ?? '' }}</td></tr>
+            @foreach($fmt->extraHeaders() as $xh)<tr><th>{{ $xh['label'] }}</th><td colspan="3">{{ $xh['value'] }}</td></tr>@endforeach
             </table>
 
             <table class="bf-consignee-table">
@@ -1056,19 +1058,21 @@
             <table class="bf-table">
                 <thead>
                     <tr>
-                        <th style="width:5mm;">SL</th>
-                        <th style="width:19mm;">Style No</th>
-                        <th style="width:17mm;">Item</th>
-                        <th style="width:38mm;">Description</th>
-                        <th style="width:12mm;">Color</th>
-                        <th style="width:9mm;">Size</th>
-                        <th style="width:10mm;">Fabric CW</th>
-                        <th style="width:19mm;">SAP Code / Article</th>
-                        <th style="width:13mm;">Booking Qty</th>
-                        <th style="width:9mm;">PP Qty</th>
-                        <th style="width:12mm;">Total Qty</th>
-                        <th style="width:7mm;">UOM</th>
-                        <th style="width:20mm;">Remarks</th>
+                        <th style="width:5mm;">{{ $fmt->column('sl') }}</th>
+                        <th style="width:19mm;">{{ $fmt->column('style') }}</th>
+                        <th style="width:17mm;">{{ $fmt->column('item') }}</th>
+                        <th style="width:{{ $fmt->descriptionWidth() }}mm;">{{ $fmt->column('description') }}</th>
+                        <th style="width:12mm;">{{ $fmt->column('color') }}</th>
+                        <th style="width:9mm;">{{ $fmt->column('size') }}</th>
+                        @if($fmt->splits())<th style="width:9mm;">{{ $fmt->column('length') }}</th>@endif
+                        <th style="width:10mm;">{{ $fmt->column('fabric_cw') }}</th>
+                        <th style="width:19mm;">{{ $fmt->column('article') }}</th>
+                        <th style="width:13mm;">{{ $fmt->column('booking_qty') }}</th>
+                        <th style="width:9mm;">{{ $fmt->column('pp_qty') }}</th>
+                        <th style="width:12mm;">{{ $fmt->column('total_qty') }}</th>
+                        <th style="width:7mm;">{{ $fmt->column('uom') }}</th>
+                        @foreach($fmt->extraColumns() as $xc)<th style="width:10mm;">{{ $xc['label'] }}</th>@endforeach
+                        <th style="width:20mm;">{{ $fmt->column('remarks') }}</th>
                         
                     </tr>
                 </thead>
@@ -1078,27 +1082,29 @@
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td class="bf-line-style">{{ $item['style_order'] ?? '' }}</td>
                             <td>{{ $item['item_name'] ?? '' }}</td>
-                            <td>{{ $item['description'] ?? '' }}</td>
+                            <td>{{ $fmt->lineText($item)['description'] }}</td>
                             <td>{{ $item['color'] ?? '' }}</td>
                             {{-- Material Size, else the Width from the workspace. --}}
-                            <td>{{ \App\Support\BookingItemText::size($item) }}</td>
+                            <td>{{ $fmt->lineText($item)['size'] }}</td>
+                            @if($fmt->splits())<td>{{ $fmt->lineText($item)['length'] }}</td>@endif
                             <td>{{ $item['fabric_cw'] ?? 'N/A' }}</td>
                             <td>{{ $item['supplier_article'] ?? '' }}</td>
                             <td class="text-right">{{ $item['booking_qty'] ?? '' }}</td>
                             <td class="text-right">{{ $item['pp_qty'] ?? '' }}</td>
                             <td class="text-right bf-line-total" data-total="{{ $lineTotalQty($item) }}">{{ number_format($lineTotalQty($item), 2) }}</td>
                             <td class="text-center">{{ $item['uom'] ?? '' }}</td>
+                        @foreach($fmt->extraColumns() as $xc)<td>{{ $xc['value'] }}</td>@endforeach
                             <td>{{ $item['remarks'] ?? '' }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td class="text-center" colspan="13">No item found.</td>
+                            <td class="text-center" colspan="{{ 13 + $fmt->addedColumns() }}">No item found.</td>
                         </tr>
                     @endforelse
                     <tr class="bf-grand-row">
-                        <td colspan="10" class="text-right">Grand Total</td>
+                        <td colspan="{{ 10 + ($fmt->splits() ? 1 : 0) }}" class="text-right">Grand Total</td>
                         <td class="text-right bf-grand-total">{{ $totalQty ? number_format($totalQty, 2) : '' }}</td>
-                        <td colspan="2"></td>
+                        <td colspan="{{ 2 + count($fmt->extraColumns()) }}"></td>
                     </tr>
                 </tbody>
             </table>
