@@ -3250,7 +3250,8 @@ class BookingController extends Controller
                 ->values();
         }
 
-        $items = $items->all();
+        // Same material on several source rows is one PO line.
+        $items = \App\Support\BookingLineMerger::merge($items->all());
 
         if (empty($items)) {
             $items = [$this->bookingLineItemFromData([], $supplier, (float) $tolerancePercent)];
@@ -3407,6 +3408,9 @@ BIN: 005635381-0406 TIN: 780096271681",
             })
             ->values()
             ->all();
+
+        // Older POs hold one line per source row; show them merged too.
+        $data['items'] = \App\Support\BookingLineMerger::merge($data['items']);
 
         return $data;
     }
@@ -3870,7 +3874,7 @@ BIN: 005635381-0406 TIN: 780096271681",
             $uom = $this->cleanText($uom);
             foreach ($data['items'] ?? [] as $i => $line) {
                 $key = ! empty($line['row_id']) ? (string) $line['row_id'] : 'i' . $i;
-                if ($key === (string) $lineKey && $uom !== null) {
+                if ($key === (string) $lineKey || in_array((int) $lineKey, array_map('intval', (array) ($line['row_ids'] ?? [])), true) && $uom !== null) {
                     $data['items'][$i]['uom'] = $uom;
                 }
             }
@@ -3966,6 +3970,7 @@ BIN: 005635381-0406 TIN: 780096271681",
                 // Keep the link to the source row so line-level edits (UOM, Remove) still match.
                 if (! empty($previousItems[$i]['row_id'])) {
                     $clean['row_id'] = $previousItems[$i]['row_id'];
+                    $clean['row_ids'] = $previousItems[$i]['row_ids'] ?? [$previousItems[$i]['row_id']];
                 }
                 $cleanItems[] = $clean;
             }
@@ -3977,7 +3982,7 @@ BIN: 005635381-0406 TIN: 780096271681",
             $uom = $this->cleanText($uom);
             foreach ($data['items'] ?? [] as $i => $line) {
                 $key = ! empty($line['row_id']) ? (string) $line['row_id'] : 'i' . $i;
-                if ($key === (string) $lineKey && $uom !== null && $uom !== '') {
+                if ($key === (string) $lineKey || in_array((int) $lineKey, array_map('intval', (array) ($line['row_ids'] ?? [])), true) && $uom !== null && $uom !== '') {
                     $data['items'][$i]['uom'] = $uom;
                     $this->rememberUom($uom);
                 }

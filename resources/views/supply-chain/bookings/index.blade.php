@@ -1493,7 +1493,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const prev = (box?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',');
             prev.forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) excluded.push(n); });
             box?.querySelectorAll('tr.bf-line-removed[data-row-id]').forEach(function (tr) {
-                const n = parseInt(tr.dataset.rowId, 10); if (!Number.isNaN(n)) excluded.push(n);
+                // A merged line holds several source rows: "12,15,18".
+                tr.dataset.rowId.split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) excluded.push(n); });
             });
             payload.excluded_rows = excluded;
             payload.save_edits = true;
@@ -1624,9 +1625,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const payload = editForm && (isRegenerate || (editPanel && !editPanel.classList.contains('d-none'))) ? formDataToObject(editForm) : {};
 
         // Lines the user took off this PO: they stay pending and are not booked.
-        payload.excluded_rows = Array.from(
-            generateBtn.closest('.booking-format-preview-box')?.querySelectorAll('tr.bf-line-removed[data-row-id]') || []
-        ).map(function (tr) { return parseInt(tr.dataset.rowId, 10); }).filter(function (id) { return !Number.isNaN(id); });
+        payload.excluded_rows = [];
+        (generateBtn.closest('.booking-format-preview-box')?.querySelectorAll('tr.bf-line-removed[data-row-id]') || []).forEach(function (tr) {
+            // A merged line holds several source rows: "12,15,18".
+            tr.dataset.rowId.split(',').forEach(function (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) payload.excluded_rows.push(n); });
+        });
         // Lines already taken off by an earlier Save & Preview.
         (generateBtn.closest('.booking-format-preview-box')?.querySelector('.bf-prev-excluded')?.dataset.ids || '').split(',').forEach(function (v) {
             const n = parseInt(v, 10); if (!Number.isNaN(n) && payload.excluded_rows.indexOf(n) === -1) payload.excluded_rows.push(n);

@@ -272,3 +272,34 @@ it('lets Supply Chain manage Bill To / Ship To from the side menu', function () 
     $this->actingAs($user)->delete(route('supply_chain.destinations.destroy', $d))->assertRedirect();
     expect(\App\Models\BookingDeliveryDestination::count())->toBe(1); // the migration's default remains
 });
+
+it('merges source rows with the same style, SAP code, item, description and colour into one line', function () {
+    [$a, $b, $c, $d] = zqGroup([['001 Black', 1000], ['001 Black', 500], ['402', 300], ['001 Black', 200]]);
+    $user = zqUser();
+
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.preview', $a))->assertOk()->json('preview_html');
+    // 3 black rows are one line (1,700.00), 402 is its own line; Remove carries all three row ids.
+    expect($html)->toContain('1,700.00')->toContain('data-row-id="' . $a->id . ',' . $b->id . ',' . $d->id . '"')
+        ->and(substr_count($html, 'bf-line-remove'))->toBeGreaterThanOrEqual(2);
+
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.generate', $a))->assertOk();
+    $po = BookingPo::firstOrFail();
+    expect($po->booking_data['items'])->toHaveCount(2)
+        ->and((float) $po->qty)->toBe(2000.0)
+        ->and(collect($po->booking_data['items'])->pluck('booking_qty')->map(fn ($q) => (float) $q)->all())->toBe([1700.0, 300.0])
+        ->and(zqPoOf($d))->toBe($po->po_no);
+});
+
+it('keeps lines apart when the colour or the unit differs, and merges older POs on display', function () {
+    $items = \App\Support\BookingLineMerger::merge([
+        ['row_id' => 1, 'style_order' => 'S', 'item_name' => 'I', 'description' => 'D', 'color' => 'Red', 'supplier_article' => '1', 'uom' => 'Mtr', 'booking_qty' => 10, 'remarks' => 'a'],
+        ['row_id' => 2, 'style_order' => 's ', 'item_name' => 'i', 'description' => 'D', 'color' => 'red', 'supplier_article' => '1', 'uom' => 'Mtr', 'booking_qty' => '5', 'remarks' => 'b'],
+        ['row_id' => 3, 'style_order' => 'S', 'item_name' => 'I', 'description' => 'D', 'color' => 'Red', 'supplier_article' => '1', 'uom' => 'Yds', 'booking_qty' => 7],
+        ['row_id' => 4, 'style_order' => 'S', 'item_name' => 'I', 'description' => 'D', 'color' => 'Blue', 'supplier_article' => '1', 'uom' => 'Mtr', 'booking_qty' => 3],
+    ]);
+
+    expect($items)->toHaveCount(3)
+        ->and((float) $items[0]['booking_qty'])->toBe(15.0)
+        ->and($items[0]['remarks'])->toBe('a; b')
+        ->and($items[0]['row_ids'])->toBe([1, 2]);
+});

@@ -961,7 +961,7 @@
                 </thead>
                 <tbody>
                     @forelse($items as $index => $item)
-                        <tr @if($canRemoveLines && ! empty($item['row_id'])) data-row-id="{{ $item['row_id'] }}" @endif>
+                        <tr @if($canRemoveLines && ! empty($item['row_id'])) data-row-id="{{ implode(',', (array) ($item['row_ids'] ?? [$item['row_id']])) }}" @endif>
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td class="bf-line-style">{{ $item['style_order'] ?? '' }}</td>
                             <td>{{ $item['item_name'] ?? '' }}</td>
