@@ -1662,6 +1662,12 @@
     .col-pick-foot button.is-primary { background: #006C9D; border-color: #006C9D; color: #fff; }
     .pi-dec-open { margin-top: 4px; border: 1px solid #006C9D; background: #fff; color: #006C9D; border-radius: 999px; font-size: 10.5px; font-weight: 800; padding: 1px 10px; }
     .pi-dec-open:hover { background: #006C9D; color: #fff; }
+    .col-fill-open { margin-top: 4px; }
+    .col-fill-box { position: absolute; z-index: 2000; width: 264px; padding: 12px; background: #fff; border: 1px solid #b8c7d9; border-radius: 12px; box-shadow: 0 14px 40px rgba(11,43,60,.22); }
+    .col-fill-title { font-size: 12px; font-weight: 800; color: #0b2b3c; margin-bottom: 8px; }
+    .col-fill-only { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; margin: 8px 0; }
+    .col-fill-actions { display: flex; gap: 8px; }
+    .col-fill-actions .btn { min-height: 32px; font-weight: 700; }
     .pi-dec-pop { position: fixed; z-index: 1090; width: 300px; max-width: calc(100vw - 16px); background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 14px 34px rgba(15,23,42,.2); padding: 14px; display: none; }
     .pi-dec-pop.is-open { display: block; }
     .pi-dec-pop h6 { font-size: 13px; font-weight: 800; margin: 0 0 4px; }
@@ -2211,9 +2217,9 @@
                                     @if(($canSetPiDecimals ?? false) && in_array($header->id, $piAmountHeaderIds ?? [], true))
                                         <button type="button" class="pi-dec-open" id="piDecOpen">Set decimals</button>
                                     @endif
-                                    {{-- Material PI Number is typed once per PI but a PO line spans many rows,
-                                         so one value can be applied to every editable row on screen. --}}
-                                    @if($canEditHeaderColumn && preg_match('/\bpi\s*(number|no)\b/i', (string) $header->header_name) && stripos((string) $header->header_name, 'consolidator') === false)
+                                    {{-- Terms and dates are usually the same for a whole PO, so one value can be
+                                         applied to every editable row on screen instead of typing it 20 times. --}}
+                                    @if($canEditHeaderColumn && preg_match('/\bpi\s*(number|no)\b|delivery\s*term|payment\s*term|ship\s*mode|incoterm|committed\s*(ex\s*mill|eta)|ex[\s-]*mill/i', (string) $header->header_name) && stripos((string) $header->header_name, 'consolidator') === false)
                                         <button type="button" class="pi-dec-open col-fill-open" data-fill-header="{{ $header->id }}" data-fill-label="{{ $header->header_name }}"><i class="bi bi-arrow-down-square me-1" aria-hidden="true"></i>Fill all rows</button>
                                     @endif
                                     {{-- Sum of this column over every row the search/filter matches. --}}
@@ -3066,14 +3072,24 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    /* ---- Fill one value into a whole column (Material PI Number) -----------
-     * "Fill all rows" under the header asks for one value and puts it in every
-     * editable, unlocked cell of that column on this page. Nothing is saved
-     * until Save Changes, same as typing. */
+    /* ---- Fill one value into a whole column ---------------------------------
+     * "Fill all rows" under a header opens a small box with the same kind of
+     * field as the cells (date picker for dates, the term list for terms).
+     * Apply puts the value in every editable cell of that column on this page
+     * (or only the empty ones). Nothing is saved until Save Changes. */
+    let fillBox = null;
+    function closeFillBox() { if (fillBox) { fillBox.remove(); fillBox = null; } }
+
     document.addEventListener('click', function (event) {
         const btn = event.target.closest('.col-fill-open');
-        if (!btn) return;
+        if (!btn) {
+            if (fillBox && !event.target.closest('.col-fill-box')) closeFillBox();
+            return;
+        }
         event.preventDefault();
+        const reopen = fillBox && fillBox.dataset.for === btn.dataset.fillHeader;
+        closeFillBox();
+        if (reopen) return;
 
         const headerId = btn.dataset.fillHeader;
         const label = btn.dataset.fillLabel || 'value';
@@ -3085,20 +3101,56 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        const filledFirst = (cells.find(i => i.value.trim() !== '') || {}).value || '';
-        const entered = window.prompt('Enter ' + label + ' to fill in all ' + cells.length + ' row(s) on this page:', filledFirst);
-        if (entered === null) return;
+        const sample = cells[0];
+        const box = document.createElement('div');
+        box.className = 'col-fill-box';
+        box.dataset.for = headerId;
+        box.innerHTML = '<div class="col-fill-title"></div><input class="form-control form-control-sm col-fill-input" autocomplete="off">'
+            + '<label class="col-fill-only"><input type="checkbox" class="form-check-input col-fill-empty" checked> Only rows that are empty</label>'
+            + '<div class="col-fill-actions"><button type="button" class="btn btn-primary btn-sm col-fill-apply"></button>'
+            + '<button type="button" class="btn btn-outline-secondary btn-sm col-fill-cancel">Cancel</button></div>';
+        box.querySelector('.col-fill-title').textContent = label + ' for ' + cells.length + ' row(s) on this page';
 
-        const value = entered.trim();
-        clearRestoredHighlights();
-        cells.forEach(input => {
-            input.value = value;
-            highlightRestoredInput(input);
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-        });
-        updateLiveFormulas();
-        markWorksheetChanged();
-        showDraftToast(cells.length + ' row(s) set to "' + value + '". Press Save Changes to keep them.');
+        const field = box.querySelector('.col-fill-input');
+        field.type = sample.type || 'text';
+        if (sample.getAttribute('list')) field.setAttribute('list', sample.getAttribute('list'));
+        field.value = (cells.find(i => i.value.trim() !== '') || {}).value || '';
+
+        const apply = box.querySelector('.col-fill-apply');
+        const emptyBox = box.querySelector('.col-fill-empty');
+        const refresh = () => {
+            const n = emptyBox.checked ? cells.filter(i => i.value.trim() === '').length : cells.length;
+            apply.textContent = 'Apply to ' + n + ' row' + (n === 1 ? '' : 's');
+            apply.disabled = n === 0;
+        };
+        emptyBox.addEventListener('change', refresh);
+        refresh();
+
+        const doApply = () => {
+            const value = field.value.trim();
+            const targets = emptyBox.checked ? cells.filter(i => i.value.trim() === '') : cells;
+            clearRestoredHighlights();
+            targets.forEach(input => {
+                input.value = value;
+                highlightRestoredInput(input);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            updateLiveFormulas();
+            markWorksheetChanged();
+            closeFillBox();
+            showDraftToast(targets.length + ' row(s) set to "' + value + '". Press Save Changes to keep them.');
+        };
+        apply.addEventListener('click', doApply);
+        field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!apply.disabled) doApply(); } if (e.key === 'Escape') closeFillBox(); });
+        box.querySelector('.col-fill-cancel').addEventListener('click', closeFillBox);
+
+        document.body.appendChild(box);
+        const r = btn.getBoundingClientRect();
+        box.style.top = (window.scrollY + r.bottom + 6) + 'px';
+        box.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - 280)) + 'px';
+        fillBox = box;
+        field.focus();
     });
 
     /* ---- Paste into a selected block of cells -----------------------------
