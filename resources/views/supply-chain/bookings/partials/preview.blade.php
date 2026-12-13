@@ -256,6 +256,10 @@
     .booking-format-preview-box .bf-lines-table th { z-index: 3; }
     .booking-format-preview-box .bf-draft-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: #eefaf3; border: 1px solid #bfe8cf; color: #166534; font-size: 12.5px; font-weight: 600; }
     .booking-format-preview-box .bf-lines-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #eef3f8; background: #fbfdff; }
+    .booking-format-preview-box .bf-colour-chip, .booking-format-preview-box .bf-colour-clear { border: 1px solid #b8c7d9; background: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; color: #234; cursor: pointer; }
+    .booking-format-preview-box .bf-colour-chip b { background: #e8eef5; border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+    .booking-format-preview-box .bf-colour-chip.is-on { background: #0d6e9a; border-color: #0d6e9a; color: #fff; }
+    .booking-format-preview-box .bf-colour-chip.is-on b { background: rgba(255,255,255,.25); }
     .booking-format-preview-box .bf-pick-all { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; margin: 0; cursor: pointer; }
     .booking-format-preview-box .bf-open-selected[disabled] { opacity: .5; cursor: not-allowed; }
     .booking-format-preview-box .bf-lines-scroll { max-height: 280px; overflow: auto; }
@@ -970,6 +974,19 @@
                     <button type="button" class="bf-act-btn bf-act-open bf-open-selected" disabled><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Edit selected in Workspace (<b class="bf-pick-count">0</b>)</span></button>
                     <span class="small text-muted">Tick lines, then open them together.</span>
                 </div>
+                @php
+                    $colourCounts = collect($items)->filter(fn ($it) => ! empty($it['row_id']) || ! empty($it['row_ids']))
+                        ->groupBy(fn ($it) => trim((string) ($it['color'] ?? '')))->map->count();
+                @endphp
+                @if($colourCounts->count() > 1)
+                    <div class="bf-lines-toolbar bf-colour-bar">
+                        <span class="small fw-bold text-muted"><i class="bi bi-palette me-1" aria-hidden="true"></i>Select by colour:</span>
+                        @foreach($colourCounts as $colour => $count)
+                            <button type="button" class="bf-colour-chip" data-color="{{ $colour }}" aria-pressed="false">{{ $colour !== '' ? $colour : '(no colour)' }} <b>{{ $count }}</b></button>
+                        @endforeach
+                        <button type="button" class="bf-colour-clear"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Clear</button>
+                    </div>
+                @endif
             @endif
             <div class="bf-lines-scroll">
                 <table class="bf-lines-table">
@@ -980,7 +997,7 @@
                             @php $pickIds = array_values(array_filter((array) ($item['row_ids'] ?? [$item['row_id'] ?? null]))); @endphp
                             <tr class="bf-panel-line" data-panel-line="{{ $index }}">
                                 @if($showWsLinks && $pickableLines > 1)
-                                    <td>@if(! empty($pickIds))<input type="checkbox" class="form-check-input bf-line-pick" data-row-ids="{{ implode(',', $pickIds) }}" aria-label="Select line {{ $index + 1 }}">@endif</td>
+                                    <td>@if(! empty($pickIds))<input type="checkbox" class="form-check-input bf-line-pick" data-color="{{ trim((string) ($item['color'] ?? '')) }}" data-row-ids="{{ implode(',', $pickIds) }}" aria-label="Select line {{ $index + 1 }}">@endif</td>
                                 @endif
                                 <td>{{ $index + 1 }}</td>
                                 <td><strong>{{ $item['item_name'] ?? '' }}</strong> <span class="text-muted">{{ \Illuminate\Support\Str::limit((string) ($item['description'] ?? ''), 70) }}</span></td>

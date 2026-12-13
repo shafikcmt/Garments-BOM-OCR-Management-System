@@ -523,3 +523,11 @@ it('picks the PO format by item first, and by supplier when it is named too', fu
         ->and(\App\Support\BookingFormat::forBooking($data('SBS', 'Drawcord'))->splits())->toBeTrue()
         ->and(\App\Support\BookingFormat::forBooking($data('SBS', 'Button'))->column('size'))->toBe('Size');
 });
+
+it('offers colour chips to tick all lines of a colour in the PO lines panel', function () {
+    [$a, $b] = zqGroup([['Red', 100], ['Blue', 50]]);
+    $user = zqUser();
+    $html = $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_preview'), ['rows' => [$a->id, $b->id]])->assertOk()->json('preview_html');
+
+    expect($html)->toContain('Select by colour')->toContain('data-color="Red"')->toContain('data-color="Blue"');
+});
