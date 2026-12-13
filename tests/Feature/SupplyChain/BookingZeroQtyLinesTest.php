@@ -594,3 +594,15 @@ it('does not let a draft saved for a wider filter widen a narrower filtered prev
     $same = $this->actingAs($user)->postJson(route('supply_chain.bookings.batch_preview'), ['rows' => [$a->id], 'scope_rows' => [$a->id, $b->id]])->assertOk()->json('preview_html');
     expect($same)->toContain('Your saved draft is loaded')->toContain('Blue');
 });
+
+it('wires the Saved Drafts Open and Delete buttons at page level, not inside the preview', function () {
+    [$a] = zqGroup([['Red', 100]]);
+    $user = zqUser();
+    $this->actingAs($user)->postJson(route('supply_chain.bookings.draft.save'), ['rows' => [$a->id], 'payload' => ['excluded_rows' => []]])->assertOk();
+
+    $page = $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index'))->assertOk()->getContent();
+
+    // The panel sits outside the preview modal, so its click handler must be on the document.
+    expect($page)->toContain('bf-draft-open')->toContain('bf-draft-delete')
+        ->and($page)->toMatch("/document\.addEventListener\('click', async function \(event\) \{\s*const draftOpenBtn/");
+});
