@@ -31,6 +31,6 @@ it('shows a total over the filtered rows for quantity columns only', function ()
         ->get(route('uploaded-files.show', ['excelFile' => $file->id, 'search' => 'A']))
         ->assertOk()->getContent();
 
-    expect($page)->toContain('Total 1,250.50');
+    expect($page)->toContain('<b class="pi-total-num">1,250.50</b>');
     expect(substr_count($page, 'pi-total-chip'))->toBeGreaterThanOrEqual(1);
 });

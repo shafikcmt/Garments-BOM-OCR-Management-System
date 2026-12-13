@@ -211,3 +211,13 @@ it('counts a whitespace-only cell as empty, as it always did', function () {
 
     expect(statusAfterSave($this->user, $this->file))->toBe('pending');
 });
+
+it('keeps the search and filters in the address after Save Changes', function () {
+    $url = route('uploaded-files.update', $this->file->id)
+        . '?' . http_build_query(['search' => 'Wilson', 'filters' => [$this->header->id => 'abc'], 'per_page' => 50]);
+
+    $response = $this->actingAs($this->user)->put($url, ['cells' => [$this->row->id => [$this->header->id => 'x']]]);
+
+    $location = urldecode($response->headers->get('Location'));
+    expect($location)->toContain('search=Wilson')->toContain('filters['.$this->header->id.']=abc')->toContain('per_page=50');
+});
