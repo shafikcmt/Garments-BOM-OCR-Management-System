@@ -1706,6 +1706,42 @@ document.addEventListener('DOMContentLoaded', function () {
         return ids;
     }
 
+    // Saved Drafts panel: it is on the page, NOT inside the preview, so these buttons need a page-level
+    // listener (the preview's own click handler never sees them).
+    document.addEventListener('click', async function (event) {
+        const draftOpenBtn = event.target.closest('.bf-draft-open');
+        if (draftOpenBtn) {
+            const rows = (draftOpenBtn.dataset.rows || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            const scope = (draftOpenBtn.dataset.scope || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            activeScope = scope.length ? scope : null;
+            showLoading(true);
+            try {
+                const data = await postJson(batchPreviewUrl, { rows: rows });
+                showPreview(data.preview_html);
+            } catch (error) {
+                showAlert(error.message, 'danger');
+            } finally {
+                showLoading(false);
+            }
+            return;
+        }
+
+        const draftDeleteBtn = event.target.closest('.bf-draft-delete');
+        if (draftDeleteBtn) {
+            if (!confirm('Delete this saved draft?')) return;
+            const rows = (draftDeleteBtn.dataset.rows || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
+            try {
+                if (rows.length) await postJson(draftDeleteBtn.dataset.url, { rows: rows });
+                draftDeleteBtn.closest('tr')?.remove();
+                showAlert('Draft deleted.');
+            } catch (error) {
+                showAlert(error.message, 'danger');
+            }
+            return;
+        }
+
+    });
+
     previewContent?.addEventListener('click', async function (event) {
         // Highlight (or un-highlight) a line on the PO sheet.
         const hlBtn = event.target.closest('.bf-line-highlight');
@@ -1750,38 +1786,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 showAlert(error.message, 'danger');
             } finally {
                 draftBtn.disabled = false;
-            }
-            return;
-        }
-
-        // Saved drafts list: open one in the preview, or delete it.
-        const draftOpenBtn = event.target.closest('.bf-draft-open');
-        if (draftOpenBtn) {
-            const rows = (draftOpenBtn.dataset.rows || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
-            const scope = (draftOpenBtn.dataset.scope || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
-            activeScope = scope.length ? scope : null;
-            showLoading(true);
-            try {
-                const data = await postJson(batchPreviewUrl, { rows: rows });
-                showPreview(data.preview_html);
-            } catch (error) {
-                showAlert(error.message, 'danger');
-            } finally {
-                showLoading(false);
-            }
-            return;
-        }
-
-        const draftDeleteBtn = event.target.closest('.bf-draft-delete');
-        if (draftDeleteBtn) {
-            if (!confirm('Delete this saved draft?')) return;
-            const rows = (draftDeleteBtn.dataset.rows || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
-            try {
-                if (rows.length) await postJson(draftDeleteBtn.dataset.url, { rows: rows });
-                draftDeleteBtn.closest('tr')?.remove();
-                showAlert('Draft deleted.');
-            } catch (error) {
-                showAlert(error.message, 'danger');
             }
             return;
         }
