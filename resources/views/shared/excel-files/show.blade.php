@@ -2211,6 +2211,11 @@
                                     @if(($canSetPiDecimals ?? false) && in_array($header->id, $piAmountHeaderIds ?? [], true))
                                         <button type="button" class="pi-dec-open" id="piDecOpen">Set decimals</button>
                                     @endif
+                                    {{-- Material PI Number is typed once per PI but a PO line spans many rows,
+                                         so one value can be applied to every editable row on screen. --}}
+                                    @if($canEditHeaderColumn && preg_match('/\bpi\s*(number|no)\b/i', (string) $header->header_name) && stripos((string) $header->header_name, 'consolidator') === false)
+                                        <button type="button" class="pi-dec-open col-fill-open" data-fill-header="{{ $header->id }}" data-fill-label="{{ $header->header_name }}"><i class="bi bi-arrow-down-square me-1" aria-hidden="true"></i>Fill all rows</button>
+                                    @endif
                                     {{-- Sum of this column over every row the search/filter matches. --}}
                                     @if(isset($columnTotals[$header->id]))
                                         <div class="pi-total-chip" title="Total {{ $header->header_name }} of the {{ $filteredRowCount }} matching row(s), all pages">
@@ -3060,6 +3065,41 @@ document.addEventListener('DOMContentLoaded', function () {
             focusEditableCell(rowIndex, colIndex + 1);
         }
     }
+
+    /* ---- Fill one value into a whole column (Material PI Number) -----------
+     * "Fill all rows" under the header asks for one value and puts it in every
+     * editable, unlocked cell of that column on this page. Nothing is saved
+     * until Save Changes, same as typing. */
+    document.addEventListener('click', function (event) {
+        const btn = event.target.closest('.col-fill-open');
+        if (!btn) return;
+        event.preventDefault();
+
+        const headerId = btn.dataset.fillHeader;
+        const label = btn.dataset.fillLabel || 'value';
+        const cells = Array.from(document.querySelectorAll('input.excel-editable-cell[data-header-id="' + headerId + '"]'))
+            .filter(i => !i.readOnly && !i.disabled);
+
+        if (cells.length === 0) {
+            showDraftToast('No editable rows in this column on this page.');
+            return;
+        }
+
+        const filledFirst = (cells.find(i => i.value.trim() !== '') || {}).value || '';
+        const entered = window.prompt('Enter ' + label + ' to fill in all ' + cells.length + ' row(s) on this page:', filledFirst);
+        if (entered === null) return;
+
+        const value = entered.trim();
+        clearRestoredHighlights();
+        cells.forEach(input => {
+            input.value = value;
+            highlightRestoredInput(input);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        updateLiveFormulas();
+        markWorksheetChanged();
+        showDraftToast(cells.length + ' row(s) set to "' + value + '". Press Save Changes to keep them.');
+    });
 
     /* ---- Paste into a selected block of cells -----------------------------
      * Drag over cells to select a block, then Ctrl+V:

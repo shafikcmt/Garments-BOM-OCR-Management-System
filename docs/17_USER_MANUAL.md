@@ -216,6 +216,8 @@ Merchandising and Admin work inquiries for the buyers they hold. Management can 
 2. In step 1, under **Where should the rows go?**, keep **Add to the end of an existing file** and pick the file. Only files of the same buyer and season are offered. Choose **Create a new file** if you want a separate file instead.
 3. Match the columns and check the preview as usual. The preview says how many rows will be added after the last row, and warns when some rows are **already in the file** (same values in every matched column). They are skipped unless you untick **Skip the N rows already in the file**.
 4. Press **Add N Rows to File**. The new rows appear at the end of the file; formula columns are calculated, the BOM is updated, and an approved BOM that gained lines goes back for approval.
+**Same Material PI Number on many rows:** after the PO is generated, open the file in **Workspace**. Under the **Material PI Number** column heading press **Fill all rows**, type the PI number and press OK. Every editable row on that page gets it (use the search first to show only the rows you want). Press **Save Changes** to keep it. Rows on other pages are not changed. You can also drag over cells and paste (Ctrl+V) one value.
+
 **Added the wrong file?** On **Workspace**, **More**, **Undo last import**. It removes that block of rows again, but only while nobody has edited those rows or used them (for example a PO was raised), and only for the latest import of that file. A locked file, or another buyer's file, cannot take new rows.
 
 **Copy and paste in the sheet.** Drag over cells to select a block (the note beside Search says how many). Then:
