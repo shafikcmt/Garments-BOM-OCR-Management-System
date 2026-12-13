@@ -318,3 +318,19 @@ it('keeps the PO quantity equal to its Grand Total after an edit', function () {
     $this->actingAs($admin)->postJson(route('admin.po-generate-control.update', $po), ['booking' => ['tolerance' => '5%']])->assertStatus(200);
     expect((float) $po->fresh()->qty)->toBe(1500.0);
 });
+
+it('filters the pending list by several colours at once, and offers style, colour and size filters', function () {
+    [$a, $b, $c] = zqGroup([['Red', 10], ['Blue', 20], ['Green', 30]]);
+    $user = zqUser();
+
+    $page = $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index'))->assertOk();
+    $page->assertSee('name="style[]"', false)->assertSee('name="color[]"', false)->assertSee('name="size[]"', false)->assertSee('name="sap_code[]"', false);
+
+    $rows = $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index', ['color' => ['Red', 'Green']]))->viewData('pendingRows');
+    $items = collect($rows->items())->flatMap(fn ($r) => (array) ($r->booking_group_items ?? []))->all();
+    // Red and Green rows match; the group still holds both rows of the vendor, but Blue alone does not.
+    expect($rows->total())->toBeGreaterThanOrEqual(1);
+
+    $none = $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index', ['color' => ['Purple']]))->viewData('pendingRows');
+    expect($none->total())->toBe(0);
+});

@@ -1448,6 +1448,9 @@ class BookingController extends Controller
                 'seasons' => $this->dropdownOptions('season'),
                 'sap_codes' => $this->dropdownOptions('sap_code'),
                 'vendors' => $this->dropdownOptions('vendor'),
+                'styles' => $this->dropdownOptions('style'),
+                'colors' => $this->dropdownOptions('color'),
+                'sizes' => $this->dropdownOptions('size'),
                 'ihods' => $this->dropdownOptions('ihod'),
             ];
         }
@@ -1681,6 +1684,9 @@ class BookingController extends Controller
         $this->applyCellFilter($pendingRowsQuery, 'season', $request->input('season'));
         $this->applyCellFilter($pendingRowsQuery, 'sap_code', $request->input('sap_code'));
         $this->applyCellFilter($pendingRowsQuery, 'vendor', $request->input('vendor'));
+        $this->applyCellFilter($pendingRowsQuery, 'style', $request->input('style'));
+        $this->applyCellFilter($pendingRowsQuery, 'color', $request->input('color'));
+        $this->applyCellFilter($pendingRowsQuery, 'size', $request->input('size'));
         // IHOD is a DATE (the contract shipment date), so it takes a From/To
         // range rather than the substring match the text filters above use.
         $this->applyDateRangeCellFilter(
@@ -2356,8 +2362,31 @@ class BookingController extends Controller
         $this->applyCellFilter($query, 'buyer', $value);
     }
 
-    protected function applyCellFilter($query, string $group, ?string $value): void
+    protected function applyCellFilter($query, string $group, $value): void
     {
+        // Several picked values (Excel-style filter): the row must match ANY of them exactly.
+        if (is_array($value)) {
+            $values = collect($value)->map(fn ($v) => mb_strtolower(trim((string) $v)))->filter(fn ($v) => $v !== '')->unique()->values()->all();
+
+            if (empty($values)) {
+                return;
+            }
+
+            $headerIds = $this->headerIdsForGroup($group);
+
+            if (empty($headerIds)) {
+                $query->whereRaw('1 = 0');
+                return;
+            }
+
+            $query->whereHas('cells', function ($cellQuery) use ($headerIds, $values) {
+                $cellQuery->whereIn('header_id', $headerIds)
+                    ->whereRaw('LOWER(TRIM(value)) IN (' . implode(',', array_fill(0, count($values), '?')) . ')', $values);
+            });
+
+            return;
+        }
+
         $value = trim((string) $value);
 
         if ($value === '') {
