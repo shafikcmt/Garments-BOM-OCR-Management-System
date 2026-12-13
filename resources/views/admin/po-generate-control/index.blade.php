@@ -1040,6 +1040,11 @@ document.addEventListener('DOMContentLoaded', function () {
                                 </form>
                             </div>
                             <div class="modal-footer justify-content-between">
+                                <form method="POST" action="{{ route('admin.po-generate-control.change_po_no', $modalPo) }}" class="d-flex gap-2 align-items-center" onsubmit="return confirm('Change PO number {{ $modalPo->po_no }} to the new number?');">
+                                    @csrf
+                                    <input type="text" name="new_po_no" class="form-control form-control-sm" maxlength="60" placeholder="New PO number" required style="width:190px">
+                                    <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill fw-bold text-nowrap"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Change PO No.</button>
+                                </form>
                                 <form method="POST" action="{{ route('admin.po-generate-control.destroy', $modalPo) }}" onsubmit="return confirm('Delete PO {{ $modalPo->po_no }}? This will remove only the generated PO number and move source rows back to Pending PO.');">
                                     @csrf
                                     @method('DELETE')

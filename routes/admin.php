@@ -85,6 +85,7 @@ Route::prefix('admin')
         Route::get('/po-generate-control/po/{bookingPo}', [PoGenerateControlController::class, 'show'])->name('po-generate-control.show');
         Route::post('/po-generate-control/po/{bookingPo}/edit-preview', [PoGenerateControlController::class, 'editPreview'])->name('po-generate-control.edit_preview');
         Route::post('/po-generate-control/po/{bookingPo}/update', [PoGenerateControlController::class, 'update'])->name('po-generate-control.update');
+        Route::post('/po-generate-control/po/{bookingPo}/po-number', [PoGenerateControlController::class, 'changePoNumber'])->name('po-generate-control.change_po_no');
         Route::patch('/po-generate-control/po/{bookingPo}/access', [PoGenerateControlController::class, 'saveAccess'])->name('po-generate-control.access');
         Route::delete('/po-generate-control/po/{bookingPo}', [PoGenerateControlController::class, 'destroy'])->name('po-generate-control.destroy');
         Route::post('/po-generate-control/po/{bookingPo}/regenerate-preview', [PoGenerateControlController::class, 'regeneratePreview'])->name('po-generate-control.regenerate_preview');
