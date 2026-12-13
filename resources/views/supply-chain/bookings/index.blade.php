@@ -338,15 +338,34 @@
         border-radius: var(--po-r-surface);
         box-shadow: 0 30px 90px rgba(11, 43, 60, .28);
         overflow: hidden;
+        /* Never taller than the screen: header and footer stay put, only the
+           body scrolls. dvh follows the mobile browser bar; vh is the fallback. */
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
     }
+    .booking-preview-modal .modal-dialog { margin-top: 12px; margin-bottom: 12px; height: auto; }
     .booking-preview-modal .modal-header {
         background: linear-gradient(180deg, #FFFFFF 0%, var(--po-paper) 100%);
         border-bottom: 1px solid var(--po-line);
-        gap: 10px;
-        padding: 14px 18px;
+        gap: 8px 12px;
+        padding: 10px 16px;
+        flex: 0 0 auto;
+        flex-wrap: wrap;
+        align-items: center;
     }
+    .booking-preview-modal .modal-header .btn-close {
+        width: 36px; height: 36px; padding: 0; margin: 0 0 0 4px;
+        border-radius: 10px; background-size: 12px; opacity: .7;
+        display: inline-flex; align-items: center; justify-content: center;
+        flex: 0 0 auto;
+    }
+    .booking-preview-modal .modal-header .btn-close:hover { background-color: var(--po-tint); opacity: 1; }
+    .booking-preview-modal .modal-header .btn-close:focus-visible { box-shadow: 0 0 0 3px rgba(2,132,199,.35); }
     .booking-preview-modal .modal-title { font-size: 15px; font-weight: 800; letter-spacing: -.01em; color: var(--po-ink); }
-    .booking-preview-title-wrap { flex: 1 1 auto; min-width: 250px; }
+    .booking-preview-title-wrap { flex: 1 1 260px; min-width: 0; }
+    .booking-preview-title-wrap small { font-size: 12px; line-height: 1.3; }
     /* The three zoom controls read as one instrument, not three stray buttons. */
     .booking-preview-header-tools {
         display: inline-flex;
@@ -382,13 +401,16 @@
         color: var(--po-blue-deep);
         font-variant-numeric: tabular-nums;
     }
-    .booking-preview-inner { max-height: 86vh; overflow: auto; background: #E7EDF2; padding: 14px !important; scroll-behavior: smooth; }
-    .booking-preview-steps { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+    .booking-preview-inner {
+        flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain;
+        background: #E8F0F7; padding: 14px !important; scroll-behavior: smooth;
+    }
+    .booking-preview-steps { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
     .booking-preview-steps .bp-step {
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        padding: 3px 10px;
+        padding: 2px 10px;
         border-radius: 999px;
         font-size: 11px;
         font-weight: 800;
@@ -457,8 +479,24 @@
         .booking-table-wrap .table-responsive { overflow-x: auto; }
         .booking-table thead th, .booking-table tbody td { padding: 10px 8px; }
         .booking-preview-modal .modal-header { align-items: flex-start; }
-        .booking-preview-header-tools { order: 3; width: 100%; justify-content: flex-start; margin-left: 0; }
+        .booking-preview-header-tools { order: 3; width: 100%; justify-content: space-between; margin-left: 0; }
+        .booking-preview-modal .modal-header .btn-close { margin-left: auto; order: 2; }
+        .booking-preview-title-wrap { order: 1; flex: 1 1 calc(100% - 52px); }
     }
+    @media (max-width: 575px) {
+        .booking-preview-modal .modal-dialog { margin: 6px; max-width: none; }
+        .booking-preview-modal .modal-content { max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); border-radius: 14px; }
+        .booking-preview-modal .modal-header { padding: 8px 12px; }
+        .booking-preview-modal .modal-title { font-size: 14px; }
+        .booking-preview-title-wrap small { display: none; }
+        .booking-preview-steps .bp-step-arrow { display: none; }
+        .booking-preview-steps { gap: 4px; flex-wrap: nowrap; }
+        .booking-preview-steps .bp-step { white-space: nowrap; }
+        .booking-preview-header-tools .booking-preview-zoom-btn { white-space: nowrap; }
+        .booking-preview-inner { padding: 8px !important; }
+        .booking-preview-zoom-btn { padding: 0 8px; }
+    }
+    @media (max-height: 520px) { .booking-preview-title-wrap small, .booking-preview-steps { display: none; } }
 
     .revision-mini-pill,
     .needs-regenerate-pill {

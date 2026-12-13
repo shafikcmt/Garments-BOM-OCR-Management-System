@@ -64,7 +64,7 @@ The Admin menu is grouped so every entry stays reachable:
 
 - **Main menu**: Dashboard, My Approvals, Follow-ups, BOM Approvals.
 - **Departments**: Merchandising, Supply Chain (including To Purchase, Comparative Statement, Internal PO and CS Signatures), Commercial and Store, each a folder of that department's screens.
-- **Administration**: Workspace, Users & Roles, Booking Setup, **Requisition Setup** (Departments, Requisition Signatures, Monthly Requisition Window, Item SKU) and **Settings** (Alert Settings, PI / PRA Settings, PRA Approvers, **PRA Approval Steps**, **PRA Approval Routing**, Email Templates).
+- **Administration**: Workspace, Users & Roles, Booking Setup, **Requisition Setup** (Departments, Requisition Signatures, Monthly Requisition Window, Item SKU) and **Settings** (Alert Settings, PI / PRA Settings, PRA Approvers, **PRA Approval Steps**, **PRA Approval Routing**, **PRA Extra Columns**, Email Templates).
 - Press a folder to open it. Only one folder is open at a time, and the folder holding the page you are on opens by itself and scrolls into view.
 
 ## 2. Merchandising
@@ -686,6 +686,8 @@ It shows every material line of your buyers' orders, from booking to arrival. Th
 - **In Transit**: shipped (an *ATD* is filled) but not yet arrived (no *ATA*).
 - **Arrival Overdue**: not arrived and *Committed ETA* has passed.
 - **PRA Pending**: payment requests waiting for check or approval.
+
+**Extra column on the PRA sheet (Admin).** Some buyers need one more column, for example **Consolidator PI**. Go to **Admin > Settings > PRA Extra Columns**, type the column name, choose **All buyers** or one buyer, pick the **Workspace column** that holds the value, and press **Save column**. The column appears right after **PI No.** in the PRA preview, the PDF and the Excel download for that buyer's PRAs. The value is read from the Workspace row of each line (the same value is shown once if several lines merge). Untick **Active** or press **Delete** to stop showing it.
 
 **Chips (second row)**: late bookings, bookings due in 14 days, arrivals due in 7 days, order lines, booking POs generated, emails sent.
 
