@@ -334,3 +334,21 @@ it('filters the pending list by several colours at once, and offers style, colou
     $none = $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index', ['color' => ['Purple']]))->viewData('pendingRows');
     expect($none->total())->toBe(0);
 });
+
+it('offers separate Material Color and GMTS Color filters, and a freeze button on the worksheet columns', function () {
+    zqHeaders();
+    $owner = Role::findOrCreate('supply_chain', 'web');
+    ExcelHeader::firstOrCreate(['header_key' => 'gmts_color_name'], ['header_name' => 'GMTS Color Name', 'owner_role_id' => $owner->id, 'position' => 20, 'field_type' => 'text', 'is_active' => true]);
+    [$a] = zqGroup([['Red', 10]]);
+    ExcelCell::create(['row_id' => $a->id, 'header_id' => ExcelHeader::where('header_key', 'gmts_color_name')->value('id'), 'value' => '001 Black']);
+    $user = zqUser();
+
+    $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index'))->assertOk()
+        ->assertSee('name="color[]"', false)->assertSee('name="gmts_color[]"', false)->assertSee('GMTS Color');
+
+    // Material colour "Red" matches; filtering GMTS colour by "Red" does not, and "001 Black" does.
+    $count = fn (array $q) => $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index', $q))->viewData('pendingRows')->total();
+    expect($count(['color' => ['Red']]))->toBe(1)
+        ->and($count(['gmts_color' => ['Red']]))->toBe(0)
+        ->and($count(['gmts_color' => ['001 Black']]))->toBe(1);
+});

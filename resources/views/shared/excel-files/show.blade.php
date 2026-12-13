@@ -254,6 +254,13 @@
         letter-spacing: -0.01em;
     }
 
+    .col-pin-btn {
+        border: 1px solid #c9d8e8; background: #fff; color: #004B70; border-radius: 999px;
+        font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 8px; margin-bottom: 4px; cursor: pointer;
+    }
+    .col-pin-btn:hover { background: #E0F2FE; }
+    .col-pin-btn.is-pinned { background: #006C9D; border-color: #006C9D; color: #fff; }
+
     .header-meta {
         display: flex;
         flex-wrap: wrap;
@@ -671,7 +678,6 @@
     .excel-data-table thead tr.filter-row th:first-child,
     .excel-data-table tbody td:first-child {
         position: sticky;
-        left: 0;
         z-index: 1;
         background: #fff;
         min-width: 78px;
@@ -2116,6 +2122,7 @@
                         @endforeach
                     </select>
                     <button type="button" class="btn btn-outline-secondary btn-sm" id="jumpToMyColumnsButton">My Columns</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="unfreezeAllColumns"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Unfreeze all</button>
                 </div>
 
                 <span class="search-help-text">All {{ $excelFile->total_rows ?: $rows->total() }} rows</span>
@@ -2186,6 +2193,7 @@
                                     data-can-edit="{{ $canEditHeaderColumn ? '1' : '0' }}"
                                 >
                                     <div class="header-title">{{ $header->header_name }}</div>
+                                    <button type="button" class="col-pin-btn" data-pin-header="{{ $header->id }}" aria-pressed="false"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i><span>Freeze</span></button>
                                     <div class="header-meta">
                                         <span class="role-chip">{{ $roleLabel }}</span>
                                         @if($isHeaderCalculated)
@@ -5018,5 +5026,70 @@ document.addEventListener('DOMContentLoaded', function () {
                 .catch(function () { /* the vendor lookup is a convenience; ignore failures */ });
         });
     });
+</script>
+
+<script>
+// Freeze columns: pick any column(s) to keep on screen while scrolling sideways, so
+// Materials Ordered can be matched against GMTS Color Name. Remembered per user and file.
+(function () {
+    const table = document.getElementById('excelDataTable');
+    if (!table) return;
+    const storeKey = 'excel_pins_user_{{ auth()->id() }}_file_{{ $excelFile->id }}';
+    const unfreezeAll = document.getElementById('unfreezeAllColumns');
+    let styleEl = document.getElementById('colPinStyle');
+    if (!styleEl) { styleEl = document.createElement('style'); styleEl.id = 'colPinStyle'; document.head.appendChild(styleEl); }
+
+    function loadPins() { try { return JSON.parse(localStorage.getItem(storeKey) || '[]').map(String); } catch (e) { return []; } }
+    function savePins(pins) { try { localStorage.setItem(storeKey, JSON.stringify(pins)); } catch (e) {} }
+
+    function applyPins() {
+        const pins = loadPins();
+        const headRow = table.querySelector('thead tr:first-child');
+        const ths = headRow ? Array.from(headRow.children) : [];
+        const pinned = [];
+        ths.forEach(function (th, i) {
+            const id = th.dataset.headerId;
+            if (id && pins.indexOf(String(id)) !== -1) pinned.push({ id: String(id), n: i + 1, w: th.getBoundingClientRect().width });
+        });
+
+        let left = 0, css = '';
+        pinned.forEach(function (p, k) {
+            const last = k === pinned.length - 1;
+            const edge = last ? 'box-shadow: 3px 0 0 rgba(0,108,157,.35);' : '';
+            css += '#excelDataTable thead tr:first-child th:nth-child(' + p.n + '){position:sticky;left:' + left + 'px;z-index:8;' + edge + '}'
+                + '#excelDataTable thead tr.filter-row th:nth-child(' + p.n + '){position:sticky;left:' + left + 'px;z-index:7;background:#fff;' + edge + '}'
+                + '#excelDataTable tbody td:nth-child(' + p.n + '){position:sticky;left:' + left + 'px;z-index:2;background:#fff !important;' + edge + '}';
+            left += p.w;
+        });
+        styleEl.textContent = css;
+
+        table.querySelectorAll('.col-pin-btn').forEach(function (btn) {
+            const on = pins.indexOf(String(btn.dataset.pinHeader)) !== -1;
+            btn.classList.toggle('is-pinned', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.querySelector('span').textContent = on ? 'Unfreeze' : 'Freeze';
+        });
+        unfreezeAll?.classList.toggle('d-none', pinned.length === 0);
+    }
+
+    table.addEventListener('click', function (event) {
+        const btn = event.target.closest('.col-pin-btn');
+        if (!btn) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const id = String(btn.dataset.pinHeader);
+        const pins = loadPins();
+        const at = pins.indexOf(id);
+        if (at === -1) pins.push(id); else pins.splice(at, 1);
+        savePins(pins);
+        applyPins();
+    });
+
+    unfreezeAll?.addEventListener('click', function () { savePins([]); applyPins(); });
+    window.addEventListener('resize', applyPins);
+    applyPins();
+    // Column widths settle after fonts/inputs render.
+    setTimeout(applyPins, 400);
+})();
 </script>
 @endsection

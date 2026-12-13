@@ -629,6 +629,7 @@
     $selectedVendor = $pickedList('vendor');
     $selectedStyle = $pickedList('style');
     $selectedColor = $pickedList('color');
+    $selectedGmtsColor = $pickedList('gmts_color');
     $selectedSize = $pickedList('size');
     $selectedIhodFrom = request('ihod_from');
     $selectedIhodTo = request('ihod_to');
@@ -727,10 +728,18 @@
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label">Color</label>
-                        <select name="color[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Color">
+                        <label class="form-label">Material Color</label>
+                        <select name="color[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All Material Color">
                             @foreach($filterOptions['colors'] as $opt)
                                 <option value="{{ $opt }}" @selected(in_array($opt, $selectedColor, true))>{{ $opt }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">GMTS Color</label>
+                        <select name="gmts_color[]" class="form-select booking-auto-filter booking-multi-filter" multiple data-placeholder="All GMTS Color">
+                            @foreach($filterOptions['gmts_colors'] as $opt)
+                                <option value="{{ $opt }}" @selected(in_array($opt, $selectedGmtsColor, true))>{{ $opt }}</option>
                             @endforeach
                         </select>
                     </div>

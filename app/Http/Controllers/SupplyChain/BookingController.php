@@ -1449,7 +1449,8 @@ class BookingController extends Controller
                 'sap_codes' => $this->dropdownOptions('sap_code'),
                 'vendors' => $this->dropdownOptions('vendor'),
                 'styles' => $this->dropdownOptions('style'),
-                'colors' => $this->dropdownOptions('color'),
+                'colors' => $this->dropdownOptions('material_color'),
+                'gmts_colors' => $this->dropdownOptions('gmts_color'),
                 'sizes' => $this->dropdownOptions('size'),
                 'ihods' => $this->dropdownOptions('ihod'),
             ];
@@ -1685,7 +1686,8 @@ class BookingController extends Controller
         $this->applyCellFilter($pendingRowsQuery, 'sap_code', $request->input('sap_code'));
         $this->applyCellFilter($pendingRowsQuery, 'vendor', $request->input('vendor'));
         $this->applyCellFilter($pendingRowsQuery, 'style', $request->input('style'));
-        $this->applyCellFilter($pendingRowsQuery, 'color', $request->input('color'));
+        $this->applyCellFilter($pendingRowsQuery, 'material_color', $request->input('color'));
+        $this->applyCellFilter($pendingRowsQuery, 'gmts_color', $request->input('gmts_color'));
         $this->applyCellFilter($pendingRowsQuery, 'size', $request->input('size'));
         // IHOD is a DATE (the contract shipment date), so it takes a From/To
         // range rather than the substring match the text filters above use.
@@ -3024,6 +3026,8 @@ class BookingController extends Controller
             'item_type' => str_contains($header, 'item_type') || str_contains($header, 'material_type'),
             'description' => str_contains($header, 'description'),
             'color' => str_contains($header, 'color') || str_contains($header, 'colour'),
+            'material_color' => (str_contains($header, 'color') || str_contains($header, 'colour')) && ! str_contains($header, 'gmts') && ! str_contains($header, 'garment'),
+            'gmts_color' => str_contains($header, 'gmts') && (str_contains($header, 'color') || str_contains($header, 'colour')),
             'size' => (str_contains($header, 'size') || str_contains($header, 'measurement')) && ! str_contains($header, 'width') && ! str_contains($header, 'size_width'),
             'width' => str_contains($header, 'width') && ! str_contains($header, 'size_width'),
             'fabric_cw' => str_contains($header, 'fabric_cw') || (str_contains($header, 'fabric') && str_contains($header, 'cw')),
@@ -3068,6 +3072,9 @@ class BookingController extends Controller
             'item_type' => ['item_type', 'material_type'],
             'description' => ['description', 'material_description'],
             'color' => ['material_color', 'color', 'colour', 'gmts_color_name'],
+            // Filters only: the material's own colour, and the garment (GMTS) colour it is for.
+            'material_color' => ['material_color'],
+            'gmts_color' => ['gmts_color_name', 'gmts_color'],
             'size' => ['size', 'item_size', 'material_size', 'auto_size'],
             'width' => ['width', 'item_width', 'material_width', 'fabric_width', 'cuttable_width'],
             'fabric_cw' => ['fabric_cw', 'fabric_c_w', 'fabriccw', 'fab_cw'],
