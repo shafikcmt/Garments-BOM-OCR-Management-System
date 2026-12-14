@@ -380,9 +380,22 @@
 
             <div class="pra-total">Total PI Amount: $ {{ $money($summary['total_pi_amount'] ?? 0) }}</div>
 
+@php $praExtra = \App\Support\PraExtraColumns::forRows($approvalRows); @endphp
+@if($praExtra->count() > 0)
+@php
+    // Extra columns get their share of the width and every other column gives up a
+    // proportional part, so the fixed-layout table still adds up to 100%.
+    $xcW = 9; $xcTotal = 100 + $xcW * $praExtra->count();
+    $baseW = ['vendor'=>12,'style'=>8,'pcd'=>7,'term'=>9,'po'=>9,'pi'=>9,'type'=>8,'cship'=>7,'exmill'=>7,'budget'=>7,'amount'=>9,'saving'=>8];
+@endphp
+<style>
+@foreach($baseW as $k => $w) .pra-table th.c-{{ $k }} { width: {{ round($w * 100 / $xcTotal, 2) }}%; }
+@endforeach
+.pra-table th.c-extra { width: {{ round($xcW * 100 / $xcTotal, 2) }}%; }
+</style>
+@endif
             <div class="table-responsive">
                 <table class="table table-bordered align-middle pra-table mb-0">
-                    @php $praExtra = \App\Support\PraExtraColumns::forRows($approvalRows); @endphp
                     <thead>
                         <tr>
                             {{-- Column order is business-defined: IHOD leads,
@@ -403,7 +416,7 @@
                             <th class="c-vendor text-center">Vendor</th>
                             <th class="c-po text-center">PO No.</th>
                             <th class="c-pi text-center">PI No.</th>
-                            @foreach($praExtra as $xc)<th class="text-center">{{ $xc->label }}</th>@endforeach
+                            @foreach($praExtra as $xc)<th class="c-extra text-center">{{ $xc->label }}</th>@endforeach
                             {{-- Renamed from "Type". Same value: material_type, which
                                  falls back to the material description. --}}
                             <th class="c-type text-center">Item Name</th>
