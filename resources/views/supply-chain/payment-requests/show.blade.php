@@ -370,6 +370,14 @@
                 </div>
             </div>
 
+            @if(auth()->user()?->hasAnyRole(['admin', 'supply_chain']))
+                <div class="d-print-none text-end mb-2">
+                    <a href="{{ route('admin.pra-extra-columns.index') }}" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-layout-three-columns me-1" aria-hidden="true"></i>Add / edit PRA column (e.g. Consolidator PI)
+                    </a>
+                </div>
+            @endif
+
             <div class="pra-total">Total PI Amount: $ {{ $money($summary['total_pi_amount'] ?? 0) }}</div>
 
             <div class="table-responsive">
