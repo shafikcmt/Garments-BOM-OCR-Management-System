@@ -224,6 +224,8 @@ Merchandising and Admin work inquiries for the buyers they hold. Management can 
 
 **Book a PO from your Workspace filter.** Filter the Workspace (search, vendor, style, colour ticks and so on) until only the rows you want are left. A green **Book PO for these N row(s)** button then appears next to **Clear filters** (Supply Chain and Admin, up to 300 rows). Press it: PO Generate opens with only those rows, a blue note says so, and the booking preview and the generated PO use only those rows. Press **Show all orders** in the note to go back to the normal list.
 
+**Messages on PO Generate.** Messages such as *Nothing to book: Materials to be Ordered is 0...* now pop up in the top-right corner of the screen, above everything, wherever you have scrolled. Good news closes by itself after a few seconds; problems stay about nine seconds. Press the **x** to close one early, or point at it to keep it open.
+
 **Clear filters, and totals before saving:** the **Clear filters** button next to **Search** removes every search and filter at once (it is greyed out when nothing is applied). When you press **Save Changes**, your search and filters stay as they were, so you can carry on with the same rows. While a filter is on, the **Total** under a column heading (PI Amount, quantity columns) changes **as you type**, before you save, and turns amber until the change is saved.
 
 **Filtered list, filtered preview:** when you filter the PO Generate list (for example by Style and GMTS Color) and press **Preview**, the preview and the PO contain only the rows you filtered. A saved draft made under a different filter is not laid over it; open it again with the same filter, or from **Saved Drafts**.
