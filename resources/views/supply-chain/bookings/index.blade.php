@@ -654,6 +654,21 @@
     @media (max-width: 1199px) { .po-control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 575px) { .po-control-grid { grid-template-columns: 1fr; } }
 
+
+    /* Floating messages (see showAlert): top-right, above the preview window. */
+    .booking-toast-stack { position:fixed; top:76px; right:20px; z-index:2100; display:flex; flex-direction:column; gap:10px; width:min(380px, calc(100vw - 32px)); pointer-events:none; }
+    .booking-toast { pointer-events:auto; display:flex; align-items:flex-start; gap:10px; padding:12px 12px 12px 14px; background:#fff; border:1px solid #dbe3ef; border-left-width:4px; box-shadow:0 10px 30px rgba(15,23,42,.18); opacity:0; transform:translateX(16px); transition:opacity .18s ease, transform .18s ease; }
+    .booking-toast.is-in { opacity:1; transform:none; }
+    .booking-toast-icon { font-size:18px; line-height:1.2; margin-top:1px; }
+    .booking-toast-body { flex:1; min-width:0; }
+    .booking-toast-title { font-size:12px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; margin-bottom:2px; }
+    .booking-toast-text { font-size:13px; color:#1e293b; line-height:1.4; overflow-wrap:anywhere; }
+    .booking-toast-close { border:0; background:transparent; font-size:20px; line-height:1; color:#64748b; padding:0 4px; cursor:pointer; }
+    .booking-toast-close:hover { color:#0f172a; }
+    .booking-toast-success { border-left-color:#16a34a; } .booking-toast-success .booking-toast-icon, .booking-toast-success .booking-toast-title { color:#15803d; }
+    .booking-toast-danger { border-left-color:#dc2626; } .booking-toast-danger .booking-toast-icon, .booking-toast-danger .booking-toast-title { color:#b91c1c; }
+    .booking-toast-warning { border-left-color:#d97706; } .booking-toast-warning .booking-toast-icon, .booking-toast-warning .booking-toast-title { color:#b45309; }
+    .booking-toast-info { border-left-color:#0284c7; } .booking-toast-info .booking-toast-icon, .booking-toast-info .booking-toast-title { color:#0369a1; }
 </style>
 @endsection
 
@@ -1234,23 +1249,53 @@ document.addEventListener('DOMContentLoaded', function () {
         loading?.classList.toggle('show', !!show);
     }
 
+    // Messages float in the top-right corner, above everything (also above the preview window),
+    // so they are seen wherever the page is scrolled. They close by themselves; errors stay longer.
     function showAlert(message, type = 'success') {
-        // The page alert sits behind an open preview window, so show a floating note as well.
-        if (document.querySelector('.modal.show')) {
-            const note = document.createElement('div');
-            note.className = 'alert alert-' + type + ' shadow position-fixed top-0 start-50 translate-middle-x mt-3 fw-bold';
-            note.style.zIndex = 2000;
-            note.setAttribute('role', 'status');
-            note.textContent = message;
-            document.body.appendChild(note);
-            setTimeout(function () { note.remove(); }, 4000);
+        let stack = document.getElementById('bookingToastStack');
+        if (!stack) {
+            stack = document.createElement('div');
+            stack.id = 'bookingToastStack';
+            stack.className = 'booking-toast-stack';
+            stack.setAttribute('aria-live', 'polite');
+            document.body.appendChild(stack);
         }
-        if (!alertBox) return;
-        alertBox.className = 'alert alert-' + type;
-        alertBox.textContent = message;
-        alertBox.classList.remove('d-none');
-        clearTimeout(showAlert.timer);
-        showAlert.timer = setTimeout(() => alertBox.classList.add('d-none'), 4500);
+        const kind = ['success', 'danger', 'warning', 'info'].indexOf(type) !== -1 ? type : 'info';
+        const icons = { success: 'bi-check-circle-fill', danger: 'bi-exclamation-octagon-fill', warning: 'bi-exclamation-triangle-fill', info: 'bi-info-circle-fill' };
+        const titles = { success: 'Done', danger: 'Cannot continue', warning: 'Please check', info: 'Note' };
+        const toast = document.createElement('div');
+        toast.className = 'booking-toast booking-toast-' + kind;
+        toast.setAttribute('role', kind === 'danger' ? 'alert' : 'status');
+        const icon = document.createElement('i');
+        icon.className = 'bi ' + icons[kind] + ' booking-toast-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        const body = document.createElement('div');
+        body.className = 'booking-toast-body';
+        const title = document.createElement('div');
+        title.className = 'booking-toast-title';
+        title.textContent = titles[kind];
+        const text = document.createElement('div');
+        text.className = 'booking-toast-text';
+        text.textContent = message;
+        body.append(title, text);
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'booking-toast-close';
+        close.setAttribute('aria-label', 'Close message');
+        close.innerHTML = '&times;';
+        toast.append(icon, body, close);
+        stack.appendChild(toast);
+        requestAnimationFrame(function () { toast.classList.add('is-in'); });
+
+        const dismiss = function () {
+            toast.classList.remove('is-in');
+            setTimeout(function () { toast.remove(); }, 200);
+        };
+        close.addEventListener('click', dismiss);
+        let timer = setTimeout(dismiss, kind === 'success' ? 4500 : 9000);
+        toast.addEventListener('mouseenter', function () { clearTimeout(timer); });
+        toast.addEventListener('mouseleave', function () { timer = setTimeout(dismiss, 3000); });
+        while (stack.children.length > 4) stack.firstElementChild.remove();
     }
 
     function showPreview(html) {
