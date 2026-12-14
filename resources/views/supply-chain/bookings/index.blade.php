@@ -752,6 +752,14 @@
         </div>
         <div class="card-body">
             <form method="GET" action="{{ route('supply_chain.bookings.index') }}" class="booking-filter" id="bookingFilterForm">
+                @php $workspaceRowIds = collect(explode(',', (string) request('row_ids', '')))->map(fn ($v) => (int) trim($v))->filter()->unique()->take(300)->values(); @endphp
+                @if($workspaceRowIds->isNotEmpty())
+                    <input type="hidden" name="row_ids" value="{{ $workspaceRowIds->implode(',') }}">
+                    <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 mb-3">
+                        <span><i class="bi bi-funnel me-1" aria-hidden="true"></i>Showing only the {{ $workspaceRowIds->count() }} Workspace row(s) you filtered. The booking preview and the PO use only these rows.</span>
+                        <a href="{{ route('supply_chain.bookings.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Show all orders</a>
+                    </div>
+                @endif
                 <div class="row g-3 align-items-end">
                     <div class="col-md-3">
                         <label class="form-label">Buyer</label>

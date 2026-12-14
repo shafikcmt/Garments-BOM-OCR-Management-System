@@ -570,6 +570,19 @@ it('books only the filtered rows when the list was filtered (scope_rows)', funct
     expect(zqPoOf($a))->not->toBeNull()->and(zqPoOf($b))->toBeNull();
 });
 
+it('opens PO Generate with only the Workspace rows it was given (row_ids)', function () {
+    [$a, $b] = zqGroup([['Red', 100], ['Blue', 50]]);
+    $user = zqUser();
+
+    $both = $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index'))->assertOk();
+    expect(preg_match('/data-members="(\d+),(\d+)"/', $both->getContent()))->toBe(1);
+
+    $only = $this->withoutVite()->actingAs($user)->get(route('supply_chain.bookings.index', ['row_ids' => (string) $a->id]))->assertOk();
+    $only->assertSee('Showing only the 1 Workspace row', false)->assertSee('name="row_ids"', false);
+    $only->assertSee('data-members="' . $a->id . '"', false);
+    expect(preg_match('/data-members="\d+,\d+"/', $only->getContent()))->toBe(0);
+});
+
 it('shows the change-PO-number box on the admin PO page', function () {
     [$a] = zqGroup([['Red', 100]]);
     $this->actingAs(zqUser())->postJson(route('supply_chain.bookings.generate', $a))->assertOk();
