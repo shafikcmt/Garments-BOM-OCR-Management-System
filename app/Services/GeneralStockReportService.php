@@ -177,12 +177,22 @@ class GeneralStockReportService
         $ids = $items->pluck('id')->all();
         $movements = $this->movements($ids, $periodStart, $periodEnd, $prevStart, $prevEnd);
 
-        $rows = $items->map(fn (StockItem $item) => $this->row($item, $periodStart, $movements));
+        // Idle days are counted to today, or to the end of an earlier period being looked back at.
+        $asOn = now()->startOfDay()->min($periodEnd->copy()->startOfDay());
+        $rows = $items->map(fn (StockItem $item) => $this->withIdle($this->row($item, $periodStart, $movements), $asOn));
 
         // Status filter is applied after the row is built, because status is
         // derived and cannot be expressed in the item query.
         if (! empty($filters['status'])) {
             $rows = $this->filterByStatus($rows, $filters['status']);
+        }
+
+        // Idle stock: received and not issued since. "any" lists every idle item; a number keeps only
+        // items idle at least that many days. The longest idle comes first.
+        if (! empty($filters['idle'])) {
+            $min = $filters['idle'] === 'any' ? 0 : (int) $filters['idle'];
+            $rows = $rows->filter(fn ($r) => $r['idle_days'] !== null && $r['idle_days'] >= $min)
+                ->sortByDesc('idle_days');
         }
 
         return $rows->values();
@@ -215,6 +225,8 @@ class GeneralStockReportService
             'place_order' => $counted->where('status', self::STATUS_PLACE_ORDER)->count(),
             'low' => $counted->where('status', self::STATUS_LOW)->count(),
             'ok' => $counted->where('status', self::STATUS_OK)->count(),
+            'idle' => $rows->whereNotNull('idle_days')->count(),
+            'idle_365' => $rows->filter(fn ($r) => ($r['idle_days'] ?? 0) >= 365)->count(),
             'closing_value' => (float) $counted->sum('closing_value'),
             'addition' => (float) $counted->sum('addition'),
             'consumption' => (float) $counted->sum('consumption'),
@@ -637,6 +649,51 @@ class GeneralStockReportService
         }
 
         return $rows->where('status', $status);
+    }
+
+    /**
+     * Days an item has been sitting since it was received, when nothing has been issued after that receipt.
+     * Null when it is not idle: never received, issued since the last receipt, or nothing in stock.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function withIdle(array $row, Carbon $asOn): array
+    {
+        $received = $row['last_addition_date'];
+        $issued = $row['last_consumption_date'];
+
+        $idle = $received !== null
+            && ($issued === null || $issued->lt($received))
+            && (float) $row['stock_as_on'] > 0;
+
+        $row['idle_days'] = $idle ? max(0, (int) $received->copy()->startOfDay()->diffInDays($asOn, false)) : null;
+
+        return $row;
+    }
+
+    /** Colour band for the Idle Days column: 30+ slow, 90+ idle, 365+ a year or more. */
+    public static function idleBand(?int $days): ?string
+    {
+        return match (true) {
+            $days === null => null,
+            $days >= 365 => 'year',
+            $days >= 90 => 'idle',
+            $days >= 30 => 'slow',
+            default => 'recent',
+        };
+    }
+
+    /** @return array<string, string> filter value => label */
+    public static function idleFilters(): array
+    {
+        return [
+            'any' => 'All idle items',
+            '30' => '30+ days',
+            '90' => '90+ days',
+            '180' => '180+ days',
+            '365' => '1 year +',
+        ];
     }
 
     private function toDate(mixed $value): ?Carbon
