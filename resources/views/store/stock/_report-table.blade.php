@@ -54,6 +54,7 @@
             <th class="col-txt">Date of Last Addition</th>
             <th class="num">Consumption</th>
             <th class="col-txt">Date of Last Cons.</th>
+            @unless($forExcel)<th class="num">Idle Days</th>@endunless
             <th class="num">Stock as on Date</th>
             <th class="num">Unit Price</th>
             <th class="num">Closing Stock Value</th>
@@ -89,6 +90,7 @@
                 <td>{{ $date($r['last_addition_date']) }}@if(! $forExcel && $r['last_addition_is_reference'])<i class="bi bi-bookmark text-muted ms-1" title="Reference date carried over from the old records — no receiving has been recorded here for this item yet" aria-hidden="true"></i>@endif</td>
                 <td class="num">{{ $cell($r, $qty($r['consumption'])) }}</td>
                 <td>{{ $date($r['last_consumption_date']) }}@if(! $forExcel && $r['last_consumption_is_reference'])<i class="bi bi-bookmark text-muted ms-1" title="Reference date carried over from the old records — no issue has been recorded here for this item yet" aria-hidden="true"></i>@endif</td>
+                @unless($forExcel)<td class="num">{{ $r['idle_days'] === null ? '' : number_format($r['idle_days']) }}</td>@endunless
                 <td class="num">{{ $cell($r, $qty($r['stock_as_on'])) }}</td>
                 {{-- A standard price off the item master is marked, because it
                      is not what this report's price column has always meant.
@@ -125,7 +127,7 @@
                 @if($forExcel)
                     <td></td><td></td><td></td>
                 @else
-                    <td colspan="3"></td>
+                    <td colspan="4"></td>
                 @endif
                 <td class="num">{{ $money($summary['closing_value']) }}</td>
                 <td></td>

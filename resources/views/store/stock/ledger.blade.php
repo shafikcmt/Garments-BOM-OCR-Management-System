@@ -298,6 +298,15 @@
                     </select>
                 </div>
                 <div class="col-6 col-md-4 col-xl-2">
+                    <label class="form-label" for="ledgerFilterIdle" title="Received, and nothing issued since">Idle stock</label>
+                    <select id="ledgerFilterIdle" name="idle" class="form-select">
+                        <option value="">All items</option>
+                        @foreach($idleFilters as $key => $label)
+                            <option value="{{ $key }}" @selected(($filters['idle'] ?? '') === (string) $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
                     <div class="form-check">
                         <input type="hidden" name="include_inactive" value="0">
                         <input class="form-check-input" type="checkbox" name="include_inactive" value="1" id="includeInactive"

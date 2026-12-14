@@ -75,6 +75,7 @@ class GeneralStockLedgerController extends Controller
 
         $data += [
             'statusLabels' => GeneralStockReportService::statusLabels(),
+            'idleFilters' => GeneralStockReportService::idleFilters(),
             'pageRows' => $this->paginateRows($data['rows'], $request),
         ];
 
@@ -153,6 +154,7 @@ class GeneralStockLedgerController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', 'in:attention,out,place_order,low,ok'],
+            'idle' => ['nullable', 'string', 'in:any,30,90,180,365'],
             'include_inactive' => ['nullable', 'boolean'],
 
             // Custom period. Either half may be left blank; the service
@@ -181,6 +183,7 @@ class GeneralStockLedgerController extends Controller
             'search' => $filters['search'] ?? null,
             'category' => $filters['category'] ?? null,
             'status' => $filters['status'] ?? null,
+            'idle' => $filters['idle'] ?? null,
             'only_active' => ! ($filters['include_inactive'] ?? false),
             'from' => $filters['from'] ?? null,
             'to' => $filters['to'] ?? null,

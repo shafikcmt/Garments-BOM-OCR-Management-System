@@ -106,6 +106,7 @@
                 <th class="gx-ledger-quiet" title="Date of last addition">Last Add.</th>
                 <th class="text-end">Consumption</th>
                 <th class="gx-ledger-quiet" title="Date of last consumption">Last Cons.</th>
+                <th class="text-end" title="Days since the last receiving, for items received and not issued since">Idle Days</th>
                 <th class="text-end gx-ledger-primary">Stock as on Date</th>
                 <th class="text-end">Unit Price</th>
                 <th class="text-end">Closing Value</th>
@@ -172,6 +173,16 @@
                     <td class="gx-stock-micro">{{ $date($r['last_addition_date']) }}@if($r['last_addition_is_reference'])<i class="bi bi-bookmark text-muted ms-1" title="Reference date carried over from the old records — no receiving has been recorded here for this item yet" aria-hidden="true"></i>@endif</td>
                     <td class="text-end text-danger">{{ $cell($r, $qty($r['consumption'])) }}</td>
                     <td class="gx-stock-micro">{{ $date($r['last_consumption_date']) }}@if($r['last_consumption_is_reference'])<i class="bi bi-bookmark text-muted ms-1" title="Reference date carried over from the old records — no issue has been recorded here for this item yet" aria-hidden="true"></i>@endif</td>
+                    @php($idleBand = \App\Services\GeneralStockReportService::idleBand($r['idle_days']))
+                    <td class="text-end text-nowrap">
+                        @if($idleBand === null)
+                            <span class="text-muted">—</span>
+                        @else
+                            <span class="badge {{ ['recent' => 'bg-light text-secondary border', 'slow' => 'bg-warning-subtle text-warning-emphasis', 'idle' => 'bg-orange-subtle text-danger-emphasis', 'year' => 'bg-danger text-white'][$idleBand] }}"
+                                  @if($idleBand === 'idle') style="background:#ffe0cc;" @endif
+                                  title="Received {{ $r['last_addition_date']?->format('d-M-Y') }}, nothing issued since">{{ number_format($r['idle_days']) }} d{{ $idleBand === 'year' ? ' · 1 yr+' : '' }}</span>
+                        @endif
+                    </td>
                     <td class="text-end fw-bold text-slate-900 gx-ledger-primary">{{ $cell($r, $qty($r['stock_as_on'])) }}</td>
                     {{-- Marked the same way as on the Stock Report: a standard
                          price from the item master is not the challan price
@@ -200,6 +211,7 @@
                     <td class="text-end text-success">{{ $qty($summary['addition']) }}</td>
                     <td></td>
                     <td class="text-end text-danger">{{ $qty($summary['consumption']) }}</td>
+                    <td></td>
                     <td></td>
                     {{-- Total Qty, under the column it totals. Stock as on Date
                          is what Closing Value is priced from, so the quantity
