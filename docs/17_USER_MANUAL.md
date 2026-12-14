@@ -995,6 +995,8 @@ PP Qty can be typed with a unit (for example *25 yds*); only the number is used.
 
 **On the PRA preview:** if a line has a PP Qty, a **PP Qty billing** box appears above the sheet. Each line starts as **Free** (matching the Workspace). Choose **Billed** for a line and press **Update amount** to add its PP Qty for this PRA only; the Workspace is not changed. Every time a PRA is previewed or created, the Workspace amounts are recalculated first, so the PRA always shows the current figure.
 
+**PRA screen look.** The PRA preview and the PRA page now show the sheet as a clean card: buyer and season in one grouped box, the OCR box rounded, the Total PI Amount as a highlighted label, and table rows that light up when you point at them. This is only how it looks on screen; the printed PRA and the PDF keep their fixed format.
+
 ## 4. Accounts
 
 ### 4.0a Payment Tracker, B2B Limit and the SC/LC list (replaces the manual tracker Excel)
