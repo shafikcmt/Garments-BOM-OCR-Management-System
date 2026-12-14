@@ -371,9 +371,9 @@
             </div>
 
             @if(auth()->user()?->hasAnyRole(['admin', 'supply_chain']))
-                <div class="d-print-none text-end mb-2">
-                    <a href="{{ route('admin.pra-extra-columns.index') }}" class="btn btn-sm btn-outline-secondary">
-                        <i class="bi bi-layout-three-columns me-1" aria-hidden="true"></i>Add / edit PRA column (e.g. Consolidator PI)
+                <div class="d-print-none text-end mb-1">
+                    <a href="{{ route('admin.pra-extra-columns.index') }}" class="btn btn-link btn-sm text-decoration-none p-0 small">
+                        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Add column
                     </a>
                 </div>
             @endif
