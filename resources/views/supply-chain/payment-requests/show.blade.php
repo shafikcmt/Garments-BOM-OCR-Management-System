@@ -131,10 +131,13 @@
         .pra-note { background:none; border:0; border-top:1px dashed #cfd8ec; border-radius:0; padding:8px 0 0; color:#475569; font-weight:600; display:block; }
         .pra-mini-box { border-radius:0; border-color:#9fb0dd; }
         .pra-total { display:block; margin:0 0 10px 0; padding:9px 16px; border-radius:0; background:#eef3ff; border:1px solid #cfd8ec; font-size:17px; text-align:right; }
-        .pra-table, .pra-table th, .pra-table td { border-radius:0 !important; }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table th, .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table td, .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table tr { border-radius:0 !important; box-shadow:none !important; }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table { border-collapse:collapse !important; border-spacing:0 !important; }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table thead th { white-space:normal !important; letter-spacing:0 !important; overflow-wrap:normal !important; word-break:normal !important; }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table tbody td { background:#fff !important; border:1px solid #e3e9f5 !important; }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table tbody tr:hover > td { background:#f3f6fd !important; }
         .pra-table thead th { font-weight:700; letter-spacing:.04em; padding:9px 6px; }
-        .pra-table tbody td { padding:8px 7px; font-size:12px; font-variant-numeric:tabular-nums; border-bottom:1px solid #e3e9f5 !important; }
-        .pra-table tbody tr:hover > td { background:#f3f6fd; }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table tbody td { padding:8px 7px !important; font-size:12px !important; font-variant-numeric:tabular-nums; }
         .pra-sign-area { margin-top:44px; padding-top:6px; }
         .pra-sign-title { text-transform:uppercase; letter-spacing:.05em; font-size:11px; color:#475569; }
     }
@@ -179,6 +182,33 @@
              half or lose its header — multi-page is acceptable, cut rows are not. --}}
         .pra-table tr, .pra-sign-area { page-break-inside:avoid; }
         .pra-table thead { display:table-header-group; }
+
+        {{-- PRINT TABLE = THE PDF'S TABLE. The app-wide table style (pill rows, soft
+             shadows, nowrap headers) leaked into print: headers collided
+             ("CONSOLIDATOR PI" over "ITEM NAME") and rows printed as rounded pills.
+             Flat bordered grid, wrapping headers, light-blue header like the PDF. --}}
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table thead th {
+            background:#e3ebf8 !important; color:#000b6f !important; border:1px solid #8ea0d4 !important; border-radius:0 !important;
+            box-shadow:none !important; text-transform:none !important; letter-spacing:0 !important; white-space:normal !important;
+            word-break:normal !important; overflow-wrap:anywhere !important; hyphens:auto; font-weight:700 !important; vertical-align:middle !important;
+            -webkit-print-color-adjust:exact; print-color-adjust:exact;
+        }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table tbody td {
+            background:#fff !important; border:1px solid #e2e6ef !important; border-radius:0 !important; box-shadow:none !important;
+            text-align:center; vertical-align:middle !important; color:#111827 !important; font-size:8.5px !important; line-height:1.15 !important; padding:2.5px 3px !important;
+        }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table thead th { font-size:8.5px !important; line-height:1.15 !important; padding:3px 3px !important; }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table tbody td.text-end { text-align:right; }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table tfoot td {
+            background:#eaf0fb !important; border:1px solid #e2e6ef !important; border-radius:0 !important; box-shadow:none !important;
+            -webkit-print-color-adjust:exact; print-color-adjust:exact;
+        }
+        .content .table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table.pra-table { border-collapse:collapse !important; border-spacing:0 !important; }
+        .pra-sheet { border:0 !important; border-radius:0 !important; box-shadow:none !important; }
+        .pra-info-card, .pra-check-box { border:1px solid #4a5cb2 !important; border-radius:0 !important; background:#fff !important; padding:8px 11px !important; }
+        .pra-info-card { border:0 !important; padding:0 !important; }
+        .pra-note, .pra-total { background:none !important; border:0 !important; border-radius:0 !important; padding:0 !important; }
+        .pra-request-no { background:none !important; }
 
         @page { size: A4 landscape; margin:8mm; }
     }
