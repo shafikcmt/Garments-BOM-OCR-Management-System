@@ -173,6 +173,19 @@
 <div class="total">Total PI Amount: $ {{ $money($summary['total_pi_amount'] ?? 0) }}</div>
 
 @php $praExtra = \App\Support\PraExtraColumns::forRows($approvalRows); @endphp
+@if($praExtra->count() > 0)
+@php
+    // Extra columns get their share of the width and every other column gives up a
+    // proportional part, so the fixed-layout table still adds up to 100%.
+    $xcW = 9; $xcTotal = 100 + $xcW * $praExtra->count();
+    $baseW = ['vendor'=>12,'style'=>8,'pcd'=>7,'term'=>9,'po'=>9,'pi'=>9,'type'=>8,'cship'=>7,'exmill'=>7,'budget'=>7,'amount'=>9,'saving'=>8];
+@endphp
+<style>
+@foreach($baseW as $k => $w) table.report th.w-{{ $k }} { width: {{ round($w * 100 / $xcTotal, 2) }}%; }
+@endforeach
+table.report th.w-extra { width: {{ round($xcW * 100 / $xcTotal, 2) }}%; }
+</style>
+@endif
 <table class="report">
     <thead>
         <tr>
@@ -185,7 +198,7 @@
             <th class="w-vendor">Vendor</th>
             <th class="w-po">PO No.</th>
             <th class="w-pi">PI No.</th>
-            @foreach($praExtra as $xc)<th>{{ $xc->label }}</th>@endforeach
+            @foreach($praExtra as $xc)<th class="w-extra">{{ $xc->label }}</th>@endforeach
             {{-- Renamed from "Type"; same material_type value. --}}
             <th class="w-type">Item Name</th>
             <th class="w-term">Pay Term</th>
