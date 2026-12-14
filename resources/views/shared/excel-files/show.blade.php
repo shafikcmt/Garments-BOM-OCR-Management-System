@@ -2174,6 +2174,14 @@
                         </button>
                     @endif
 
+                    @if(($globalSearchValue || count($filterValues) || ! empty($pickValues)) && $filteredRowCount > 0 && $filteredRowCount <= 300 && auth()->user()?->hasAnyRole(['admin', 'supply_chain']))
+                        {{-- Opens PO Generate with exactly the rows the filters left, so the booking
+                             preview and the PO are built from this selection and nothing else. --}}
+                        <a href="{{ route('supply_chain.bookings.index', ['row_ids' => implode(',', $allMatchingRowIds)]) }}" class="btn btn-success btn-sm">
+                            <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Book PO for these {{ $filteredRowCount }} row(s)
+                        </a>
+                    @endif
+
                     {{-- Shown by sheet-range-select.js only while a block of two
                          or more cells is selected. Drag-to-select is not a
                          discoverable gesture, so it says what to press. --}}

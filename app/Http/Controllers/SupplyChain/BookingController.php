@@ -1759,6 +1759,13 @@ class BookingController extends Controller
             ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
     }
 
+    /** Row ids sent as row_ids=1,2,3 (the Workspace's filtered rows); empty when not sent. */
+    protected function requestedRowIds(Request $request): array
+    {
+        return collect(explode(',', (string) $request->input('row_ids', '')))
+            ->map(fn ($id) => (int) trim($id))->filter(fn ($id) => $id > 0)->unique()->take(300)->values()->all();
+    }
+
     protected function buildPendingRowsQuery(Request $request)
     {
         $pendingRowsQuery = ExcelRow::query()
@@ -1779,6 +1786,12 @@ class BookingController extends Controller
         $this->applyBuyerScope($pendingRowsQuery);
 
         $this->applyHasBookingSourceData($pendingRowsQuery);
+        // Opened from the Workspace with exactly the rows its filters left: only those rows.
+        $onlyRowIds = $this->requestedRowIds($request);
+        if ($onlyRowIds !== []) {
+            $pendingRowsQuery->whereIn('excel_rows.id', $onlyRowIds);
+        }
+
         $this->applyBuyerFilter($pendingRowsQuery, $request->input('buyer'));
         $this->applyCellFilter($pendingRowsQuery, 'season', $request->input('season'));
         $this->applyCellFilter($pendingRowsQuery, 'sap_code', $request->input('sap_code'));
