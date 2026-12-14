@@ -4,11 +4,19 @@
 
 @section('content')
 <div class="container-fluid">
+    @if(auth()->user()?->hasRole('supply_chain') && ! auth()->user()->hasRole('admin'))
+        <x-breadcrumb :items="[
+            ['label' => 'Supply Chain', 'url' => route('supply_chain.dashboard')],
+            ['label' => 'Payment Request'],
+            ['label' => 'PRA Extra Columns'],
+        ]" />
+    @endif
+
     <div class="app-hero-card p-4 mb-4">
         <div class="d-flex align-items-center gap-3">
             <span class="app-stat-icon" style="width:46px;height:46px;border-radius:15px;font-size:20px;"><i class="bi bi-layout-three-columns" aria-hidden="true"></i></span>
             <div>
-                <div class="app-hero-eyebrow">Admin / Payment Request Approval</div>
+                <div class="app-hero-eyebrow">{{ auth()->user()?->hasRole('admin') ? 'Admin' : 'Supply Chain' }} / Payment Request Approval</div>
                 <h3 class="app-hero-title mb-0">PRA Extra Columns</h3>
                 <div class="text-muted small">Add a column such as "Consolidator PI" to the PRA sheet for all buyers or one buyer. It appears after PI No. in the preview, PDF and Excel.</div>
             </div>
