@@ -54,10 +54,10 @@
             <th class="col-txt">Date of Last Addition</th>
             <th class="num">Consumption</th>
             <th class="col-txt">Date of Last Cons.</th>
-            @unless($forExcel)<th class="num">Idle Days</th>@endunless
             <th class="num">Stock as on Date</th>
             <th class="num">Unit Price</th>
             <th class="num">Closing Stock Value</th>
+            @unless($forExcel)<th class="num">Idle Time</th>@endunless
             <th class="col-txt">Remarks</th>
         </tr>
     </thead>
@@ -90,7 +90,6 @@
                 <td>{{ $date($r['last_addition_date']) }}@if(! $forExcel && $r['last_addition_is_reference'])<i class="bi bi-bookmark text-muted ms-1" title="Reference date carried over from the old records — no receiving has been recorded here for this item yet" aria-hidden="true"></i>@endif</td>
                 <td class="num">{{ $cell($r, $qty($r['consumption'])) }}</td>
                 <td>{{ $date($r['last_consumption_date']) }}@if(! $forExcel && $r['last_consumption_is_reference'])<i class="bi bi-bookmark text-muted ms-1" title="Reference date carried over from the old records — no issue has been recorded here for this item yet" aria-hidden="true"></i>@endif</td>
-                @unless($forExcel)<td class="num">{{ $r['idle_days'] === null ? '' : number_format($r['idle_days']) }}</td>@endunless
                 <td class="num">{{ $cell($r, $qty($r['stock_as_on'])) }}</td>
                 {{-- A standard price off the item master is marked, because it
                      is not what this report's price column has always meant.
@@ -99,6 +98,7 @@
                      same way would quietly change what the column asserts. --}}
                 <td class="num">{{ $cell($r, $money($r['unit_price'])) }}@if(! $r['not_counted'] && $r['unit_price_is_standard'])<i class="bi bi-tag text-muted ms-1" title="Standard price from the item master — nothing has been received against this item with a price on the challan" aria-hidden="true"></i>@endif</td>
                 <td class="num">{{ $cell($r, $money($r['closing_value'])) }}</td>
+                @unless($forExcel)<td class="num">{{ $r['idle_text'] ?? '' }}</td>@endunless
                 <td>{{ $r['remarks'] }}</td>
             </tr>
         @empty
@@ -127,9 +127,10 @@
                 @if($forExcel)
                     <td></td><td></td><td></td>
                 @else
-                    <td colspan="4"></td>
+                    <td colspan="3"></td>
                 @endif
                 <td class="num">{{ $money($summary['closing_value']) }}</td>
+                @unless($forExcel)<td></td>@endunless
                 <td></td>
             </tr>
         </tfoot>
