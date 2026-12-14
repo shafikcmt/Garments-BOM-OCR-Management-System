@@ -56,3 +56,31 @@ it('narrows a column list to the rows left by the other filters and ticks', func
     $this->actingAs($user)->getJson($base . '?' . http_build_query(['header_id' => $h['sap_code']->id, 'search' => 'TR_Other']))
         ->assertJsonPath('values', ['1000999']);
 });
+
+it('offers (Blank) in a column list and filters the sheet to rows with nothing in that column', function () {
+    [$file, $h, $user] = cvSetup();
+    $blankRow = ExcelRow::create(['excel_file_id' => $file->id, 'row_number' => 4, 'origin' => ExcelRow::ORIGIN_IMPORTED]);
+    ExcelCell::create(['row_id' => $blankRow->id, 'header_id' => $h['vendor_name']->id, 'value' => 'Wilson']);
+    ExcelCell::create(['row_id' => $blankRow->id, 'header_id' => $h['sap_code']->id, 'value' => '   ']); // spaces only = blank
+    $base = route('uploaded-files.column_values', $file);
+
+    // The SAP Code list says some rows are blank; Style (blank cell missing on row 4) too.
+    $this->actingAs($user)->getJson($base . '?header_id=' . $h['sap_code']->id)->assertJsonPath('blank', true);
+    $this->actingAs($user)->getJson($base . '?header_id=' . $h['style_name']->id)->assertJsonPath('blank', true);
+    // Not offered while the user types to narrow the list, nor when no row is blank.
+    $this->actingAs($user)->getJson($base . '?header_id=' . $h['sap_code']->id . '&q=100')->assertJsonPath('blank', false);
+    $this->actingAs($user)->getJson($base . '?' . http_build_query(['header_id' => $h['sap_code']->id, 'filters' => [$h['vendor_name']->id => 'J-Long']]))->assertJsonPath('blank', false);
+
+    // Ticking (Blank) on the sheet keeps only the blank rows (row 4); (Blank) + a value keeps both kinds.
+    $firstRowId = ExcelCell::where('header_id', $h['sap_code']->id)->where('value', '1000744')->value('row_id');
+    $show = fn (array $pick) => $this->withoutVite()->actingAs($user)->get(route('uploaded-files.show', $file) . '?' . http_build_query(['pick' => [$h['sap_code']->id => $pick]]))->assertOk()->viewData('allMatchingRowIds');
+
+    $onlyBlank = $show(['__BLANK__']);
+    expect($onlyBlank)->toContain($blankRow->id)->not->toContain($firstRowId);
+
+    $both = $show(['__BLANK__', '1000744']);
+    expect($both)->toContain($blankRow->id)->toContain($firstRowId);
+
+    $onlyValue = $show(['1000744']);
+    expect($onlyValue)->toContain($firstRowId)->not->toContain($blankRow->id);
+});

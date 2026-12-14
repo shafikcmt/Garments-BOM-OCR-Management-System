@@ -2338,7 +2338,7 @@
                                         autocomplete="off"
                                     >
                                     @if(! empty($pickValues[$header->id] ?? []))
-                                        <div class="pick-badge" title="{{ implode(', ', $pickValues[$header->id]) }}">{{ count($pickValues[$header->id]) }} ticked</div>
+                                        <div class="pick-badge" title="{{ str_replace('__BLANK__', '(Blank)', implode(', ', $pickValues[$header->id])) }}">{{ count($pickValues[$header->id]) }} ticked</div>
                                     @endif
                                 </th>
                             @endforeach
@@ -4220,7 +4220,12 @@ document.addEventListener('DOMContentLoaded', function () {
             panel.style.top = (box.bottom + 4) + 'px';
         }
 
-        function render(values, truncated) {
+        const BLANK = '__BLANK__';
+
+        function render(values, truncated, hasBlank) {
+            // "(Blank)" leads the list when some rows have nothing in this column (or it is already ticked).
+            values = values.filter(v => v !== BLANK);
+            if (hasBlank || chosen().indexOf(BLANK) !== -1) values.unshift(BLANK);
             // Ticked values first (even if they do not match the typed text), then the rest.
             const ticked = chosen();
             const rest = values.filter(v => ticked.indexOf(v) === -1);
@@ -4245,7 +4250,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     setChosen(current);
                 });
                 const text = document.createElement('span');
-                text.textContent = value;
+                text.textContent = value === BLANK ? '(Blank)' : value;
+                if (value === BLANK) text.style.fontStyle = 'italic';
                 label.append(box, text);
                 list.appendChild(label);
             });
@@ -4282,7 +4288,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
                 .then(r => r.ok ? r.json() : { values: [], truncated: false })
-                .then(data => { if (mine === token) render(data.values || [], !!data.truncated); })
+                .then(data => { if (mine === token) render(data.values || [], !!data.truncated, !!data.blank); })
                 .catch(() => { if (mine === token) render([], false); });
         }
 

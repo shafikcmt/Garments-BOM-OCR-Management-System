@@ -155,10 +155,7 @@ class ExcelFileController extends Controller
             ->all();
 
         foreach ($pickValues as $headerId => $values) {
-            $rowsQuery->whereHas('cells', function ($cellQuery) use ($headerId, $values) {
-                $cellQuery->where('header_id', $headerId)
-                    ->whereRaw('TRIM(value) in (' . implode(',', array_fill(0, count($values), '?')) . ')', $values);
-            });
+            $this->applyPickFilter($rowsQuery, (int) $headerId, $values);
         }
 
         // Every row the current filter matches, not just the page. Rows off the
@@ -670,10 +667,45 @@ class ExcelFileController extends Controller
             ->sort(SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
 
+        // "(Blank)": at least one row in view has nothing in this column. Not offered while typing.
+        $hasBlank = $needle === '' && (clone $rowsQuery)->whereDoesntHave('cells', function ($cellQuery) use ($header) {
+            $cellQuery->where('header_id', $header->id)->whereNotNull('value')->whereRaw("TRIM(value) <> ''");
+        })->exists();
+
         return response()->json([
             'values' => $values->take($limit)->all(),
             'truncated' => $values->count() > $limit,
+            'blank' => $hasBlank,
         ]);
+    }
+
+    /** What the tick-list sends when "(Blank)" is ticked: rows whose cell in the column is empty or missing. */
+    public const PICK_BLANK = '__BLANK__';
+
+    /**
+     * Rows whose value in a column equals one of the ticked values (OR). The blank token
+     * also matches rows with no value there.
+     */
+    protected function applyPickFilter($rowsQuery, int $headerId, array $values): void
+    {
+        $wantsBlank = in_array(self::PICK_BLANK, $values, true);
+        $values = array_values(array_filter($values, fn ($v) => $v !== self::PICK_BLANK));
+
+        $rowsQuery->where(function ($outer) use ($headerId, $values, $wantsBlank) {
+            if ($values !== []) {
+                $outer->whereHas('cells', function ($cellQuery) use ($headerId, $values) {
+                    $cellQuery->where('header_id', $headerId)
+                        ->whereRaw('TRIM(value) in (' . implode(',', array_fill(0, count($values), '?')) . ')', $values);
+                });
+            }
+
+            if ($wantsBlank) {
+                $method = $values === [] ? 'whereDoesntHave' : 'orWhereDoesntHave';
+                $outer->{$method}('cells', function ($cellQuery) use ($headerId) {
+                    $cellQuery->where('header_id', $headerId)->whereNotNull('value')->whereRaw("TRIM(value) <> ''");
+                });
+            }
+        });
     }
 
     /**
@@ -728,8 +760,7 @@ class ExcelFileController extends Controller
             if ($values === [] || $id === $exceptHeaderId || ! in_array($id, $visibleHeaderIds, true)) {
                 continue;
             }
-            $rowsQuery->whereHas('cells', fn ($c) => $c->where('header_id', $id)
-                ->whereRaw('TRIM(value) in (' . implode(',', array_fill(0, count($values), '?')) . ')', $values));
+            $this->applyPickFilter($rowsQuery, $id, $values);
         }
 
         return $rowsQuery;
