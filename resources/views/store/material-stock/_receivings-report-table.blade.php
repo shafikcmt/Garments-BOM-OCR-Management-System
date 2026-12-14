@@ -58,9 +58,9 @@
         }
         try {
             if (is_numeric($v)) {
-                return \Carbon\Carbon::create(1899, 12, 30)->addDays((int) $v)->format('d-M-Y');
+                return \Carbon\Carbon::create(1899, 12, 30)->addDays((int) $v)->dmy();
             }
-            return \Carbon\Carbon::parse($v)->format('d-M-Y');
+            return \Carbon\Carbon::parse($v)->dmy();
         } catch (\Throwable $e) {
             // Unparseable text is still information — show it as written.
             return $v;
@@ -129,7 +129,7 @@
                     ->implode(' — ');
             @endphp
             <tr>
-                <td>{{ optional($r->receive_date)->format('d-M-Y') ?: $blank }}</td>
+                <td>{{ optional($r->receive_date)->dmy() ?: $blank }}</td>
                 <td>{{ $txt($r->grn_no) }}</td>
                 <td>{{ $r->po_no ? $txt($r->po_no) : ($r->isIndependent() ? 'Independent' : $blank) }}</td>
                 <td>{{ $txt($doc['pi_number'] ?? null) }}</td>

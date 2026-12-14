@@ -31,7 +31,7 @@
         <div class="gx-stock-card-head">
             <h5 class="mb-0">History</h5>
             @if($predates)
-                <span class="text-muted small">History recorded from {{ $recordedFrom->format('d M Y') }}. Earlier steps are taken from the sheet's sign-off stamps.</span>
+                <span class="text-muted small">History recorded from {{ $recordedFrom->dmy() }}. Earlier steps are taken from the sheet's sign-off stamps.</span>
             @endif
         </div>
 

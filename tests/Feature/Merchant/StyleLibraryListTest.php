@@ -61,7 +61,7 @@ it('shows the final costing margin and the open and late samples of a style', fu
     $page = $this->actingAs($this->merchant)->get(route('merchant.styles.index', ['buyer' => $this->buyer->id, 'season' => $this->season->id]))->assertOk();
     $s = $page->viewData('stats')[$this->mother->id];
     expect($s)->toMatchArray(['has_costing' => true, 'margin' => 25.0, 'open_samples' => 2, 'late_samples' => 1]);
-    $page->assertSee('25% margin')->assertSee('2 open')->assertSee('1 late')->assertSee('1,000')->assertSee('10 Dec 2026');
+    $page->assertSee('25% margin')->assertSee('2 open')->assertSee('1 late')->assertSee('1,000')->assertSee('10-DEC-2026');
 });
 
 it('describes the library as one standard style master, not as the buyer folders', function () {

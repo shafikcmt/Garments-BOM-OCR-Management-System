@@ -53,10 +53,10 @@
                         <td>{{ $s->bl_awb_no ?: '—' }}@if($s->container_no)<div class="small text-muted">{{ $s->container_no }}</div>@endif</td>
                         <td>{{ \App\Models\InboundShipment::MODES[$s->ship_mode] ?? $s->ship_mode }}</td>
                         <td>{{ $s->port_of_discharge ?: '—' }}</td>
-                        <td class="text-nowrap">{{ $s->etd?->format('d M Y') ?? '—' }}</td>
-                        <td class="text-nowrap">{{ $s->eta?->format('d M Y') ?? '—' }}@if($s->isLate($today))<span class="badge bg-danger text-white ms-1">Late</span>@endif</td>
-                        <td class="text-nowrap">{{ $s->ata?->format('d M Y') ?? '—' }}</td>
-                        <td class="text-nowrap">{{ ($s->actual_inhouse_date ?? $s->committed_inhouse_date)?->format('d M Y') ?? '—' }}@if(! $s->actual_inhouse_date && $s->committed_inhouse_date)<div class="small text-muted">committed</div>@endif</td>
+                        <td class="text-nowrap">{{ $s->etd?->dmy() ?? '—' }}</td>
+                        <td class="text-nowrap">{{ $s->eta?->dmy() ?? '—' }}@if($s->isLate($today))<span class="badge bg-danger text-white ms-1">Late</span>@endif</td>
+                        <td class="text-nowrap">{{ $s->ata?->dmy() ?? '—' }}</td>
+                        <td class="text-nowrap">{{ ($s->actual_inhouse_date ?? $s->committed_inhouse_date)?->dmy() ?? '—' }}@if(! $s->actual_inhouse_date && $s->committed_inhouse_date)<div class="small text-muted">committed</div>@endif</td>
                         <td class="text-end">{{ $s->links_count }}</td>
                         <td><span class="badge bg-{{ $tone[$st] }}">{{ $s->statusLabel() }}</span></td>
                         <td class="text-end"><a href="{{ route('commercial.shipments.show', $s) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Open</a></td>

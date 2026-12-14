@@ -56,9 +56,9 @@
                 @if($buyer?->email)<div>{{ $buyer->email }}</div>@endif
                 @if($buyer?->phone)<div>{{ $buyer->phone }}</div>@endif
             </td>
-            <td style="width:22%;"><span class="k">Date</span><span class="v">{{ $date->format('d M Y') }}</span></td>
-            <td style="width:22%;"><span class="k">Valid until</span><span class="v">{{ $valid->format('d M Y') }}</span><span class="k">{{ $validDays }} days</span></td>
-            <td><span class="k">Your inquiry received</span><span class="v">{{ $inquiry->received_date?->format('d M Y') }}</span></td>
+            <td style="width:22%;"><span class="k">Date</span><span class="v">{{ $date->dmy() }}</span></td>
+            <td style="width:22%;"><span class="k">Valid until</span><span class="v">{{ $valid->dmy() }}</span><span class="k">{{ $validDays }} days</span></td>
+            <td><span class="k">Your inquiry received</span><span class="v">{{ $inquiry->received_date?->dmy() }}</span></td>
         </tr>
     </table>
 
@@ -89,7 +89,7 @@
     <table>
         <tr><td style="width:24%;"><span class="k">Payment terms</span></td><td>{{ $paymentTerms }}</td></tr>
         <tr><td><span class="k">Delivery terms</span></td><td>{{ $deliveryTerms }}</td></tr>
-        <tr><td><span class="k">Validity</span></td><td>{{ $validDays }} days from the date of this quotation, until {{ $valid->format('d M Y') }}.</td></tr>
+        <tr><td><span class="k">Validity</span></td><td>{{ $validDays }} days from the date of this quotation, until {{ $valid->dmy() }}.</td></tr>
         @if($inquiry->quote_remark)<tr><td><span class="k">Remarks</span></td><td>{!! nl2br(e($inquiry->quote_remark)) !!}</td></tr>@endif
     </table>
 

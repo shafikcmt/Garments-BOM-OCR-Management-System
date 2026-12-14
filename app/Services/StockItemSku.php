@@ -259,7 +259,7 @@ final class StockItemSku
         $headings = ['SL', 'Proposed SKU', 'Item Name', 'Brand', 'Uom', 'Category', 'Category Code', 'Item ID'];
         $sheet->fromArray([
             [config('stock.company_name').' — Item SKU preview (dry run, nothing applied)'],
-            ['Format: '.self::pattern().' · generated '.now()->format('d M Y, h:i A').' · '.count($rows).' item(s) without an SKU'],
+            ['Format: '.self::pattern().' · generated '.now()->dmyTime().' · '.count($rows).' item(s) without an SKU'],
             [],
             $headings,
         ]);

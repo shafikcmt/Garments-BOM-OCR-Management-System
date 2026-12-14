@@ -54,7 +54,7 @@
                             </td>
                             <td>{{ $t->assignee?->name }}</td>
                             <td>{{ $t->creator?->name ?: '—' }}</td>
-                            <td class="text-nowrap">{{ $t->due_date->format('d M Y') }}</td>
+                            <td class="text-nowrap">{{ $t->due_date->dmy() }}</td>
                             <td class="text-end">
                                 @if(auth()->user()->hasRole('admin') || in_array(auth()->id(), [$t->assigned_to, $t->created_by], true))
                                     @if($t->isOpen())

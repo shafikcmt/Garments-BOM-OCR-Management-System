@@ -6,7 +6,7 @@
             <div class="d-flex justify-content-between align-items-center gap-2 border rounded-3 px-3 py-2 mb-2">
                 <div class="min-w-0">
                     <div class="fw-semibold small text-truncate">{{ $doc['name'] }}</div>
-                    <div class="small text-muted">{{ number_format(($doc['size'] ?? 0) / 1024, 0) }} KB @if(!empty($doc['uploaded_at'])) · {{ \Illuminate\Support\Carbon::parse($doc['uploaded_at'])->format('d M Y') }} @endif</div>
+                    <div class="small text-muted">{{ number_format(($doc['size'] ?? 0) / 1024, 0) }} KB @if(!empty($doc['uploaded_at'])) · {{ \Illuminate\Support\Carbon::parse($doc['uploaded_at'])->dmy() }} @endif</div>
                 </div>
                 <div class="d-flex gap-1 flex-shrink-0">
                     @if(in_array(strtolower(pathinfo($doc['name'], PATHINFO_EXTENSION)), ['pdf', 'jpg', 'jpeg', 'png'], true))

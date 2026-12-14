@@ -540,9 +540,9 @@
                         <dt class="col-5 text-muted fw-semibold">User ID</dt>
                         <dd class="col-7">#{{ $user->id }}</dd>
                         <dt class="col-5 text-muted fw-semibold">Joined Date</dt>
-                        <dd class="col-7">{{ optional($user->created_at)->format('d M Y, h:i A') ?? '—' }}</dd>
+                        <dd class="col-7">{{ optional($user->created_at)->dmyTime() ?? '—' }}</dd>
                         <dt class="col-5 text-muted fw-semibold">Last Login</dt>
-                        <dd class="col-7">{{ $user->last_login_at ? $user->last_login_at->format('d M Y, h:i A') : 'Never' }}</dd>
+                        <dd class="col-7">{{ $user->last_login_at ? $user->last_login_at->dmyTime() : 'Never' }}</dd>
                         <dt class="col-5 text-muted fw-semibold">Status</dt>
                         <dd class="col-7">
                             <span class="badge {{ $isActive ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis' }}">{{ $isActive ? 'Active' : 'Inactive' }}</span>

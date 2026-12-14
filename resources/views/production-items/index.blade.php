@@ -140,7 +140,7 @@
                                 @if($item->approval_status !== 'approved')
                                     <div><span class="badge rounded-pill bg-{{ $item->approval_status === 'pending' ? 'warning' : 'danger' }}-subtle text-{{ $item->approval_status === 'pending' ? 'warning' : 'danger' }}-emphasis mt-1">{{ \App\Models\MaterialItem::APPROVALS[$item->approval_status] ?? $item->approval_status }}</span></div>
                                 @elseif($item->store_verified_at)
-                                    <div><span class="badge rounded-pill bg-info-subtle text-info-emphasis mt-1" title="Verified by {{ $item->storeVerifier?->name }} on {{ $item->store_verified_at->format('d M Y') }}"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Store verified</span></div>
+                                    <div><span class="badge rounded-pill bg-info-subtle text-info-emphasis mt-1" title="Verified by {{ $item->storeVerifier?->name }} on {{ $item->store_verified_at->dmy() }}"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Store verified</span></div>
                                 @endif
                                 @if($item->approval_status === 'returned' && $item->approval_note)<div class="small text-danger mt-1">Returned: {{ $item->approval_note }}</div>@endif
                                 @if($item->approval_status === 'pending')<div class="small text-muted mt-1">Added by {{ $item->creator?->name }}</div>@endif

@@ -53,7 +53,7 @@ final class CsXlsx
         $ws->setCellValue('A2', 'Comparative Statement & PO Approval Form');
         $ws->getStyle('A2')->getFont()->setBold(true)->setSize(11);
         $categories = $cs->items->pluck('category')->filter(fn ($c) => filled($c))->unique()->implode(', ');
-        $put(1, 3, 'CS No: '.$cs->cs_no.'    Date: '.$cs->cs_date?->format('d-m-Y').'    Status: '.$cs->statusLabel());
+        $put(1, 3, 'CS No: '.$cs->cs_no.'    Date: '.$cs->cs_date?->dmy().'    Status: '.$cs->statusLabel());
         if ($categories !== '') {
             $put(1, 4, 'Category: '.$categories);
         }
@@ -180,7 +180,7 @@ final class CsXlsx
                 default => null,
             };
             $col = 2 + $n * 3;
-            $put($col, $r, $who ? $who[0].($who[1] ? ' ('.$who[1]->format('d-m-Y').')' : '') : '');
+            $put($col, $r, $who ? $who[0].($who[1] ? ' ('.$who[1]->dmy().')' : '') : '');
             $put($col, $r + 1, $box['label']);
             $ws->getStyle($L($col).($r + 1))->getFont()->setBold(true);
             $ws->getStyle($L($col).($r + 1))->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN);

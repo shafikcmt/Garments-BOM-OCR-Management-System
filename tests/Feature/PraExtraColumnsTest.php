@@ -59,3 +59,24 @@ it('applies a PRA extra column only to its buyer and reads the value from the so
     $cols = PraExtraColumns::forBuyers(['HUGO BOSS']);
     expect(PraExtraColumns::valuesForRow($row->id, $cols)[$cols->first()->id])->toBe('CPI-778');
 });
+
+it('lets a Supply Chain user set up a PRA extra column, but not other departments', function () {
+    $header = pecHeader();
+
+    $sc = User::factory()->create();
+    $sc->assignRole('supply_chain');
+
+    $this->withoutVite()->actingAs($sc)->get(route('admin.pra-extra-columns.index'))->assertOk();
+    $this->actingAs($sc)->post(route('admin.pra-extra-columns.store'), [
+        'label' => 'Consolidator PI', 'header_id' => $header->id, 'is_active' => 1,
+    ])->assertSessionHasNoErrors();
+    expect(PraExtraColumn::count())->toBe(1);
+
+    $other = User::factory()->create();
+    Role::findOrCreate('store', 'web');
+    $other->assignRole('store');
+    $this->actingAs($other)->get(route('admin.pra-extra-columns.index'))->assertForbidden();
+
+    // The Supply Chain menu links to it.
+    $this->withoutVite()->actingAs($sc)->get(route('supply_chain.dashboard'))->assertOk()->assertSee(route('admin.pra-extra-columns.index'), false);
+});

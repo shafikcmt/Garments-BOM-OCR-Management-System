@@ -204,8 +204,8 @@ class Supplier extends Model
             $this->vendor_status === 'blocked' => "Vendor \"{$name}\" is blocked and cannot be used for new transactions.",
             $this->vendor_status !== 'active' => "Vendor \"{$name}\" is inactive and cannot be used for new transactions.",
             $this->approval_status !== 'approved' => "Vendor \"{$name}\" is not approved yet (status: " . (self::APPROVALS[$this->approval_status] ?? $this->approval_status) . ').',
-            $this->isExpired() => "Vendor \"{$name}\" expired on " . $this->expiry_date->format('d M Y') . '.',
-            $this->effective_date !== null && $this->effective_date->gt(now()->startOfDay()) => "Vendor \"{$name}\" is effective only from " . $this->effective_date->format('d M Y') . '.',
+            $this->isExpired() => "Vendor \"{$name}\" expired on " . $this->expiry_date->dmy() . '.',
+            $this->effective_date !== null && $this->effective_date->gt(now()->startOfDay()) => "Vendor \"{$name}\" is effective only from " . $this->effective_date->dmy() . '.',
             $businessUnitId !== null && ! $this->appliesToBusinessUnit($businessUnitId) => "Vendor \"{$name}\" is not applicable to the selected company / BU.",
             default => null,
         };

@@ -36,7 +36,7 @@ class OcrSummaryController extends Controller
         $data = $summary->build($buyer ? [$buyer->id] : $buyers->pluck('id')->all(), $season?->id);
         $db = $summary->databaseSheet($data['materials'], $buyer?->id, $request->user());
 
-        $fmtDate = fn ($d) => $d?->format('d-M-Y');
+        $fmtDate = fn ($d) => $d?->dmy();
 
         $sheets = [
             new OcrSheet('Database', $db['headings'], $db['rows']),

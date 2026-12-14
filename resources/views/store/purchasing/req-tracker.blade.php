@@ -6,7 +6,7 @@
 @php
     $money = fn ($n) => number_format((float) $n, 2);
     $raw = fn ($n) => $n === null || $n === '' ? '' : rtrim(rtrim(number_format((float) $n, 4, '.', ''), '0'), '.');
-    $dmy = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->format('d-M-Y') : '';
+    $dmy = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->dmy() : '';
     $tone = ['Received' => 'success', 'Partly Received' => 'info', 'PO Issued' => 'primary', 'In CS' => 'secondary', 'Requested' => 'light', 'Pending' => 'light', 'Hold' => 'warning', 'Suspended' => 'danger'];
 @endphp
 <style>

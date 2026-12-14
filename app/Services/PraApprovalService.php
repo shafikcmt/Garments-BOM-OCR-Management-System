@@ -336,7 +336,7 @@ class PraApprovalService
         }
 
         try {
-            return \Illuminate\Support\Carbon::parse($raw)->format('jS M-Y');
+            return \Illuminate\Support\Carbon::parse($raw)->dmy();
         } catch (\Throwable $e) {
             return (string) $raw;
         }

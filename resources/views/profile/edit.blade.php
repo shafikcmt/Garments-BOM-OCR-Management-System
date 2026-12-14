@@ -144,7 +144,7 @@
                             <div class="col-sm-6">
                                 <label class="form-label fw-semibold text-muted">Joined Date</label>
                                 <input type="text" class="form-control bg-light"
-                                       value="{{ optional($user->created_at)->format('d M Y') ?? '—' }}" readonly>
+                                       value="{{ optional($user->created_at)->dmy() ?? '—' }}" readonly>
                             </div>
                         </div>
                         <p class="text-muted small mb-3"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ $employeeId ? 'Employee ID, Role, Department, Designation and Status are managed by the administrator.' : 'Role, Department, Designation and Status are managed by the administrator.' }}</p>

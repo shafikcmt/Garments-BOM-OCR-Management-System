@@ -34,7 +34,7 @@
                         <td class="fw-semibold">{{ $g['title'] }}</td>
                         <td>{{ $g['buyers'] ? implode(', ', $g['buyers']) : '—' }}</td>
                         <td class="text-end">{{ $g['times'] }}</td>
-                        <td class="text-nowrap">{{ $g['last']?->format('d M Y') ?? '—' }}</td>
+                        <td class="text-nowrap">{{ $g['last']?->dmy() ?? '—' }}</td>
                         <td class="text-end">
                             @if($status === 'open')
                                 <form method="POST" action="{{ route('admin.unmapped.teach') }}" class="d-inline-flex gap-1 align-items-center">

@@ -693,7 +693,7 @@
     @endif
     @if(! empty($draft ?? null) && $canEditThisPreview)
         <div class="bf-draft-banner no-print">
-            <span><i class="bi bi-bookmark-check me-1" aria-hidden="true"></i>Your saved draft is loaded ({{ $draft->updated_at?->format('d M Y, h:i A') }}). Edits, removed lines and highlights are as you left them.</span>
+            <span><i class="bi bi-bookmark-check me-1" aria-hidden="true"></i>Your saved draft is loaded ({{ $draft->updated_at?->dmyTime() }}). Edits, removed lines and highlights are as you left them.</span>
             <button type="button" class="btn btn-sm btn-outline-secondary bf-draft-discard"
                     data-discard-url="{{ route($bookingRoutePrefix.'.draft.discard') }}" data-rows="{{ implode(',', $draftRows ?? []) }}"
                     data-preview-url="{{ ! empty($batchMode) ? route($bookingRoutePrefix.'.batch_preview') : route($bookingRoutePrefix.'.preview', ($draftRows[0] ?? $bookingPo->excel_row_id)) }}"><i class="bi bi-trash me-1" aria-hidden="true"></i>Discard draft</button>

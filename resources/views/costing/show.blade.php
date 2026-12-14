@@ -82,7 +82,7 @@
                 </form>
             @endif
             @if(! $costing->isDraft())
-                <span class="text-muted small ms-2">Final · {{ $costing->finalizer?->name }} · {{ $costing->finalized_at?->format('d M Y') }}</span>
+                <span class="text-muted small ms-2">Final · {{ $costing->finalizer?->name }} · {{ $costing->finalized_at?->dmy() }}</span>
             @endif
         </div>
 
@@ -93,9 +93,9 @@
                 <i class="bi {{ $appr === 'approved' ? 'bi-patch-check' : ($appr === 'returned' ? 'bi-arrow-return-left' : 'bi-hourglass-split') }}" aria-hidden="true"></i>
                 <div class="me-auto">
                     @if($appr === 'approved')
-                        <strong>Approved</strong> by {{ $costing->approver?->name }} on {{ $costing->approved_at?->format('d M Y') }}.@if($costing->approval_comment) <span class="text-muted">"{{ $costing->approval_comment }}"</span>@endif
+                        <strong>Approved</strong> by {{ $costing->approver?->name }} on {{ $costing->approved_at?->dmy() }}.@if($costing->approval_comment) <span class="text-muted">"{{ $costing->approval_comment }}"</span>@endif
                     @elseif($appr === 'returned')
-                        <strong>Returned</strong> by {{ $costing->approver?->name }} on {{ $costing->approved_at?->format('d M Y') }}: {{ $costing->approval_comment }}@if($costing->isDraft()) <span class="text-muted">Correct it, then finalize again.</span>@endif
+                        <strong>Returned</strong> by {{ $costing->approver?->name }} on {{ $costing->approved_at?->dmy() }}: {{ $costing->approval_comment }}@if($costing->isDraft()) <span class="text-muted">Correct it, then finalize again.</span>@endif
                     @elseif($appr === 'pending')
                         <strong>Waiting for approval</strong> by the Merchandising Head, Management or Admin.
                     @else
@@ -307,7 +307,7 @@
                             <td>{{ $r->revision }}</td><td>{{ ucfirst($r->status) }}</td>
                             <td class="text-end">{{ $money($r->total_cost) }}</td><td class="text-end">{{ $money($r->quoted_price) }}</td>
                             <td class="text-end">{{ $r->marginPct() !== null ? $r->marginPct() . '%' : '—' }}</td>
-                            <td>{{ $r->finalized_at ? $r->finalized_at->format('d M Y') . ' · ' . $r->finalizer?->name : '—' }}</td>
+                            <td>{{ $r->finalized_at ? $r->finalized_at->dmy() . ' · ' . $r->finalizer?->name : '—' }}</td>
                         </tr>
                     @endforeach
                     </tbody>

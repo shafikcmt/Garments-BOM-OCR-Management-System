@@ -530,7 +530,7 @@ class PaymentRequestSettings
         return [
             'name' => optional($decision->approver)->name ?? '',
             'date' => $decision->acted_at
-                ? \Illuminate\Support\Carbon::parse($decision->acted_at)->format('jS M-Y')
+                ? \Illuminate\Support\Carbon::parse($decision->acted_at)->dmy()
                 : '',
         ];
     }
@@ -563,7 +563,7 @@ class PaymentRequestSettings
             // The admin-set designation, falling back to the department (with
             // "Head" for a department admin) — see User::signatureDesignation().
             'designation' => $user ? $user->signatureDesignation() : '',
-            'date' => $date ? \Illuminate\Support\Carbon::parse($date)->format('jS M-Y') : '',
+            'date' => $date ? \Illuminate\Support\Carbon::parse($date)->dmy() : '',
             'src' => $show ? self::imageSource($path, $embed) : null,
             'path' => $show ? $path : null,
             'dynamic' => true,

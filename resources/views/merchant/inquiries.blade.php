@@ -94,7 +94,7 @@
                         <td class="text-end">{{ $i->est_qty ? number_format($i->est_qty) : '—' }}</td>
                         <td class="text-end">{{ $money($i->target_price) }}</td>
                         <td class="text-end">{{ $money($i->quoted_price) }}</td>
-                        <td class="text-nowrap">{{ $i->quote_due_date?->format('d M Y') ?? '—' }}@if($i->isQuoteLate($today))<span class="badge bg-danger text-white ms-1">Late</span>@endif</td>
+                        <td class="text-nowrap">{{ $i->quote_due_date?->dmy() ?? '—' }}@if($i->isQuoteLate($today))<span class="badge bg-danger text-white ms-1">Late</span>@endif</td>
                         <td><span class="badge bg-{{ $tone[$i->status] ?? 'secondary' }}">{{ \App\Models\Inquiry::STATUSES[$i->status] ?? $i->status }}</span></td>
                         <td class="text-end"><a href="{{ route('merchant.inquiries.show', $i) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Open</a></td>
                     </tr>

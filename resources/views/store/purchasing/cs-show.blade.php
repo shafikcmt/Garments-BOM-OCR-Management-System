@@ -40,7 +40,7 @@
     {{-- One compact row: status, who made it, and the Cancel / Delete controls. --}}
     <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
         @include('store.purchasing._badge', ['status' => $cs->status, 'label' => $cs->statusLabel()])
-        <span class="small text-muted">Made by {{ $cs->creator?->name ?? '—' }} on {{ $cs->created_at?->format('d-M-Y') }}</span>
+        <span class="small text-muted">Made by {{ $cs->creator?->name ?? '—' }} on {{ $cs->created_at?->dmy() }}</span>
         @if($allowed === [])
             <span class="text-muted small">· No action is waiting on you for this statement.</span>
         @endif

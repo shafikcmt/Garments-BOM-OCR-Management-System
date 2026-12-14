@@ -1292,9 +1292,9 @@ class PaymentRequestController extends Controller
             'buyer' => $this->joinUnique(collect($summary['buyers'] ?? []), $paymentRequest->buyer_name ?: '-'),
             'season' => $this->joinUnique(collect($summary['seasons'] ?? []), $paymentRequest->season_name ?: '-'),
             'supplier' => $this->joinUnique(collect($summary['suppliers'] ?? []), $paymentRequest->supplier_name ?: '-'),
-            'payment_require_date' => $requiredDate ? $requiredDate->format('jS M-Y') : '-',
+            'payment_require_date' => $requiredDate ? $requiredDate->dmy() : '-',
             'total_amount' => '$ ' . number_format((float) ($summary['total_pi_amount'] ?? $paymentRequest->total_pi_amount), 2),
-            'date' => optional($paymentRequest->created_at)->format('jS M-Y') ?? '-',
+            'date' => optional($paymentRequest->created_at)->dmy() ?? '-',
             'company_name' => 'Humana Apparels Pvt. Ltd.',
         ];
 
@@ -2220,7 +2220,7 @@ class PaymentRequestController extends Controller
     {
         $date = $this->sourceService->dateValue($value);
 
-        return $date ? $date->format('d-M-y') : (trim((string) $value) ?: '-');
+        return $date ? $date->dmy() : (trim((string) $value) ?: '-');
     }
 
     protected function approvalFiltersFromSnapshots($snapshots): array
@@ -2343,7 +2343,7 @@ class PaymentRequestController extends Controller
         $sheet->setCellValue('A4', 'HUMANA APPARELS PVT. LTD.');
         $sheet->setCellValue('D1', 'Payment Request Approval');
         $sheet->setCellValue('D3', $paymentRequest->request_no);
-        $sheet->setCellValue('K1', 'Date:  ' . optional($paymentRequest->created_at)->format('jS M-Y'));
+        $sheet->setCellValue('K1', 'Date:  ' . optional($paymentRequest->created_at)->dmy());
         $sheet->setCellValue('K3', 'Payment Require Date:');
         $sheet->setCellValue('K4', $paymentRequiredParts[0]);
         $sheet->setCellValue('L4', $paymentRequiredParts[1]);

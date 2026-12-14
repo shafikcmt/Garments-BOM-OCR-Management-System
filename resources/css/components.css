@@ -1493,3 +1493,24 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
 .content .table.gx-table td:last-child form { margin: 0; }
 .content .table.gx-table th:last-child,
 .content .table.gx-table td:last-child { padding-right: calc(var(--gx-row-pad-x) + 6px) !important; }
+/* ---- One date style: 01-JAN-2026 (see resources/js/date-format.js) ----
+   The browser's own date text is hidden; the label shows the agreed format.
+   The input, its ISO value and the calendar picker are unchanged. */
+.df-wrap { position: relative; display: block; width: 100%; min-width: 0; }
+.df-wrap.df-flex-item { flex: 1 1 auto; }
+.df-wrap > input.df-input { width: 100%; }
+.df-wrap > input.df-input::-webkit-datetime-edit,
+.df-wrap > input.df-input::-webkit-datetime-edit-fields-wrapper { color: transparent; }
+.df-wrap > input.df-input::-webkit-datetime-edit-text { color: transparent; }
+.df-wrap > input.df-input { color: transparent; cursor: pointer; }
+.df-wrap > input.df-input:focus::-webkit-datetime-edit-day-field:focus,
+.df-wrap > input.df-input:focus::-webkit-datetime-edit-month-field:focus,
+.df-wrap > input.df-input:focus::-webkit-datetime-edit-year-field:focus { background: transparent; color: transparent; }
+.df-wrap > .df-label {
+    position: absolute; left: 0; right: 28px; top: 0; bottom: 0;
+    display: flex; align-items: center; padding: 0 0 0 .75rem;
+    pointer-events: none; white-space: nowrap; overflow: hidden;
+    font: inherit; color: var(--bs-body-color, #212529); letter-spacing: .01em;
+}
+.df-wrap > .df-label.df-empty { color: #94a3b8; }
+.df-wrap > .df-label.df-disabled { opacity: .65; }

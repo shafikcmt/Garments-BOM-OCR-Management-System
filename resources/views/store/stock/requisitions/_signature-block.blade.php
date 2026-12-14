@@ -17,7 +17,7 @@
     $boxes = array_values($signatures ?? []);
     $count = max(1, count($boxes));
 
-    $signDate = fn ($at) => $at ? 'Signature & Date: '.$at->format('d-M-Y') : 'Signature & Date';
+    $signDate = fn ($at) => $at ? 'Signature & Date: '.$at->dmy() : 'Signature & Date';
 @endphp
 
 @unless($forExcel ?? false)

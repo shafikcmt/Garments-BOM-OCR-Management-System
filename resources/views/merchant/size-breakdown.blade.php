@@ -91,7 +91,7 @@
                             <tr data-row data-order="{{ $r['order_qty'] ?? '' }}">
                                 <td class="fw-semibold">{{ $r['color'] ?: '—' }}<input type="hidden" name="rows[{{ $i }}][color]" value="{{ $r['color'] }}"></td>
                                 <td>{{ $r['po'] ?: '—' }}<input type="hidden" name="rows[{{ $i }}][po]" value="{{ $r['po'] }}"></td>
-                                <td class="text-nowrap">{{ $r['ship_date'] ? \Illuminate\Support\Carbon::parse($r['ship_date'])->format('d M Y') : '—' }}</td>
+                                <td class="text-nowrap">{{ $r['ship_date'] ? \Illuminate\Support\Carbon::parse($r['ship_date'])->dmy() : '—' }}</td>
                                 @foreach($sizes as $j => $size)
                                     <td>
                                         <input type="number" step="1" min="0" class="form-control form-control-sm text-end" data-qty

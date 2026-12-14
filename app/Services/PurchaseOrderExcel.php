@@ -48,7 +48,7 @@ class PurchaseOrderExcel
         // Letterhead: company + address on the left, PO details on the right.
         $this->block($ws, 'A3:D5', "Humana Apparels Pvt. Ltd\n".trim((string) $order->invoice_to), true);
         $ws->getStyle('A3')->getFont()->setBold(true);
-        $this->pair($ws, 3, 'PO No.', (string) $order->po_no, 'Date', (string) $order->po_date?->format('d-M-Y'));
+        $this->pair($ws, 3, 'PO No.', (string) $order->po_no, 'Date', (string) $order->po_date?->dmy());
         $this->pair($ws, 4, 'Reference No.', (string) ($order->reference_no ?: '-'), 'BIN', (string) $bin);
         $this->pair($ws, 5, 'Dispatched through', (string) ($order->dispatched_through ?: '-'), 'Destination', (string) ($order->destination ?: '-'));
         foreach ([3, 4, 5] as $r) {
@@ -146,8 +146,8 @@ class PurchaseOrderExcel
         $row += 3;
         $ws->mergeCells("A{$row}:D{$row}");
         $ws->mergeCells("E{$row}:H{$row}");
-        $ws->setCellValue("A{$row}", trim(($order->signerName('check') ?? '').' '.($order->checked_at?->format('d-m-Y') ?? '')));
-        $ws->setCellValue("E{$row}", trim(($order->signerName('authorise') ?? '').' '.($order->authorised_at?->format('d-m-Y') ?? '')));
+        $ws->setCellValue("A{$row}", trim(($order->signerName('check') ?? '').' '.($order->checked_at?->dmy() ?? '')));
+        $ws->setCellValue("E{$row}", trim(($order->signerName('authorise') ?? '').' '.($order->authorised_at?->dmy() ?? '')));
         $row++;
         $ws->mergeCells("A{$row}:D{$row}");
         $ws->mergeCells("E{$row}:H{$row}");

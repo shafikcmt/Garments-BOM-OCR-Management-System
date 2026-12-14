@@ -7,7 +7,7 @@
     <x-breadcrumb :items="[['label' => 'Merchandising', 'url' => route('merchant.status.index')], ['label' => 'Meetings', 'url' => route('merchant.meetings.index')], ['label' => $meeting->title]]" />
 
     <x-page-header icon="people" :eyebrow="$meeting->buyer?->buyer_name . ($meeting->motherStyle ? ' · style ' . $meeting->motherStyle->style_no : '')" :title="$meeting->title"
-                   :copy="$meeting->meeting_date->format('d M Y') . ' · recorded by ' . ($meeting->creator?->name ?? '—')">
+                   :copy="$meeting->meeting_date->dmy() . ' · recorded by ' . ($meeting->creator?->name ?? '—')">
         <x-slot:actions><a href="{{ route('merchant.meetings.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Meetings</a></x-slot:actions>
     </x-page-header>
 
@@ -40,7 +40,7 @@
                     @foreach($meeting->actions as $t)
                         @php($light = $t->light())
                         <tr>
-                            <td>{{ $t->title }}</td><td>{{ $t->assignee?->name }}</td><td class="text-nowrap">{{ $t->due_date->format('d M Y') }}</td>
+                            <td>{{ $t->title }}</td><td>{{ $t->assignee?->name }}</td><td class="text-nowrap">{{ $t->due_date->dmy() }}</td>
                             <td>
                                 @if(! $t->isOpen())<span class="badge bg-success-subtle text-success">Done</span>
                                 @elseif($light === 'red')<span class="badge bg-danger text-white">Overdue</span>@if($t->escalated_at)<span class="badge bg-light text-muted border ms-1">Escalated</span>@endif

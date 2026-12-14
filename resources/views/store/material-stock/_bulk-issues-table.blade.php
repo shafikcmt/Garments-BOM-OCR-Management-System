@@ -72,7 +72,7 @@
                     <td data-label="Select">
                         <input type="checkbox" class="form-check-input bi-row-check" value="{{ $i->id }}" aria-label="Select this issue">
                     </td>
-                    <td data-label="Date"><span class="bi-row-date">{{ optional($i->issue_date)->format('d M Y') ?? '—' }}</span></td>
+                    <td data-label="Date"><span class="bi-row-date">{{ optional($i->issue_date)->dmy() ?? '—' }}</span></td>
                     <td data-label="PO / Material">
                         <div class="bi-row-title">{{ $i->po_no }} · {{ $i->material_name ?: $i->material_description }}</div>
                         <div class="bi-row-meta">@if($i->bomItem?->materialItem)<span class="badge bg-primary-subtle text-primary-emphasis me-1">Item {{ $i->bomItem->materialItem->sku }}</span>@endif{{ collect([$i->buyer_name, $i->style_name, $i->material_color, $i->size])->filter()->implode(' · ') }}</div>

@@ -7,7 +7,7 @@
     $money = fn ($n) => number_format((float) $n, 2);
     $raw = fn ($n) => $n === null ? '' : rtrim(rtrim(number_format((float) $n, 6, '.', ''), '0'), '.');
     $pct = fn ($n) => $n === null ? '' : number_format($n * 100, 1) . '%';
-    $dmy = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->format('d-M-Y') : '';
+    $dmy = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->dmy() : '';
 @endphp
 <style>
     .b2b-table { font-size: 12.5px; white-space: nowrap; }

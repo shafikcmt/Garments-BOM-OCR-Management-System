@@ -110,11 +110,6 @@ Route::prefix('admin')
         Route::get('/pra-send-back', [\App\Http\Controllers\Admin\PraSendBackController::class, 'index'])->name('pra-send-back.index');
         Route::post('/pra-send-back', [\App\Http\Controllers\Admin\PraSendBackController::class, 'store'])->name('pra-send-back.store');
 
-        // Extra columns on the PRA sheet (for example Consolidator PI), per buyer.
-        Route::get('/pra-extra-columns', [\App\Http\Controllers\Admin\PraExtraColumnController::class, 'index'])->name('pra-extra-columns.index');
-        Route::post('/pra-extra-columns', [\App\Http\Controllers\Admin\PraExtraColumnController::class, 'store'])->name('pra-extra-columns.store');
-        Route::put('/pra-extra-columns/{column}', [\App\Http\Controllers\Admin\PraExtraColumnController::class, 'update'])->name('pra-extra-columns.update');
-        Route::delete('/pra-extra-columns/{column}', [\App\Http\Controllers\Admin\PraExtraColumnController::class, 'destroy'])->name('pra-extra-columns.destroy');
 
         // Who approves each step of a departmental PRA (per step, per buyer).
         Route::get('/pra-routing', [\App\Http\Controllers\Admin\PraRoutingController::class, 'index'])->name('pra-routing.index');
@@ -196,4 +191,16 @@ Route::prefix('admin')
     ->group(function () {
         Route::get('/email-templates', [EmailTemplateController::class, 'edit'])->name('email-templates.edit');
         Route::put('/email-templates', [EmailTemplateController::class, 'update'])->name('email-templates.update');
+    });
+
+// Extra columns on the PRA sheet (for example Consolidator PI), per buyer. Supply Chain
+// owns the Payment Request sheet, so it can set these up itself, not only Admin.
+Route::prefix('admin')
+    ->middleware(['auth', 'role:admin,supply_chain'])
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/pra-extra-columns', [\App\Http\Controllers\Admin\PraExtraColumnController::class, 'index'])->name('pra-extra-columns.index');
+        Route::post('/pra-extra-columns', [\App\Http\Controllers\Admin\PraExtraColumnController::class, 'store'])->name('pra-extra-columns.store');
+        Route::put('/pra-extra-columns/{column}', [\App\Http\Controllers\Admin\PraExtraColumnController::class, 'update'])->name('pra-extra-columns.update');
+        Route::delete('/pra-extra-columns/{column}', [\App\Http\Controllers\Admin\PraExtraColumnController::class, 'destroy'])->name('pra-extra-columns.destroy');
     });

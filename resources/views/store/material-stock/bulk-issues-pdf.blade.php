@@ -42,7 +42,7 @@
                 <div class="subtitle">Store · Buyer / Style Stock · {{ $issues->count() }} record(s)</div>
             </td>
             <td style="width:33%">
-                <div class="meta">Generated: {{ $generatedAt->format('d-M-Y H:i') }}</div>
+                <div class="meta">Generated: {{ $generatedAt->dmyTime24() }}</div>
             </td>
         </tr>
     </table>
@@ -73,7 +73,7 @@
         <tbody>
             @forelse($issues as $i)
                 <tr>
-                    <td>{{ optional($i->issue_date)->format('d-M-y') }}</td>
+                    <td>{{ optional($i->issue_date)->dmy() }}</td>
                     <td>{{ $i->issue_no }}</td>
                     <td>{{ $i->indent_section }}</td>
                     <td>{{ $i->indent_person }}</td>

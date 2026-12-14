@@ -137,7 +137,7 @@
                 @foreach($history as $h)
                     <li class="list-group-item small">
                         <div><span class="fw-semibold">{{ ucfirst(str_replace('_', ' ', $h->action)) }}</span>
-                            · {{ $h->user?->name ?? 'System' }} · {{ $h->created_at->format('d M Y H:i') }}</div>
+                            · {{ $h->user?->name ?? 'System' }} · {{ $h->created_at->dmyTime24() }}</div>
                         @foreach($h->changes ?? [] as $label => [$old, $new])
                             <div class="text-muted">{{ $label }}: @if($old !== '')<span class="text-decoration-line-through">{{ $old }}</span> → @endif<span class="text-body">{{ $new !== '' ? $new : '(empty)' }}</span></div>
                         @endforeach

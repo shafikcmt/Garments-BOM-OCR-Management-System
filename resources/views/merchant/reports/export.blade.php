@@ -10,7 +10,7 @@
     <tr><td colspan="{{ $span }}"><strong>HUMANA APPARELS PVT. LTD.</strong></td></tr>
     <tr><td colspan="{{ $span }}"><strong>{{ $title }}</strong></td></tr>
     <tr><td colspan="{{ $span }}">@include('merchant.reports._filter-summary')</td></tr>
-    <tr><td colspan="{{ $span }}">Printed On: {{ now()->format('d M Y, h:i A') }}</td></tr>
+    <tr><td colspan="{{ $span }}">Printed On: {{ now()->dmyTime() }}</td></tr>
     <tr><td colspan="{{ $span }}">Every Merchandising column is included. Columns owned by other departments are not part of this report.</td></tr>
     <tr><td colspan="{{ $span }}"></td></tr>
 </table>

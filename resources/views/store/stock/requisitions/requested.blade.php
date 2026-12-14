@@ -185,7 +185,7 @@
                                 <td>
                                     <div class="fw-bold text-slate-900">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</div>
                                     @if($r->store_ack_at)
-                                        <div class="gx-stock-spec">received {{ $r->store_ack_at->local()->format('d-M-Y') }}</div>
+                                        <div class="gx-stock-spec">received {{ $r->store_ack_at->local()->dmy() }}</div>
                                     @endif
                                     @if($r->mergedInto)
                                         <div class="gx-stock-spec">merged into
@@ -193,12 +193,12 @@
                                         </div>
                                     @endif
                                 </td>
-                                <td class="small">{{ optional($r->requisition_date)->format('d-M-Y') ?? '—' }}</td>
+                                <td class="small">{{ optional($r->requisition_date)->dmy() ?? '—' }}</td>
                                 <td class="small">{{ $r->sectionLabel() }}</td>
                                 <td class="small">
                                     {{ optional($r->createdBy)->name ?: '—' }}
                                     @if($r->department_role)
-                                        <div class="gx-stock-spec">{{ $r->departmentLabel() }}@if($r->department_checked_at) · head checked {{ $r->department_checked_at->local()->format('d-M-Y') }}@endif</div>
+                                        <div class="gx-stock-spec">{{ $r->departmentLabel() }}@if($r->department_checked_at) · head checked {{ $r->department_checked_at->local()->dmy() }}@endif</div>
                                     @endif
                                 </td>
                                 <td class="text-end fw-semibold">{{ $r->items_count }}</td>

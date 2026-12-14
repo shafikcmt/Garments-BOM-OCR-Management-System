@@ -27,9 +27,9 @@
         <x-slot:title>Status <span class="badge bg-{{ $tone[$st] ?? 'secondary' }} ms-2">{{ \App\Models\Inquiry::STATUSES[$st] ?? $st }}</span>
             @if($inquiry->isQuoteLate($today))<span class="badge bg-danger text-white ms-1">Quote date passed</span>@endif</x-slot:title>
         <div class="row g-3 mb-2">
-            <div class="col-6 col-md-3"><div class="small text-muted">Received</div><div>{{ $inquiry->received_date?->format('d M Y') }}</div></div>
-            <div class="col-6 col-md-3"><div class="small text-muted">Quote by</div><div>{{ $inquiry->quote_due_date?->format('d M Y') ?? '—' }}</div></div>
-            <div class="col-6 col-md-3"><div class="small text-muted">Quoted</div><div>@if($inquiry->quoted_price !== null)<strong>{{ $inquiry->currency }} {{ rtrim(rtrim(number_format((float) $inquiry->quoted_price, 4), '0'), '.') }}</strong> per {{ \App\Models\Inquiry::BASES[$inquiry->price_basis] ?? 'piece' }} on {{ $inquiry->quoted_date?->format('d M Y') }}@else — @endif</div></div>
+            <div class="col-6 col-md-3"><div class="small text-muted">Received</div><div>{{ $inquiry->received_date?->dmy() }}</div></div>
+            <div class="col-6 col-md-3"><div class="small text-muted">Quote by</div><div>{{ $inquiry->quote_due_date?->dmy() ?? '—' }}</div></div>
+            <div class="col-6 col-md-3"><div class="small text-muted">Quoted</div><div>@if($inquiry->quoted_price !== null)<strong>{{ $inquiry->currency }} {{ rtrim(rtrim(number_format((float) $inquiry->quoted_price, 4), '0'), '.') }}</strong> per {{ \App\Models\Inquiry::BASES[$inquiry->price_basis] ?? 'piece' }} on {{ $inquiry->quoted_date?->dmy() }}@else — @endif</div></div>
             <div class="col-6 col-md-3"><div class="small text-muted">Style in Style Library</div>
                 <div>@if($inquiry->motherStyle)<a href="{{ route($styleRoute, $inquiry->motherStyle) }}">{{ $inquiry->motherStyle->style_no }}</a> · <a href="{{ route('costing.show', [$inquiry->motherStyle, 'mode' => 'buyer']) }}">Pre-costing</a>@else — @endif</div></div>
         </div>
@@ -107,7 +107,7 @@
             <div class="col-12 col-md-8"><label class="form-label mb-1">Remarks on the quotation</label><input type="text" name="quote_remark" class="form-control form-control-sm" maxlength="2000" value="{{ old('quote_remark', $inquiry->quote_remark) }}" @disabled(! $canEdit)></div>
             @if($canEdit)<div class="col-auto"><button class="btn btn-outline-primary btn-sm"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Save Details</button></div>@endif
         </form>
-        <p class="small text-muted mt-3 mb-0">Added by {{ $inquiry->creator?->name ?? '—' }} on {{ $inquiry->created_at?->format('d M Y') }}.</p>
+        <p class="small text-muted mt-3 mb-0">Added by {{ $inquiry->creator?->name ?? '—' }} on {{ $inquiry->created_at?->dmy() }}.</p>
     </x-card>
 </div>
 @endsection

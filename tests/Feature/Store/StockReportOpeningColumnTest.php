@@ -271,7 +271,7 @@ it('shows the counted opening quantity on the Item Master list', function () {
         ->assertOk()
         ->assertSee('Opening Stock')
         ->assertSee('100')
-        ->assertSee('as on 01-Aug-26');
+        ->assertSee('as on 01-AUG-2026');
 });
 
 it('shows the counted opening to a view-only user with no edit rights', function () {

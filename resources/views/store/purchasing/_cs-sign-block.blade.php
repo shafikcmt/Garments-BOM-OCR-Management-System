@@ -14,7 +14,7 @@
             @foreach($boxes as $box)
                 @php $who = $whoFor($box['role']); @endphp
                 <td style="width:{{ $width }}%;">
-                    <div class="who">@if($who)@if($who[2])<img src="{{ $who[2] }}" alt="" style="max-height:34px;max-width:120px;display:block;margin:0 auto 1px;">@endif{{ $who[0] }}<br>{{ $who[1]?->format('d-m-Y') }}@endif</div>
+                    <div class="who">@if($who)@if($who[2])<img src="{{ $who[2] }}" alt="" style="max-height:34px;max-width:120px;display:block;margin:0 auto 1px;">@endif{{ $who[0] }}<br>{{ $who[1]?->dmy() }}@endif</div>
                     <div class="line">{{ $box['label'] }}</div>
                 </td>
             @endforeach

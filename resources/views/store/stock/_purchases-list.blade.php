@@ -138,8 +138,8 @@
                                         @endif
                                     </td>
                                     <td class="small">{{ $group->challan_no ?: '—' }}</td>
-                                    <td class="small">{{ $group->purchase_date ? \Illuminate\Support\Carbon::parse($group->purchase_date)->format('d-M-Y') : '—' }}</td>
-                                    <td class="small">{{ $group->rcv_date ? \Illuminate\Support\Carbon::parse($group->rcv_date)->format('d-M-Y') : '—' }}</td>
+                                    <td class="small">{{ $group->purchase_date ? \Illuminate\Support\Carbon::parse($group->purchase_date)->dmy() : '—' }}</td>
+                                    <td class="small">{{ $group->rcv_date ? \Illuminate\Support\Carbon::parse($group->rcv_date)->dmy() : '—' }}</td>
                                     <td class="small text-muted">{{ $group->supplier_name ?: '—' }}</td>
                                     {{-- Brand/Specification and Category come off the
                                          item master, the same source the Record
@@ -208,8 +208,8 @@
                                     <td class="text-center text-muted small">{{ $sl }}</td>
                                     <td><div class="fw-bold text-slate-900">{{ $group->rv_no ?: '—' }}</div></td>
                                     <td class="small">{{ $group->challan_no ?: '—' }}</td>
-                                    <td class="small">{{ $group->purchase_date ? \Illuminate\Support\Carbon::parse($group->purchase_date)->format('d-M-Y') : '—' }}</td>
-                                    <td class="small">{{ $group->rcv_date ? \Illuminate\Support\Carbon::parse($group->rcv_date)->format('d-M-Y') : '—' }}</td>
+                                    <td class="small">{{ $group->purchase_date ? \Illuminate\Support\Carbon::parse($group->purchase_date)->dmy() : '—' }}</td>
+                                    <td class="small">{{ $group->rcv_date ? \Illuminate\Support\Carbon::parse($group->rcv_date)->dmy() : '—' }}</td>
                                     <td class="small text-muted">{{ $group->supplier_name ?: '—' }}</td>
                                     <td class="small">—</td>
                                     <td class="small">—</td>
@@ -347,7 +347,7 @@
                                         <label class="form-label">Challan Date<span class="gx-lock-tag">Locked</span></label>
                                         <div class="gx-edit-locked">
                                             <i class="bi bi-lock-fill" aria-hidden="true"></i>
-                                            <span class="gx-edit-locked-value">{{ optional($line->purchase_date)->format('d-M-Y') ?: '—' }}</span>
+                                            <span class="gx-edit-locked-value">{{ optional($line->purchase_date)->dmy() ?: '—' }}</span>
                                         </div>
                                     </div>
                                     <div class="col-12">

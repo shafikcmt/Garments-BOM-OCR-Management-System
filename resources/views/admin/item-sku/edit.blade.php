@@ -174,7 +174,7 @@
                                 <tbody>
                                     @foreach($changes as $ch)
                                         <tr>
-                                            <td class="small text-nowrap">{{ \Illuminate\Support\Carbon::parse($ch->created_at)->format('d M Y, h:i A') }}</td>
+                                            <td class="small text-nowrap">{{ \Illuminate\Support\Carbon::parse($ch->created_at)->dmyTime() }}</td>
                                             <td class="small">{{ $ch->old_sku ?: '—' }}</td>
                                             <td class="small fw-semibold">{{ $ch->new_sku }}</td>
                                             <td class="small">{{ $ch->reason }}</td>

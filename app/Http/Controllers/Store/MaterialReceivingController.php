@@ -205,10 +205,10 @@ class MaterialReceivingController extends Controller
         if ($filters['from_date'] || $filters['to_date']) {
             // An open-ended range still reads correctly with only one side set.
             $from = $filters['from_date']
-                ? \Carbon\Carbon::parse($filters['from_date'])->format('d-M-Y')
+                ? \Carbon\Carbon::parse($filters['from_date'])->dmy()
                 : 'beginning';
             $to = $filters['to_date']
-                ? \Carbon\Carbon::parse($filters['to_date'])->format('d-M-Y')
+                ? \Carbon\Carbon::parse($filters['to_date'])->dmy()
                 : 'to date';
 
             $parts[] = 'Period: '.$from.' to '.$to;

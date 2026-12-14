@@ -401,7 +401,7 @@ class StockPurchaseController extends Controller
             ->groupBy('rv_no')
             ->map(fn ($lines) => [
                 'rv_no' => $lines->first()->rv_no,
-                'purchase_date' => $lines->first()->purchase_date?->format('d-M-Y'),
+                'purchase_date' => $lines->first()->purchase_date?->dmy(),
                 'supplier_name' => $lines->first()->supplier_name,
                 'lines' => $lines->count(),
                 'qty' => (float) $lines->sum('qty'),
@@ -580,7 +580,7 @@ class StockPurchaseController extends Controller
         ] : []), self::requiredMessages() + [
             'unit_price.required' => 'Enter the unit price (0 if free of charge).',
             'rcv_date.after_or_equal' => 'The RCV date cannot be earlier than the challan date ('
-                .$stockPurchase->purchase_date->format('d-M-Y').').',
+                .$stockPurchase->purchase_date->dmy().').',
         ], [
             'rcv_date' => 'RCV date',
             'qty' => 'purchased qty',

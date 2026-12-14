@@ -5,7 +5,7 @@
 @php
     $qty = fn ($v) => \App\Support\Quantity::whole($v);
     $money = fn ($v) => $v === null ? '—' : number_format((float) $v, 2);
-    $date = fn ($v) => $v ? $v->format('d-M-y') : '—';
+    $date = fn ($v) => $v ? $v->dmy() : '—';
 
     $badges = [
         'draft' => 'bg-secondary-subtle text-secondary-emphasis',
@@ -50,9 +50,9 @@
                              "Received by Store" / "Approved". --}}
                         <span class="badge {{ $badges[$requisition->status] ?? 'bg-light text-dark' }}">{{ $requisition->progressLabel() }}</span>
                         @if($requisition->store_ack_at)
-                            · received {{ $requisition->store_ack_at->local()->format('d M Y') }}
+                            · received {{ $requisition->store_ack_at->local()->dmy() }}
                         @endif
-                        · {{ optional($requisition->requisition_date)->format('d M Y') }}
+                        · {{ optional($requisition->requisition_date)->dmy() }}
                         · {{ $requisition->items->count() }} item(s)
                     </p>
                 </div>
@@ -169,14 +169,14 @@
             @php($header = app(\App\Services\RequisitionHeaderResolver::class)->forDocument($requisition, $departmentHeadName ?? null))
             {{-- Key facts as tiles; the approval chain as steps below. --}}
             <div class="gx-facts">
-                <div class="gx-fact"><span>Requisition Date</span><b>{{ optional($requisition->requisition_date)->format('d M Y') ?? '—' }}</b></div>
+                <div class="gx-fact"><span>Requisition Date</span><b>{{ optional($requisition->requisition_date)->dmy() ?? '—' }}</b></div>
 @if($requisition->isDepartmentLevel())                <div class="gx-fact"><span>Kind</span><b>{{ \App\Models\PurchaseRequisition::typeLabels()[$requisition->requisition_type] ?? 'Monthly' }}@if($requisition->isIndividual()) <em>· not merged</em>@endif</b></div>@endif
                 <div class="gx-fact"><span>Type</span><b>{{ \App\Models\PurchaseRequisition::modeLabels()[$requisition->mode] ?? $requisition->mode }}</b></div>
                 <div class="gx-fact">
                     <span>Level</span>
                     <b>{{ \App\Models\PurchaseRequisition::levelLabels()[$requisition->level] ?? 'Final Purchase Requisition' }}@if($requisition->isDepartmentLevel() && $requisition->department_role) <em>· {{ $requisition->departmentLabel() }}</em>@endif</b>
                 </div>
-                <div class="gx-fact"><span>Submitted</span><b>{{ $requisition->submitted_at?->local()->format('d-M-Y H:i') ?: 'Not yet' }}</b></div>
+                <div class="gx-fact"><span>Submitted</span><b>{{ $requisition->submitted_at?->local()->dmyTime24() ?: 'Not yet' }}</b></div>
                 <div class="gx-fact"><span>Unit</span><b>{{ $header['unit_name'] ?: '—' }}</b></div>
                 <div class="gx-fact"><span>Section</span><b>{{ $header['section'] ?: 'All' }}</b></div>
                 <div class="gx-fact"><span>Requested by</span><b>{{ $header['user_name'] ?: '—' }}</b></div>
@@ -194,7 +194,7 @@
                             <div class="gx-sign-label">{{ $box['label'] }}@if($box['title'] !== '') <span>({{ $box['title'] }})</span>@endif</div>
                             <div class="gx-sign-value">
                                 @if($done)
-                                    {{ $box['name'] }} · {{ $box['signed_at']->format('d-M-Y') }}
+                                    {{ $box['name'] }} · {{ $box['signed_at']->dmy() }}
                                 @elseif($box['stamped'])
                                     Pending @if($requisition->usesStageEngine() && $box['name'] !== '')· {{ $box['name'] }}@endif
                                 @else
@@ -208,20 +208,20 @@
 
             @if($requisition->isCancelled())
                 <div class="alert alert-danger border-0 mt-3 mb-0 small">
-                    <strong>Cancelled</strong>@if($cancelAction) by {{ $cancelAction->actorName() }} on {{ $cancelAction->created_at?->local()->format('d-M-Y') }}: {{ $cancelAction->comment }}@endif
+                    <strong>Cancelled</strong>@if($cancelAction) by {{ $cancelAction->actorName() }} on {{ $cancelAction->created_at?->local()->dmy() }}: {{ $cancelAction->comment }}@endif
                     <span class="d-block mt-1">This requisition is closed and is not counted anywhere.</span>
                 </div>
             @elseif($requisition->returnedToRaiser() && ! $requisition->rejectedByDepartmentHead() && $lastReturn)
                 {{-- A stage-engine sheet sent back to its raiser by a later stage. --}}
                 <div class="alert alert-warning border-0 mt-3 mb-0 small">
-                    <strong>Returned by {{ $lastReturn->actorName() }}</strong> ({{ $lastReturn->stageLabel() }}) on {{ $lastReturn->created_at?->local()->format('d-M-Y') }}:
+                    <strong>Returned by {{ $lastReturn->actorName() }}</strong> ({{ $lastReturn->stageLabel() }}) on {{ $lastReturn->created_at?->local()->dmy() }}:
                     {{ $lastReturn->comment }}
                     <span class="d-block mt-1">Amend the requisition and submit it again, or cancel it.</span>
                 </div>
             @elseif($requisition->usesStageEngine() && $lastReturn && $requisition->current_stage > 1 && ($lastReturn->meta['stage_sequence'] ?? 0) > $requisition->current_stage)
                 {{-- Sent back one stage, to the approver now holding it. --}}
                 <div class="alert alert-warning border-0 mt-3 mb-0 small">
-                    <strong>Returned by {{ $lastReturn->actorName() }}</strong> ({{ $lastReturn->stageLabel() }}) on {{ $lastReturn->created_at?->local()->format('d-M-Y') }}:
+                    <strong>Returned by {{ $lastReturn->actorName() }}</strong> ({{ $lastReturn->stageLabel() }}) on {{ $lastReturn->created_at?->local()->dmy() }}:
                     {{ $lastReturn->comment }}
                 </div>
             @endif
@@ -229,7 +229,7 @@
             @if($requisition->rejectedByDepartmentHead())
                 <div class="alert alert-warning border-0 mt-3 mb-0 small">
                     <strong>Returned by {{ optional($requisition->headCheckedBy())->name ?: 'the '.strtolower($requisition->reviewLevelLabel()) }}</strong>
-                    on {{ $requisition->headCheckedAt()?->format('d-M-Y') }}:
+                    on {{ $requisition->headCheckedAt()?->dmy() }}:
                     {{ $requisition->department_review_note ?: 'No reason given.' }}
                     @if($requisition->isEditable())
                         <span class="d-block mt-1">Amend the requisition and submit it again.</span>
@@ -248,7 +248,7 @@
                     @else
                         {{ $requisition->mergedInto->requisition_no }}
                     @endif
-                    ({{ $requisition->mergedInto->progressLabel() }})@if($requisition->merged_at) on {{ $requisition->merged_at->local()->format('d-M-Y') }}@endif.
+                    ({{ $requisition->mergedInto->progressLabel() }})@if($requisition->merged_at) on {{ $requisition->merged_at->local()->dmy() }}@endif.
                     <span class="d-block mt-1">{{ $requisition->isIndividual() ? 'That requisition carries these items through the rest of the approval.' : 'The final requisition carries these items through Store Head, Finance & Commercial and Operation Head approval.' }}</span>
                 </div>
             @elseif($requisition->isReadyToMerge())
@@ -407,14 +407,14 @@
             <p class="gx-stock-help mt-3 mb-0">
                 @if($requisition->isDepartmentLevel() && $requisition->status === \App\Models\PurchaseRequisition::STATUS_SUBMITTED && ! $requisition->merged_into_id)
                     Consumption and last purchase are the figures as at
-                    {{ optional($requisition->requisition_date)->format('d M Y') }}, when this requisition was raised.
+                    {{ optional($requisition->requisition_date)->dmy() }}, when this requisition was raised.
                     Stock in Hand, Safety Stock and To Be Procured follow the live stock until the Store receives it.
                 @else
                     Stock, safety, consumption and last purchase are the figures as at
-                    {{ optional($requisition->requisition_date)->format('d M Y') }} — frozen when this requisition was raised,
+                    {{ optional($requisition->requisition_date)->dmy() }} — frozen when this requisition was raised,
                     so it still shows the position that justified it.
                     @if($requisition->isDepartmentLevel() && $requisition->store_ack_at)
-                        Stock in Hand and Safety Stock were updated on {{ \App\Support\LocalTime::show($requisition->store_ack_at, 'd M Y') }}, when the Store received it.
+                        Stock in Hand and Safety Stock were updated on {{ \App\Support\LocalTime::show($requisition->store_ack_at, 'd-M-Y') }}, when the Store received it.
                     @endif
                 @endif
             </p>

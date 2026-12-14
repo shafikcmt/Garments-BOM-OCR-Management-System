@@ -6,13 +6,13 @@
      Expects: $receivings (paginator), $canEdit, $canDelete, $activeFilters. --}}
 @forelse($receivings as $r)
     <tr>
-        <td class="small">{{ optional($r->receive_date)->format('d-M-Y') ?? '—' }}</td>
+        <td class="small">{{ optional($r->receive_date)->dmy() ?? '—' }}</td>
         <td class="small">
             <span class="fw-semibold text-nowrap d-block">{{ $r->grn_no ?: '—' }}</span>
             {{-- Only worth showing when it differs from the
                  Date column already on the left. --}}
             @if($r->grn_date && optional($r->receive_date)->toDateString() !== $r->grn_date->toDateString())
-                <span class="text-muted d-block">GRN dt: {{ $r->grn_date->format('d-M-Y') }}</span>
+                <span class="text-muted d-block">GRN dt: {{ $r->grn_date->dmy() }}</span>
             @endif
             @if($r->invoice_no)<span class="text-muted">Inv: {{ $r->invoice_no }}</span>@endif
         </td>

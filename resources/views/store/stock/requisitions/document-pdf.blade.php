@@ -26,8 +26,8 @@
         : fn ($v) => $v === null ? '-' : number_format((float) $v, 2);
 
     $date = $forExcel
-        ? fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d-M-y') : ''
-        : fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d-M-y') : '-';
+        ? fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->dmy() : ''
+        : fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->dmy() : '-';
 
     $typeLabels = \App\Models\PurchaseRequisitionItem::typeLabels();
 
@@ -43,7 +43,7 @@
     // An old sheet keeps the letterhead it always printed (its own unit).
     $letterhead = $header['snapshot'] ? $company : $unit;
 
-    $requisitionDate = optional($requisition->requisition_date)->format('d F Y') ?: '-';
+    $requisitionDate = optional($requisition->requisition_date)->dmy() ?: '-';
     $section = $header['section'] ?: 'All';
 
     // Left column: what the document is. Right column: who handled it — one
@@ -78,7 +78,7 @@
             $rightRows[] = [
                 $box['label'].($box['title'] !== '' ? ' ('.$box['title'].')' : ''),
                 $box['signed_at']
-                    ? $box['name'].' · '.$box['signed_at']->format('d-M-Y')
+                    ? $box['name'].' · '.$box['signed_at']->dmy()
                     : ($box['stamped'] ? 'Pending' : ($box['name'] !== '' ? $box['name'] : '-')),
             ];
         }
@@ -124,7 +124,7 @@
             </td>
             <td style="width:25%;" class="date-area">
                 <div>Printed On</div>
-                <div>{{ \App\Support\LocalTime::now()->format('d M Y, h:i A') }}</div>
+                <div>{{ \App\Support\LocalTime::now()->dmyTime() }}</div>
             </td>
         </tr>
     </table>
@@ -185,7 +185,7 @@
             Stock, safety, consumption and last purchase are the figures as at
             {{ $requisitionDate }} — frozen when this requisition was raised.
             @if($requisition->isDepartmentLevel() && $requisition->store_ack_at)
-                Stock in Hand and Safety Stock were updated on {{ \App\Support\LocalTime::show($requisition->store_ack_at, 'd M Y') }}, when the Store received it.
+                Stock in Hand and Safety Stock were updated on {{ \App\Support\LocalTime::show($requisition->store_ack_at, 'd-M-Y') }}, when the Store received it.
             @endif
         @endif
     </div>
@@ -199,7 +199,7 @@
 
     <div class="footer">
         {{ $letterhead }} &mdash; {{ $pageTitle }} &mdash; {{ $requisition->requisition_no }}
-        <span class="right">Generated {{ \App\Support\LocalTime::now()->format('d M Y') }}</span>
+        <span class="right">Generated {{ \App\Support\LocalTime::now()->dmy() }}</span>
     </div>
 @else
     @include('store.stock.requisitions._signature-block', ['signatures' => $signatures, 'forExcel' => true, 'columns' => $withCategory ? 22 : 21])

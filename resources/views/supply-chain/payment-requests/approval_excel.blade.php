@@ -30,7 +30,7 @@
     <tr>
         <td colspan="2" rowspan="3" class="no-border"><strong style="font-size:18px;letter-spacing:2px;">HUMANA</strong><br><small>APPARELS PVT. LTD.</small><br><br><strong>HUMANA APPARELS PVT. LTD.</strong></td>
         <td colspan="6" class="no-border title">Payment Request Approval</td>
-        <td colspan="5" class="no-border right"><strong>Date:</strong> {{ optional($paymentRequest->created_at)->format('jS M-Y') }}</td>
+        <td colspan="5" class="no-border right"><strong>Date:</strong> {{ optional($paymentRequest->created_at)->dmy() }}</td>
     </tr>
     <tr>
         <td colspan="6" class="no-border request">{{ $paymentRequest->request_no }}</td>

@@ -230,7 +230,7 @@ class GeneralStockLedgerController extends Controller
             return $period['start']->format('F Y');
         }
 
-        return $period['start']->format('d M Y').' to '.$period['end']->format('d M Y');
+        return $period['start']->dmy().' to '.$period['end']->dmy();
     }
 
     /**

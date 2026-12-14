@@ -76,7 +76,7 @@
                 @endif
             </td>
             <td style="width:33%">
-                <div class="meta">Generated: {{ $generatedAt->format('d-M-Y H:i') }}</div>
+                <div class="meta">Generated: {{ $generatedAt->dmyTime24() }}</div>
             </td>
         </tr>
     </table>

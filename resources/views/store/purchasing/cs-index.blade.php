@@ -64,7 +64,7 @@
                         @forelse($statements as $cs)
                             <tr>
                                 <td class="fw-semibold">{{ $cs->cs_no }}</td>
-                                <td>{{ $cs->cs_date?->format('d-M-Y') }}</td>
+                                <td>{{ $cs->cs_date?->dmy() }}</td>
                                 <td class="text-end">{{ $cs->items_count }}</td>
                                 <td>{{ $cs->suppliers->pluck('name')->implode(', ') }}</td>
                                 <td>{{ $cs->creator?->name }}</td>

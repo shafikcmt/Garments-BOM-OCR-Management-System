@@ -5,7 +5,7 @@
 @php
     $qty = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format((float) $v, 4, '.', ','), '0'), '.');
     $money = fn ($v) => $v === null ? '—' : number_format((float) $v, 2);
-    $fmt = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d-M-Y') : '—';
+    $fmt = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->dmy() : '—';
 
     $hasFilters = collect($filters)->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty();
 

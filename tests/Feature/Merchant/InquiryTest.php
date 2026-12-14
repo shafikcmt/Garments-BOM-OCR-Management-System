@@ -131,7 +131,7 @@ it('prints the quotation PDF only once a price is recorded, with the terms and t
     ])->render();
     expect($html)->toContain('QUOTATION')->toContain($i->reference)->toContain('748268(PETITE)')->toContain('Padded jacket')
         ->toContain('9,600.00')                       // 1200 pcs x 8.00 per piece
-        ->toContain('Price per dozen')->toContain('24 Dec 2026')   // 9 Nov + 45 days
+        ->toContain('Price per dozen')->toContain('24-DEC-2026')   // 9 Nov + 45 days
         ->toContain('LC at sight')->toContain('FOB Chattogram')->toContain('Fabric as approved sample')->toContain('Accepted by buyer');
 });
 

@@ -988,9 +988,9 @@
                         <span class="fw-semibold">Filtered view</span>
                         @if(($filters['from_date'] ?? null) || ($filters['to_date'] ?? null))
                             <span>Period:
-                                {{ ($filters['from_date'] ?? null) ? \Carbon\Carbon::parse($filters['from_date'])->format('d-M-Y') : 'beginning' }}
+                                {{ ($filters['from_date'] ?? null) ? \Carbon\Carbon::parse($filters['from_date'])->dmy() : 'beginning' }}
                                 to
-                                {{ ($filters['to_date'] ?? null) ? \Carbon\Carbon::parse($filters['to_date'])->format('d-M-Y') : 'to date' }}
+                                {{ ($filters['to_date'] ?? null) ? \Carbon\Carbon::parse($filters['to_date'])->dmy() : 'to date' }}
                             </span>
                         @endif
                         @if($filters['invoice_no'] ?? null)

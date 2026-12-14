@@ -62,9 +62,9 @@ it('stores UTC and shows the Dhaka date in the history, the tracker and the head
 
     $html = $this->actingAs($raiser)->get(route('store.stock.requisitions.show', $sheet))->assertOk()->getContent();
 
-    expect($html)->toContain('01 Oct 2026, 12:30 AM')       // history + tracker
-        ->toContain('01-Oct-2026 00:30')                      // header "Submitted"
-        ->not->toContain('30 Sep 2026, 06:30 PM');
+    expect($html)->toContain('01-OCT-2026, 12:30 AM')       // history + tracker
+        ->toContain('01-OCT-2026 00:30')                      // header "Submitted"
+        ->not->toContain('30-SEP-2026, 06:30 PM');
 });
 
 it('prints the Dhaka date as the signature date on the screen', function () {
@@ -72,8 +72,8 @@ it('prints the Dhaka date as the signature date on the screen', function () {
 
     $this->actingAs($raiser)->get(route('store.stock.requisitions.show', $sheet))
         ->assertOk()
-        ->assertSee('Cutting Head · 01-Oct-2026', false)
-        ->assertDontSee('30-Sep-2026');
+        ->assertSee('Cutting Head · 01-OCT-2026', false)
+        ->assertDontSee('30-SEP-2026');
 });
 
 it('prints the Dhaka date as the signature date on the PDF, and stamps Generated on the Dhaka clock', function () {
@@ -91,10 +91,10 @@ it('prints the Dhaka date as the signature date on the PDF, and stamps Generated
 
     $this->actingAs($raiser)->get(route('store.stock.requisitions.pdf', $sheet))->assertOk();
 
-    expect($captured)->toContain('Signature &amp; Date: 01-Oct-2026')
-        ->not->toContain('30-Sep-2026')
-        ->toContain('Generated 01 Oct 2026')
-        ->toContain('01 Oct 2026, 12:30 AM');
+    expect($captured)->toContain('Signature &amp; Date: 01-OCT-2026')
+        ->not->toContain('30-SEP-2026')
+        ->toContain('Generated 01-OCT-2026')
+        ->toContain('01-OCT-2026, 12:30 AM');
 });
 
 it('reads the same instant as the Dhaka day after 06:00 UTC too', function () {
@@ -102,7 +102,7 @@ it('reads the same instant as the Dhaka day after 06:00 UTC too', function () {
     [$sheet, , $raiser] = rltSheet();
 
     $this->actingAs($raiser)->get(route('store.stock.requisitions.show', $sheet))
-        ->assertOk()->assertSee('01 Oct 2026, 04:00 PM');
+        ->assertOk()->assertSee('01-OCT-2026, 04:00 PM');
 });
 
 // --- "Today" and "this month" on the Dhaka clock ----------------------------------

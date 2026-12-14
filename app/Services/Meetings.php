@@ -50,7 +50,7 @@ class Meetings
             }
             $made[] = FollowUpTask::create([
                 'title' => trim($a['title']),
-                'note' => 'Meeting: ' . $meeting->title . ' (' . $meeting->meeting_date->format('d M Y') . ')',
+                'note' => 'Meeting: ' . $meeting->title . ' (' . $meeting->meeting_date->dmy() . ')',
                 'buyer_id' => $meeting->buyer_id,
                 'mother_style_id' => $meeting->mother_style_id,
                 'meeting_id' => $meeting->id,
@@ -67,7 +67,7 @@ class Meetings
             }
             AppNotification::create([
                 'user_id' => $userId, 'actor_id' => $by->id, 'type' => 'followup_assigned', 'title' => 'Action from a meeting',
-                'message' => count($tasks) . ' action(s) for you from "' . $meeting->title . '", first due ' . $tasks->min('due_date')->format('d M Y') . '.',
+                'message' => count($tasks) . ' action(s) for you from "' . $meeting->title . '", first due ' . $tasks->min('due_date')->dmy() . '.',
                 'url' => route('follow_ups.index'),
             ]);
         });

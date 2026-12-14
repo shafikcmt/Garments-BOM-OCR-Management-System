@@ -227,7 +227,7 @@ class MaterialReceivingExport implements FromView, WithEvents, WithTitle
         $sheet->setCellValue(self::FIRST_COL.'2', sprintf(
             'Store · Buyer / Style Stock · %d record(s) · Generated: %s',
             $this->receivings->count(),
-            now()->format('d-M-Y H:i'),
+            now()->dmyTime24(),
         ));
         $sheet->getStyle($span(2))->applyFromArray([
             'font' => ['size' => 10, 'italic' => true, 'color' => ['rgb' => '475569']],
@@ -368,7 +368,7 @@ class MaterialReceivingExport implements FromView, WithEvents, WithTitle
                 // Re-format and compare rather than trusting the parser: this
                 // guarantees the whole string was a date, so OCR text like
                 // "as per invoice" is left alone instead of becoming a number.
-                if (! $date instanceof \DateTime || strcasecmp($date->format('d-M-Y'), $value) !== 0) {
+                if (! $date instanceof \DateTime || strcasecmp($date->dmy(), $value) !== 0) {
                     continue;
                 }
 

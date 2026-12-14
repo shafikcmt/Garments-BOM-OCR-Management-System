@@ -216,7 +216,7 @@ class BillTracker
             $out[$same ? 'same' : 'other'][] = [
                 'supplier' => $b->supplier_name,
                 'challan_no' => $b->challan_no,
-                'date' => $b->challan_date?->format('d-M-Y'),
+                'date' => $b->challan_date?->dmy(),
                 'amount' => number_format($b->amount(), 2),
                 'source' => $b->source === GsBillTracking::SOURCE_MANUAL ? 'added by hand' : 'from Receiving',
             ];
@@ -313,7 +313,7 @@ class BillTracker
     {
         $errors = [];
         $previous = $bill->challan_date->copy()->startOfDay();
-        $previousLabel = 'the challan date ('.$previous->format('d-M-Y').')';
+        $previousLabel = 'the challan date ('.$previous->dmy().')';
         $emptyBefore = null;
 
         foreach (GsBillTracking::STAGES as $column => $label) {
@@ -336,7 +336,7 @@ class BillTracker
             }
 
             $previous = $date;
-            $previousLabel = $label.' ('.$date->format('d-M-Y').')';
+            $previousLabel = $label.' ('.$date->dmy().')';
         }
 
         if ($errors) {

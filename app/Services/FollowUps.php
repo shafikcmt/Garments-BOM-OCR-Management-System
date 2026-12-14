@@ -95,7 +95,7 @@ class FollowUps
 
         if ($assignee->id !== $by->id) {
             $this->notify($assignee, $by, 'followup_assigned', 'New follow-up',
-                $by->name . ' asked you to follow up: ' . $task->title . ' (due ' . $task->due_date->format('d M Y') . ').');
+                $by->name . ' asked you to follow up: ' . $task->title . ' (due ' . $task->due_date->dmy() . ').');
         }
 
         return $task;
@@ -218,7 +218,7 @@ class FollowUps
         $tasks = collect($tasks);
         $lines = $tasks->map(fn ($t) => [
             'title' => $t->title,
-            'due' => $t->due_date->format('d M Y'),
+            'due' => $t->due_date->dmy(),
             'who' => $withOwner ? $t->assignee?->name : null,
             'days_late' => max(0, (int) $t->due_date->diffInDays($today, false)),
         ])->values()->all();

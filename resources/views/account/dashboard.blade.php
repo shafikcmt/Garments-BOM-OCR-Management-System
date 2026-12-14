@@ -123,7 +123,7 @@
                                     <td class="fw-semibold text-nowrap">{{ $o['pra']->request_no }}</td>
                                     <td>{{ $o['pra']->supplier_name ?: '—' }}</td>
                                     <td class="text-end">{{ $money($o['amount']) }}</td>
-                                    <td class="text-nowrap">{{ $o['required']->format('d M Y') }}<div class="small text-danger">{{ $o['days'] }} day(s) late</div></td>
+                                    <td class="text-nowrap">{{ $o['required']->dmy() }}<div class="small text-danger">{{ $o['days'] }} day(s) late</div></td>
                                 </tr>
                             @endforeach
                             </tbody>

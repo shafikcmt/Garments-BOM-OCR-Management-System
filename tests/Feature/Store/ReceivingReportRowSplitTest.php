@@ -110,8 +110,8 @@ it('gives every item on a challan its own row on the screen', function () {
 
     foreach ($ch100 as $row) {
         expect($row[2])->toBe('CH-100')
-            ->and($row[3])->toBe('10-Aug-2026')
-            ->and($row[4])->toBe('11-Aug-2026')
+            ->and($row[3])->toBe('10-AUG-2026')
+            ->and($row[4])->toBe('11-AUG-2026')
             ->and($row[5])->toBe('Star Traders');
     }
 

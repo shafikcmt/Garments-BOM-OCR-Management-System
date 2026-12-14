@@ -699,7 +699,7 @@
                             <tr>
                                 <td>{{ $draft->label ?: 'Booking draft' }}</td>
                                 <td>{{ count($draftRows) ?: '-' }}</td>
-                                <td>{{ $draft->updated_at?->format('d M Y H:i') }}</td>
+                                <td>{{ $draft->updated_at?->dmyTime24() }}</td>
                                 <td class="text-end">
                                     @if($draftRows)
                                         <button type="button" class="btn btn-primary btn-sm bf-draft-open" data-rows="{{ implode(',', $draftRows) }}" data-scope="{{ implode(',', (array) ($draft->payload['scope_rows'] ?? [])) }}"><i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Open</button>
@@ -834,7 +834,7 @@
                         <select id="ihodFrom" name="ihod_from" class="form-select booking-auto-filter" autocomplete="off">
                             <option value="">Any date</option>
                             @foreach($filterOptions['ihods'] as $ihod)
-                                <option value="{{ $ihod }}" @selected($selectedIhodFrom === $ihod)>{{ $ihod }}</option>
+                                <option value="{{ $ihod }}" @selected($selectedIhodFrom === $ihod)>{{ \App\Support\DateDisplay::dmy($ihod) }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -843,7 +843,7 @@
                         <select id="ihodTo" name="ihod_to" class="form-select booking-auto-filter" autocomplete="off">
                             <option value="">Any date</option>
                             @foreach($filterOptions['ihods'] as $ihod)
-                                <option value="{{ $ihod }}" @selected($selectedIhodTo === $ihod)>{{ $ihod }}</option>
+                                <option value="{{ $ihod }}" @selected($selectedIhodTo === $ihod)>{{ \App\Support\DateDisplay::dmy($ihod) }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -1042,7 +1042,7 @@
                                 <td class="po-num fw-bold">{{ $po->qty !== null && $po->qty !== '' ? number_format((float) $po->qty, 2) : '-' }}</td>
                                 <td>
                                     <span class="po-status-pill po-status-generated"><i class="bi bi-check2-circle" aria-hidden="true"></i>Generated</span>
-                                    <div class="small text-muted mt-1">{{ optional($po->generated_at)->format('d M Y, h:i A') ?: '-' }}</div>
+                                    <div class="small text-muted mt-1">{{ optional($po->generated_at)->dmyTime() ?: '-' }}</div>
                                 </td>
                                 <td class="text-center">
                                     <div class="generated-po-actions">

@@ -699,7 +699,7 @@ It shows every material line of your buyers' orders, from booking to arrival. Th
 - **Arrival Overdue**: not arrived and *Committed ETA* has passed.
 - **PRA Pending**: payment requests waiting for check or approval.
 
-**Extra column on the PRA sheet (Admin).** Some buyers need one more column, for example **Consolidator PI**. Go to **Admin > Settings > PRA Extra Columns**, type the column name, choose **All buyers** or one buyer, pick the **Workspace column** that holds the value, and press **Save column**. The column appears right after **PI No.** in the PRA preview, the PDF and the Excel download for that buyer's PRAs. The value is read from the Workspace row of each line (the same value is shown once if several lines merge). Untick **Active** or press **Delete** to stop showing it.
+**Extra column on the PRA sheet (Admin).** Some buyers need one more column, for example **Consolidator PI**. Go to **Admin > Settings > PRA Extra Columns**, type the column name, choose **All buyers** or one buyer, pick the **Workspace column** that holds the value, and press **Save column**. The column appears right after **PI No.** in the PRA preview, the PDF and the Excel download for that buyer's PRAs. The value is read from the Workspace row of each line (the same value is shown once if several lines merge). Untick **Active** or press **Delete** to stop showing it. **Who can do this:** Admin and Supply Chain users. Supply Chain finds it in the side menu under **Payment Request > PRA Extra Columns**, and on every PRA preview page there is an **Add / edit PRA column** button. **To add Consolidator PI:** (1) open the page; (2) type *Consolidator PI* as the column name; (3) choose **All buyers**, or one buyer; (4) in **Workspace column**, pick the Workspace column that holds the consolidator's PI number (if that column does not exist yet, ask Admin to add it in the Workspace first); (5) press **Save column**; (6) open the PRA preview again. The new column shows right after **PI No.**
 
 **Chips (second row)**: late bookings, bookings due in 14 days, arrivals due in 7 days, order lines, booking POs generated, emails sent.
 
@@ -1449,6 +1449,9 @@ On the live server, every push to `master` runs the migrations by itself, and th
 IT staff who prefer code can switch on **Advanced: edit HTML code**.
 
 ## 8. Common questions
+
+**How are dates shown?** Everywhere in the system a date looks like **01-JAN-2026** (day-MONTH-year): lists, filters such as IHOD from / to, PO and payment documents, reports and the Workspace. In a date box, click it and pick from the calendar; the box then shows the date in this style. Dates you type or save are not changed, only the way they are shown.
+
 
 **Who makes the BOM? Is it created by the system after I upload the Excel?** The **merchant** makes it: either on screen with **Create BOM** (section 2.2a) or in an Excel file that is uploaded or imported (section 2.2). The system does **not invent** materials or consumption; they come from the merchant (from the buyer's tech pack or the costing). Once the BOM is in, the system takes over: it arranges every line under the right style, season and colour, **calculates** the formula columns, and passes it on to BOM approval, PO, payment, receiving and issue. Filling the materials from standard figures is built: see the Consumption Master (section 2.2b). Fully automatic BOM, without a merchant checking it, is not built and not planned.
 

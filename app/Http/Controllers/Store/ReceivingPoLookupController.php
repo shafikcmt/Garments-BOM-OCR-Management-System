@@ -35,7 +35,7 @@ class ReceivingPoLookupController extends Controller
             'id' => $o->id,
             'po_no' => $o->po_no,
             'supplier' => $o->supplier_name,
-            'date' => $o->po_date?->format('d-M-Y'),
+            'date' => $o->po_date?->dmy(),
             'status' => $o->statusLabel(),
         ]));
     }

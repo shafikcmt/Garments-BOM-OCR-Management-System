@@ -805,7 +805,8 @@
                             <span class="sidebar-submenu-rail"></span>
                             <a href="{{ $supplyPaymentUrl }}#pending-pi-payment" data-hash="pending-pi-payment" class="sidebar-sub-link {{ request()->routeIs('supply_chain.payment_requests.index') || request()->routeIs('supply_chain.payment_requests.create') ? 'is-active' : '' }}">Pending PI Payment</a>
                             <a href="{{ $supplyPaymentUrl }}#payment-request-list" data-hash="payment-request-list" class="sidebar-sub-link {{ request()->routeIs('supply_chain.payment_requests.show') ? 'is-active' : '' }}">Payment Request List</a>
-                            <a href="{{ route('supply_chain.payment_requests.my_status') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.payment_requests.my_status') ? 'is-active' : '' }}">My PRA Status</a>
+                            <a href="{{ route('supply_chain.payment_requests.my_status') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.payment_requests.my_status') ? 'is-active' : '' }}>My PRA Status</a>
+                            <a href="{{ route('admin.pra-extra-columns.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-extra-columns.*') ? 'is-active' : '' }}">PRA Extra Columns</a>
                         </div>
                     </li>
                     <li class="sidebar-item">

@@ -11,7 +11,7 @@
     $forExcel = $forExcel ?? false;
     $qty = fn ($v) => $v === null ? '' : rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
     $money = fn ($v) => $v === null ? '' : number_format((float) $v, 2, '.', '');
-    $date = fn ($v) => $v ? $v->format('d-M-y') : '';
+    $date = fn ($v) => $v ? $v->dmy() : '';
     $labels = \App\Services\GeneralStockReportService::statusLabels();
 
     // A row whose stock count had not happened by this period carries computed

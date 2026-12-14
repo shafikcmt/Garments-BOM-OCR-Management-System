@@ -30,7 +30,7 @@
             $d->isToday() => 'Today',
             $d->isYesterday() => 'Yesterday',
             $d->isCurrentYear() => $d->format('j M'),
-            default => $d->format('j M Y'),
+            default => $d->dmy(),
         };
     };
 @endphp

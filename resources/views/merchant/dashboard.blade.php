@@ -182,7 +182,7 @@
                                         </td>
                                         <td class="text-end fw-semibold">{{ $u['order_qty'] !== null ? $num($u['order_qty']) : '—' }}</td>
                                         <td class="small">
-                                            {{ $u['ship_date']->format('d-M-Y') }}
+                                            {{ $u['ship_date']->dmy() }}
                                             <div><span class="badge {{ $u['days_left'] <= 7 ? 'bg-danger-subtle text-danger' : 'bg-warning-subtle text-warning-emphasis' }}">{{ $u['days_left'] === 0 ? 'Today' : $u['days_left'].' days' }}</span></div>
                                         </td>
                                         <td>

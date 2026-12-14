@@ -50,7 +50,7 @@
                         <td>{{ trim(($pra->buyer_name ?: '') . ' ' . ($pra->season_name ?: '')) ?: '—' }}</td>
                         <td class="text-end">{{ $pra->items_count }}</td>
                         <td class="text-end">{{ number_format((float) ($pra->total_pi_amount ?: $pra->lines_amount), 2) }}</td>
-                        <td>{{ $pra->required_date ? \Illuminate\Support\Carbon::parse($pra->required_date)->format('d M Y') : '—' }}</td>
+                        <td>{{ $pra->required_date ? \Illuminate\Support\Carbon::parse($pra->required_date)->dmy() : '—' }}</td>
                         <td>
                             @if($pra->payment_state === 'paid')
                                 <span class="badge bg-success-subtle text-success">Paid</span>
