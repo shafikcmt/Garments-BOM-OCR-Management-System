@@ -648,8 +648,13 @@ class ExcelFileController extends Controller
         $needle = trim((string) ($data['q'] ?? ''));
         $limit = 300;
 
+        // The list follows the other filters: only values that still exist in the rows the
+        // search, the other columns' filters and ticks (and a PO-line focus) leave. This
+        // column's own filter is left out, so more of its values can still be ticked.
+        $rowsQuery = $this->rowsMatchingOtherFilters($request, $excelFile, $header->id);
+
         $query = ExcelCell::query()
-            ->whereIn('row_id', $excelFile->rows()->select('id'))
+            ->whereIn('row_id', $rowsQuery->select('excel_rows.id'))
             ->where('header_id', $header->id)
             ->whereNotNull('value')
             ->whereRaw("TRIM(value) <> ''");
@@ -669,6 +674,65 @@ class ExcelFileController extends Controller
             'values' => $values->take($limit)->all(),
             'truncated' => $values->count() > $limit,
         ]);
+    }
+
+    /**
+     * The file's rows that the current search, column filters, ticks and PO-line focus
+     * leave, ignoring the filters of one column. Same rules as show(); used by the
+     * tick-list so its values follow the other filters.
+     */
+    protected function rowsMatchingOtherFilters(Request $request, ExcelFile $excelFile, int $exceptHeaderId)
+    {
+        $roleIds = $this->getRoleIds();
+        $visibleHeaderIds = ExcelHeader::with(['ownerRole', 'editorRoles:id'])
+            ->where('is_active', true)->get()
+            ->filter(fn ($h) => $this->canViewHeader($h, $roleIds))
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $rowsQuery = $excelFile->rows();
+
+        $focusRowIds = collect(explode(',', (string) $request->query('row_ids', '')))
+            ->map(fn ($id) => (int) trim($id))->filter()->unique()->take(200)->values()->all();
+        if ($focusRowIds !== []) {
+            $rowsQuery->whereIn('id', $focusRowIds);
+        }
+
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
+            $rowsQuery->where(function ($query) use ($search, $visibleHeaderIds) {
+                $query->whereLike('row_number', '%' . $search . '%')
+                    ->orWhereHas('cells', fn ($c) => $c->whereIn('header_id', $visibleHeaderIds)->whereLike('value', '%' . $search . '%'));
+            });
+        }
+
+        foreach ((array) $request->query('filters', []) as $key => $value) {
+            $value = is_string($value) ? trim($value) : '';
+            if ($value === '') {
+                continue;
+            }
+            if ($key === '__row') {
+                $rowsQuery->whereLike('row_number', '%' . $value . '%');
+                continue;
+            }
+            $id = (int) $key;
+            if ($id === $exceptHeaderId || ! in_array($id, $visibleHeaderIds, true)) {
+                continue;
+            }
+            $rowsQuery->whereHas('cells', fn ($c) => $c->where('header_id', $id)->whereLike('value', '%' . $value . '%'));
+        }
+
+        foreach ((array) $request->query('pick', []) as $key => $values) {
+            $id = (int) $key;
+            $values = collect((array) $values)->filter(fn ($v) => is_string($v) && trim($v) !== '')
+                ->map(fn ($v) => trim($v))->unique()->take(300)->values()->all();
+            if ($values === [] || $id === $exceptHeaderId || ! in_array($id, $visibleHeaderIds, true)) {
+                continue;
+            }
+            $rowsQuery->whereHas('cells', fn ($c) => $c->where('header_id', $id)
+                ->whereRaw('TRIM(value) in (' . implode(',', array_fill(0, count($values), '?')) . ')', $values));
+        }
+
+        return $rowsQuery;
     }
 
    public function update(Request $request, ExcelFile $excelFile)

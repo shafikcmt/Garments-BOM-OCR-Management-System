@@ -220,6 +220,8 @@ Merchandising and Admin work inquiries for the buyers they hold. Management can 
 
 **Totals while filtering:** when you search or filter the Workspace, the column headings of **PI Amount**, **Budget Amount** and every quantity column (for example **Materials Ordered**, **(Short)/Excess Ordered**, **Receipt Qty**) show a **Total** of all matching rows, on every page. Clear the filter and the totals go away.
 
+**The value list follows your other filters.** When you click a column's search box in the Workspace, the list under it shows only the values that still exist in the rows your other filters leave. For example, after you filter Vendor and Style, the SAP Code list shows only the SAP codes of those rows, not every code in the file. Typing in other boxes or ticking values in other columns narrows it at once, before you press Search. The column you are in does not hide its own values, so you can still tick more of them.
+
 **Clear filters, and totals before saving:** the **Clear filters** button next to **Search** removes every search and filter at once (it is greyed out when nothing is applied). When you press **Save Changes**, your search and filters stay as they were, so you can carry on with the same rows. While a filter is on, the **Total** under a column heading (PI Amount, quantity columns) changes **as you type**, before you save, and turns amber until the change is saved.
 
 **Filtered list, filtered preview:** when you filter the PO Generate list (for example by Style and GMTS Color) and press **Preview**, the preview and the PO contain only the rows you filtered. A saved draft made under a different filter is not laid over it; open it again with the same filter, or from **Saved Drafts**.

@@ -4254,7 +4254,23 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!activeInput) return;
             const mine = ++token;
             const typed = activeInput.value.trim();
-            const url = valuesUrl + '?header_id=' + encodeURIComponent(keyOf()) + (typed ? '&q=' + encodeURIComponent(typed) : '');
+            // The list follows the other filters: send the search, the other columns' text and ticks, and the PO-line focus.
+            const qs = new URLSearchParams();
+            qs.set('header_id', keyOf());
+            if (typed) qs.set('q', typed);
+            if (globalDocSearch && globalDocSearch.value.trim() !== '') qs.set('search', globalDocSearch.value.trim());
+            filterInputs.forEach(other => {
+                const k = other.dataset.filterKey;
+                if (!k || k === keyOf() || other.value.trim() === '') return;
+                qs.set('filters[' + k + ']', other.value.trim());
+            });
+            Object.keys(pickState).forEach(k => {
+                if (k === keyOf()) return;
+                (pickState[k] || []).forEach(v => qs.append('pick[' + k + '][]', v));
+            });
+            const focusIds = new URL(window.location.href).searchParams.get('row_ids');
+            if (focusIds) qs.set('row_ids', focusIds);
+            const url = valuesUrl + '?' + qs.toString();
 
             fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
                 .then(r => r.ok ? r.json() : { values: [], truncated: false })
