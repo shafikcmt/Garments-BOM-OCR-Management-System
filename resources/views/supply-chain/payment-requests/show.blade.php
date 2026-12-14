@@ -80,6 +80,7 @@
     .pra-date-value { font-weight:800; white-space:nowrap; margin-left:6px; }
     .pra-check-box { border:1px solid #4a5cb2; border-radius:3px; min-height:102px; padding:15px 16px; font-size:13px; color:#000b6f; }
     .pra-mini-box { display:inline-block; width:16px; height:16px; text-align:center; font-size:14px; line-height:15px; font-weight:700; color:#000b6f; border:1px solid #91a1d0; vertical-align:middle; margin:0 7px 0 18px; }
+    .pra-info-card { padding-top:1rem; }
     .pra-info { font-size:13px; line-height:2.05; font-weight:700; color:#000b6f; }
     .pra-note { font-size:12px; line-height:1.45; font-weight:700; color:#000b6f; }
     .pra-total { font-size:18px; font-weight:800; text-align:right; color:#000b6f; margin-bottom:10px; }
@@ -115,28 +116,25 @@
     .pra-sign-img { max-height:54px; max-width:100%; object-fit:contain; display:block; margin-bottom:6px; }
     .pra-sign-meta { font-size:12px; line-height:1.35; margin-top:6px; color:#000b6f; }
     .pra-sign-meta .pra-sign-name { font-weight:800; }
-    {{-- ON-SCREEN LOOK ONLY (@media screen): a softer card, grouped info, a clear total.
+    {{-- ON-SCREEN LOOK ONLY (@media screen): square aligned boxes, grouped info, a clear total.
          Print and the PDF keep their own fixed format, so nothing here touches them. --}}
     @media screen {
-        .pra-sheet { border-radius:18px; border:1px solid #e3e9f5; border-top:4px solid #000b6f; box-shadow:0 10px 32px rgba(15,23,42,.08); padding:28px 32px 36px; }
+        /* Square, aligned boxes: every box shares the same border, no rounded shapes. */
+        .pra-sheet { border-radius:0; border:1px solid #d9e0ee; border-top:4px solid #000b6f; box-shadow:0 4px 18px rgba(15,23,42,.06); padding:28px 32px 36px; }
         .pra-title { font-size:28px; letter-spacing:.01em; }
-        .pra-request-no { display:table; margin:10px auto 0; padding:3px 12px; border-radius:999px; background:#eef2fb; font-size:12px; font-weight:700; letter-spacing:.02em; }
+        .pra-request-no { display:block; margin:8px 0 0; padding:0; border-radius:0; background:none; font-size:12px; font-weight:600; letter-spacing:.02em; }
         .pra-company { margin-top:10px; color:#475569; }
         .pra-date { color:#334155; font-weight:600; }
-        .pra-date-value, .pra-date b { color:#000b6f; font-weight:800; }
-        .pra-info { background:#f6f8fd; border:1px solid #e3e9f5; border-radius:12px; padding:10px 18px; line-height:1.95; margin-top:0 !important; }
-        .pra-note { background:#fff8e6; border:1px solid #f3e1a9; border-radius:10px; padding:8px 12px; color:#7a5b00; display:inline-block; font-weight:600; }
-        .pra-check-box { border:1px solid #d4dcf1; border-radius:12px; background:#fbfcff; min-height:0; padding:14px 18px; }
-        .pra-mini-box { border-radius:4px; border-color:#9fb0dd; }
-        .pra-total { display:table; margin:0 0 12px auto; padding:8px 16px; border-radius:12px; background:#eef3ff; border:1px solid #d4dcf1; font-size:17px; }
-        .pra-table thead th:first-child { border-top-left-radius:10px; }
-        .pra-table thead th:last-child { border-top-right-radius:10px; }
+        .pra-date-value { color:#000b6f; font-weight:800; }
+        .pra-info-card, .pra-check-box { height:100%; border:1px solid #cfd8ec; border-radius:0; background:#fafbfe; padding:14px 18px; min-height:0; }
+        .pra-info { background:none; border:0; padding:0; margin:0 !important; line-height:1.95; }
+        .pra-note { background:none; border:0; border-top:1px dashed #cfd8ec; border-radius:0; padding:8px 0 0; color:#475569; font-weight:600; display:block; }
+        .pra-mini-box { border-radius:0; border-color:#9fb0dd; }
+        .pra-total { display:block; margin:0 0 10px 0; padding:9px 16px; border-radius:0; background:#eef3ff; border:1px solid #cfd8ec; font-size:17px; text-align:right; }
+        .pra-table, .pra-table th, .pra-table td { border-radius:0 !important; }
         .pra-table thead th { font-weight:700; letter-spacing:.04em; padding:9px 6px; }
-        .pra-table tbody td { padding:8px 7px; font-size:12px; font-variant-numeric:tabular-nums; }
+        .pra-table tbody td { padding:8px 7px; font-size:12px; font-variant-numeric:tabular-nums; border-bottom:1px solid #e3e9f5 !important; }
         .pra-table tbody tr:hover > td { background:#f3f6fd; }
-        .pra-table tfoot td { border-bottom-left-radius:10px; border-bottom-right-radius:10px; }
-        .pra-table tfoot td:first-child { border-bottom-left-radius:10px; }
-        .pra-table tfoot td:last-child { border-bottom-right-radius:10px; }
         .pra-sign-area { margin-top:44px; padding-top:6px; }
         .pra-sign-title { text-transform:uppercase; letter-spacing:.05em; font-size:11px; color:#475569; }
     }
@@ -366,16 +364,18 @@
                 </div>
             </div>
 
-            <div class="row g-3 align-items-start mb-3">
+            <div class="row g-3 align-items-stretch mb-3">
                 <div class="col-7">
-                    <div class="pra-info mt-3">
-                        <div>Buyer <span class="d-inline-block mx-4">:</span> {{ $list($summary['buyers'] ?? [], $paymentRequest->buyer_name ?: '-') }}</div>
-                        <div>Season <span class="d-inline-block mx-3">:</span> {{ $list($summary['seasons'] ?? [], $paymentRequest->season_name ?: '-') }}</div>
-                        <div>Sales Contract <span class="d-inline-block mx-2">:</span> {{ $list($summary['sales_contracts'] ?? [], '-') }}</div>
-                    </div>
-                    <div class="pra-note mt-3">
-                        * Buyer nominated supplier.<br>
-                        &nbsp;&nbsp;No excess quantity has been booked.
+                    <div class="pra-info-card">
+                        <div class="pra-info">
+                            <div>Buyer <span class="d-inline-block mx-4">:</span> {{ $list($summary['buyers'] ?? [], $paymentRequest->buyer_name ?: '-') }}</div>
+                            <div>Season <span class="d-inline-block mx-3">:</span> {{ $list($summary['seasons'] ?? [], $paymentRequest->season_name ?: '-') }}</div>
+                            <div>Sales Contract <span class="d-inline-block mx-2">:</span> {{ $list($summary['sales_contracts'] ?? [], '-') }}</div>
+                        </div>
+                        <div class="pra-note mt-3">
+                            * Buyer nominated supplier.<br>
+                            &nbsp;&nbsp;No excess quantity has been booked.
+                        </div>
                     </div>
                 </div>
                 <div class="col-5">
