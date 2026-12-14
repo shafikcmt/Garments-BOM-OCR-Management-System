@@ -674,9 +674,70 @@
         .booking-format-preview-box .bf-action-footer-buttons .preview-generate-po-btn { order: 0; flex-basis: 100%; }
         .booking-format-preview-box .bf-lines-toolbar .bf-act-btn { flex: 1 1 auto; }
     }
+
+    /* ===== WEB VIEW (while a PO is being prepared): the same data as a readable web page and
+       table list, not the A4 paper. The paper format is what the PO print / PDF / Excel and
+       the Generated PO page show once the PO is created. Display only - fields, names and
+       the edit form are unchanged. ===== */
+    .booking-format-preview-box.bf-web .bf-sheet { width:auto; zoom:1; min-height:0; box-shadow:none; border:1px solid #d9e0ee; border-radius:0; font-family:inherit; font-size:13px; line-height:1.4; color:#1e293b; overflow:visible; }
+    .booking-format-preview-box.bf-web .bf-pad { padding:16px 18px 18px; }
+    .booking-format-preview-box.bf-web table { table-layout:auto; }
+    .booking-format-preview-box.bf-web .bf-top-table { margin-bottom:14px; border-bottom:2px solid var(--hapl-blue); }
+    .booking-format-preview-box.bf-web .bf-top-table td { padding:6px 4px 10px; width:auto !important; }
+    .booking-format-preview-box.bf-web .bf-logo { width:120px; }
+    .booking-format-preview-box.bf-web .bf-company-title { font-size:19px; letter-spacing:.5px; }
+    .booking-format-preview-box.bf-web .bf-company-small { font-size:12px; margin:2px 0 0; color:#475569; }
+    .booking-format-preview-box.bf-web .bf-badge { font-size:13px; padding:8px 12px; white-space:nowrap; }
+    /* Order details: label / value pairs in a two-column grid. */
+    .booking-format-preview-box.bf-web .bf-info-table, .booking-format-preview-box.bf-web .bf-consignee-table { display:block; border:1px solid #d9e0ee; margin-bottom:14px; }
+    .booking-format-preview-box.bf-web .bf-info-table tbody, .booking-format-preview-box.bf-web .bf-consignee-table tbody { display:block; }
+    .booking-format-preview-box.bf-web .bf-info-table tr, .booking-format-preview-box.bf-web .bf-consignee-table tr { display:grid; grid-template-columns:150px minmax(0,1fr) 150px minmax(0,1fr); border-top:1px solid #e3e9f5; }
+    .booking-format-preview-box.bf-web .bf-info-table tr:first-child, .booking-format-preview-box.bf-web .bf-consignee-table tr:first-child { border-top:0; }
+    .booking-format-preview-box.bf-web .bf-info-table th, .booking-format-preview-box.bf-web .bf-consignee-table th { display:block; background:#f1f5fb; color:#334155; font-size:11px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:8px 10px; border:0; border-right:1px solid #e3e9f5; width:auto !important; }
+    .booking-format-preview-box.bf-web .bf-info-table td, .booking-format-preview-box.bf-web .bf-consignee-table td { display:block; font-size:13px; padding:8px 10px; border:0; border-right:1px solid #e3e9f5; min-height:34px; overflow-wrap:anywhere; background:#fff; }
+    .booking-format-preview-box.bf-web .bf-info-table td:last-child, .booking-format-preview-box.bf-web .bf-consignee-table td:last-child { border-right:0; }
+    .booking-format-preview-box.bf-web .bf-info-table td.bf-info-blank { grid-column:span 2; background:#fafbfe; }
+    .booking-format-preview-box.bf-web .bf-consignee-table td[colspan="3"] { grid-column:span 3; }
+    .booking-format-preview-box.bf-web .bf-style-value { font-weight:700; }
+    /* PO lines: a clean table list with a sticky header, aligned numbers and a total bar. */
+    .booking-format-preview-box.bf-web .bf-pad { overflow-x:auto; }
+    .booking-format-preview-box.bf-web .bf-table { width:100%; min-width:900px; border:1px solid #d9e0ee; }
+    .booking-format-preview-box.bf-web .bf-table th { width:auto !important; background:#e8eef8; color:#0f2a5c; font-size:11px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; padding:9px 8px; border:1px solid #d3dcee; white-space:normal; position:sticky; top:0; z-index:1; }
+    .booking-format-preview-box.bf-web .bf-table td { font-size:13px; line-height:1.35; padding:8px; border:1px solid #e6ebf4; vertical-align:middle; overflow-wrap:anywhere; }
+    .booking-format-preview-box.bf-web .bf-table tbody tr:nth-child(even):not(.bf-sub-row):not(.bf-grand-row):not(.bf-hl) td { background:#fafbfe; }
+    .booking-format-preview-box.bf-web .bf-table tbody tr:hover:not(.bf-grand-row) td { background:#f1f6fd; }
+    .booking-format-preview-box.bf-web .bf-table td.text-right, .booking-format-preview-box.bf-web .bf-table td.text-end { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .booking-format-preview-box.bf-web .bf-table td.text-center { white-space:nowrap; }
+    .booking-format-preview-box.bf-web .bf-table .bf-line-style { font-weight:700; }
+    .booking-format-preview-box.bf-web .bf-sub-row td { background:#eef3f8; font-weight:700; }
+    .booking-format-preview-box.bf-web .bf-grand-row td { font-size:14px; padding:10px 8px; }
+    .booking-format-preview-box.bf-web .bf-notes-box { border:1px solid #d9e0ee; margin-top:14px; }
+    .booking-format-preview-box.bf-web .bf-notes-box h3 { font-size:12px; padding:8px 12px; letter-spacing:.04em; text-transform:uppercase; }
+    .booking-format-preview-box.bf-web .bf-notes-box ol { margin:10px 16px 10px 32px; }
+    .booking-format-preview-box.bf-web .bf-notes-box li { font-size:13px; margin:0 0 4px; }
+    .booking-format-preview-box.bf-web .bf-footer-note { display:none; }
+
+    .booking-format-preview-box .bf-web-summary { display:none; }
+    .booking-format-preview-box.bf-web .bf-web-summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; }
+    .booking-format-preview-box.bf-web .bf-web-summary-title { font-size:14px; font-weight:800; color:#0f2a5c; margin-right:4px; }
+    .booking-format-preview-box.bf-web .bf-web-chip { font-size:12px; font-weight:700; padding:3px 10px; background:#eef3ff; border:1px solid #cfd8ec; color:#334155; }
+    .booking-format-preview-box.bf-web .bf-web-chip-strong { background:#0f2a5c; border-color:#0f2a5c; color:#fff; }
+    .booking-format-preview-box.bf-web .bf-web-summary-hint { margin-left:auto; font-size:12px; color:#64748b; }
+    .booking-format-preview-box.bf-web .bf-info-table th, .booking-format-preview-box.bf-web .bf-consignee-table th { display:flex; align-items:center; }
+    .booking-format-preview-box.bf-web .bf-info-table td, .booking-format-preview-box.bf-web .bf-consignee-table td { display:flex; align-items:center; min-height:36px; }
+    .booking-format-preview-box.bf-web .bf-consignee-table td { display:block; }
+    .booking-format-preview-box.bf-web .bf-info-table td:empty::before { content:'-'; color:#94a3b8; }
+    .booking-format-preview-box.bf-web .bf-info-table td.bf-info-blank::before { content:none; }
+    .booking-format-preview-box.bf-web .bf-info-table th, .booking-format-preview-box.bf-web .bf-consignee-table th { align-self:stretch; height:auto !important; min-height:36px; box-sizing:border-box; }
+    .booking-format-preview-box.bf-web .bf-info-table tr:hover td { background:#f8fbff; }
+    @media (max-width: 767.98px) {
+        .booking-format-preview-box.bf-web .bf-info-table tr, .booking-format-preview-box.bf-web .bf-consignee-table tr { grid-template-columns:120px minmax(0,1fr); }
+        .booking-format-preview-box.bf-web .bf-info-table td.bf-info-blank { display:none; }
+        .booking-format-preview-box.bf-web .bf-consignee-table td[colspan="3"] { grid-column:auto; }
+    }
 </style>
 
-<div class="booking-format-preview-box">
+<div class="booking-format-preview-box @if($canEditThisPreview) bf-web @endif">
 @if($canEditThisPreview)
     <form class="booking-preview-edit-form">
 @endif
@@ -1186,6 +1247,13 @@
                     @endif
                 </tr>
             </table>
+
+            <div class="bf-web-summary no-print">
+                <span class="bf-web-summary-title">PO lines</span>
+                <span class="bf-web-chip">{{ count($items) }} line(s)</span>
+                <span class="bf-web-chip bf-web-chip-strong">Total qty {{ $totalQty ? number_format($totalQty, 2) : '0' }}</span>
+                <span class="bf-web-summary-hint">The PO print / PDF format is shown after the PO is created.</span>
+            </div>
 
             <table class="bf-table">
                 <thead>
