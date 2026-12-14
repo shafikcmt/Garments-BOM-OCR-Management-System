@@ -724,7 +724,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                         'action' => 'generated',
                                         'revision_no' => $revisionNo,
                                         'changed_by_name' => optional($bookingPo->generatedBy)->name ?: 'System',
-                                        'changed_at' => optional($bookingPo->generated_at)->format('d M Y, h:i A') ?: optional($bookingPo->created_at)->format('d M Y, h:i A') ?: '-',
+                                        'changed_at' => optional($bookingPo->generated_at)->dmyTime() ?: optional($bookingPo->created_at)->dmyTime() ?: '-',
                                         'changes' => [],
                                         'source_changes' => [],
                                     ]]);
@@ -759,7 +759,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                     @else
                                         <span class="po-state-pill generated"><i class="bi bi-check2-circle" aria-hidden="true"></i>Generated</span>
                                     @endif
-                                    <div class="small text-muted mt-1">{{ optional($bookingPo->generated_at)->format('d M Y h:i A') ?: '-' }}</div>
+                                    <div class="small text-muted mt-1">{{ optional($bookingPo->generated_at)->dmyTime() ?: '-' }}</div>
                                 </td>
                                 <td>
                                     @if($needsRegenerate)
@@ -899,7 +899,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             'action' => 'generated',
                             'revision_no' => $modalRevisionNo,
                             'changed_by_name' => optional($modalPo->generatedBy)->name ?: 'System',
-                            'changed_at' => optional($modalPo->generated_at)->format('d M Y, h:i A') ?: optional($modalPo->created_at)->format('d M Y, h:i A') ?: '-',
+                            'changed_at' => optional($modalPo->generated_at)->dmyTime() ?: optional($modalPo->created_at)->dmyTime() ?: '-',
                             'changes' => [],
                             'source_changes' => [],
                         ]]);

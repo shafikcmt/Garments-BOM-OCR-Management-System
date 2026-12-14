@@ -54,7 +54,7 @@
                         @forelse($orders as $po)
                             <tr>
                                 <td class="fw-semibold">{{ $po->po_no }}</td>
-                                <td>{{ $po->po_date?->format('d-M-Y') }}</td>
+                                <td>{{ $po->po_date?->dmy() }}</td>
                                 <td>{{ $po->supplier_name }}</td>
                                 <td class="text-end">{{ $po->items_count }}</td>
                                 <td class="text-end">{{ rtrim(rtrim(number_format((float) $po->total_amount, 2), '0'), '.') }}</td>

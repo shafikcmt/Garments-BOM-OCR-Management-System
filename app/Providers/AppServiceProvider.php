@@ -29,6 +29,13 @@ class AppServiceProvider extends ServiceProvider
         // $timestamp->local(): the same instant on the Dhaka clock, for display.
         \Illuminate\Support\Carbon::macro('local', fn () => \App\Support\LocalTime::of($this));
 
+        // One date style everywhere: 01-JAN-2026 (day-MONTH-year).
+        foreach ([\Carbon\Carbon::class, \Carbon\CarbonImmutable::class] as $carbon) {
+            $carbon::macro('dmy', fn () => strtoupper($this->format('d-M-Y')));
+            $carbon::macro('dmyTime', fn () => strtoupper($this->format('d-M-Y, h:i A')));
+            $carbon::macro('dmyTime24', fn () => strtoupper($this->format('d-M-Y H:i')));
+        }
+
         /*
          * Pagination is drawn in this application's own language.
          *

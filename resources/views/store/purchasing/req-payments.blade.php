@@ -5,7 +5,7 @@
 @section('content')
 @php
     $money = fn ($n) => number_format((float) $n, 2);
-    $dmy = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->format('d-M-Y') : '-';
+    $dmy = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->dmy() : '-';
 @endphp
 <div class="container-fluid">
     <x-breadcrumb :items="[['label' => 'Requisition Tracker', 'url' => route('store.purchasing.tracker.index')], ['label' => 'Payments']]" />

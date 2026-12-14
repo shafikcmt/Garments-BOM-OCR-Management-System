@@ -1863,7 +1863,7 @@ class PurchaseRequisitionController extends Controller
             'specification' => $stockItem->brand,
             'item_category_id' => $stockItem->item_category_id,
             'last_purchase_date' => ($snapshot['last_purchase_date'] ?? null)
-                ? Carbon::parse($snapshot['last_purchase_date'])->format('d-M-y')
+                ? Carbon::parse($snapshot['last_purchase_date'])->dmy()
                 : null,
         ]);
 

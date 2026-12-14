@@ -130,7 +130,7 @@
             <div class="request-no">{{ $paymentRequest->request_no }}</div>
         </td>
         <td style="width:25%;" class="dates-cell">
-            <div class="dates-top">Date:&nbsp; {{ optional($paymentRequest->created_at)->format('jS M-Y') }}</div>
+            <div class="dates-top">Date:&nbsp; {{ optional($paymentRequest->created_at)->dmy() }}</div>
             <div class="dates-label">Payment Require Date:</div>
             <table class="date-parts">
                 <tr>

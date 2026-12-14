@@ -117,7 +117,7 @@ class TnaPlans
                 'actor_id' => $by?->id,
                 'type' => 'followup_assigned',
                 'title' => 'New TnA tasks',
-                'message' => count($tasks) . ' task(s) from the "' . $template->name . '" plan for style ' . $mother->style_no . ', first due ' . $tasks->min('due_date')->format('d M Y') . '.',
+                'message' => count($tasks) . ' task(s) from the "' . $template->name . '" plan for style ' . $mother->style_no . ', first due ' . $tasks->min('due_date')->dmy() . '.',
                 'url' => route('follow_ups.index'),
             ]);
         });

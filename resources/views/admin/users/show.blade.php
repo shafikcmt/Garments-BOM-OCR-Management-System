@@ -61,9 +61,9 @@
                 <dt class="col-sm-4 text-muted fw-semibold">User ID</dt>
                 <dd class="col-sm-8">#{{ $user->id }}</dd>
                 <dt class="col-sm-4 text-muted fw-semibold">Joined Date</dt>
-                <dd class="col-sm-8">{{ optional($user->created_at)->format('d M Y, h:i A') ?? '—' }}</dd>
+                <dd class="col-sm-8">{{ optional($user->created_at)->dmyTime() ?? '—' }}</dd>
                 <dt class="col-sm-4 text-muted fw-semibold">Last Login</dt>
-                <dd class="col-sm-8">{{ $user->last_login_at ? $user->last_login_at->format('d M Y, h:i A') : 'Never' }}</dd>
+                <dd class="col-sm-8">{{ $user->last_login_at ? $user->last_login_at->dmyTime() : 'Never' }}</dd>
             </dl>
         </div>
     </div>

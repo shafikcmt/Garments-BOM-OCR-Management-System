@@ -5,7 +5,7 @@
 @section('content')
 @php
     $num = fn ($n, $d = 0) => $n === null ? '—' : number_format((float) $n, $d);
-    $date = fn ($d) => $d ? $d->format('d M Y') : '—';
+    $date = fn ($d) => $d ? $d->dmy() : '—';
     $query = fn (array $extra = []) => array_filter(array_merge(['buyer' => $buyer?->id, 'season' => $season?->id, 'tab' => $tab], $extra));
     $counts = ['contract' => $contract->count(), 'material' => $material->count(), 'payment' => $payment->count(), 'clearance' => $clearance->count()];
 @endphp

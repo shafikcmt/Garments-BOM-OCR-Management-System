@@ -110,7 +110,7 @@
                     <td class="text-end">
                         <div class="text-slate-900">{{ $qty($item->opening_qty) }}</div>
                         @if($item->opening_qty !== null && $item->opening_as_on)
-                            <div class="gx-stock-micro">as on {{ $item->opening_as_on->format('d-M-y') }}</div>
+                            <div class="gx-stock-micro">as on {{ $item->opening_as_on->dmy() }}</div>
                         @endif
                     </td>
                     <td class="text-end">

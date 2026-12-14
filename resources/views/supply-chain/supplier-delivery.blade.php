@@ -65,8 +65,8 @@
                         <td class="text-nowrap">{{ $po->po_no }}</td><td>{{ $po->style_name }}</td><td>{{ $po->item_name ?: $po->description }}</td>
                         <td class="text-end">{{ $q($l['qty']) }} {{ $po->uom }}</td>
                         <td class="text-end">{{ $q($l['received']) }}@if($l['partial'])<div class="small text-warning-emphasis">partial</div>@endif</td>
-                        <td class="text-nowrap">{{ $l['promised']?->format('d M Y') ?? '—' }}@if($l['basis'])<div class="small text-muted">{{ $l['basis'] }}</div>@endif</td>
-                        <td class="text-nowrap">{{ $l['delivered_on']?->format('d M Y') ?? '—' }}</td>
+                        <td class="text-nowrap">{{ $l['promised']?->dmy() ?? '—' }}@if($l['basis'])<div class="small text-muted">{{ $l['basis'] }}</div>@endif</td>
+                        <td class="text-nowrap">{{ $l['delivered_on']?->dmy() ?? '—' }}</td>
                         <td><span class="badge bg-{{ $tone[$l['status']] ?? 'secondary' }}{{ in_array($l['status'], ['no_date', 'delivered_late']) ? ' text-dark' : '' }}">{{ $label[$l['status']] ?? 'Delivered' }}</span>
                             @if($l['days_late'] > 0)<div class="small text-danger">{{ $l['days_late'] }} day(s) late</div>@endif</td>
                         <td class="text-end"><a href="{{ route('supply_chain.bookings.show', $po) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>View PO</a></td>

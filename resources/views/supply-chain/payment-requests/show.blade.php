@@ -334,9 +334,9 @@
                     <div class="pra-request-no">{{ $isCombined ? 'Combined: ' . implode(' + ', data_get($paymentRequest->data, 'combined_from', [])) : ($isPreview ? 'Preview - PR number will generate after Create' : $paymentRequest->request_no) }}</div>
                 </div>
                 <div class="col-3">
-                    <div class="pra-date mb-3">Date:&nbsp;&nbsp; {{ optional($paymentRequest->created_at)->format('jS M-Y') }}</div>
+                    <div class="pra-date mb-3">Date:&nbsp;&nbsp; {{ optional($paymentRequest->created_at)->dmy() }}</div>
                     <div class="pra-date">
-                        Payment Require Date:<span class="pra-date-value">{{ $paymentRequiredDate ? optional($paymentRequiredDate)->format('jS M-Y') : '-' }}</span>
+                        Payment Require Date:<span class="pra-date-value">{{ $paymentRequiredDate ? optional($paymentRequiredDate)->dmy() : '-' }}</span>
                     </div>
                 </div>
             </div>

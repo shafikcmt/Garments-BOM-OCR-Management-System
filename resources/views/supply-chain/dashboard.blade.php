@@ -166,7 +166,7 @@
                                 </div>
                                 <div class="text-end text-nowrap">
                                     <span class="badge bg-danger-subtle text-danger">{{ $r['days'] }} {{ $r['days'] === 1 ? 'day' : 'days' }} late</span>
-                                    <div class="small text-muted">{{ $r['date']->format('d-M-Y') }}</div>
+                                    <div class="small text-muted">{{ $r['date']->dmy() }}</div>
                                 </div>
                             </li>
                         @endforeach
@@ -190,7 +190,7 @@
                                 <div class="text-end text-nowrap">
                                     @if($r['days'] !== null)
                                         <span class="badge {{ $r['days'] > 14 ? 'bg-danger-subtle text-danger' : 'bg-warning-subtle text-warning-emphasis' }}">{{ $r['days'] }} {{ $r['days'] === 1 ? 'day' : 'days' }}</span>
-                                        <div class="small text-muted">{{ $r['date']->format('d-M-Y') }}</div>
+                                        <div class="small text-muted">{{ $r['date']->dmy() }}</div>
                                     @else
                                         <span class="small text-muted">No PO date</span>
                                     @endif

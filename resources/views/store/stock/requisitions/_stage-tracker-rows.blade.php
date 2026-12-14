@@ -28,7 +28,7 @@
                         @endif
                         @if($row['return'])
                             <span class="d-block text-warning-emphasis">
-                                Returned by {{ $row['return']['by'] }} on {{ \App\Support\LocalTime::show($row['return']['at'], 'd M Y') }}@if($row['return']['to']), sent to {{ $row['return']['to'] }}@endif.
+                                Returned by {{ $row['return']['by'] }} on {{ \App\Support\LocalTime::show($row['return']['at'], 'd-M-Y') }}@if($row['return']['to']), sent to {{ $row['return']['to'] }}@endif.
                                 @if($row['return']['reason']) Reason: {{ $row['return']['reason'] }} @endif
                             </span>
                         @endif

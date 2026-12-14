@@ -63,7 +63,7 @@
                             <tbody>
                                 @forelse($issues as $i)
                                     <tr>
-                                        <td class="small">{{ optional($i->issue_date)->format('d-M-Y') ?? '—' }}</td>
+                                        <td class="small">{{ optional($i->issue_date)->dmy() ?? '—' }}</td>
                                         {{-- Fall back to the older free-text columns so
                                              records entered before the masters existed
                                              still show who indented them. --}}

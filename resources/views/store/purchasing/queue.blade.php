@@ -172,7 +172,7 @@
                                         <span class="tp-group-meta d-none d-xl-inline">
                                             {{ $groupReq->indentSection?->name ?: ($groupReq->department_role ? ucfirst(str_replace('_', ' ', $groupReq->department_role)) : 'Store') }}
                                             @if($groupReq->isDepartmentLevel() && ($by = $groupReq->requestedByName())) · Requested by {{ $by }}@endif
-                                            · {{ optional($groupReq->requisition_date)->format('d-M-Y') }}
+                                            · {{ optional($groupReq->requisition_date)->dmy() }}
                                         </span>
                                     @else
                                         <i class="bi bi-tags text-primary flex-shrink-0" aria-hidden="true"></i>

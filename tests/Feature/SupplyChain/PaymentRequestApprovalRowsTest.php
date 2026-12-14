@@ -97,9 +97,9 @@ it('repeats the shared columns on every split line', function () {
     foreach ($rows as $row) {
         expect($row['vendor_name'])->toBe('Ruby Textiles')
             ->and($row['payment_term'])->toBe('TT 30 Days')
-            ->and($row['pcd_required'])->toBe('01-Aug-26')
-            ->and($row['committed_ex_mill'])->toBe('20-Aug-26')
-            ->and($row['contract_shipment'])->toBe('15-Sep-26')
+            ->and($row['pcd_required'])->toBe('01-AUG-2026')
+            ->and($row['committed_ex_mill'])->toBe('20-AUG-2026')
+            ->and($row['contract_shipment'])->toBe('15-SEP-2026')
             ->and($row['style'])->toBe('ST-1');
     }
 });

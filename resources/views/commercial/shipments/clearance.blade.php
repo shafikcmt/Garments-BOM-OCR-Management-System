@@ -47,7 +47,7 @@
                     @forelse($summary[$key] as $s)
                         <tr>
                             <td class="fw-semibold">{{ $s->shipment_no }}</td><td>{{ $s->buyer?->buyer_name }}</td><td>{{ $s->bl_awb_no ?: '—' }}</td><td>{{ $s->port_of_discharge ?: '—' }}</td>
-                            <td class="text-nowrap">{{ $s->{$field}?->format('d M Y') }}@if($key === 'late')<span class="small text-danger ms-1">{{ $s->eta->diffInDays($today) }} day(s) late</span>@elseif($key === 'waiting')<span class="small text-muted ms-1">{{ $s->waitingDays($today) }} day(s)</span>@endif</td>
+                            <td class="text-nowrap">{{ $s->{$field}?->dmy() }}@if($key === 'late')<span class="small text-danger ms-1">{{ $s->eta->diffInDays($today) }} day(s) late</span>@elseif($key === 'waiting')<span class="small text-muted ms-1">{{ $s->waitingDays($today) }} day(s)</span>@endif</td>
                             <td>{{ $s->forwarder ?: '—' }}</td>
                             <td class="text-end"><a href="{{ route('commercial.shipments.show', $s) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Open</a></td>
                         </tr>

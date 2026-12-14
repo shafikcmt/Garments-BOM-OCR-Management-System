@@ -33,7 +33,7 @@
             <span class="badge bg-{{ $approvalTone }}-subtle text-{{ $approvalTone }}-emphasis">Approval: {{ \App\Models\Supplier::APPROVALS[$supplier->approval_status] ?? $supplier->approval_status }}</span>
             <span class="badge bg-{{ $statusTone }}-subtle text-{{ $statusTone }}-emphasis">Status: {{ \App\Models\Supplier::STATUSES[$supplier->vendor_status] ?? $supplier->vendor_status }}</span>
             <span class="badge bg-light text-dark border">{{ \App\Models\Supplier::TYPES[$supplier->vendor_type] ?? $supplier->vendor_type }}</span>
-            @if($supplier->expiry_date)<span class="badge bg-light text-dark border">Expires {{ $supplier->expiry_date->format('d M Y') }}</span>@endif
+            @if($supplier->expiry_date)<span class="badge bg-light text-dark border">Expires {{ $supplier->expiry_date->dmy() }}</span>@endif
         </div>
         @if($usable)
             <div class="alert alert-warning py-2 small mb-2"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Not available for new PO / PI: {{ $usable }}</div>
@@ -224,7 +224,7 @@
                 <table class="table table-sm align-middle">
                     @forelse($supplier->businessUnits as $m)
                         <tr>
-                            <td>{{ $m->businessUnit?->name }} <span class="small text-muted">{{ $m->effective_date?->format('d M Y') }} @if($m->expiry_date)→ {{ $m->expiry_date->format('d M Y') }}@endif</span></td>
+                            <td>{{ $m->businessUnit?->name }} <span class="small text-muted">{{ $m->effective_date?->dmy() }} @if($m->expiry_date)→ {{ $m->expiry_date->dmy() }}@endif</span></td>
                             <td class="text-end">@if($canEdit)<form method="POST" action="{{ route('vendors.bu.destroy', [$supplier, $m]) }}" class="d-inline" data-confirm-message="Remove this business unit?" data-confirm-label="Remove">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Remove</button></form>@endif</td>
                         </tr>
                     @empty
@@ -270,7 +270,7 @@
             @foreach($bankRequests as $r)
                 <tr>
                     <td>{{ ucfirst($r->action) }}</td><td>{{ $r->summary }}</td>
-                    <td class="small text-muted">By {{ $r->requester?->name ?? '—' }} · {{ $r->created_at->format('d M Y H:i') }}</td>
+                    <td class="small text-muted">By {{ $r->requester?->name ?? '—' }} · {{ $r->created_at->dmyTime24() }}</td>
                     <td><span class="badge bg-light text-dark border">{{ ucfirst($r->status) }}</span>@if($r->review_remarks)<div class="small text-muted">{{ $r->review_remarks }}</div>@endif</td>
                     <td class="text-end text-nowrap">
                         @if($r->status === 'pending' && $canBankApprove && $r->requested_by !== auth()->id())
@@ -340,7 +340,7 @@
                 <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Field</th><th>From</th><th>To</th><th>Approval</th></tr></thead>
                 @forelse($audit as $log)
                     <tr>
-                        <td class="text-nowrap small">{{ $log->created_at->format('d M Y H:i') }}</td>
+                        <td class="text-nowrap small">{{ $log->created_at->dmyTime24() }}</td>
                         <td class="small">{{ $log->changedBy?->name ?? 'System' }}</td>
                         <td class="small">{{ str_replace('_', ' ', $log->action) }}@if($log->remarks)<div class="text-muted">{{ $log->remarks }}</div>@endif</td>
                         <td class="small">{{ $log->field ? str_replace('_', ' ', $log->field) : '—' }}</td>

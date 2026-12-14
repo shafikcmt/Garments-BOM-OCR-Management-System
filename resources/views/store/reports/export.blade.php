@@ -7,7 +7,7 @@
     <tr><td colspan="11"><strong>HUMANA APPARELS PVT. LTD.</strong></td></tr>
     <tr><td colspan="11"><strong>{{ $title }}</strong></td></tr>
     <tr><td colspan="11">@include('store.reports._filter-summary')</td></tr>
-    <tr><td colspan="11">Printed On: {{ now()->format('d M Y, h:i A') }}</td></tr>
+    <tr><td colspan="11">Printed On: {{ now()->dmyTime() }}</td></tr>
     <tr><td colspan="11">Period Movement = Receive - Issue for the selected date range. Current Stock Balance is the lifetime ledger closing and ignores the date filter.</td></tr>
     <tr><td colspan="11"></td></tr>
 </table>

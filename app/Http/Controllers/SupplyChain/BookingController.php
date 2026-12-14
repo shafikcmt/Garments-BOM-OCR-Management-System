@@ -1329,7 +1329,7 @@ class BookingController extends Controller
             'buyer' => $bookingData['buyer'] ?? ($bookingPo->buyer_name ?: '-'),
             'style_no' => $bookingData['order_style_no'] ?? ($bookingPo->style_name ?: '-'),
             'season' => $bookingData['season'] ?? ($bookingPo->season_name ?: '-'),
-            'date' => optional($bookingPo->generated_at ?: now())->format('jS M-Y'),
+            'date' => optional($bookingPo->generated_at ?: now())->dmy(),
             'sender_name' => $bookingData['from'] ?? (optional(auth()->user())->name ?: '-'),
             'company_name' => 'Humana Apparels Pvt. Ltd.',
         ];
@@ -3450,10 +3450,10 @@ class BookingController extends Controller
 
         return [
             'to' => $supplier?->display_name ?: ($bookingPo->vendor_name ?: '[Supplier company name]'),
-            'date' => optional($bookingPo->generated_at ?: now())->format('d/m/Y'),
+            'date' => optional($bookingPo->generated_at ?: now())->dmy(),
             // NoOverflow: 31 Jan + 1 month is 28 Feb, not 3 Mar — the same
             // clamp the form's ex-mill autofill (_ex-mill-autofill) applies.
-            'required_ex_mill' => optional($bookingPo->generated_at ?: now())->copy()->addMonthNoOverflow()->format('d/m/Y'),
+            'required_ex_mill' => optional($bookingPo->generated_at ?: now())->copy()->addMonthNoOverflow()->dmy(),
             'attn' => $supplier?->contact_person ?: '[Contact person]',
             'buyer' => $bookingPo->buyer_name ?: '[Buyer name]',
             'email' => $supplier?->email ?: '[Supplier email]',

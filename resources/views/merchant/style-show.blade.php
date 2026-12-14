@@ -108,7 +108,7 @@
     <x-card title="BOM approval" class="h-100" body-class="p-3">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             @include('bom-approvals._badge', ['state' => $bomState, 'approval' => $bomApproval])
-            @if($bomApproval?->submitted_at)<span class="text-muted small">Submitted by {{ $bomApproval->submitter?->name }} on {{ $bomApproval->submitted_at->format('d M Y') }}</span>@endif
+            @if($bomApproval?->submitted_at)<span class="text-muted small">Submitted by {{ $bomApproval->submitter?->name }} on {{ $bomApproval->submitted_at->dmy() }}</span>@endif
 
             @if($canSubmitBom && in_array($bomState, ['not_submitted', 'returned', 'changed'], true))
                 <form method="POST" action="{{ route('bom_approvals.submit', $mother) }}" class="ms-auto">@csrf
@@ -144,7 +144,7 @@
                     <tbody>
                     @foreach($bomApproval->steps->reverse() as $step)
                         <tr>
-                            <td class="text-nowrap">{{ $step->created_at?->format('d M Y H:i') }}</td>
+                            <td class="text-nowrap">{{ $step->created_at?->dmyTime24() }}</td>
                             <td>{{ ucfirst($step->action) }}@if($step->action !== 'submitted') · {{ \App\Models\BomApproval::LEVEL_LABELS[$step->level] ?? '' }}@endif</td>
                             <td>{{ $step->user?->name ?: '—' }}</td>
                             <td>{{ $step->comment ?: '—' }}</td>
@@ -172,7 +172,7 @@
                             <td>{{ $d->category ?: '—' }}</td>
                             <td class="fw-semibold">{{ $d->title }}</td>
                             <td class="small text-muted">{{ $d->original_name }} · {{ $d->sizeLabel() }}</td>
-                            <td class="text-nowrap">{{ $d->created_at?->format('d M Y') }}</td>
+                            <td class="text-nowrap">{{ $d->created_at?->dmy() }}</td>
                             <td>{{ $d->uploader?->name ?? '—' }}</td>
                             <td class="text-end text-nowrap">
                                 <a href="{{ route('merchant.documents.download', $d) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1" aria-hidden="true"></i>Download</a>
@@ -282,7 +282,7 @@
                 <strong>Critical path:</strong>
                 {{ ['at_risk' => 'At risk', 'watch' => 'Watch', 'on_track' => 'On track', 'complete' => 'Complete'][$cp['state']] }}
                 — {{ $cp['done'] }} of {{ $cp['total'] }} critical step(s) done@if($cp['overdue'] > 0), {{ $cp['overdue'] }} overdue@endif.
-                @if($cp['next'])Next: {{ $cp['next']->title }}, due {{ $cp['next']->due_date->format('d M Y') }}.@endif
+                @if($cp['next'])Next: {{ $cp['next']->title }}, due {{ $cp['next']->due_date->dmy() }}.@endif
             </div>
         @endif
         @if($tnaTasks->isNotEmpty())
@@ -295,7 +295,7 @@
                         <tr>
                             <td>{{ $t->title }}@if($t->isCritical())<span class="badge bg-danger-subtle text-danger ms-1">Critical</span>@endif<div class="small text-muted">{{ $t->note }}</div></td>
                             <td>{{ $t->assignee?->name }}</td>
-                            <td class="text-nowrap">{{ $t->due_date->format('d M Y') }}</td>
+                            <td class="text-nowrap">{{ $t->due_date->dmy() }}</td>
                             <td>
                                 @if(! $t->isOpen())<span class="badge bg-success-subtle text-success">Done</span>
                                 @elseif($light === 'red')<span class="badge bg-danger text-white">Overdue</span>@if($t->escalated_at)<span class="badge bg-light text-muted border ms-1">Escalated</span>@endif
@@ -340,7 +340,7 @@
                             <td>{{ $t->title }}</td>
                             <td>{{ $t->assignee?->name }}</td>
                             <td class="text-nowrap">
-                                {{ $t->due_date->format('d M Y') }}
+                                {{ $t->due_date->dmy() }}
                                 @if($light === 'red')<span class="badge bg-danger text-white ms-1">Overdue</span>
                                 @elseif($light === 'amber')<span class="badge bg-warning text-dark ms-1">Due soon</span>@endif
                             </td>
@@ -417,7 +417,7 @@
                             <td class="fw-semibold">{{ $l['color'] ?: '—' }}</td>
                             <td>{{ $l['customer_po'] ?: '—' }}</td>
                             <td>{{ $l['child'] ?: '—' }}</td>
-                            <td>{{ $l['ship_date'] ? $l['ship_date']->format('d M Y') : '—' }}</td>
+                            <td>{{ $l['ship_date'] ? $l['ship_date']->dmy() : '—' }}</td>
                             <td class="text-end">{{ $l['order_qty'] !== null ? number_format($l['order_qty']) : '—' }}</td>
                             <td class="text-end">{{ $l['materials'] }}</td>
                             <td class="text-end">{{ $l['ordered'] }}</td>
@@ -442,7 +442,7 @@
                         <tbody>
                         @foreach($orderChanges as $c)
                             <tr>
-                                <td class="text-nowrap">{{ $c['at']?->format('d M Y H:i') }}</td>
+                                <td class="text-nowrap">{{ $c['at']?->dmyTime24() }}</td>
                                 <td>{{ $c['by'] ?? '—' }}</td>
                                 <td>{{ trim(($c['color'] ?? '') . ' / ' . ($c['po'] ?? ''), ' /') ?: '—' }}</td>
                                 <td>{{ $c['field'] }}@if($c['lines'] > 1)<div class="small text-muted">on {{ $c['lines'] }} material lines</div>@endif</td>

@@ -21,7 +21,7 @@
             <div class="col-6 col-md-2"><div class="small text-muted">Tag ID</div><div class="fw-semibold">{{ $sample->tag_id ?: '—' }}</div></div>
             <div class="col-6 col-md-3"><div class="small text-muted">Style</div><div><a href="{{ route($styleRoute, $m) }}">{{ $m->style_no }}</a>@if($sample->childStyle) · {{ $sample->childStyle->style_no }}@endif</div></div>
             <div class="col-6 col-md-3"><div class="small text-muted">Colour / Size / Qty</div><div>{{ $sample->gmts_color ?: '—' }} · {{ $sample->size ?: '—' }} · {{ $sample->qty }}</div></div>
-            <div class="col-6 col-md-2"><div class="small text-muted">Needed by</div><div>{{ $sample->required_date?->format('d M Y') ?? '—' }}</div></div>
+            <div class="col-6 col-md-2"><div class="small text-muted">Needed by</div><div>{{ $sample->required_date?->dmy() ?? '—' }}</div></div>
             <div class="col-6 col-md-2"><div class="small text-muted">Status</div><div><span class="badge {{ $sample->badgeClass() }}">{{ \App\Models\Sample::STATUSES[$sample->status] ?? $sample->status }}</span>
                 @if($rework > 0)<span class="badge bg-warning text-dark ms-1">Sent back {{ $rework }}x</span>@endif</div></div>
         </div>
@@ -34,7 +34,7 @@
                 <tbody>
                 @forelse($sample->logs as $l)
                     <tr>
-                        <td class="text-nowrap">{{ $l->event_date->format('d M Y') }}</td>
+                        <td class="text-nowrap">{{ $l->event_date->dmy() }}</td>
                         <td><span class="badge {{ (new \App\Models\Sample(['status' => $l->status]))->badgeClass() }}">{{ \App\Models\Sample::STATUSES[$l->status] ?? $l->status }}</span></td>
                         <td>{{ $l->note ?: '—' }}</td>
                         <td>{{ $l->user?->name ?? '—' }}</td>

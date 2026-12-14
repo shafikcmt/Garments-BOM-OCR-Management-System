@@ -18,7 +18,7 @@
     // and Last Consumption columns alike, whether the date came from a real
     // transaction or from an imported reference, so the bookmark icon is the
     // only thing that tells the two apart.
-    $date = fn ($v) => $v ? $v->format('d-M-Y') : '—';
+    $date = fn ($v) => $v ? $v->dmy() : '—';
 
     // Only the statuses that need buying get a pill. "ok" is absent on purpose:
     // it is the common case, and a badge on nine rows in ten is decoration that

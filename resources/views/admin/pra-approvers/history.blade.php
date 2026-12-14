@@ -58,7 +58,7 @@
                                     <span class="badge rounded-pill {{ $badge[$approval->status] ?? 'bg-secondary-subtle text-secondary' }}">{{ ucfirst($approval->status) }}</span>
                                 </td>
                                 <td class="small">{{ $approval->comment ?: '—' }}</td>
-                                <td class="small text-muted">{{ $approval->acted_at ? $approval->acted_at->format('d M Y, H:i') : '—' }}</td>
+                                <td class="small text-muted">{{ $approval->acted_at ? $approval->acted_at->dmyTime24() : '—' }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="7" class="text-center text-muted py-5">No approval records yet.</td></tr>

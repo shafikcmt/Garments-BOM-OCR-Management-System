@@ -26,11 +26,11 @@ function exMillDefaultFor(string $generatedAt): string
 it('clamps the ex-mill default to the end of a shorter month', function (string $generated, string $expected) {
     expect(exMillDefaultFor($generated))->toBe($expected);
 })->with([
-    '31 Jan -> 28 Feb' => ['2026-01-31', '28/02/2026'],
-    '31 Jan leap year -> 29 Feb' => ['2028-01-31', '29/02/2028'],
-    '31 Oct -> 30 Nov' => ['2026-10-31', '30/11/2026'],
+    '31 Jan -> 28 Feb' => ['2026-01-31', '28-FEB-2026'],
+    '31 Jan leap year -> 29 Feb' => ['2028-01-31', '29-FEB-2028'],
+    '31 Oct -> 30 Nov' => ['2026-10-31', '30-NOV-2026'],
 ]);
 
 it('keeps the same day when the next month has it', function () {
-    expect(exMillDefaultFor('2026-03-15'))->toBe('15/04/2026');
+    expect(exMillDefaultFor('2026-03-15'))->toBe('15-APR-2026');
 });

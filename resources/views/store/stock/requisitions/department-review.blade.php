@@ -76,9 +76,9 @@
                             <tr>
                                 <td>
                                     <div class="fw-bold text-slate-900">{{ $r->requisition_no }}</div>
-                                    <div class="gx-stock-spec">submitted {{ $r->submitted_at?->local()->format('d-M-Y') ?: '—' }}</div>
+                                    <div class="gx-stock-spec">submitted {{ $r->submitted_at?->local()->dmy() ?: '—' }}</div>
                                 </td>
-                                <td class="small">{{ optional($r->requisition_date)->format('d-M-Y') ?? '—' }}</td>
+                                <td class="small">{{ optional($r->requisition_date)->dmy() ?? '—' }}</td>
                                 <td class="small">{{ $r->departmentLabel() }}</td>
                                 <td class="small">{{ optional($r->createdBy)->name ?: '—' }}</td>
                                 <td class="text-end fw-semibold">{{ $r->items_count }}</td>

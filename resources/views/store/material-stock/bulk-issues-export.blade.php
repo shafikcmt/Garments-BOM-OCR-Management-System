@@ -33,7 +33,7 @@
     <tbody>
         @foreach($issues as $i)
             <tr>
-                <td>{{ optional($i->issue_date)->format('d-M-Y') }}</td>
+                <td>{{ optional($i->issue_date)->dmy() }}</td>
                 <td>{{ $i->issue_no }}</td>
                 <td>{{ $i->indent_section }}</td>
                 <td>{{ $i->indent_person }}</td>

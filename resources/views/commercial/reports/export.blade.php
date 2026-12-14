@@ -10,7 +10,7 @@
     <tr><td colspan="{{ $span }}"><strong>HUMANA APPARELS PVT. LTD.</strong></td></tr>
     <tr><td colspan="{{ $span }}"><strong>{{ $title }}</strong></td></tr>
     <tr><td colspan="{{ $span }}">@include('commercial.reports._filter-summary')</td></tr>
-    <tr><td colspan="{{ $span }}">Printed On: {{ now()->format('d M Y, h:i A') }}</td></tr>
+    <tr><td colspan="{{ $span }}">Printed On: {{ now()->dmyTime() }}</td></tr>
     <tr><td colspan="{{ $span }}">Every Commercial column is included. Buyer, Style and Description are Merchandising data, shown for reference.</td></tr>
     <tr><td colspan="{{ $span }}"></td></tr>
 </table>

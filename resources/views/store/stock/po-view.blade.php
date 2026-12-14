@@ -22,7 +22,7 @@
 
     <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
         @include('store.purchasing._badge', ['status' => $order->status, 'label' => $order->statusLabel()])
-        <span class="small text-muted">{{ $order->supplier_name }} · {{ $order->po_date?->format('d-M-Y') }}</span>
+        <span class="small text-muted">{{ $order->supplier_name }} · {{ $order->po_date?->dmy() }}</span>
     </div>
 
     <div class="card gx-stock-card mb-3">

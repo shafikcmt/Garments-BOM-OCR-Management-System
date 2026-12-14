@@ -84,7 +84,7 @@
                                 'to' => $log->recipients,
                                 'cc' => $log->cc ?? '',
                                 'subject' => $log->subject,
-                                'sent' => optional($log->created_at)->format('d M Y, g:i A'),
+                                'sent' => optional($log->created_at)->dmyTime(),
                                 'by' => optional($log->sentBy)->name ?? '—',
                                 'status' => $log->status,
                                 'attachment' => $rowAttachment,
@@ -95,7 +95,7 @@
                                 <td><span class="badge {{ $isPra ? 'bg-info-subtle text-info border border-info-subtle' : 'bg-primary-subtle text-primary border border-primary-subtle' }}">{{ $type }}</span></td>
                                 <td class="text-nowrap"><a href="{{ $refLink }}" class="fw-semibold text-decoration-none">{{ $ref }}</a></td>
                             @endif
-                            <td class="text-nowrap">{{ optional($log->created_at)->format('d M Y, g:i A') }}</td>
+                            <td class="text-nowrap">{{ optional($log->created_at)->dmyTime() }}</td>
                             <td class="text-nowrap">{{ optional($log->sentBy)->name ?? '—' }}</td>
                             <td style="max-width:180px;"><span class="d-inline-block text-truncate" style="max-width:180px;" title="{{ $log->recipients }}">{{ $log->recipients }}</span></td>
                             <td style="max-width:140px;"><span class="d-inline-block text-truncate" style="max-width:140px;" title="{{ $log->cc }}">{{ $log->cc ?: '—' }}</span></td>

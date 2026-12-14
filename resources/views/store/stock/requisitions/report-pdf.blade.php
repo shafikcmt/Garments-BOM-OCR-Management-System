@@ -42,8 +42,8 @@
         : fn ($v) => $v === null ? '-' : number_format((float) $v, 2);
 
     $date = $forExcel
-        ? fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d-M-y') : ''
-        : fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d-M-y') : '-';
+        ? fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->dmy() : ''
+        : fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->dmy() : '-';
 
     $dash = fn ($v) => ($v === null || trim((string) $v) === '') ? '—' : $v;
 
@@ -101,7 +101,7 @@
                     </td>
                     <td style="width:25%;" class="date-area">
                         <div>Printed On</div>
-                        <div>{{ \App\Support\LocalTime::now()->format('d M Y, h:i A') }}</div>
+                        <div>{{ \App\Support\LocalTime::now()->dmyTime() }}</div>
                     </td>
                 </tr>
             </table>
@@ -184,7 +184,7 @@
 @unless($forExcel)
     <div class="footer">
         {{ $unit }} &mdash; {{ $title }} &mdash; {{ $monthLabel }}
-        <span class="right">Generated {{ \App\Support\LocalTime::now()->format('d M Y') }}</span>
+        <span class="right">Generated {{ \App\Support\LocalTime::now()->dmy() }}</span>
     </div>
 @endunless
 

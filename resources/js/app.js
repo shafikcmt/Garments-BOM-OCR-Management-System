@@ -9,6 +9,7 @@ import { initBulkIssueTable } from './modules/bulk-issue-table';
 import { initStockLedgerTable } from './modules/stock-ledger-table';
 import { initStockListTable } from './modules/stock-list-table';
 import { initSheetRangeSelect } from './modules/sheet-range-select';
+import { initDateFormat } from './date-format';
 
 import Alpine from 'alpinejs';
 import AOS from 'aos';
@@ -31,6 +32,7 @@ AOS.init({
 
 // Dashboard figures count up when scrolled into view (no-op when the user
 // prefers reduced motion).
+document.addEventListener('DOMContentLoaded', initDateFormat);
 document.addEventListener('DOMContentLoaded', initCountUp);
 
 // Upgrades the plain upload form to drag-and-drop with real byte progress.

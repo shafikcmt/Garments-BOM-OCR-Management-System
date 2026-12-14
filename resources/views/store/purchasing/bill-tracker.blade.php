@@ -6,7 +6,7 @@
     use App\Models\GsBillTracking;
 
     $fmt = fn ($n) => number_format((float) $n, 2);
-    $date = fn ($d) => $d ? $d->format('d-M-y') : '—';
+    $date = fn ($d) => $d ? $d->dmy() : '—';
     $stageKeys = array_keys(GsBillTracking::STAGES);
     $hasFilters = collect($filters)->except('status')->filter(fn ($v) => $v !== '')->isNotEmpty() || $filters['status'] !== 'open';
     // Amber from $warnDays, red from $lateDays, on the days a bill has waited at its step.
@@ -218,7 +218,7 @@
                                 <td>
                                     <div class="d-flex gap-1 flex-nowrap">
                                         @foreach(GsBillTracking::STAGES as $column => $label)
-                                            <span title="{{ $label }}: {{ $b->{$column} ? $b->{$column}->format('d-M-Y').' ('.$b->daysAt($column).' d)' : 'not yet' }}"
+                                            <span title="{{ $label }}: {{ $b->{$column} ? $b->{$column}->dmy().' ('.$b->daysAt($column).' d)' : 'not yet' }}"
                                                   class="rounded-circle d-inline-block {{ $b->{$column} ? 'bg-success' : ($next === $column ? ($wait >= $lateDays ? 'bg-danger' : ($wait >= $warnDays ? 'bg-warning' : 'bg-primary')) : 'bg-secondary-subtle') }}"
                                                   style="width:12px;height:12px;"></span>
                                         @endforeach

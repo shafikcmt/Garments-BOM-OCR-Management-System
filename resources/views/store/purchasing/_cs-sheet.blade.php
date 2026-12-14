@@ -113,7 +113,7 @@
                     <tr><td>Issue Date: {{ $cs->form_issue_date }}</td></tr>
                     <tr><td>Version No: {{ $cs->form_version_no }}</td></tr>
                     <tr><td>Revision No: {{ $cs->form_revision_no }}</td></tr>
-                    <tr><td>Date: {{ $cs->cs_date?->format('d-m-Y') }}</td></tr>
+                    <tr><td>Date: {{ $cs->cs_date?->dmy() }}</td></tr>
                 </table>
             </td>
         </tr>

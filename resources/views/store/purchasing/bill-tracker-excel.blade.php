@@ -1,6 +1,6 @@
 @php
     use App\Models\GsBillTracking;
-    $date = fn ($d) => $d ? $d->format('d-M-Y') : '';
+    $date = fn ($d) => $d ? $d->dmy() : '';
 @endphp
 <table>
     <thead>

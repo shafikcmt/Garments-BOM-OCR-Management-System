@@ -73,7 +73,7 @@
         </td>
         <td style="width:25%;" class="date-area">
             <div>Printed On</div>
-            <div>{{ now()->format('d M Y, h:i A') }}</div>
+            <div>{{ now()->dmyTime() }}</div>
         </td>
     </tr>
 </table>
@@ -108,7 +108,7 @@
 
 <div class="footer">
     Humana Apparels Pvt. Ltd. &mdash; Store Stock Report
-    <span class="right">Generated {{ now()->format('d M Y') }}</span>
+    <span class="right">Generated {{ now()->dmy() }}</span>
 </div>
 </body>
 </html>

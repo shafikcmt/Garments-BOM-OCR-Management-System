@@ -287,7 +287,7 @@
                                                     <td class="small text-muted">
                                                         {{ $tab['has_remarks']
                                                             ? ($row->remarks ?: '—')
-                                                            : (optional($row->created_at)->format('d-M-Y') ?? '—') }}
+                                                            : (optional($row->created_at)->dmy() ?? '—') }}
                                                     </td>
                                                     {{-- Edit and Delete are Admin / Management rights
                                                          (store.edit / store.delete); both controller

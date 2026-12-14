@@ -582,7 +582,7 @@
                                     @foreach($drafts as $draft)
                                         <tr>
                                             <td class="fw-semibold text-slate-900">{{ $draft->label ?: 'Untitled draft' }}</td>
-                                            <td class="small text-muted">{{ $draft->updated_at?->format('d-M-Y H:i') }}</td>
+                                            <td class="small text-muted">{{ $draft->updated_at?->dmyTime24() }}</td>
                                             <td class="text-end gx-stock-actions gx-row-actions">
                                                 {{-- POST, not a link: it changes what the
                                                      form will show, and a prefetcher must

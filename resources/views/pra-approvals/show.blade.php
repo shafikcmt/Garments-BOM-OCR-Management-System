@@ -58,8 +58,8 @@
                     </div>
                     <div class="row g-3 small">
                         <div class="col-6 col-md-4"><div class="text-muted">Requested By</div><div class="fw-semibold">{{ optional($paymentRequest->createdBy)->name ?? '—' }}</div></div>
-                        <div class="col-6 col-md-4"><div class="text-muted">Created</div><div class="fw-semibold">{{ optional($paymentRequest->created_at)->format('d M Y') }}</div></div>
-                        <div class="col-6 col-md-4"><div class="text-muted">Payment Required</div><div class="fw-semibold">{{ $requiredDate ? \Illuminate\Support\Carbon::parse($requiredDate)->format('d M Y') : '—' }}</div></div>
+                        <div class="col-6 col-md-4"><div class="text-muted">Created</div><div class="fw-semibold">{{ optional($paymentRequest->created_at)->dmy() }}</div></div>
+                        <div class="col-6 col-md-4"><div class="text-muted">Payment Required</div><div class="fw-semibold">{{ $requiredDate ? \Illuminate\Support\Carbon::parse($requiredDate)->dmy() : '—' }}</div></div>
                         <div class="col-6 col-md-4"><div class="text-muted">Buyer</div><div class="fw-semibold">{{ $paymentRequest->buyer_name ?: '—' }}</div></div>
                         <div class="col-6 col-md-4"><div class="text-muted">Supplier / Vendor</div><div class="fw-semibold">{{ $paymentRequest->supplier_name ?: '—' }}</div></div>
                         <div class="col-6 col-md-4"><div class="text-muted">Season</div><div class="fw-semibold">{{ $paymentRequest->season_name ?: '—' }}</div></div>

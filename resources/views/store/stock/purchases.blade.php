@@ -100,7 +100,7 @@
             <div class="gx-stock-card-body">
                 <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3">
                     <h5 class="mb-0">Receiving summary</h5>
-                    <span class="text-muted small">{{ $summary['month'] }}@if($summary['last_date']) &middot; last receiving {{ \Illuminate\Support\Carbon::parse($summary['last_date'])->format('d-M-Y') }}@endif</span>
+                    <span class="text-muted small">{{ $summary['month'] }}@if($summary['last_date']) &middot; last receiving {{ \Illuminate\Support\Carbon::parse($summary['last_date'])->dmy() }}@endif</span>
                 </div>
                 <div class="row g-3">
                     <div class="col-6 col-lg-3"><x-stat-card class="h-100" icon="truck" tone="primary" label="Deliveries this month" :value="$summary['deliveries']" /></div>
@@ -437,7 +437,7 @@
                             @foreach($drafts as $draft)
                                 <tr>
                                     <td class="fw-semibold text-slate-900">{{ $draft->label ?: 'Untitled draft' }}</td>
-                                    <td class="small text-muted">{{ $draft->updated_at?->format('d-M-Y H:i') }}</td>
+                                    <td class="small text-muted">{{ $draft->updated_at?->dmyTime24() }}</td>
                                     <td class="text-end gx-stock-actions gx-row-actions">
                                         {{-- POST, not a link: it changes what the form
                                              will show, and a prefetcher must not fire it. --}}

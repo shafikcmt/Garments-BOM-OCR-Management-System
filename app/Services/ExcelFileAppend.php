@@ -46,7 +46,7 @@ class ExcelFileAppend
                 'season' => mb_strtoupper((string) $file->season?->code),
                 'name' => (string) ($file->original_file_name ?: $file->file_name),
                 'rows' => (int) $file->rows()->count(),
-                'updated' => $file->updated_at?->format('d M Y') ?? '',
+                'updated' => $file->updated_at?->dmy() ?? '',
             ])->values();
     }
 

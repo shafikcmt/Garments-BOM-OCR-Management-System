@@ -82,7 +82,7 @@
                             <tr>
                                 <td class="fw-bold">
                                     {{ $pr->request_no }}
-                                    <div class="pra-sub">{{ optional($pr->created_at)->format('d M Y') }}</div>
+                                    <div class="pra-sub">{{ optional($pr->created_at)->dmy() }}</div>
                                 </td>
                                 <td>{{ $pr->createdBy?->name ?? '—' }}</td>
                                 <td>
@@ -101,7 +101,7 @@
                                     <td>
                                         @if($mine)
                                             <div class="fw-semibold">{{ $mine->isApproved() ? 'Approved' : 'Rejected' }} — step {{ app(\App\Services\PraStageResolver::class)->ordinal((int) $mine->sequence) }}</div>
-                                            <div class="pra-sub">{{ optional($mine->acted_at)->format('d M Y') }}@if((int) $mine->approver_id !== (int) auth()->id()) · by {{ $mine->approver?->name ?? 'a teammate' }}@endif</div>
+                                            <div class="pra-sub">{{ optional($mine->acted_at)->dmy() }}@if((int) $mine->approver_id !== (int) auth()->id()) · by {{ $mine->approver?->name ?? 'a teammate' }}@endif</div>
                                         @elseif((int) $pr->created_by === (int) auth()->id())
                                             <div class="pra-sub">Raised by you</div>
                                         @else

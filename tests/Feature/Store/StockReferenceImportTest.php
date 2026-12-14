@@ -753,9 +753,9 @@ it('marks a reference date on the Stock Report screen, not just in the PDF', fun
     // 'd-M-Y', the format Record Receiving and Issues print — and the SAME
     // format for both dates below, so a reference is told apart by its marker
     // and never by how it is written.
-    expect($html)->toContain('20-Feb-2026')
+    expect($html)->toContain('20-FEB-2026')
         ->and($html)->toContain('bi-bookmark')
         // The real movement's date carries no marker: one bookmark on the page.
         ->and(substr_count($html, 'bi-bookmark'))->toBe(1)
-        ->and($html)->toContain('11-Aug-2026');
+        ->and($html)->toContain('11-AUG-2026');
 });

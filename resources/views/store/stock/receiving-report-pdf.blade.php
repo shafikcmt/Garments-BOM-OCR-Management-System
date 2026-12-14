@@ -29,8 +29,8 @@
         : fn ($v) => $v === null ? '-' : number_format((float) $v, 2);
 
     $date = $forExcel
-        ? fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d-M-y') : ''
-        : fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d-M-y') : '-';
+        ? fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->dmy() : ''
+        : fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->dmy() : '-';
 
     $unit = config('stock.company_name');
 
@@ -70,7 +70,7 @@
             </td>
             <td style="width:25%;" class="date-area">
                 <div>Printed On</div>
-                <div>{{ now()->format('d M Y, h:i A') }}</div>
+                <div>{{ now()->dmyTime() }}</div>
             </td>
         </tr>
     </table>
@@ -237,7 +237,7 @@
 @unless($forExcel)
     <div class="footer">
         {{ $unit }} &mdash; {{ $title }} &mdash; {{ $periodLabel }}
-        <span class="right">Generated {{ now()->format('d M Y') }}</span>
+        <span class="right">Generated {{ now()->dmy() }}</span>
     </div>
 @endunless
 

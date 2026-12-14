@@ -320,7 +320,7 @@ it('says which period is in force when a range is applied', function () {
     $this->actingAs(stockReportUser())
         ->get(route('store.stock.ledger', ['from' => '2026-08-05', 'to' => '2026-08-09']))
         ->assertOk()
-        ->assertSee('05 Aug 2026 to 09 Aug 2026');
+        ->assertSee('05-AUG-2026 to 09-AUG-2026');
 });
 
 it('refuses a backwards range', function () {

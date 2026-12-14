@@ -50,7 +50,7 @@
                         <td>{{ $m->buyer?->buyer_name }} · {{ $m->season?->code }}</td>
                         <td>@include('bom-approvals._badge', ['state' => $service->state($m, $a), 'approval' => $a])</td>
                         <td>{{ $a->submitter?->name ?: '—' }}</td>
-                        <td>{{ $a->submitted_at?->format('d M Y') ?: '—' }}</td>
+                        <td>{{ $a->submitted_at?->dmy() ?: '—' }}</td>
                         <td class="text-end"><a href="{{ route('merchant.status.style', $m) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Open Style</a></td>
                     </tr>
                 @empty

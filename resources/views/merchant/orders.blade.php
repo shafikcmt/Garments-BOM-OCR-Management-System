@@ -48,14 +48,14 @@
                     <div>{{ $r['size_total'] > 0 ? number_format($r['size_total']) : '—' }}
                         @if($r['size_total'] > 0 && $r['order_qty'] !== null && abs($r['size_total'] - $r['order_qty']) > 0.001)<span class="badge bg-warning text-dark ms-1">Differs</span>@endif
                     </div></div>
-                <div class="col-6 col-md-2"><div class="small text-muted">Ship date</div><div>{{ $r['ship_date'] ? \Illuminate\Support\Carbon::parse($r['ship_date'])->format('d M Y') : '—' }}</div></div>
+                <div class="col-6 col-md-2"><div class="small text-muted">Ship date</div><div>{{ $r['ship_date'] ? \Illuminate\Support\Carbon::parse($r['ship_date'])->dmy() : '—' }}</div></div>
                 @unless($r['in_workspace'])<div class="col-12"><span class="text-muted small">This PO is no longer in the workspace.</span></div>@endunless
             </div>
 
             @if($o && $o->approval_status !== 'draft')
                 <p class="small text-muted mb-3">
-                    @if($o->submitted_at)Sent by {{ $o->submitter?->name ?? '—' }} on {{ $o->submitted_at->format('d M Y H:i') }}.@endif
-                    @if($o->decided_at) {{ $o->approval_status === 'returned' ? 'Returned' : 'Approved' }} by {{ $o->decider?->name ?? '—' }} on {{ $o->decided_at->format('d M Y H:i') }}.@endif
+                    @if($o->submitted_at)Sent by {{ $o->submitter?->name ?? '—' }} on {{ $o->submitted_at->dmyTime24() }}.@endif
+                    @if($o->decided_at) {{ $o->approval_status === 'returned' ? 'Returned' : 'Approved' }} by {{ $o->decider?->name ?? '—' }} on {{ $o->decided_at->dmyTime24() }}.@endif
                     @if($o->decision_comment)<br><strong>Comment:</strong> {{ $o->decision_comment }}@endif
                 </p>
             @endif

@@ -269,7 +269,7 @@
                             <span class="pra-doc-icon"><i class="bi bi-file-earmark-ruled" aria-hidden="true"></i></span>
                             <div class="pra-doc-body">
                                 <div class="pra-doc-title">Booking PO {{ $docEntry['po']->po_no }}</div>
-                                <div class="pra-doc-meta">{{ $docEntry['po']->vendor_name ?: '—' }}@if($docEntry['po']->generated_at) &middot; Generated {{ $docEntry['po']->generated_at->format('d M Y') }}@endif</div>
+                                <div class="pra-doc-meta">{{ $docEntry['po']->vendor_name ?: '—' }}@if($docEntry['po']->generated_at) &middot; Generated {{ $docEntry['po']->generated_at->dmy() }}@endif</div>
                             </div>
                             <div class="pra-doc-actions">
                                 <a href="{{ route('pra_departmental.po', [$paymentRequest, $docEntry['po']]) }}" class="pra-doc-btn is-primary"><i class="bi bi-eye" aria-hidden="true"></i>View</a>
@@ -306,7 +306,7 @@
                                         <div class="pra-history-sub">
                                             {{ $po->vendor_name ?: '—' }}
                                             @if($po->buyer_name) · {{ $po->buyer_name }}@endif
-                                            @if($po->generated_at) · Generated {{ $po->generated_at->format('d M Y') }}@endif
+                                            @if($po->generated_at) · Generated {{ $po->generated_at->dmy() }}@endif
                                         </div>
                                     </div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -390,7 +390,7 @@
                                             </span>
                                         </td>
                                         <td class="text-nowrap">
-                                            <div>{{ optional($row->acted_at)->format('d M Y') ?? '—' }}</div>
+                                            <div>{{ optional($row->acted_at)->dmy() ?? '—' }}</div>
                                             @if($row->acted_at)<div class="pra-history-sub">{{ $row->acted_at->format('h:i A') }}</div>@endif
                                         </td>
                                         <td class="pra-history-comment">{{ $row->comment ?: '—' }}</td>

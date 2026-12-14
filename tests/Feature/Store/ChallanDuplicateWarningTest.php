@@ -62,7 +62,7 @@ it('reports a delivery already recorded under the same challan', function () {
 
     expect($matches)->toHaveCount(1)
         ->and($matches[0]['rv_no'])->toBe('AUG26-0015')
-        ->and($matches[0]['purchase_date'])->toBe('13-Aug-2026')
+        ->and($matches[0]['purchase_date'])->toBe('13-AUG-2026')
         ->and($matches[0]['lines'])->toBe(1)
         // Cast, because JSON writes a whole float as 3 rather than 3.0.
         ->and((float) $matches[0]['qty'])->toBe(3.0)

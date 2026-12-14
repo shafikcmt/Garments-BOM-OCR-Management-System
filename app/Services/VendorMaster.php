@@ -341,7 +341,7 @@ class VendorMaster
 
         Supplier::query()->where('vendor_status', 'active')->whereNotNull('expiry_date')
             ->where('expiry_date', '<', now()->toDateString())->each(function (Supplier $s) use (&$count) {
-                $s->update(['vendor_status' => 'inactive', 'status_reason' => 'Expired on ' . $s->expiry_date->format('d M Y')]);
+                $s->update(['vendor_status' => 'inactive', 'status_reason' => 'Expired on ' . $s->expiry_date->dmy()]);
                 $this->audit($s, 'expired', ['field' => 'vendor_status', 'old_value' => 'active', 'new_value' => 'inactive', 'changed_by' => null, 'remarks' => 'Expiry date passed.']);
                 $count++;
             });

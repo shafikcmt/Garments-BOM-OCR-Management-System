@@ -35,12 +35,12 @@
                 <tbody>
                 @forelse($meetings as $m)
                     <tr>
-                        <td class="text-nowrap">{{ $m->meeting_date->format('d M Y') }}</td>
+                        <td class="text-nowrap">{{ $m->meeting_date->dmy() }}</td>
                         <td class="fw-semibold">{{ $m->title }}</td>
                         <td>{{ $m->buyer?->buyer_name }}</td>
                         <td>{{ $m->motherStyle?->style_no ?? '—' }}</td>
                         <td class="text-end">{{ $m->actions_count }}@if($m->open_actions_count > 0) <span class="badge bg-warning text-dark ms-1">{{ $m->open_actions_count }} open</span>@endif</td>
-                        <td class="text-nowrap">{{ $m->next_meeting_date?->format('d M Y') ?? '—' }}</td>
+                        <td class="text-nowrap">{{ $m->next_meeting_date?->dmy() ?? '—' }}</td>
                         <td class="text-end"><a href="{{ route('merchant.meetings.show', $m) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Open</a></td>
                     </tr>
                 @empty

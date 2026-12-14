@@ -10,7 +10,7 @@
                             {{ $entry['by_name'] ?? '—' }}
                             @if(! empty($entry['cancelled']))<span class="badge bg-dark-subtle text-dark-emphasis ms-1">PRA cancelled</span>@endif
                         </div>
-                        <div class="small text-muted">{{ \Illuminate\Support\Carbon::parse($entry['at'])->format('d M Y H:i') }}</div>
+                        <div class="small text-muted">{{ \Illuminate\Support\Carbon::parse($entry['at'])->dmyTime24() }}</div>
                     </div>
                     <div class="small mt-1">Reason: {{ $entry['reason'] ?? '—' }}</div>
                     <div class="small text-muted mt-1">

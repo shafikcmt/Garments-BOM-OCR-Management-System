@@ -22,13 +22,13 @@ it('shows a stored UTC timestamp as the Dhaka wall clock, across midnight', func
     $stored = Carbon::parse('2026-09-30 18:30:00', 'UTC');
 
     expect($stored->local()->format('d M Y, h:i A'))->toBe('01 Oct 2026, 12:30 AM')
-        ->and(LocalTime::show($stored))->toBe('01 Oct 2026, 12:30 AM')
-        ->and(LocalTime::show($stored, 'd-M-Y'))->toBe('01-Oct-2026')
+        ->and(LocalTime::show($stored))->toBe('01-OCT-2026, 12:30 AM')
+        ->and(LocalTime::show($stored, 'd-M-Y'))->toBe('01-OCT-2026')
         ->and($stored->format('d M Y, h:i A'))->toBe('30 Sep 2026, 06:30 PM');
 });
 
 it('reads sheet 17 the way it happened: 03:54 UTC is 09:54 in Dhaka', function () {
-    expect(LocalTime::show(Carbon::parse('2026-09-30 03:54:43', 'UTC')))->toBe('30 Sep 2026, 09:54 AM');
+    expect(LocalTime::show(Carbon::parse('2026-09-30 03:54:43', 'UTC')))->toBe('30-SEP-2026, 09:54 AM');
 });
 
 it('does not touch the stored instant, only how it is shown', function () {

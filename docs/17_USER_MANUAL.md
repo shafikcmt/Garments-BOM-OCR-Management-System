@@ -1448,6 +1448,9 @@ IT staff who prefer code can switch on **Advanced: edit HTML code**.
 
 ## 8. Common questions
 
+**How are dates shown?** Everywhere in the system a date looks like **01-JAN-2026** (day-MONTH-year): lists, filters such as IHOD from / to, PO and payment documents, reports and the Workspace. In a date box, click it and pick from the calendar; the box then shows the date in this style. Dates you type or save are not changed, only the way they are shown.
+
+
 **Who makes the BOM? Is it created by the system after I upload the Excel?** The **merchant** makes it: either on screen with **Create BOM** (section 2.2a) or in an Excel file that is uploaded or imported (section 2.2). The system does **not invent** materials or consumption; they come from the merchant (from the buyer's tech pack or the costing). Once the BOM is in, the system takes over: it arranges every line under the right style, season and colour, **calculates** the formula columns, and passes it on to BOM approval, PO, payment, receiving and issue. Filling the materials from standard figures is built: see the Consumption Master (section 2.2b). Fully automatic BOM, without a merchant checking it, is not built and not planned.
 
 **The Style status page says "No orders are linked".** The style has no order yet. Import the buyer's Excel with the same season code, or run `bom:sync-tables` for older files.

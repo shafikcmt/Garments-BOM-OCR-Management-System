@@ -34,7 +34,7 @@
                 @forelse($logs as $l)
                     @php($s = $l->sample)
                     <tr>
-                        <td class="text-nowrap">{{ $l->event_date->format('d M Y') }}</td>
+                        <td class="text-nowrap">{{ $l->event_date->dmy() }}</td>
                         <td>{{ $s->motherStyle->buyer?->buyer_name }}<div class="small text-muted">{{ $s->motherStyle->style_no }}{{ $s->motherStyle->product_group ? ' · ' . $s->motherStyle->product_group : '' }}</div></td>
                         <td>{{ $s->type?->name }}<div class="small text-muted">{{ $s->tag_id }}</div></td>
                         <td><span class="badge {{ (new \App\Models\Sample(['status' => $l->status]))->badgeClass() }}">{{ \App\Models\Sample::STATUSES[$l->status] ?? $l->status }}</span></td>

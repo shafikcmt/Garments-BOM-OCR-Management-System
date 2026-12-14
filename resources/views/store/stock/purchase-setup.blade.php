@@ -120,7 +120,7 @@
                                             @endif
                                         </td>
                                         <td class="text-end small text-muted">{{ number_format($supplier->purchases_count) }} purchase(s)</td>
-                                        <td class="small text-muted">{{ optional($supplier->created_at)->format('d-M-Y') ?? '—' }}</td>
+                                        <td class="small text-muted">{{ optional($supplier->created_at)->dmy() ?? '—' }}</td>
                                         {{-- Edit and Delete are Admin / Management rights
                                              (store.edit / store.delete); both controller
                                              methods enforce the same check server-side. --}}

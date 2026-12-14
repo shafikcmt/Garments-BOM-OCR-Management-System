@@ -175,16 +175,16 @@ class IssueReportService
         $to = $filters['to'] ?? null;
 
         if ($from && $to) {
-            return Carbon::parse($from)->format('d M Y')
-                .' — '.Carbon::parse($to)->format('d M Y');
+            return Carbon::parse($from)->dmy()
+                .' — '.Carbon::parse($to)->dmy();
         }
 
         if ($from) {
-            return 'From '.Carbon::parse($from)->format('d M Y');
+            return 'From '.Carbon::parse($from)->dmy();
         }
 
         if ($to) {
-            return 'Up to '.Carbon::parse($to)->format('d M Y');
+            return 'Up to '.Carbon::parse($to)->dmy();
         }
 
         return 'All dates';

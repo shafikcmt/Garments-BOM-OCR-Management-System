@@ -6,7 +6,7 @@
 @php
     $money = fn ($n) => number_format((float) $n, 2);
     $raw = fn ($n) => $n === null ? '' : rtrim(rtrim(number_format((float) $n, 4, '.', ''), '0'), '.');
-    $dmy = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->format('d-M-Y') : '';
+    $dmy = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->dmy() : '';
     $filtered = array_filter($filters ?? []);
 @endphp
 <style>

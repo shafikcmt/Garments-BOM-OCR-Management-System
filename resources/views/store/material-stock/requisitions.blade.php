@@ -130,7 +130,7 @@
                                 <td class="text-center">{{ $req->items_count }}</td>
                                 <td class="text-end fw-bold">{{ rtrim(rtrim(number_format((float)$req->qty, 4), '0'), '.') }}</td>
                                 <td><span class="badge bg-{{ $variant }}-subtle text-{{ $variant }}">{{ ucfirst($req->status) }}</span></td>
-                                <td class="small text-muted">{{ optional($req->requestedBy)->name ?? '—' }}<br>{{ optional($req->requested_at)->format('d-M-Y') }}</td>
+                                <td class="small text-muted">{{ optional($req->requestedBy)->name ?? '—' }}<br>{{ optional($req->requested_at)->dmy() }}</td>
                                 <td class="text-end text-nowrap">
                                     @if($req->status === 'pending')
                                         <form method="POST" action="{{ route('store.material.requisitions.approve', $req) }}" class="d-inline">

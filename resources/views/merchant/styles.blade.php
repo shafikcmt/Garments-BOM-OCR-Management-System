@@ -131,7 +131,7 @@
                                 <td class="text-end">{{ $st && $st['colours'] ? $st['colours'] : '—' }}</td>
                                 <td class="text-end">{{ $st && $st['pos'] ? $st['pos'] : '—' }}</td>
                                 <td class="text-end">{{ $st && $st['qty'] > 0 ? number_format($st['qty']) : '—' }}</td>
-                                <td class="text-nowrap">{{ $st && $st['ship'] ? $st['ship']->format('d M Y') : '—' }}@if($st && $st['ship_passed'])<div class="small text-muted">passed</div>@endif</td>
+                                <td class="text-nowrap">{{ $st && $st['ship'] ? $st['ship']->dmy() : '—' }}@if($st && $st['ship_passed'])<div class="small text-muted">passed</div>@endif</td>
                                 <td class="text-end">{{ $st && $st['materials'] ? number_format($st['materials']) : '—' }}</td>
                                 <td>
                                     @if($st && $st['has_costing'])

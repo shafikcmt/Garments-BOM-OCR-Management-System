@@ -2397,7 +2397,7 @@
                                              row keeps the tooltip and the rail
                                              but drops the repeated label. --}}
                                         <div class="row-duplicate-badge {{ $isRunContinuation ? 'is-run' : '' }}"
-                                             title="Created by duplicating row {{ optional($row->duplicatedFrom)->row_number ?? '(source removed)' }} on {{ $row->duplicated_at->format('d M Y H:i') }}">
+                                             title="Created by duplicating row {{ optional($row->duplicatedFrom)->row_number ?? '(source removed)' }} on {{ $row->duplicated_at->dmyTime24() }}">
                                             <span class="row-duplicate-badge-text">Duplicated</span>
                                             @if($canAddRow ?? false)
                                                 <button type="button"
@@ -2558,7 +2558,7 @@
                                                         && in_array($header->header_key, ['pi_amount'], true)
                                                         && is_numeric(str_replace(',', '', (string) $value));
                                                 @endphp
-                                                {{ $showMoney2 ? number_format((float) str_replace(',', '', (string) $value), $row->pi_decimals !== null ? (int) $row->pi_decimals : \App\Support\PaymentRequestSettings::piDecimals()) : ($value !== '' && $value !== null ? $value : '-') }}
+                                                {{ $showMoney2 ? number_format((float) str_replace(',', '', (string) $value), $row->pi_decimals !== null ? (int) $row->pi_decimals : \App\Support\PaymentRequestSettings::piDecimals()) : ($value !== '' && $value !== null ? \App\Support\DateDisplay::dmy($value) : '-') }}
                                             </div>
                                         @endif
                                     </td>
@@ -3736,7 +3736,9 @@ document.addEventListener('DOMContentLoaded', function () {
         // (money with two decimals); dependent formulas still read the full value.
         display.dataset.cellValue = normalizedValue;
         const shownText = shown !== undefined && shown !== null && shown !== '' ? String(shown) : normalizedValue;
-        display.textContent = shownText !== '' ? shownText : '-';
+        const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(shownText);
+        const shownDate = isoDate && window.__dfFormat ? window.__dfFormat(shownText) : '';
+        display.textContent = shownDate || (shownText !== '' ? shownText : '-');
         display.classList.add('formula-live-updated');
     }
 
