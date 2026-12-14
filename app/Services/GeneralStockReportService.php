@@ -668,8 +668,34 @@ class GeneralStockReportService
             && (float) $row['stock_as_on'] > 0;
 
         $row['idle_days'] = $idle ? max(0, (int) $received->copy()->startOfDay()->diffInDays($asOn, false)) : null;
+        $row['idle_text'] = $idle ? self::idleText($received->copy()->startOfDay(), $asOn) : null;
 
         return $row;
+    }
+
+    /**
+     * "3 y 9 m 13 d" for a year or more, "5 m 12 d" under a year, "20 d" under a month.
+     * Zero parts are left out ("1 y 2 d"), and a same-day receiving reads "0 d".
+     */
+    public static function idleText(Carbon $from, Carbon $to): string
+    {
+        if ($to->lte($from)) {
+            return '0 d';
+        }
+
+        $diff = $from->diff($to);
+        $parts = [];
+        if ($diff->y > 0) {
+            $parts[] = $diff->y.' y';
+        }
+        if ($diff->m > 0) {
+            $parts[] = $diff->m.' m';
+        }
+        if ($diff->d > 0 || $parts === []) {
+            $parts[] = $diff->d.' d';
+        }
+
+        return implode(' ', $parts);
     }
 
     /** Colour band for the Idle Days column: 30+ slow, 90+ idle, 365+ a year or more. */
