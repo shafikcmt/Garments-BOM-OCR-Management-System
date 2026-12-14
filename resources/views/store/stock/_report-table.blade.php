@@ -57,7 +57,7 @@
             <th class="num">Stock as on Date</th>
             <th class="num">Unit Price</th>
             <th class="num">Closing Stock Value</th>
-            @unless($forExcel)<th class="num">Idle Time</th>@endunless
+            <th class="num">Idle Time</th>
             <th class="col-txt">Remarks</th>
         </tr>
     </thead>
@@ -98,7 +98,7 @@
                      same way would quietly change what the column asserts. --}}
                 <td class="num">{{ $cell($r, $money($r['unit_price'])) }}@if(! $r['not_counted'] && $r['unit_price_is_standard'])<i class="bi bi-tag text-muted ms-1" title="Standard price from the item master — nothing has been received against this item with a price on the challan" aria-hidden="true"></i>@endif</td>
                 <td class="num">{{ $cell($r, $money($r['closing_value'])) }}</td>
-                @unless($forExcel)<td class="num">{{ $r['idle_text'] ?? '' }}</td>@endunless
+                <td class="num">{{ $r['idle_text'] ?? '' }}</td>
                 <td>{{ $r['remarks'] }}</td>
             </tr>
         @empty
@@ -130,7 +130,7 @@
                     <td colspan="3"></td>
                 @endif
                 <td class="num">{{ $money($summary['closing_value']) }}</td>
-                @unless($forExcel)<td></td>@endunless
+                <td></td>
                 <td></td>
             </tr>
         </tfoot>
