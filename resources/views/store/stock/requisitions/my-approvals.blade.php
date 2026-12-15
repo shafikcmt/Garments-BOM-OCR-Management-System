@@ -65,7 +65,7 @@
                         </thead>
                         <tbody>
                             @forelse($done as $s)
-                                @php($r = $s->requisition)
+                                @php $r = $s->requisition; @endphp
                                 <tr>
                                     <td class="text-muted small">{{ $done->firstItem() + $loop->index }}</td>
                                     <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
