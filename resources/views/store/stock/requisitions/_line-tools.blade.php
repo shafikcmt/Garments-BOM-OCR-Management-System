@@ -4,6 +4,8 @@
     data-search, data-cat); the table is inside #gxItemsCard.
 --}}
 @php($categories = $requisition->items->map(fn ($l) => optional($l->itemCategory)->name)->filter()->unique()->sort()->values())
+{{-- One item can be asked for by several sections ("Quality/Production/Cutting"), so each section is listed once. --}}
+@php($sections = $requisition->items->flatMap(fn ($l) => preg_split('#\s*/\s*#', (string) $l->user_dept))->map(fn ($v) => trim($v))->filter()->unique()->sort()->values())
 <style>
     #gxItemsCard .gx-line-tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin: .25rem 0 1rem; padding: .75rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: .75rem; }
     #gxItemsCard .gx-line-tools label { font-size: .75rem; font-weight: 600; color: #475569; margin-bottom: .2rem; display: block; }
@@ -34,6 +36,13 @@
             @foreach($categories as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach
         </select>
     </div>
+    <div style="min-width:180px;">
+        <label for="gxItemSec">Section</label>
+        <select id="gxItemSec" class="form-select form-select-sm">
+            <option value="">All sections</option>
+            @foreach($sections as $sec)<option value="{{ $sec }}">{{ $sec }}</option>@endforeach
+        </select>
+    </div>
     <div class="d-flex align-items-end gap-2">
         <span class="small text-muted" data-gx-count aria-live="polite"></span>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-gx-clear><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</button>
@@ -46,20 +55,22 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!card) return;
     var rows = Array.prototype.slice.call(card.querySelectorAll('[data-gx-row]'));
     var sums = Array.prototype.slice.call(card.querySelectorAll('.gx-cat-sum'));
-    var q = document.getElementById('gxItemSearch'), cat = document.getElementById('gxItemCat');
+    var q = document.getElementById('gxItemSearch'), cat = document.getElementById('gxItemCat'), sec = document.getElementById('gxItemSec');
     var count = card.querySelector('[data-gx-count]');
 
     function filter() {
-        var needle = q.value.trim().toLowerCase(), c = cat.value, shown = 0;
+        var needle = q.value.trim().toLowerCase(), c = cat.value, sc = sec.value, shown = 0;
         // Several words separated by a comma find any of them: "tape, oil".
         var words = needle.split(',').map(function (w) { return w.trim(); }).filter(Boolean);
         rows.forEach(function (r) {
-            var ok = (c === '' || r.dataset.cat === c) &&
+            // A row's section text can list several ("Quality/Production"): it matches when one of them is the chosen section.
+            var inSection = sc === '' || (r.dataset.dept || '').split('/').some(function (d) { return d.trim() === sc; });
+            var ok = (c === '' || r.dataset.cat === c) && inSection &&
                 (words.length === 0 || words.some(function (w) { return r.dataset.search.indexOf(w) !== -1; }));
             r.hidden = !ok;
             if (ok) shown++;
         });
-        var on = needle !== '' || c !== '';
+        var on = needle !== '' || c !== '' || sc !== '';
         // Category sums add up the whole category, so they are hidden while a filter is on.
         sums.forEach(function (s) { s.hidden = on; });
         count.textContent = on ? shown + ' of ' + rows.length + ' items' : rows.length + ' items';
@@ -67,7 +78,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     q.addEventListener('input', filter);
     cat.addEventListener('change', filter);
-    card.querySelector('[data-gx-clear]').addEventListener('click', function () { q.value = ''; cat.value = ''; filter(); q.focus(); });
+    sec.addEventListener('change', filter);
+    card.querySelector('[data-gx-clear]').addEventListener('click', function () { q.value = ''; cat.value = ''; sec.value = ''; filter(); q.focus(); });
     filter();
 });
 </script>

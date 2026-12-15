@@ -347,6 +347,7 @@
                             @php($notApproved = (float) $line->qty_requested <= 0)
                             <tr data-gx-row
                                 data-cat="{{ optional($line->itemCategory)->name }}"
+                                data-dept="{{ $line->user_dept }}"
                                 data-search="{{ mb_strtolower(trim(implode(' ', array_filter([optional($line->stockItem)->sku, $line->displayName(), $line->specification, optional($line->itemCategory)->name, $line->user_dept, $line->remarks])))) }}"
                                 @class(['gx-line-not-approved' => $notApproved])>
                                 <td class="text-center gx-line-no">{{ ++$serial }}</td>
