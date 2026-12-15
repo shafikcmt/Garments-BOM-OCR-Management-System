@@ -282,12 +282,14 @@
     @include('store.stock.requisitions._stage-tracker', ['stageTracker' => $stageTracker ?? [], 'requisition' => $requisition])
 
     {{-- Item table, column for column with the reference sheet. --}}
-    <div class="card gx-stock-card">
+    <div class="card gx-stock-card" id="gxItemsCard">
         <div class="gx-stock-card-body">
             <div class="gx-stock-card-head">
                 <h5 class="mb-0">Items</h5>
                 <span class="text-muted small">Total Amount: <strong class="text-slate-900">{{ $money($total) }}</strong></span>
             </div>
+
+            @include('store.stock.requisitions._line-tools')
 
             <div class="gx-line-scroll">
                 <table class="table align-middle mb-0 gx-line-table">
@@ -343,7 +345,10 @@
                             @php($line = $entry['line'])
                             @php($original = ($originalQty ?? [])[$line->id] ?? null)
                             @php($notApproved = (float) $line->qty_requested <= 0)
-                            <tr @class(['gx-line-not-approved' => $notApproved])>
+                            <tr data-gx-row
+                                data-cat="{{ optional($line->itemCategory)->name }}"
+                                data-search="{{ mb_strtolower(trim(implode(' ', array_filter([optional($line->stockItem)->sku, $line->displayName(), $line->specification, optional($line->itemCategory)->name, $line->user_dept, $line->remarks])))) }}"
+                                @class(['gx-line-not-approved' => $notApproved])>
                                 <td class="text-center gx-line-no">{{ ++$serial }}</td>
                                 {{-- One row per item: the entry form's per-department
                                      lines were merged on save, so nothing here can
