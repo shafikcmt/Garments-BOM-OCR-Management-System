@@ -30,7 +30,7 @@
     <li class="nav-item">
         @php($approvalsCount = app(\App\Services\RequisitionWorkflow::class)->waitingForOnce($user)->count())
         <a class="nav-link {{ $active === 'approvals' ? 'active' : '' }}" href="{{ route('store.stock.requisitions.my-approvals') }}">
-            My Approvals
+            Requisition Approvals
             @if($approvalsCount > 0)
                 <span class="badge bg-danger-subtle text-danger ms-1">{{ number_format($approvalsCount) }}</span>
             @endif

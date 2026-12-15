@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Pending PRA Approvals')
+@section('title', 'Pending Payment Approvals')
 
 @section('content')
 <div class="container-fluid">
     <x-breadcrumb :items="[
-        ['label' => 'PRA Approvals'],
+        ['label' => 'Payment Approvals'],
         ['label' => 'Pending'],
     ]" />
 
@@ -14,7 +14,7 @@
             <span class="app-stat-icon" style="width:46px;height:46px;border-radius:15px;font-size:20px;"><i class="bi bi-inbox" aria-hidden="true"></i></span>
             <div>
                 <div class="app-hero-eyebrow">Approvals</div>
-                <h3 class="app-hero-title mb-0">Pending PRA Approvals</h3>
+                <h3 class="app-hero-title mb-0">Pending Payment Approvals</h3>
             </div>
         </div>
     </div>

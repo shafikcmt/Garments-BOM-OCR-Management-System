@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'General Stock — My Approvals')
+@section('title', 'General Stock — Requisition Approvals')
 
 @php
     $waitingSince = function (?int $days) {
@@ -16,12 +16,12 @@
     <x-breadcrumb :items="[
         ['label' => 'General Stock'],
         ['label' => 'Purchase Requisition', 'url' => route('store.stock.requisitions.index')],
-        ['label' => 'My Approvals'],
+        ['label' => 'Requisition Approvals'],
     ]" />
 
     @include('store.stock._stock-ui')
 
-    <x-page-header icon="inbox" eyebrow="General Stock" title="My Approvals"
+    <x-page-header icon="inbox" eyebrow="General Stock" title="Requisition Approvals"
                    copy="{{ $tab === 'all' ? 'Every requisition waiting at any stage. View only.' : 'Waiting for you personally, at the step Admin gave you. The Store\'s own queue is under Requested.' }}">
         <x-slot:actions>
             <a href="{{ route('store.stock.requisitions.index') }}" class="btn btn-outline-secondary">

@@ -977,7 +977,7 @@
                         })->count();
                     // The OLD check-and-approve queue is shown only to someone who has (or ever
                     // had) a PRA on that flow. Everybody else would see two entries both
-                    // called "PRA Approvals" - this one and the departmental queue below -
+                    // called "Payment Approvals" - this one and the departmental queue below -
                     // for a flow that no new PRA uses.
                     $showLegacyPraQueue = $praPendingCount > 0
                         || \App\Models\PraApproval::where('approver_id', $praUid)->where('sequence', \App\Models\PraApproval::SEQUENCE_LEGACY)->exists();
@@ -991,7 +991,7 @@
                             <a href="{{ route('pra_approvals.index') }}" class="sidebar-nav-link {{ request()->routeIs('pra_approvals.*') ? 'is-active' : '' }}">
                                 <span class="sidebar-link-main">
                                     <span class="sidebar-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
-                                    <span class="sidebar-link-text">PRA Approvals</span>
+                                    <span class="sidebar-link-text">Payment Approvals</span>
                                 </span>
                                 @if($praPendingCount > 0)
                                     <span class="badge rounded-pill bg-danger">{{ $praPendingCount > 99 ? '99+' : $praPendingCount }}</span>
@@ -1053,7 +1053,7 @@
                             <a href="{{ route('pra_departmental.index') }}" class="sidebar-nav-link {{ request()->routeIs('pra_departmental.*') ? 'is-active' : '' }}">
                                 <span class="sidebar-link-main">
                                     <span class="sidebar-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
-                                    <span class="sidebar-link-text">PRA Approvals</span>
+                                    <span class="sidebar-link-text">Payment Approvals</span>
                                 </span>
                                 {{-- Same badge as the other approval queues: how many PRAs are
                                      waiting on this person at their step. --}}

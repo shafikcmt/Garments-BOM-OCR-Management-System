@@ -39,7 +39,7 @@ You only see the screens your role needs.
 ### 1.1 Management: dashboard and menu
 
 **Menu.** The Management menu is grouped by what you do:
-- **Overview & Approvals:** Dashboard, My Approvals (requisitions), BOM Approvals, Follow-ups. A red number means items are waiting for you.
+- **Overview & Approvals:** Dashboard, Requisition Approvals (requisitions), BOM Approvals, Follow-ups. A red number means items are waiting for you.
 - **Reports:** Merchandising, Supply Chain, Commercial and Store Reports.
 - **Monitor:** one folder, *Order & Delivery Status* (Style Status, OCR Summary, Analytics, Supplier Delivery, Inbound Shipments, Stock Report). It opens by itself when you are inside it.
 - **Waiting for Approval:** appears only when a Comparative Statement or Internal PO is waiting for you. Management never raises requisitions, purchases or POs, so To Purchase, Purchase Requisition, Receiving, Issuing and similar screens are not in your menu.
@@ -52,7 +52,7 @@ You only see the screens your role needs.
 
 ### The Merchant menu (left side)
 
-Everyday items stay on top: Dashboard, My Approvals, Follow-ups, BOM Approvals, Style Library and Workspace. The rest sit in three folders you open with a click: **Buyer Desk** (Inquiries, Samples, Meetings), **Costing & Materials** (Consumption Master, Costing Templates, Vendors) and **Reports & Status** (Style Status, Reports, Analytics, OCR Summary, Store Reports). The folder holding the page you are on opens by itself. Nothing was removed; the less-used screens are just tucked into folders.
+Everyday items stay on top: Dashboard, Requisition Approvals, Follow-ups, BOM Approvals, Style Library and Workspace. The rest sit in three folders you open with a click: **Buyer Desk** (Inquiries, Samples, Meetings), **Costing & Materials** (Consumption Master, Costing Templates, Vendors) and **Reports & Status** (Style Status, Reports, Analytics, OCR Summary, Store Reports). The folder holding the page you are on opens by itself. Nothing was removed; the less-used screens are just tucked into folders.
 
 ### Confirmation windows
 
@@ -62,7 +62,7 @@ Risky actions such as **Delete file** ask first in a centred window with **Cance
 
 The Admin menu is grouped so every entry stays reachable:
 
-- **Main menu**: Dashboard, My Approvals, Follow-ups, BOM Approvals.
+- **Main menu**: Dashboard, Requisition Approvals, Follow-ups, BOM Approvals.
 - **Departments**: Merchandising, Supply Chain (including To Purchase, Comparative Statement, Internal PO and CS Signatures), Commercial and Store, each a folder of that department's screens.
 - **Administration**: Workspace, Users & Roles, Booking Setup, **Requisition Setup** (Departments, Requisition Signatures, Monthly Requisition Window, Item SKU) and **Settings** (Alert Settings, PI / PRA Settings, PRA Approvers, **PRA Approval Steps**, **PRA Approval Routing**, **PRA Extra Columns**, Email Templates).
 - Press a folder to open it. Only one folder is open at a time, and the folder holding the page you are on opens by itself and scrolls into view.
@@ -106,7 +106,7 @@ What each item on the left menu is for, in the order you use them. Some items ap
 | Menu | What it is for |
 |---|---|
 | **Dashboard** | What needs your attention today: late bookings, PI and payment pending, shipments due, follow-ups (section 2.0). |
-| **My Approvals** | Purchase requisitions waiting for **your** approval, with a red count. Press Approve, or Return with a note. Shown only if you are an approver or may see requisitions. |
+| **Requisition Approvals** | Purchase requisitions waiting for **your** approval, with a red count. Press Approve, or Return with a note. Shown only if you are an approver or may see requisitions. |
 | **Follow-ups** | Your to-do list: tasks given to you (by a TnA plan, a meeting or another person) with red / amber / green dates; press **Mark Done** (section 6). |
 | **BOM Approvals** | BOMs waiting to be checked and approved. A merchant sends a BOM from the style page; a Merchandising Head or Management approves here (section 2.6). |
 
@@ -901,9 +901,9 @@ On a Workspace file the top buttons are **Original** and **Export**.
 
 Export contains the columns you are allowed to see on the screen (the columns your buyer hides stay out unless you switched on **Show all columns**), and it always exports **every row**, even if you have a search or filter on. A file locked by Admin, or belonging to another buyer, cannot be exported by users who cannot open it.
 
-### 3.x8 The PRA Approvals badge
+### 3.x8 The Payment Approvals badge
 
-If you approve payment requests, the **PRA Approvals** item in the left menu (under **Approvals**) shows a red number: the PRAs waiting for **you** at your step right now. It matches the list you see when you open it. The number refreshes within about half a minute, and straight away after you approve or reject one.
+If you approve payment requests, the **Payment Approvals** item in the left menu (under **Approvals**) shows a red number: the PRAs waiting for **you** at your step right now. It matches the list you see when you open it. The number refreshes within about half a minute, and straight away after you approve or reject one.
 
 ### 3.x6 Workspace dropdown columns and vendor defaults
 
@@ -1080,7 +1080,7 @@ On a **Monthly** and on an **Individual** sheet alike, the stock figures (**Stoc
 
 **Merging Individual requisitions.** When several Individual requisitions are waiting, the **Store Head** or a **Store Admin** (a Store user marked Department Admin on Users & Roles) can join them into one before receiving them. Other Store users do not see this option.
 
-1. Open **Purchase Requisition > My Approvals**.
+1. Open **Purchase Requisition > Requisition Approvals**.
 2. Tick two or more **Individual** requisitions waiting at **Received by (Store)**. They can be from the same section or from different sections and departments. A tick box shows only on these rows.
 3. Press **Merge Selected**.
 
@@ -1117,16 +1117,16 @@ Prepared (section staff) -> Checked by Section / Department Head -> Received by 
 ```
 
 1. Section staff open **Purchase Requisition**, fill the items and press **Submit Requisition** (or **Save as Draft** to finish later).
-2. The Section Head (or the Department Head if there is no section) finds it under **My Approvals** and presses **Approve**, or **Return** with a note so the requester can correct it and submit again.
+2. The Section Head (or the Department Head if there is no section) finds it under **Requisition Approvals** and presses **Approve**, or **Return** with a note so the requester can correct it and submit again.
    Before approving, the head can change a quantity (**Change Quantities**, enter 0 if a line is not approved) and **add items** their staff forgot (**Add Items**: pick the item, the quantity, an approximate rate if known, and give a reason). Stock and last purchase are filled in for each added item, and the History lists what was added and why. An item already on the sheet is changed under **Change Quantities** instead. Only the head the sheet is waiting for can add items; later approvers (Finance, Operation) can change quantities but not add items. **The Store** (users with the Store correction right) can edit any department's requisition and add items to it from the moment it reaches the Store until it is merged into a Final Requisition or approved: in **Purchase Requisition** (All Requisitions) and **Requested** such a row has an **Edit** button, which opens the ordinary form where lines can be changed, removed or added, and the requisition page has an **Add Items** card (give a reason; it is saved in the History as done by the Store). An item already on the sheet is changed with **Change Quantities** or **Edit** instead. Adding items does not approve the sheet: press **Approve** when ready.
 3. Any Store user opens the **Requested** tab and presses **Received**.
    The number on the **Requested** tab counts only the sheets waiting for the Store to press **Received**. Sheets still with a head, already received, or with a later approver (Finance, Operation) are not counted, and neither are Final Requisitions.
 
-**Who sees a requisition, and when.** A requisition is shown to people in the order of its approval, never ahead of it. While it is with the Section / Department Head it is shown only to the person who raised it, that head and Admin. It appears for the Store side (Store, Store Head, Management) only after the head has approved it. On an Individual sheet, Finance & Commercial Head sees it when the Store has received it, and Operation Head when Finance has approved it. Each person named on a sheet's approval plan sees it from the moment it reaches them and keeps seeing it afterwards. Nobody else sees it: a department head who is not the one assigned to check a section's sheet does not see it either. If a sheet is returned, it goes out of sight of everyone but its raiser and the head until it is approved again. Admin sees everything. The same applies to the lists, **My Approvals** (the **All Pending** tab shows Management only what has reached them), and the sheet's own link: a sheet not yet shown to you answers "not found". Sheets from before the stage engine keep the old rule (Management and the department's head can open them).
+**Who sees a requisition, and when.** A requisition is shown to people in the order of its approval, never ahead of it. While it is with the Section / Department Head it is shown only to the person who raised it, that head and Admin. It appears for the Store side (Store, Store Head, Management) only after the head has approved it. On an Individual sheet, Finance & Commercial Head sees it when the Store has received it, and Operation Head when Finance has approved it. Each person named on a sheet's approval plan sees it from the moment it reaches them and keeps seeing it afterwards. Nobody else sees it: a department head who is not the one assigned to check a section's sheet does not see it either. If a sheet is returned, it goes out of sight of everyone but its raiser and the head until it is approved again. Admin sees everything. The same applies to the lists, **Requisition Approvals** (the **All Pending** tab shows Management only what has reached them), and the sheet's own link: a sheet not yet shown to you answers "not found". Sheets from before the stage engine keep the old rule (Management and the department's head can open them).
 
 **What each tab is for.** The tabs above the list are one row of buttons, each with its own job:
 - **All Requisitions**: every requisition, newest first, the full history. Each row has an **SL** number. The **Section** column shows the section the sheet was raised for; for a department with no sections (Accounts, for example) it shows the department, and **All** only on a Final Requisition.
-- **My Approvals**: what is waiting for you personally, at the step Admin gave you.
+- **Requisition Approvals**: what is waiting for you personally, at the step Admin gave you.
 - **Requested** (Store only): the Store's work queue. By default **Show: Needs Store action** lists only sheets waiting for **Received** and received Monthly sheets waiting to be merged, oldest first. Sheets that have moved on (approved, with Finance, merged) are not repeated here; find them in **All Requisitions**, or choose **Show: Everything sent to Store**. The **Status** filter appears only in that second view, because every row of the queue has the same status. The queue opens on **All months**, so work from an earlier month (for example last month's received Monthly sheets waiting to be merged) is never hidden; the **Everything sent to Store** view opens on the current month. **Ready to Merge** also shows every month, with the tick boxes and **Merge into Final Requisition**.
 
 Store users do not raise sheets for a section. Each section raises its own.
@@ -1143,7 +1143,7 @@ The same items come every month, so the Store joins one month's received sheets 
 Store Head -> Finance & Commercial -> Operation Head (final approval)
 ```
 
-Each approver finds it under **My Approvals** and presses **Approve** or **Return**. The final sheets are listed under the **Final Requisitions** tab.
+Each approver finds it under **Requisition Approvals** and presses **Approve** or **Return**. The final sheets are listed under the **Final Requisitions** tab.
 
 If a final sheet is deleted or cancelled, its department sheets become free to merge again.
 
@@ -1165,6 +1165,8 @@ If a final sheet is deleted or cancelled, its department sheets become free to m
 The **Category Summary** is built from the same lines, so its category amounts and total are the Final Requisition's figures. The **Monthly Report** recalculates stock across sheets, so its totals can differ slightly.
 
 **Stock Report: Stock by Unit.** A total quantity across Piece, Kg, Carton and Box means nothing, so the Stock Report no longer shows one. The **Stock by Unit** card shows the three units with most items and their stock; **View all** lists every unit. It follows the filters (month, category, supplier, status). A unit written several ways (Pcs, Pieces, Piece) is counted as one, under the spelling most items already use, and new items are saved with that one spelling. The Total row of the table is unchanged.
+
+**Two approval lists in the side menu.** **Requisition Approvals** (top of the menu, under Dashboard) lists the *purchase requisitions* waiting for your decision. **Payment Approvals** (under Approvals) lists the *payment requests (PRA)* waiting for your check or approval. Each has a red number when something is waiting for you. You see only the lists that apply to your role.
 
 **Requisition items: search.** On a requisition (including a merged Final requisition), the **Items** table has a search bar above it. Type in **Search items** to find items by SKU, name, specification, section or remark (separate several words with a comma, for example *tape, oil*); choose a **Category** and/or a **Section** (an item asked for by several sections is listed under each of them); the count shows how many items match, and **Clear** shows all again. While a search or category is on, the Category Sum rows are hidden. The table uses larger, darker type so it is easy to read.
 
@@ -1572,7 +1574,7 @@ One click links every line of that material for the buyer. Nothing is linked unl
 
 **Approval History order.** On a payment request's review page, **Approval History** lists the decisions in step order (Step 1, 2, 3 and so on, the order set under PRA Approval Steps), not in the order of the steps' internal ids.
 
-**PRA History (was "All PRAs").** Under **PRA Approvals** the second tab is now **PRA History**. It lists every payment request you raised, decided on, or that passed through **your step**. If two Accounts checkers share a step, a request approved by either of them shows for both (the **Your Decision** column says "by [name]" when a teammate did it). People at other steps, or on other buyers, do not see it. Admin sees every request. **My Step** still shows only what is waiting for you.
+**PRA History (was "All PRAs").** Under **Payment Approvals** the second tab is now **PRA History**. It lists every payment request you raised, decided on, or that passed through **your step**. If two Accounts checkers share a step, a request approved by either of them shows for both (the **Your Decision** column says "by [name]" when a teammate did it). People at other steps, or on other buyers, do not see it. Admin sees every request. **My Step** still shows only what is waiting for you.
 
 **PO List (General Stock, read-only).** Under **General Stock** in the left menu there is a **PO List** entry (above Receiving) for Store users. It lists the **issued** purchase orders (Issued, Partly Received, Received) with PO No, date, supplier, items, amount and status. Search by PO number, supplier or item, or filter by status. Press **Print** in the list to open the PO as a PDF to print or save. Press **View** to open a PO: use **Print / PDF** or **Excel Download** at the top, and you see each item with what was **ordered**, **received** and **still to come**, and the printed PO below it. This screen is for looking only: there is no Edit, Check, Authorise, Cancel or Delete. Those stay on **Internal POs** under Purchasing. Drafts and cancelled POs are not shown here.
 

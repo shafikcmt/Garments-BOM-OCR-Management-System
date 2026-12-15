@@ -19,7 +19,7 @@
 @section('content')
 <div class="container-fluid">
     <x-breadcrumb :items="[
-        ['label' => 'PRA Approvals', 'url' => route('pra_departmental.all')],
+        ['label' => 'Payment Approvals', 'url' => route('pra_departmental.all')],
         ['label' => $paymentRequest->request_no, 'url' => route('pra_departmental.show', $paymentRequest)],
         ['label' => 'PRA Sheet'],
     ]" />

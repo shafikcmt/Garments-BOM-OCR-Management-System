@@ -185,7 +185,7 @@
     {{-- Back to the list this user actually has: the queue while it is their
          step, otherwise All PRAs (an admin has no queue at all). --}}
     <x-breadcrumb :items="[
-        ['label' => 'PRA Approvals', 'url' => $canAct ? route('pra_departmental.index') : route('pra_departmental.all')],
+        ['label' => 'Payment Approvals', 'url' => $canAct ? route('pra_departmental.index') : route('pra_departmental.all')],
         ['label' => $paymentRequest->request_no],
     ]" />
 

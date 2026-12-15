@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'PRA Approvals — PRA History')
+@section('title', 'Payment Approvals — PRA History')
 
 @section('styles')
 @include('supply-chain.bookings.partials._po-module-theme')
@@ -14,7 +14,7 @@
 @section('content')
 <div class="container-fluid po-scope pra-all">
     <x-breadcrumb :items="[
-        ['label' => 'PRA Approvals'],
+        ['label' => 'Payment Approvals'],
         ['label' => 'PRA History'],
     ]" />
 

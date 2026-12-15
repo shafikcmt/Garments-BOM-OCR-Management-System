@@ -9,7 +9,7 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 /**
- * My Approvals (step 3e): the sheets waiting for the signed-in user, the ones
+ * Requisition Approvals (step 3e): the sheets waiting for the signed-in user, the ones
  * returned to them, and Admin / Management's read-only All Pending tab. The
  * sidebar badge counts the very list the page shows.
  *
@@ -64,13 +64,13 @@ it('lists the waiting sheets for the head, and the sidebar badge equals the list
     $response->assertSee($first->requisition_no)->assertSee('Review')->assertSee('Waiting for you');
 
     // The badge in the sidebar and the tab: one waiting.
-    expect($response->getContent())->toMatch('/My Approvals\s*<span class="badge[^>]*>1<\/span>/');
+    expect($response->getContent())->toMatch('/Requisition Approvals\s*<span class="badge[^>]*>1<\/span>/');
 
     // A second sheet in the same section, then the list and the badge both say 2.
     $second = rmaSubmit($raiser);
     $response = $this->actingAs($head)->get(route('store.stock.requisitions.my-approvals'))->assertOk();
     $response->assertSee($first->requisition_no)->assertSee($second->requisition_no);
-    expect($response->getContent())->toMatch('/My Approvals\s*<span class="badge[^>]*>2<\/span>/');
+    expect($response->getContent())->toMatch('/Requisition Approvals\s*<span class="badge[^>]*>2<\/span>/');
 
     // Another section's head has none of them.
     $this->actingAs($this->approvers['hr'])->get(route('store.stock.requisitions.my-approvals'))
@@ -173,7 +173,7 @@ it('lists a sheet in All Pending at its Store team stage, and not once it is can
         ->assertOk()->assertDontSee(">".$sheet->requisition_no."<", false);
 });
 
-it('offers My Approvals in the sidebar to a department user and highlights only that entry', function () {
+it('offers Requisition Approvals in the sidebar to a department user and highlights only that entry', function () {
     [$head] = rmaSection('Cutting');
 
     $html = $this->actingAs($head)->get(route('store.stock.requisitions.index'))->assertOk()->getContent();
@@ -183,7 +183,7 @@ it('offers My Approvals in the sidebar to a department user and highlights only 
     expect(substr_count($html, 'sidebar-nav-link is-active'))->toBe(1);
 });
 
-it('puts My Approvals directly under Dashboard as a top-level item, for every role that sees it', function () {
+it('puts Requisition Approvals directly under Dashboard as a top-level item, for every role that sees it', function () {
     $roles = [
         'admin' => [],
         'management' => [],
@@ -198,7 +198,7 @@ it('puts My Approvals directly under Dashboard as a top-level item, for every ro
         $user = rmaUser($role, [], $permissions);
         $html = $this->actingAs($user)->get(route('store.stock.requisitions.my-approvals'))->assertOk()->getContent();
 
-        // Dashboard, then immediately the next top-level item is My Approvals.
+        // Dashboard, then immediately the next top-level item is Requisition Approvals.
         expect($html)->toMatch('/Dashboard<\/span>(?:\s*<\/span>)?\s*<\/a>\s*<\/li>\s*<li class="sidebar-item">\s*<a href="[^"]*requisitions\/my-approvals"/', $role);
 
         // Never as a link inside a group.
@@ -206,7 +206,7 @@ it('puts My Approvals directly under Dashboard as a top-level item, for every ro
     }
 });
 
-it('does not offer My Approvals to a user without the requisition permission', function () {
+it('does not offer Requisition Approvals to a user without the requisition permission', function () {
     $user = rmaUser('merchant', [], []);
 
     $html = $this->actingAs($user)->get(route('merchant.dashboard'))->assertOk()->getContent();
@@ -214,16 +214,16 @@ it('does not offer My Approvals to a user without the requisition permission', f
     expect($html)->not->toContain('requisitions/my-approvals');
 });
 
-it('leads a requisition-only raiser\'s menu with My Approvals, with no Main Menu heading', function () {
+it('leads a requisition-only raiser\'s menu with Requisition Approvals, with no Main Menu heading', function () {
     $raiser = rmaUser('requisition_raiser', [], ['store.requisition.view', 'store.requisition.create']);
 
     $html = $this->actingAs($raiser)->get(route('store.stock.requisitions.index'))->assertOk()->getContent();
     $sidebar = substr($html, strpos($html, 'id="appSidebar"'));
     $sidebar = substr($sidebar, 0, strpos($sidebar, '</nav>'));
 
-    expect($sidebar)->toContain('My Approvals')
+    expect($sidebar)->toContain('Requisition Approvals')
         ->and($sidebar)->not->toContain('Main Menu')
-        ->and(strpos($sidebar, 'My Approvals'))->toBeLessThan(strpos($sidebar, 'Purchase Requisition'));
+        ->and(strpos($sidebar, 'Requisition Approvals'))->toBeLessThan(strpos($sidebar, 'Purchase Requisition'));
 });
 
 it('counts waiting days as calendar days on the Dhaka clock, across Dhaka midnight', function () {

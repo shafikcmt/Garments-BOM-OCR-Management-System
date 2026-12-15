@@ -18,7 +18,7 @@
 @endphp
 <div class="container-fluid">
     <x-breadcrumb :items="[
-        ['label' => 'PRA Approvals'],
+        ['label' => 'Payment Approvals'],
         ['label' => 'Review'],
     ]" />
 

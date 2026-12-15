@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'PRA Approvals — My Step')
+@section('title', 'Payment Approvals — My Step')
 
 @section('styles')
 {{-- The module token layer shared with PO Generation. These screens produce
@@ -28,7 +28,7 @@
 @section('content')
 <div class="container-fluid po-scope pra-queue">
     <x-breadcrumb :items="[
-        ['label' => 'PRA Approvals'],
+        ['label' => 'Payment Approvals'],
         ['label' => 'My Step'],
     ]" />
 
