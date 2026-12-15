@@ -164,8 +164,8 @@ class ExcelFileController extends Controller
         $allMatchingRowIds = (clone $rowsQuery)->orderBy('row_number')->pluck('id')->all();
 
         // Totals of the money columns (PI Amount, Budget Amount) over every row the search /
-        // filter / ticks match, all pages, shown under the column title. Only while something
-        // is filtered; an unfiltered sheet shows none. Commas and spaces in the text are ignored.
+        // filter / ticks match, all pages, shown under the column title (the whole sheet when
+        // nothing is filtered). Commas and spaces in the text are ignored.
         $piAmountHeaderIds = array_values(array_intersect($this->headerIdsForCanonical('pi_amount'), $visibleHeaderIds));
         $budgetAmountHeaderIds = array_values(array_intersect($this->headerIdsForCanonical('budget_amount'), $visibleHeaderIds));
         $filteredRowCount = count($allMatchingRowIds);
@@ -186,18 +186,19 @@ class ExcelFileController extends Controller
             ->pluck('id')->map(fn ($id) => (int) $id)->all();
         $sumHeaderIds = array_values(array_unique(array_merge($piAmountHeaderIds, $budgetAmountHeaderIds, $qtyHeaderIds)));
 
-        if ($isFiltered) {
-            foreach ($sumHeaderIds as $sumHeaderId) {
-                $columnTotals[$sumHeaderId] = round(
-                    ExcelCell::query()
-                        ->whereIn('row_id', $allMatchingRowIds)
-                        ->where('header_id', $sumHeaderId)
-                        ->whereNotNull('value')
-                        ->pluck('value')
-                        ->sum(fn ($value) => (float) preg_replace('/[^0-9.\-]/', '', (string) $value)),
-                    2
-                );
+        // Always totalled: the whole sheet when nothing is filtered, the matching rows otherwise.
+        // Chunked so a large sheet never exceeds the database's bind-variable limit.
+        foreach ($sumHeaderIds as $sumHeaderId) {
+            $sum = 0.0;
+            foreach (array_chunk($allMatchingRowIds, 900) as $idChunk) {
+                $sum += ExcelCell::query()
+                    ->whereIn('row_id', $idChunk)
+                    ->where('header_id', $sumHeaderId)
+                    ->whereNotNull('value')
+                    ->pluck('value')
+                    ->sum(fn ($value) => (float) preg_replace('/[^0-9.\-]/', '', (string) $value));
             }
+            $columnTotals[$sumHeaderId] = round($sum, 2);
         }
 
         // The exact-match style group, computed INDEPENDENTLY of the substring
