@@ -1047,7 +1047,9 @@ class PurchaseRequisition extends Model
 
             // The Store's side by permission: every sheet that has reached
             // the Store. Grouped, so its ORs cannot escape the closure.
-            if ($storeDesk) {
+            // Management alone is not the Store's desk: it sees the sheets it is
+            // named on in the approval map, not every sheet that reached the Store.
+            if ($storeDesk && self::readsEveryReachedSheet($user)) {
                 $q->orWhere(fn (Builder $s) => $s->reachedStore());
             }
 
@@ -1100,7 +1102,7 @@ class PurchaseRequisition extends Model
             return true;
         }
 
-        if (self::worksStoreDesk($user) && $this->hasReachedStore()) {
+        if (self::worksStoreDesk($user) && self::readsEveryReachedSheet($user) && $this->hasReachedStore()) {
             return true;
         }
 
@@ -1144,6 +1146,22 @@ class PurchaseRequisition extends Model
         // Admin alone. Management reads a sheet when it reaches the Store, like every
         // Store-side user: the approval order is not broken for anyone.
         return $user->hasRole('admin');
+    }
+
+    /**
+     * Whether the user reads EVERY sheet that has reached the Store. The Store
+     * roles, Admin, anyone ticked for Received / Final Requisition, and the Store
+     * Head do. A user on the Management role alone does not: they see what they
+     * raised and the sheets whose approval map names them, so Individual sheets
+     * that only another approver signs never crowd their list.
+     */
+    public static function readsEveryReachedSheet(?User $user): bool
+    {
+        return $user !== null
+            && ($user->hasAnyRole(['store', 'admin'])
+                || $user->can('store.requisition.final')
+                || $user->can('store.requisition.review')
+                || self::isStoreHead($user));
     }
 
     /**
@@ -1243,6 +1261,6 @@ class PurchaseRequisition extends Model
      */
     public static function listLabelFor(?User $user): string
     {
-        return self::worksStoreDesk($user) ? 'All Requisitions' : 'My Requisitions';
+        return (self::worksStoreDesk($user) && self::readsEveryReachedSheet($user)) ? 'All Requisitions' : 'My Requisitions';
     }
 }
