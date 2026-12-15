@@ -1,8 +1,7 @@
 {{--
-    Search / filter and reading options for the Items table of a requisition.
-    The table rows carry data-gx-row (and data-search, data-cat); the table is
-    inside #gxItemsCard. Nothing is saved on the server: the reading options
-    (text size, bold, font) are remembered in this browser only.
+    Search / filter for the Items table of a requisition, and the clearer
+    reading style of that table. The table rows carry data-gx-row (and
+    data-search, data-cat); the table is inside #gxItemsCard.
 --}}
 @php($categories = $requisition->items->map(fn ($l) => optional($l->itemCategory)->name)->filter()->unique()->sort()->values())
 <style>
@@ -10,15 +9,17 @@
     #gxItemsCard .gx-line-tools label { font-size: .75rem; font-weight: 600; color: #475569; margin-bottom: .2rem; display: block; }
     #gxItemsCard .gx-line-tools .gx-grow { flex: 1 1 260px; }
     #gxItemsCard .gx-line-tools .gx-sep { border-left: 1px solid #cbd5e1; align-self: stretch; margin: 0 .25rem; }
-    #gxItemsCard .gx-line-table { font-family: var(--gx-ff, inherit); }
+    /* A clear, fixed reading style for the table: larger type, dark text, firmer headings. */
+    #gxItemsCard .gx-line-table { font-family: "Segoe UI", Roboto, Arial, sans-serif; }
     #gxItemsCard .gx-line-table th,
     #gxItemsCard .gx-line-table td,
-    #gxItemsCard .gx-line-table .small { font-size: var(--gx-fs, 13px); }
-    #gxItemsCard .gx-line-table thead th { font-size: calc(var(--gx-fs, 13px) - 1px); }
-    #gxItemsCard .gx-line-table td { color: #0f172a; }
-    #gxItemsCard .gx-line-table.gx-bold td { font-weight: 700; }
+    #gxItemsCard .gx-line-table .small { font-size: 14px; line-height: 1.35; }
+    #gxItemsCard .gx-line-table thead th { font-size: 12.5px; font-weight: 700; color: #1e293b; letter-spacing: .02em; }
+    #gxItemsCard .gx-line-table tbody td { color: #0f172a; font-weight: 500; padding-top: .6rem; padding-bottom: .6rem; }
+    #gxItemsCard .gx-line-table tbody td.fw-bold,
+    #gxItemsCard .gx-line-table tbody td .fw-bold { font-weight: 700; }
     #gxItemsCard .gx-line-table .text-muted { color: #475569 !important; }
-    #gxItemsCard .gx-line-table .badge { font-size: .85em; }
+    #gxItemsCard .gx-line-table .badge { font-size: .8em; }
     #gxItemsCard [data-gx-row][hidden] { display: none; }
 </style>
 <div class="gx-line-tools" data-gx-tools>
@@ -37,50 +38,20 @@
         <span class="small text-muted" data-gx-count aria-live="polite"></span>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-gx-clear><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</button>
     </div>
-    <span class="gx-sep d-none d-lg-block" aria-hidden="true"></span>
-    <div style="min-width:120px;">
-        <label for="gxFs">Text size</label>
-        <select id="gxFs" class="form-select form-select-sm">
-            <option value="12">Small (12)</option>
-            <option value="13">Normal (13)</option>
-            <option value="14">Medium (14)</option>
-            <option value="15">Large (15)</option>
-            <option value="16">Larger (16)</option>
-            <option value="18">Extra large (18)</option>
-        </select>
-    </div>
-    <div style="min-width:150px;">
-        <label for="gxFf">Font</label>
-        <select id="gxFf" class="form-select form-select-sm">
-            <option value="">Default</option>
-            <option value="Arial, Helvetica, sans-serif">Arial</option>
-            <option value="Verdana, Geneva, sans-serif">Verdana</option>
-            <option value="Tahoma, Geneva, sans-serif">Tahoma</option>
-            <option value="'Segoe UI', Roboto, sans-serif">Segoe UI</option>
-            <option value="'Times New Roman', Times, serif">Times New Roman</option>
-            <option value="'Courier New', monospace">Courier New</option>
-        </select>
-    </div>
-    <div class="form-check mb-1">
-        <input class="form-check-input" type="checkbox" id="gxBold">
-        <label class="form-check-label" for="gxBold" style="font-size:.85rem;font-weight:600;">Bold text</label>
-    </div>
-    <button type="button" class="btn btn-sm btn-outline-secondary" data-gx-reset><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Reset view</button>
 </div>
 <script>
-(function () {
+document.addEventListener('DOMContentLoaded', function () {
+    // The rows are written after this bar, so they are read once the page has loaded.
     var card = document.getElementById('gxItemsCard');
     if (!card) return;
-    var table = card.querySelector('.gx-line-table');
     var rows = Array.prototype.slice.call(card.querySelectorAll('[data-gx-row]'));
     var sums = Array.prototype.slice.call(card.querySelectorAll('.gx-cat-sum'));
     var q = document.getElementById('gxItemSearch'), cat = document.getElementById('gxItemCat');
-    var fs = document.getElementById('gxFs'), ff = document.getElementById('gxFf'), bold = document.getElementById('gxBold');
     var count = card.querySelector('[data-gx-count]');
-    var KEY = 'gx_items_view';
 
     function filter() {
         var needle = q.value.trim().toLowerCase(), c = cat.value, shown = 0;
+        // Several words separated by a comma find any of them: "tape, oil".
         var words = needle.split(',').map(function (w) { return w.trim(); }).filter(Boolean);
         rows.forEach(function (r) {
             var ok = (c === '' || r.dataset.cat === c) &&
@@ -94,24 +65,9 @@
         count.textContent = on ? shown + ' of ' + rows.length + ' items' : rows.length + ' items';
     }
 
-    function view() {
-        card.style.setProperty('--gx-fs', fs.value + 'px');
-        if (ff.value) card.style.setProperty('--gx-ff', ff.value); else card.style.removeProperty('--gx-ff');
-        table.classList.toggle('gx-bold', bold.checked);
-        try { localStorage.setItem(KEY, JSON.stringify({fs: fs.value, ff: ff.value, bold: bold.checked})); } catch (e) { /* storage blocked: the view still applies for this page */ }
-    }
-
-    try {
-        var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-        if (saved) { fs.value = saved.fs || '13'; ff.value = saved.ff || ''; bold.checked = !!saved.bold; }
-    } catch (e) { /* ignore */ }
-    if (!fs.value) fs.value = '13';
-
     q.addEventListener('input', filter);
     cat.addEventListener('change', filter);
-    [fs, ff, bold].forEach(function (el) { el.addEventListener('change', view); });
     card.querySelector('[data-gx-clear]').addEventListener('click', function () { q.value = ''; cat.value = ''; filter(); q.focus(); });
-    card.querySelector('[data-gx-reset]').addEventListener('click', function () { fs.value = '13'; ff.value = ''; bold.checked = false; view(); });
-    filter(); view();
-})();
+    filter();
+});
 </script>
