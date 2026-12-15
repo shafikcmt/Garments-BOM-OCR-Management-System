@@ -22,7 +22,7 @@
     @include('store.stock._stock-ui')
 
     <x-page-header icon="inbox" eyebrow="General Stock" title="Requisition Approvals"
-                   copy="{{ $tab === 'all' ? 'Every requisition waiting at any stage. View only.' : 'Waiting for you personally, at the step Admin gave you. The Store\'s own queue is under Requested.' }}">
+                   copy="{{ $tab === 'all' ? 'Every requisition waiting at any stage. View only.' : ($tab === 'done' ? 'Requisitions you have already approved.' : 'Waiting for you personally, at the step Admin gave you.') }}">
         <x-slot:actions>
             <a href="{{ route('store.stock.requisitions.index') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{{ \App\Models\PurchaseRequisition::listLabelFor(auth()->user()) }}
@@ -34,14 +34,60 @@
 
     @include('store.stock.requisitions._tabs', ['active' => 'approvals'])
 
-    @if($overview)
-        <ul class="nav nav-pills mb-3">
-            <li class="nav-item"><a class="nav-link {{ $tab === 'mine' ? 'active' : '' }}" href="{{ route('store.stock.requisitions.my-approvals') }}">Waiting for me</a></li>
+    <ul class="nav nav-pills mb-3">
+        <li class="nav-item"><a class="nav-link {{ $tab === 'mine' ? 'active' : '' }}" href="{{ route('store.stock.requisitions.my-approvals') }}">Waiting for me</a></li>
+        <li class="nav-item"><a class="nav-link {{ $tab === 'done' ? 'active' : '' }}" href="{{ route('store.stock.requisitions.my-approvals', ['tab' => 'done']) }}">Approved by me</a></li>
+        @if($overview)
             <li class="nav-item"><a class="nav-link {{ $tab === 'all' ? 'active' : '' }}" href="{{ route('store.stock.requisitions.my-approvals', ['tab' => 'all']) }}">All Pending</a></li>
-        </ul>
-    @endif
+        @endif
+    </ul>
 
-    @if($tab === 'all')
+    @if($tab === 'done')
+        <div class="card gx-stock-card">
+            <div class="gx-stock-card-body">
+                <div class="gx-stock-card-head">
+                    <h5 class="mb-0">Approved by me <span class="badge bg-primary-subtle text-primary ms-1">{{ $done->total() }}</span></h5>
+                    <span class="text-muted small">Newest first.</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle gx-stock-table">
+                        <thead>
+                            <tr>
+                                <th style="width:48px;">SL</th>
+                                <th>Requisition No</th>
+                                <th>Department</th>
+                                <th>Raised by</th>
+                                <th>My stage</th>
+                                <th>Approved on</th>
+                                <th>Now</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($done as $s)
+                                @php($r = $s->requisition)
+                                <tr>
+                                    <td class="text-muted small">{{ $done->firstItem() + $loop->index }}</td>
+                                    <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
+                                    <td>{{ $r->isDepartmentLevel() ? ($r->indentSection?->name ?: $r->departmentLabel()) : 'Store' }}</td>
+                                    <td>{{ $r->createdBy?->name ?: '—' }}</td>
+                                    <td>{{ $s->displayLabel() }}</td>
+                                    <td class="text-muted">{{ $s->acted_at?->format('d-M-Y') ?: '—' }}</td>
+                                    <td>{{ $r->statusLabel() }}</td>
+                                    <td class="text-end">
+                                        <a href="{{ route('store.stock.requisitions.show', $r) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="8" class="text-center text-muted py-4">You have not approved any requisition yet.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                {{ $done->links() }}
+            </div>
+        </div>
+    @elseif($tab === 'all')
         <div class="card gx-stock-card">
             <div class="gx-stock-card-body">
                 <div class="gx-stock-card-head">
@@ -207,7 +253,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ $canMergeIndividual ? 9 : 8 }}" class="text-center text-muted py-4">Nothing is waiting for you.</td></tr>
+                                <tr><td colspan="{{ $canMergeIndividual ? 9 : 8 }}" class="text-center text-muted py-4">Nothing is waiting for you. <a href="{{ route('store.stock.requisitions.my-approvals', ['tab' => 'done']) }}">See requisitions you approved earlier</a>.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

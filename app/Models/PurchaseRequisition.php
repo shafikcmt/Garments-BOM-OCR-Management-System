@@ -484,12 +484,18 @@ class PurchaseRequisition extends Model
             return $query->whereRaw('1 = 0');
         }
 
-        if ($user->hasAnyRole(['admin', 'management'])) {
+        if ($user->hasRole('admin')) {
             return $query;
         }
 
         $departments = RequisitionDepartmentHead::departmentsHeadedBy($user);
         $sections = RequisitionDepartmentHead::sectionsHeadedBy($user);
+
+        // Management stands in for a head only on a sheet it can open: a sheet
+        // whose approval map names someone else is not its to review.
+        if ($user->hasRole('management') && $departments === [] && $sections === []) {
+            return $query->visibleTo($user);
+        }
 
         if ($departments === [] && $sections === []) {
             return $query->whereRaw('1 = 0');
@@ -1082,8 +1088,10 @@ class PurchaseRequisition extends Model
             // the Section Head…) opens what they are asked to approve: from the moment the
             // sheet reaches their stage (this round), not before, so the order of approval
             // is never skipped. Once it has finished, everyone on its plan can read it.
+            // Never a draft: an unsubmitted sheet is its raiser's alone.
             $q->orWhereHas('stages', fn (Builder $st) => $st
                 ->where('assignee_user_id', $user->id)
+                ->whereHas('requisition', fn (Builder $r) => $r->where('status', '<>', self::STATUS_DRAFT))
                 ->whereRaw('purchase_requisition_stages.cycle = (select max(s2.cycle) from purchase_requisition_stages s2 where s2.purchase_requisition_id = purchase_requisition_stages.purchase_requisition_id)')
                 ->where(fn (Builder $reached) => $reached
                     ->whereColumn('purchase_requisition_stages.sequence', '<=', 'purchase_requisitions.current_stage')
@@ -1113,6 +1121,10 @@ class PurchaseRequisition extends Model
 
         // The plan's assignee, from the moment the sheet reaches their stage (see scopeVisibleTo()).
         if ($this->usesStageEngine()) {
+            if ($this->status === self::STATUS_DRAFT) {
+                return false;
+            }
+
             $cycle = (int) $this->stages()->max('cycle');
 
             return $this->stages()

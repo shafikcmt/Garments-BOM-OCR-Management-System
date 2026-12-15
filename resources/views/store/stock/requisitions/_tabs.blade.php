@@ -13,7 +13,8 @@
 --}}
 @php
     $user = auth()->user();
-    $seesQueue = \App\Models\PurchaseRequisition::worksStoreDesk($user);
+    $seesQueue = \App\Models\PurchaseRequisition::worksStoreDesk($user)
+        && \App\Models\PurchaseRequisition::readsEveryReachedSheet($user);
 @endphp
 <style>
     /* One row of segmented tabs: a soft track, the open tab raised on it. */

@@ -11,6 +11,7 @@ use App\Models\ItemCategory;
 use App\Models\PurchaseRequisition;
 use App\Models\PurchaseRequisitionAction;
 use App\Models\PurchaseRequisitionItem;
+use App\Models\PurchaseRequisitionStage;
 use App\Models\RequisitionDepartmentHead;
 use App\Models\StockItem;
 use App\Models\User;
@@ -206,7 +207,8 @@ class PurchaseRequisitionController extends Controller
     public function requested(Request $request)
     {
         abort_unless(
-            PurchaseRequisition::worksStoreDesk($request->user()),
+            PurchaseRequisition::worksStoreDesk($request->user())
+                && PurchaseRequisition::readsEveryReachedSheet($request->user()),
             403,
             'Only the Store team can review incoming requisitions.'
         );
@@ -319,6 +321,31 @@ class PurchaseRequisitionController extends Controller
         $overview = $user->hasAnyRole(['admin', 'management']);
         $tab = ($overview && $request->query('tab') === 'all') ? 'all' : 'mine';
 
+        // Done by me: the sheets this user has already approved, newest first —
+        // so a user with nothing waiting can still look back at earlier ones.
+        if ($request->query('tab') === 'done') {
+            $done = PurchaseRequisitionStage::query()
+                ->where('acted_by', $user->id)
+                ->where('status', PurchaseRequisitionStage::STATUS_APPROVED)
+                ->whereHas('requisition')
+                ->with(['requisition.indentSection', 'requisition.createdBy'])
+                ->orderByDesc('acted_at')
+                ->orderByDesc('id')
+                ->paginate(25)
+                ->withQueryString();
+
+            return view('store.stock.requisitions.my-approvals', [
+                'tab' => 'done',
+                'overview' => $overview,
+                'waiting' => collect(),
+                'returned' => collect(),
+                'returnNotes' => collect(),
+                'all' => null,
+                'done' => $done,
+                'details' => [],
+            ]);
+        }
+
         $waiting = $this->workflow->waitingForOnce($user);
 
         $returned = PurchaseRequisition::query()
@@ -361,6 +388,7 @@ class PurchaseRequisitionController extends Controller
             'returned' => $returned,
             'returnNotes' => $returnNotes,
             'all' => $all,
+            'done' => null,
             'details' => $details,
         ]);
     }
