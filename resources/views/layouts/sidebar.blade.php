@@ -140,7 +140,7 @@
             ->count();
         $poWaiting = \App\Models\GsPurchaseOrder::query()
             ->where(fn ($q) => $q
-                ->when($storeUser->can('store.purchase_po.review'), fn ($w) => $w->orWhere(fn ($d) => $d->where('status', \App\Models\GsPurchaseOrder::STATUS_DRAFT)->where('created_by', '<>', $storeUser->id)))
+                ->when($storeUser->can('store.purchase_po.review'), fn ($w) => $w->orWhere(fn ($d) => $d->where('status', \App\Models\GsPurchaseOrder::STATUS_DRAFT)->when(! \App\Services\PurchaseOrderService::isDesignatedChecker($storeUser), fn ($x) => $x->where('created_by', '<>', $storeUser->id))))
                 ->when($storeUser->can('store.purchase_po.approve'), fn ($w) => $w->orWhere(fn ($c) => $c->where('status', \App\Models\GsPurchaseOrder::STATUS_CHECKED)->where('created_by', '<>', $storeUser->id)->where('checked_by', '<>', $storeUser->id))))
             ->when(! $storeUser->can('store.purchase_po.review') && ! $storeUser->can('store.purchase_po.approve'), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();

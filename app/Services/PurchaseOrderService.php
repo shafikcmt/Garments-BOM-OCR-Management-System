@@ -453,10 +453,20 @@ class PurchaseOrderService
         });
     }
 
-    /** True for a user holding the Internal PO: Check grant (Admin is left out, so Admin keeps the usual two-person control). */
+    /**
+     * True for a user who is DESIGNATED as a PO checker: the Internal PO: Check grant is really
+     * assigned to them (on PO format & approvers, or their role). Admin passes every permission
+     * check automatically, so an Admin counts only when the grant is actually given to them;
+     * an Admin who is not designated keeps the usual two-person control.
+     */
+    public static function isDesignatedChecker(User $user): bool
+    {
+        return $user->getAllPermissions()->contains('name', 'store.purchase_po.review');
+    }
+
     private function makerIsChecker(User $user): bool
     {
-        return ! $user->hasRole('admin') && $user->can('store.purchase_po.review');
+        return self::isDesignatedChecker($user);
     }
 
     /**
@@ -500,7 +510,9 @@ class PurchaseOrderService
             throw ValidationException::withMessages(['po' => 'Only a draft purchase order can be checked.']);
         }
 
-        if ((int) $po->created_by === (int) $user->id) {
+        // A designated checker who made the PO has checked it by making it (an older draft of
+        // theirs can still be checked by them); everyone else needs a separate checker.
+        if ((int) $po->created_by === (int) $user->id && ! $this->makerIsChecker($user)) {
             throw ValidationException::withMessages(['po' => 'You made this purchase order, so someone else has to check it.']);
         }
 
@@ -601,7 +613,8 @@ class PurchaseOrderService
             // Reference No. alone stays editable after the PO is checked or
             // issued (a supplier's quotation ref often comes later); not once cancelled.
             'reference' => $po->status !== GsPurchaseOrder::STATUS_CANCELLED && $user->can('store.purchase_po.create'),
-            'check' => $po->isDraft() && $user->can('store.purchase_po.review') && (int) $po->created_by !== (int) $user->id,
+            'check' => $po->isDraft() && $user->can('store.purchase_po.review')
+                && ((int) $po->created_by !== (int) $user->id || self::isDesignatedChecker($user)),
             'send_back' => $po->status === GsPurchaseOrder::STATUS_CHECKED
                 && ($user->can('store.purchase_po.review') || $user->can('store.purchase_po.approve')),
             'authorise' => $po->status === GsPurchaseOrder::STATUS_CHECKED && $user->can('store.purchase_po.approve')
