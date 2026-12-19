@@ -34,86 +34,106 @@
 
     <x-flash />
 
-    {{-- At a glance: who it is for, how much, and who has signed it so far. --}}
-    <div class="card gx-stock-card mb-3">
-        <div class="gx-stock-card-body">
-            <div class="row g-3 align-items-center">
-                <div class="col-12 col-md-4">
-                    <div class="small text-muted text-uppercase fw-semibold">Supplier</div>
-                    <div class="fw-semibold fs-6">{{ $order->supplier_name }}</div>
-                    <div class="small text-muted">PO date {{ $order->po_date?->dmy() }}</div>
-                </div>
-                <div class="col-6 col-md-2">
-                    <div class="small text-muted text-uppercase fw-semibold">Items</div>
-                    <div class="fw-semibold fs-5">{{ $order->items->count() }}</div>
-                </div>
-                <div class="col-6 col-md-2">
-                    <div class="small text-muted text-uppercase fw-semibold">Amount</div>
-                    <div class="fw-semibold fs-5">{{ rtrim(rtrim(number_format((float) $order->total_amount, 2), '0'), '.') }}</div>
-                </div>
-                <div class="col-12 col-md-4">
-                    <div class="small"><span class="text-muted">Made by</span> <strong>{{ $order->creator?->name ?: '—' }}</strong></div>
-                    <div class="small"><span class="text-muted">Checked by</span> <strong>{{ $order->checkedBy?->name ?: 'Waiting' }}</strong></div>
-                    <div class="small"><span class="text-muted">Authorised by</span> <strong>{{ $order->authorisedBy?->name ?: 'Waiting' }}</strong></div>
+    @php
+        $st = $order->status;
+        $cancelled = $st === 'cancelled';
+        $fmtQty = fn ($n) => rtrim(rtrim(number_format((float) $n, 4), '0'), '.') ?: '0';
+        $orderedQty = (float) $order->items->sum('qty');
+        $gotQty = (float) collect($received ?? [])->sum();
+        $pct = $orderedQty > 0 ? min(100, (int) round($gotQty / $orderedQty * 100)) : 0;
+        $isIssuedOn = in_array($st, ['issued', 'partially_received', 'received'], true);
+        // The four steps of a PO and where this one stands. done / current / todo.
+        $steps = [
+            ['label' => 'Made', 'who' => $order->creator?->name, 'at' => $order->created_at, 'state' => 'done'],
+            ['label' => 'Checked', 'who' => $order->checkedBy?->name, 'at' => $order->checked_at,
+                'state' => $order->checked_at ? 'done' : ($st === 'draft' && ! $cancelled ? 'current' : 'todo')],
+            ['label' => 'Authorised', 'who' => $order->authorisedBy?->name, 'at' => $order->authorised_at,
+                'state' => $order->authorised_at ? 'done' : ($st === 'checked' ? 'current' : 'todo')],
+            ['label' => 'Goods received', 'who' => null, 'at' => null,
+                'state' => $st === 'received' ? 'done' : (in_array($st, ['issued', 'partially_received'], true) ? 'current' : 'todo')],
+        ];
+    @endphp
+    <style>
+        .po-hero { border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; overflow: hidden; margin-bottom: 1rem; }
+        .po-hero-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem; padding: 1.25rem 1.5rem; }
+        .po-hero-supplier { flex: 1 1 260px; min-width: 0; }
+        .po-hero-supplier .po-k { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+        .po-hero-supplier .po-name { font-size: 1.25rem; font-weight: 700; color: #0f172a; line-height: 1.25; margin: .15rem 0 .3rem; }
+        .po-tiles { display: flex; flex-wrap: wrap; gap: .75rem; }
+        .po-tile { min-width: 120px; padding: .65rem .9rem; border: 1px solid #e2e8f0; border-radius: .75rem; background: #f8fafc; }
+        .po-tile .po-k { font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+        .po-tile .po-v { font-size: 1.2rem; font-weight: 700; color: #0f172a; }
+        .po-tile.accent { background: #eff6ff; border-color: #bfdbfe; } .po-tile.accent .po-v { color: #1d4ed8; }
+        .po-steps { display: flex; flex-wrap: wrap; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+        .po-step { flex: 1 1 180px; display: flex; gap: .65rem; align-items: flex-start; padding: .85rem 1.25rem; position: relative; }
+        .po-step + .po-step { border-left: 1px solid #e2e8f0; }
+        .po-dot { flex: 0 0 auto; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; font-weight: 700; background: #e2e8f0; color: #64748b; }
+        .po-step.done .po-dot { background: #16a34a; color: #fff; }
+        .po-step.current .po-dot { background: #f59e0b; color: #fff; box-shadow: 0 0 0 4px rgba(245, 158, 11, .2); }
+        .po-step .po-s-label { font-weight: 700; font-size: .85rem; color: #0f172a; }
+        .po-step.todo .po-s-label { color: #94a3b8; }
+        .po-step .po-s-sub { font-size: .76rem; color: #64748b; }
+        .po-step.current .po-s-sub { color: #b45309; font-weight: 600; }
+        .po-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .85rem 1.25rem; border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; margin-bottom: 1rem; }
+        .po-bar .po-note { flex: 1 1 280px; font-size: .84rem; color: #475569; }
+    </style>
+
+    <div class="po-hero">
+        <div class="po-hero-top">
+            <div class="po-hero-supplier">
+                <div class="po-k">Supplier</div>
+                <div class="po-name">{{ $order->supplier_name }}</div>
+                <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+                    @include('store.purchasing._badge', ['status' => $order->status, 'label' => $order->statusLabel()])
+                    <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ $order->po_date?->dmy() }}</span>
+                    @if($order->statement)
+                        <span>·
+                            @can('store.purchase_cs.view')
+                                From <a href="{{ route('store.purchasing.cs.show', $order->statement) }}">{{ $order->statement->cs_no }}</a>
+                            @else
+                                From {{ $order->statement->cs_no }}
+                            @endcan
+                        </span>
+                    @else
+                        <span>· Direct PO</span>
+                    @endif
+                    @if(filled($order->reference_no))<span>· Ref {{ $order->reference_no }}</span>@endif
                 </div>
             </div>
+            <div class="po-tiles">
+                <div class="po-tile"><div class="po-k">Items</div><div class="po-v">{{ $order->items->count() }}</div></div>
+                <div class="po-tile accent"><div class="po-k">Amount</div><div class="po-v">{{ rtrim(rtrim(number_format((float) $order->total_amount, 2), '0'), '.') }}</div></div>
+                @if($isIssuedOn)
+                    <div class="po-tile"><div class="po-k">Received</div><div class="po-v">{{ $pct }}%</div></div>
+                @endif
+            </div>
         </div>
-    </div>
-
-    {{-- One compact row: status, Reference No., and the Cancel / Delete controls. --}}
-    <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
-        <div class="d-flex align-items-center gap-3 pb-1">
-        @include('store.purchasing._badge', ['status' => $order->status, 'label' => $order->statusLabel()])
-        @if($order->statement)
-            <span class="small text-muted">From
-                @can('store.purchase_cs.view')
-                    <a href="{{ route('store.purchasing.cs.show', $order->statement) }}">{{ $order->statement->cs_no }}</a>
-                @else
-                    {{ $order->statement->cs_no }}
-                @endcan
-            </span>
+        @if(! $cancelled)
+            <div class="po-steps">
+                @foreach($steps as $s)
+                    <div class="po-step {{ $s['state'] }}">
+                        <span class="po-dot">@if($s['state'] === 'done')<i class="bi bi-check-lg" aria-hidden="true"></i>@else{{ $loop->iteration }}@endif</span>
+                        <div>
+                            <div class="po-s-label">{{ $s['label'] }}</div>
+                            <div class="po-s-sub">
+                                @if($s['who']){{ $s['who'] }}@if($s['at']) · {{ $s['at']->format('d-M-Y') }}@endif
+                                @elseif($s['state'] === 'current'){{ $s['label'] === 'Goods received' ? 'Waiting for Store' : 'Waiting now' }}
+                                @elseif($s['state'] === 'done'){{ $s['label'] === 'Goods received' ? 'Fully received' : '' }}
+                                @else Not yet @endif
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
         @endif
-        </div>
-    @if(isset($allowed['reference']))
-        <form method="POST" action="{{ route('store.purchasing.po.reference', $order) }}" class="d-flex flex-wrap align-items-end gap-2">
-            @csrf
-            <div>
-                <label class="form-label small mb-1" for="poReference">Reference No.</label>
-                <input type="text" id="poReference" name="reference_no" maxlength="100" value="{{ old('reference_no', $order->reference_no) }}"
-                       class="form-control form-control-sm @error('reference_no') is-invalid @enderror" style="min-width:220px;">
-            </div>
-            <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Save Reference</button>
-            @error('reference_no')<div class="text-danger small w-100">{{ $message }}</div>@enderror
-        </form>
-    @endif
-
-        <div class="ms-auto d-flex flex-wrap gap-2 align-items-start">
-            @if(auth()->user()?->hasRole('admin'))
-                <div>
-                    @include('store.purchasing._delete-modal', [
-                        'id' => 'deletePoShow',
-                        'action' => route('store.purchasing.po.destroy', $order),
-                        'title' => 'Delete '.$order->po_no,
-                        'what' => 'This permanently removes '.$order->po_no.'. Its Comparative Statement stays, and the requisition items it covered are counted again.',
-                    ])
-                </div>
-            @endif
-            @if(isset($allowed['cancel']))
-                <form method="POST" action="{{ route('store.purchasing.po.cancel', $order) }}" class="d-flex flex-wrap gap-2 align-items-start">@csrf
-                    <input type="text" name="reason" class="form-control @error('reason') is-invalid @enderror" style="min-width:240px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
-                    <button class="btn btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel PO</button>
-                </form>
-            @endif
-        </div>
     </div>
 
-    @if($order->status === 'cancelled')
+    @if($cancelled)
         <div class="alert alert-danger"><strong>Cancelled:</strong> {{ $order->cancel_reason }}</div>
     @endif
 
     @if(isset($allowed['check']) || isset($allowed['authorise']) || isset($allowed['send_back']) || $order->isDraft() || $order->status === 'checked')
-    <div class="card gx-stock-card mb-3">
-        <div class="gx-stock-card-body d-flex flex-wrap align-items-start gap-3">
+        <div class="po-bar">
             @if(isset($allowed['check']))
                 <form method="POST" action="{{ route('store.purchasing.po.check', $order) }}">@csrf
                     <button class="btn btn-primary"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Check PO</button>
@@ -130,13 +150,47 @@
                 </form>
             @endif
             @if($order->isDraft() && ! isset($allowed['check']))
-                <span class="small text-muted">Approval 1 of 2: this PO stays Draft until a checker (not the person who made it) presses Check PO. Then the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }} authorises it and it becomes Issued.</span>
+                <span class="po-note">Step 2 of 4: a checker (not the person who made it) has to press Check PO. Then the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }} authorises it and it becomes Issued.</span>
             @elseif($order->status === 'checked' && ! isset($allowed['authorise']))
-                <span class="small text-muted">Approval 2 of 2: the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }}, who is neither the maker nor the checker, has to authorise it before Store can receive goods.</span>
+                <span class="po-note">Step 3 of 4: the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }}, who is neither the maker nor the checker, has to authorise it before Store can receive goods.</span>
             @endif
-
         </div>
-    </div>
+    @endif
+
+    {{-- Reference No. and the Cancel / Delete controls. --}}
+    @if(isset($allowed['reference']) || isset($allowed['cancel']) || auth()->user()?->hasRole('admin'))
+        <div class="po-bar">
+            @if(isset($allowed['reference']))
+                <form method="POST" action="{{ route('store.purchasing.po.reference', $order) }}" class="d-flex flex-wrap align-items-end gap-2">
+                    @csrf
+                    <div>
+                        <label class="form-label small mb-1" for="poReference">Reference No.</label>
+                        <input type="text" id="poReference" name="reference_no" maxlength="100" value="{{ old('reference_no', $order->reference_no) }}"
+                               class="form-control form-control-sm @error('reference_no') is-invalid @enderror" style="min-width:220px;">
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Save Reference</button>
+                    @error('reference_no')<div class="text-danger small w-100">{{ $message }}</div>@enderror
+                </form>
+            @endif
+            <div class="ms-auto d-flex flex-wrap gap-2 align-items-start">
+                @if(auth()->user()?->hasRole('admin'))
+                    <div>
+                        @include('store.purchasing._delete-modal', [
+                            'id' => 'deletePoShow',
+                            'action' => route('store.purchasing.po.destroy', $order),
+                            'title' => 'Delete '.$order->po_no,
+                            'what' => 'This permanently removes '.$order->po_no.'. Its Comparative Statement stays, and the requisition items it covered are counted again.',
+                        ])
+                    </div>
+                @endif
+                @if(isset($allowed['cancel']))
+                    <form method="POST" action="{{ route('store.purchasing.po.cancel', $order) }}" class="d-flex flex-wrap gap-2 align-items-start">@csrf
+                        <input type="text" name="reason" class="form-control form-control-sm @error('reason') is-invalid @enderror" style="min-width:220px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
+                        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel PO</button>
+                    </form>
+                @endif
+            </div>
+        </div>
     @endif
 
     @if(! $order->isPending() && $order->status !== 'cancelled')
