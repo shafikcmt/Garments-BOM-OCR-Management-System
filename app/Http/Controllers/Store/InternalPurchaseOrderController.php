@@ -40,8 +40,14 @@ class InternalPurchaseOrderController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        // What this user may do to each row, so the list can offer Edit / Check / Authorise.
+        $actions = $orders->getCollection()->mapWithKeys(
+            fn ($po) => [$po->id => $this->service->allowed($po, $request->user())]
+        );
+
         return view('store.purchasing.po-index', [
             'orders' => $orders,
+            'actions' => $actions,
             'filters' => $filters,
             'statusLabels' => GsPurchaseOrder::statusLabels(),
         ]);

@@ -56,7 +56,7 @@
                             <th class="text-end" style="min-width:70px;">Items</th>
                             <th class="text-end" style="min-width:120px;">Amount</th>
                             <th style="min-width:150px;">Status</th>
-                            <th style="min-width:{{ $isAdmin ? 190 : 100 }}px;"></th>
+                            <th class="text-end" style="min-width:{{ $isAdmin ? 420 : 330 }}px;">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -70,7 +70,22 @@
                                 <td class="text-end">{{ rtrim(rtrim(number_format((float) $po->total_amount, 2), '0'), '.') }}</td>
                                 <td>@include('store.purchasing._badge', ['status' => $po->status, 'label' => $po->statusLabel()])@if($po->waitingFor())<div class="small text-muted mt-1">{{ $po->waitingFor() }}</div>@endif</td>
                                 <td class="text-end text-nowrap">
+                                    @php($can = $actions[$po->id] ?? [])
                                     <a href="{{ route('store.purchasing.po.show', $po) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
+                                    @if(isset($can['edit']))
+                                        <a href="{{ route('store.purchasing.po.edit', $po) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
+                                    @endif
+                                    @if(isset($can['check']))
+                                        <form method="POST" action="{{ route('store.purchasing.po.check', $po) }}" class="d-inline">@csrf
+                                            <button class="btn btn-sm btn-primary"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Check PO</button>
+                                        </form>
+                                    @endif
+                                    @if(isset($can['authorise']))
+                                        <form method="POST" action="{{ route('store.purchasing.po.authorise', $po) }}" class="d-inline">@csrf
+                                            <button class="btn btn-sm btn-success"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Authorise PO</button>
+                                        </form>
+                                    @endif
+                                    <a href="{{ route('store.purchasing.po.pdf', $po) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF</a>
                                     @if($isAdmin)
                                         @include('store.purchasing._delete-modal', [
                                             'id' => 'deletePo'.$po->id,

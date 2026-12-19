@@ -15,6 +15,9 @@
 
     <x-page-header icon="file-earmark-text" eyebrow="General Stock Purchasing" :title="$order->po_no">
         <x-slot:actions>
+            <a href="{{ route('store.purchasing.po.index') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Internal POs
+            </a>
             <a href="{{ route('store.purchasing.po.pdf', $order) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                 <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
             </a>
@@ -30,6 +33,32 @@
     </x-page-header>
 
     <x-flash />
+
+    {{-- At a glance: who it is for, how much, and who has signed it so far. --}}
+    <div class="card gx-stock-card mb-3">
+        <div class="gx-stock-card-body">
+            <div class="row g-3 align-items-center">
+                <div class="col-12 col-md-4">
+                    <div class="small text-muted text-uppercase fw-semibold">Supplier</div>
+                    <div class="fw-semibold fs-6">{{ $order->supplier_name }}</div>
+                    <div class="small text-muted">PO date {{ $order->po_date?->dmy() }}</div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="small text-muted text-uppercase fw-semibold">Items</div>
+                    <div class="fw-semibold fs-5">{{ $order->items->count() }}</div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="small text-muted text-uppercase fw-semibold">Amount</div>
+                    <div class="fw-semibold fs-5">{{ rtrim(rtrim(number_format((float) $order->total_amount, 2), '0'), '.') }}</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="small"><span class="text-muted">Made by</span> <strong>{{ $order->creator?->name ?: '—' }}</strong></div>
+                    <div class="small"><span class="text-muted">Checked by</span> <strong>{{ $order->checkedBy?->name ?: 'Waiting' }}</strong></div>
+                    <div class="small"><span class="text-muted">Authorised by</span> <strong>{{ $order->authorisedBy?->name ?: 'Waiting' }}</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     {{-- One compact row: status, Reference No., and the Cancel / Delete controls. --}}
     <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
