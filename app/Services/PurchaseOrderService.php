@@ -389,7 +389,7 @@ class PurchaseOrderService
             if ($rate <= 0) {
                 throw ValidationException::withMessages(['lines' => $line->displayName().': enter the rate.']);
             }
-            $rows[] = [$line, $qty, $rate];
+            $rows[] = [$line, $qty, $rate, filled($in['remarks'] ?? null) ? mb_substr(trim((string) $in['remarks']), 0, 500) : null];
         }
 
         if ($rows === []) {
@@ -424,7 +424,7 @@ class PurchaseOrderService
 
             $total = 0.0;
             $items = collect();
-            foreach ($rows as $i => [$line, $qty, $rate]) {
+            foreach ($rows as $i => [$line, $qty, $rate, $remark]) {
                 $amount = round($qty * $rate, 4);
                 $total += $amount;
                 $items->push(new GsPurchaseOrderItem([
@@ -436,7 +436,8 @@ class PurchaseOrderService
                     'rate' => $rate,
                     'amount' => $amount,
                     'due_on' => $defaults['due_on'] ?? null,
-                    'remarks' => $line->specification ? mb_substr((string) $line->specification, 0, 500) : null,
+                    // Only what the maker types: the requisition's specification is not a PO remark.
+                    'remarks' => $remark,
                     'sort_order' => $i,
                 ]));
             }

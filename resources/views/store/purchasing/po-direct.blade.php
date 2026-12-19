@@ -90,6 +90,7 @@
                                 <th style="width:130px;">Order qty</th>
                                 <th style="width:130px;">Rate</th>
                                 <th class="text-end" style="min-width:120px;">Amount</th>
+                                <th style="min-width:180px;">Remarks <span class="fw-normal text-muted">(optional)</span></th>
                                 <th style="min-width:160px;">Requisition</th>
                             </tr>
                         </thead>
@@ -107,6 +108,8 @@
                                     <td><input type="number" step="any" min="0" name="lines[{{ $line->id }}][rate]" class="form-control form-control-sm text-end" data-rate
                                                value="{{ old('lines.'.$line->id.'.rate', $line->last_purchase_rate_snapshot !== null ? rtrim(rtrim(number_format((float) $line->last_purchase_rate_snapshot, 4, '.', ''), '0'), '.') : '') }}" aria-label="Rate"></td>
                                     <td class="text-end" data-amount>0.00</td>
+                                    <td><input type="text" name="lines[{{ $line->id }}][remarks]" maxlength="500" class="form-control form-control-sm"
+                                               value="{{ old('lines.'.$line->id.'.remarks') }}" placeholder="Printed on the PO" aria-label="Remarks for this item"></td>
                                     <td class="small">{{ $req->requisition_no }}
                                         <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ $req->isIndividual() ? 'Individual' : 'Final' }}</span></td>
                                 </tr>
@@ -116,6 +119,7 @@
                             <tr>
                                 <th colspan="7" class="text-end">Total</th>
                                 <th class="text-end" id="dpTotal">0.00</th>
+                                <th></th>
                                 <th></th>
                             </tr>
                         </tfoot>

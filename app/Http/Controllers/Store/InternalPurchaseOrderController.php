@@ -99,6 +99,7 @@ class InternalPurchaseOrderController extends Controller
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.qty' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'lines.*.rate' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'lines.*.remarks' => ['nullable', 'string', 'max:500'],
         ], ['supplier.required' => 'Choose the supplier.']);
 
         $supplier = \App\Models\GeneralStockSupplier::query()->selectable()->findOrFail((int) $data['supplier']);
