@@ -193,6 +193,10 @@
         </div>
     @endif
 
+    @if(($amendments ?? collect())->isNotEmpty())
+        @include('store.purchasing._po-amendments', ['amendments' => $amendments])
+    @endif
+
     @if(! $order->isPending() && $order->status !== 'cancelled')
         <div class="card gx-stock-card mb-3">
             <div class="gx-stock-card-body">
