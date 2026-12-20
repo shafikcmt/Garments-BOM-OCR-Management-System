@@ -746,9 +746,8 @@ class PurchaseOrderService
                 && ((int) $po->created_by !== (int) $user->id || self::isDesignatedChecker($user)),
             'send_back' => $po->status === GsPurchaseOrder::STATUS_CHECKED
                 && ($user->can('store.purchase_po.review') || $user->can('store.purchase_po.approve')),
-            // Undo a wrong Authorise: the person who authorised it (or Admin), while nothing is received.
-            'undo_authorise' => $po->status === GsPurchaseOrder::STATUS_ISSUED && $user->can('store.purchase_po.approve')
-                && ((int) $po->authorised_by === (int) $user->id || $user->hasRole('admin'))
+            // Undo a wrong Authorise: Admin only, while nothing is received.
+            'undo_authorise' => $po->status === GsPurchaseOrder::STATUS_ISSUED && $user->hasRole('admin')
                 && ! $po->receivings()->exists(),
             'authorise' => $po->status === GsPurchaseOrder::STATUS_CHECKED && $user->can('store.purchase_po.approve')
                 && (int) $po->created_by !== (int) $user->id && (int) $po->checked_by !== (int) $user->id,
