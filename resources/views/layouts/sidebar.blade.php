@@ -1100,21 +1100,38 @@
                 </div>
             @endif
 
-            @can('production_reports.view')
+            @canany(['production_reports.view', 'production_reports.line_plan.view', 'production_reports.dpr.view', 'production_reports.dhu.view', 'production_reports.shipment.view', 'production_reports.upload.create'])
+                @php $isProduction = request()->routeIs('production_reports.*'); @endphp
                 <div class="sidebar-section">
                     <div class="sidebar-section-label">Production</div>
                     <ul class="sidebar-list">
-                        <li class="sidebar-item">
-                            <a href="{{ route('production_reports.index') }}" class="sidebar-nav-link {{ request()->routeIs('production_reports.*') ? 'is-active' : '' }}">
+                        <li class="sidebar-group {{ $isProduction ? 'is-open' : '' }}">
+                            <button type="button" class="sidebar-group-button {{ $isProduction ? 'is-active' : '' }}" data-sidebar-group-toggle aria-expanded="{{ $isProduction ? 'true' : 'false' }}">
                                 <span class="sidebar-link-main">
                                     <span class="sidebar-icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
                                     <span class="sidebar-link-text">Production Reports</span>
                                 </span>
-                            </a>
+                                <span class="sidebar-chevron"><i class="bi bi-chevron-down" aria-hidden="true"></i></span>
+                            </button>
+                            <div class="sidebar-submenu {{ $isProduction ? 'is-open' : '' }}">
+                                <span class="sidebar-submenu-rail"></span>
+                                @foreach([
+                                    ['production_reports.index', 'Dashboard', 'production_reports.view'],
+                                    ['production_reports.plan', 'Line Plan', 'production_reports.line_plan.view'],
+                                    ['production_reports.entry', 'Daily Entry (DPR)', 'production_reports.dpr.view'],
+                                    ['production_reports.dhu', 'DHU Quality', 'production_reports.dhu.view'],
+                                    ['production_reports.shipment', 'Shipment Plan', 'production_reports.shipment.view'],
+                                    ['production_reports.upload', 'Upload Excel', 'production_reports.upload.create'],
+                                ] as [$prRoute, $prLabel, $prPerm])
+                                    @can($prPerm)
+                                        <a href="{{ route($prRoute) }}" class="sidebar-sub-link {{ request()->routeIs($prRoute) || ($prRoute === 'production_reports.dhu' && request()->routeIs('production_reports.dhu.*')) ? 'is-active' : '' }}">{{ $prLabel }}</a>
+                                    @endcan
+                                @endforeach
+                            </div>
                         </li>
                     </ul>
                 </div>
-            @endcan
+            @endcanany
 
             @can('manage-style-budgets')
                 <div class="sidebar-section">

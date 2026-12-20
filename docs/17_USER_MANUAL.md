@@ -1377,6 +1377,8 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 
 Before, the Line Plan and the Daily Production Report (DPR) lived in separate Excel files. Now both are in one place, and the dashboard compares plan with actual output for you.
 
+In the left menu, **Production Reports** opens a group with Dashboard, Line Plan, Daily Entry (DPR), DHU Quality, Shipment Plan and Upload Excel. You see only the ones Admin gave you.
+
 Who sees what: Admin chooses it for each person (Users, then Edit, then the "Production Reports" module). A person sees only the screens they were given: Dashboard, Line Plan, Daily Entry, Upload Excel.
 
 ### Option A: Upload your Excel file
