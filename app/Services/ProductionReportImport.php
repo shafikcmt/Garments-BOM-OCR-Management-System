@@ -153,6 +153,7 @@ class ProductionReportImport
 
             $sheets++;
             $bad = 0;
+            $blankStyle = [];
             $get = fn (array $r, string $name) => isset($col[$name]) ? ($r[$col[$name]] ?? null) : null;
             $num = function ($v) use (&$bad) {
                 if ($v === null || $v === '') {
@@ -171,8 +172,19 @@ class ProductionReportImport
                 $line = $this->lineNo($get($r, 'line no.'));
                 $style = trim((string) $get($r, 'style'));
 
-                if ($line === null || $style === '') {
+                if ($line === null) {
                     continue; // floor subtotal rows
+                }
+
+                if ($style === '') {
+                    // A real line with the style left blank must not vanish: its
+                    // pieces still count. A row with nothing at all is just padding.
+                    if ((float) $num($get($r, 'build up')) <= 0 && (float) $num($get($r, 'production')) <= 0) {
+                        continue;
+                    }
+
+                    $style = '(style not entered)';
+                    $blankStyle[] = $sheet->getTitle().' line '.$line;
                 }
 
                 $rows[] = [
@@ -189,6 +201,10 @@ class ProductionReportImport
 
             if ($bad > 0) {
                 $warnings[] = "Sheet \"{$sheet->getTitle()}\": {$bad} cell(s) with an error such as #REF! were read as 0.";
+            }
+
+            foreach ($blankStyle as $where) {
+                $warnings[] = "{$where}: style is blank in the Excel. It was imported as \"(style not entered)\".";
             }
         }
 
