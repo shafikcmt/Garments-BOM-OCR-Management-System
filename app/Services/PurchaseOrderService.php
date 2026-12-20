@@ -735,10 +735,12 @@ class PurchaseOrderService
         }
 
         return array_filter([
-            // A Draft: whoever may make POs. After Check / Authorise: only Internal PO: Edit after approval.
+            // A Draft: whoever may make POs. After Check / Authorise: whoever makes, checks or authorises POs, or holds
+            // Internal PO: Edit after approval. A reason is required and every change is recorded.
             'edit' => ($po->isDraft() && $user->can('store.purchase_po.create'))
                 || (in_array($po->status, [GsPurchaseOrder::STATUS_CHECKED, GsPurchaseOrder::STATUS_ISSUED, GsPurchaseOrder::STATUS_PARTIAL], true)
-                    && $user->can('store.purchase_po.edit_approved')),
+                    && ($user->can('store.purchase_po.edit_approved') || $user->can('store.purchase_po.create')
+                        || $user->can('store.purchase_po.review') || $user->can('store.purchase_po.approve'))),
             // Reference No. alone stays editable after the PO is checked or
             // issued (a supplier's quotation ref often comes later); not once cancelled.
             'reference' => $po->status !== GsPurchaseOrder::STATUS_CANCELLED && $user->can('store.purchase_po.create'),

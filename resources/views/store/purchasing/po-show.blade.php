@@ -26,7 +26,7 @@
             </a>
             @if(isset($allowed['edit']))
                 <a href="{{ route('store.purchasing.po.edit', $order) }}" class="btn btn-outline-primary">
-                    <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
+                    <i class="bi bi-pencil me-1" aria-hidden="true"></i>{{ $order->isDraft() ? 'Edit' : 'Edit PO' }}
                 </a>
             @endif
         </x-slot:actions>
@@ -163,6 +163,14 @@
             @elseif($order->status === 'checked' && ! isset($allowed['authorise']))
                 <span class="po-note">Step 3 of 4: the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }}, who is neither the maker nor the checker, has to authorise it before Store can receive goods.</span>
             @endif
+        </div>
+    @endif
+
+    @if(isset($allowed['edit']) && ! $order->isDraft())
+        <div class="po-bar">
+            <i class="bi bi-pencil-square text-primary fs-5" aria-hidden="true"></i>
+            <span class="po-note mb-0"><strong>Need to change a quantity, rate or term?</strong> Press <strong>Edit PO</strong>, change it, and give a short reason. The PO keeps its approvals and the change is saved in its history.</span>
+            <a href="{{ route('store.purchasing.po.edit', $order) }}" class="btn btn-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit PO</a>
         </div>
     @endif
 
