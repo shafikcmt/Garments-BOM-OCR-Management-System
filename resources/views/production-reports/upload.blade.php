@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="container-fluid">
-    <x-page-header icon="upload" eyebrow="Production" title="Upload Excel" copy="Bring in your existing Line Plan or DPR Excel file. You will see a preview before anything is saved." />
+    <x-page-header icon="upload" eyebrow="Production" title="Upload Excel" copy="Bring in your existing Excel report. You will see a preview before anything is saved." />
     <x-flash />
     @include('production-reports._nav')
 
@@ -36,7 +36,7 @@
             <form method="POST" action="{{ route('production_reports.upload.store') }}" enctype="multipart/form-data" class="row g-3 align-items-start">
                 @csrf
                 <div class="col-md-3"><label class="form-label small mb-1" for="uType">Report</label>
-                    <select id="uType" name="type" class="form-select form-select-sm">@foreach($types as $k => $label)<option value="{{ $k }}" @selected(old('type') === $k)>{{ $label }}</option>@endforeach</select></div>
+                    <select id="uType" name="type" class="form-select form-select-sm">@foreach($types as $k => $label)<option value="{{ $k }}" @selected(old('type', $selectedType) === $k)>{{ $label }}</option>@endforeach</select></div>
                 <div class="col-md-6"><label class="form-label small mb-1" for="uFile">Excel file (.xlsx)</label><input id="uFile" type="file" name="file" accept=".xlsx,.xlsm" class="form-control form-control-sm" required data-limit="{{ $limitBytes }}"><div id="uFileMsg" class="small text-danger mt-1" role="alert"></div><div class="form-text">Largest file this server accepts: {{ $limitMb }} MB.</div></div>
                 <div class="col-md-3 pt-md-4 mt-md-1"><button class="btn btn-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Upload and preview</button></div>
                 @error('file')<div class="col-12 text-danger small">{{ $message }}</div>@enderror

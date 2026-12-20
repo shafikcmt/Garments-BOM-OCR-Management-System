@@ -38,7 +38,7 @@ class ProductionReportService
         $source = array_key_exists($source, self::SOURCES) ? $source : 'any';
 
         $dprAll = ProductionDprEntry::whereBetween('report_date', [$start->toDateString(), $end->toDateString()])
-            ->where(fn ($q) => $q->where('source', 'upload')->orWhere('status', '!=', 'draft'))
+            ->counted()
             ->get();
         $planAll = ProductionLinePlan::whereBetween('plan_date', [$start->toDateString(), $end->toDateString()])->get();
 

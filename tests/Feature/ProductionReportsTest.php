@@ -1,9 +1,13 @@
 <?php
 
+use App\Models\ProductionDhuEntry;
 use App\Models\ProductionDprEntry;
 use App\Models\ProductionLinePlan;
+use App\Models\ProductionReportUpload;
 use App\Models\User;
+use App\Services\ProductionDataGaps;
 use App\Services\ProductionReportService;
+use Carbon\Carbon;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -204,4 +208,117 @@ it('lets only admin save SMTP settings, keeps the password encrypted and applies
 
     $this->actingAs($admin)->get(route('admin.mail-settings.edit'))->assertOk()->assertDontSee('secret-pass');
     $this->actingAs($admin)->put(route('admin.mail-settings.update'), ['enabled' => 1, 'host' => '', 'port' => 587, 'encryption' => 'tls', 'from_address' => ''])->assertSessionHasErrors(['host', 'from_address']);
+});
+
+// Entry points given per person from Admin > Users (Production Data Entry switches).
+
+function seedProductionPermissions(): void
+{
+    foreach (['view', 'line_plan.view', 'line_plan.create', 'dpr.view', 'dpr.create', 'dhu.view', 'dhu.create', 'shipment.view', 'shipment.create', 'upload.create'] as $p) {
+        Permission::findOrCreate('production_reports.'.$p, 'web');
+    }
+}
+
+it('lets a DHU entry person upload only DHU files and not open the overview', function () {
+    $u = prodUser(['production_reports.dhu.view', 'production_reports.dhu.create']);
+
+    expect(ProductionReportUpload::allowedTypes($u))->toBe(['dhu']);
+
+    $this->actingAs($u)->get(route('production_reports.upload'))->assertOk()
+        ->assertSee('Daily Sewing DHU Report')->assertDontSee('Style Wise Shipment Plan');
+    $this->actingAs($u)->get(route('production_reports.dhu'))->assertOk();
+    $this->actingAs($u)->get(route('production_reports.index'))->assertForbidden();
+    $this->actingAs($u)->get(route('production_reports.shipment'))->assertForbidden();
+
+    // A file of another type is refused by the server too.
+    $this->actingAs($u)->post(route('production_reports.upload.store'), ['type' => 'shipment'])->assertSessionHasErrors('type');
+});
+
+it('refuses to confirm or cancel an upload of a type the person may not upload', function () {
+    $u = prodUser(['production_reports.dhu.view', 'production_reports.dhu.create']);
+    $up = ProductionReportUpload::create(['type' => 'shipment', 'original_name' => 'x.xlsx', 'path' => 'production-reports/none.xlsx', 'status' => 'pending', 'row_count' => 1, 'uploaded_by' => $u->id]);
+
+    $this->actingAs($u)->post(route('production_reports.upload.confirm', $up))->assertForbidden();
+    $this->actingAs($u)->post(route('production_reports.upload.cancel', $up))->assertForbidden();
+    expect($up->fresh()->status)->toBe('pending');
+});
+
+it('keeps Upload Excel meaning every file type', function () {
+    $u = prodUser(['production_reports.upload.create']);
+
+    expect(ProductionReportUpload::allowedTypes($u))->toBe(array_keys(ProductionReportUpload::TYPES));
+});
+
+it('blocks upload for a person with no entry right', function () {
+    $this->actingAs(prodUser(['production_reports.view']))->get(route('production_reports.upload'))->assertForbidden();
+});
+
+it('gives production entry points from the user form switches', function () {
+    seedProductionPermissions();
+    Role::findOrCreate('admin', 'web');
+    Role::findOrCreate('merchant', 'web');
+    $admin = User::factory()->create(['status' => 1])->assignRole('admin');
+    $user = User::factory()->create(['status' => 1])->assignRole('merchant');
+
+    $this->actingAs($admin)->get(route('admin.users.edit', $user))->assertOk()
+        ->assertSee('Production Data Entry')->assertSee('DHU Quality Entry');
+
+    $base = ['name' => $user->name, 'email' => $user->email, 'status' => 1, 'department' => 'merchandising', 'role' => 'merchant', 'portal_access_control' => 1];
+
+    $this->actingAs($admin)->put(route('admin.users.update', $user), $base + ['portal_access' => ['production_dhu' => 1, 'production_shipment' => 1]])
+        ->assertSessionHasNoErrors();
+
+    $user = $user->fresh();
+    expect($user->can('production_reports.dhu.create'))->toBeTrue()
+        ->and($user->can('production_reports.shipment.create'))->toBeTrue()
+        ->and($user->can('production_reports.view'))->toBeFalse()
+        ->and(ProductionReportUpload::allowedTypes($user))->toBe(['dhu', 'shipment']);
+
+    $this->actingAs($admin)->put(route('admin.users.update', $user), $base + [
+        'portal_access' => ['production_shipment' => 1],
+        'portal_access_was' => ['production_dhu' => 1, 'production_shipment' => 1],
+    ])->assertSessionHasNoErrors();
+
+    expect($user->fresh()->can('production_reports.dhu.create'))->toBeFalse();
+});
+
+it('does not remove a partial grant when its switch was already off', function () {
+    seedProductionPermissions();
+    Role::findOrCreate('admin', 'web');
+    Role::findOrCreate('merchant', 'web');
+    $admin = User::factory()->create(['status' => 1])->assignRole('admin');
+    $user = User::factory()->create(['status' => 1])->assignRole('merchant');
+    $user->givePermissionTo('production_reports.dhu.view'); // view only, from the matrix
+
+    $this->actingAs($admin)->put(route('admin.users.update', $user), [
+        'name' => $user->name, 'email' => $user->email, 'status' => 1, 'department' => 'merchandising', 'role' => 'merchant',
+        'portal_access_control' => 1, 'portal_access_was' => ['production_dhu' => 0],
+    ])->assertSessionHasNoErrors();
+
+    expect($user->fresh()->can('production_reports.dhu.view'))->toBeTrue();
+});
+
+it('lists working days with no submitted DHU or DPR, ignoring drafts and days without plan', function () {
+    $now = Carbon::parse('2026-12-20 10:00', 'Asia/Dhaka');
+    foreach (['2026-12-15', '2026-12-16', '2026-12-17'] as $d) {
+        ProductionLinePlan::create(['plan_date' => $d, 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'source' => 'entry']);
+    }
+    ProductionLinePlan::create(['plan_date' => '2026-12-25', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'source' => 'entry']);
+    ProductionDhuEntry::create(['report_date' => '2026-12-15', 'line_no' => 1, 'style' => 'A', 'check_qty' => 10, 'source' => 'entry', 'status' => 'submitted']);
+    ProductionDhuEntry::create(['report_date' => '2026-12-16', 'line_no' => 1, 'style' => 'A', 'check_qty' => 10, 'source' => 'entry', 'status' => 'draft']);
+
+    $gaps = app(ProductionDataGaps::class)->for(['dhu', 'dpr', 'line_plan', 'shipment'], $now);
+
+    expect($gaps['dhu']['raw_days'])->toBe(['2026-12-16', '2026-12-17'])
+        ->and($gaps['dpr']['raw_days'])->toBe(['2026-12-15', '2026-12-16', '2026-12-17'])
+        ->and($gaps)->not->toHaveKey('line_plan')   // plan runs past today
+        ->and($gaps)->toHaveKey('shipment');
+});
+
+it('shows a person only the missing data they work with', function () {
+    ProductionLinePlan::create(['plan_date' => Carbon::now('Asia/Dhaka')->subDays(2)->toDateString(), 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'source' => 'entry']);
+    $u = prodUser(['production_reports.dhu.view', 'production_reports.dhu.create']);
+
+    $this->actingAs($u)->get(route('production_reports.dhu.entry'))->assertOk()
+        ->assertSee('Missing data')->assertSee('DHU Quality')->assertDontSee('Daily Production (DPR):');
 });

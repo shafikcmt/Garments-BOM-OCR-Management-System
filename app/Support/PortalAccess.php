@@ -17,7 +17,10 @@ namespace App\Support;
 final class PortalAccess
 {
     /**
-     * @return array<string, array{label: string, description: string, icon: string, permissions: list<string>}>
+     * "group" names the heading the switch sits under on the form; switches
+     * without one sit under "Portal Access".
+     *
+     * @return array<string, array{group?: string, label: string, description: string, icon: string, permissions: list<string>}>
      */
     public static function toggles(): array
     {
@@ -59,6 +62,45 @@ final class PortalAccess
                 'description' => 'Correct a purchase order (quantity, rate, remarks, terms) after it has been checked or authorised. Every change is recorded with a reason.',
                 'icon' => 'bi-pencil-square',
                 'permissions' => ['store.purchase_po.view', 'store.purchase_po.edit_approved'],
+            ],
+
+            // Production Reports entry points: each person enters or uploads one
+            // kind of data and sees that data's own page. The Overview, which
+            // compares them all, is a separate switch for management.
+            'production_line_plan' => [
+                'group' => 'Production Data Entry',
+                'label' => 'Line Plan Entry',
+                'description' => 'Enter the Line Plan or upload the Line Plan Excel, and see the Line Plan page.',
+                'icon' => 'bi-calendar3',
+                'permissions' => ['production_reports.line_plan.view', 'production_reports.line_plan.create'],
+            ],
+            'production_dpr' => [
+                'group' => 'Production Data Entry',
+                'label' => 'Daily Production Entry (DPR)',
+                'description' => 'Enter each line\'s daily output or upload the DPR Excel.',
+                'icon' => 'bi-pencil-square',
+                'permissions' => ['production_reports.dpr.view', 'production_reports.dpr.create'],
+            ],
+            'production_dhu' => [
+                'group' => 'Production Data Entry',
+                'label' => 'DHU Quality Entry',
+                'description' => 'Enter daily DHU or upload the DHU Excel, and see the DHU Quality page.',
+                'icon' => 'bi-shield-check',
+                'permissions' => ['production_reports.dhu.view', 'production_reports.dhu.create'],
+            ],
+            'production_shipment' => [
+                'group' => 'Production Data Entry',
+                'label' => 'Shipment Plan Entry',
+                'description' => 'Add shipment rows or upload the Shipment Plan Excel, and see the Shipment page.',
+                'icon' => 'bi-truck',
+                'permissions' => ['production_reports.shipment.view', 'production_reports.shipment.create'],
+            ],
+            'production_dashboard' => [
+                'group' => 'Production Data Entry',
+                'label' => 'View Production Dashboards',
+                'description' => 'See the Overview, Sewing and Day Details pages that compare all production data.',
+                'icon' => 'bi-speedometer2',
+                'permissions' => ['production_reports.view'],
             ],
         ];
     }

@@ -12,7 +12,7 @@
         <div><label class="form-label small mb-1" for="eDate">Date</label><input id="eDate" type="date" name="date" value="{{ $date }}" class="form-control form-control-sm"></div>
         <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Load day</button>
         @if($approved)<span class="badge text-bg-success ms-2">{{ $approved }} approved</span>@endif
-        @if($submitted)<span class="badge text-bg-warning ms-1">{{ $submitted }} waiting for approval</span>@endif
+        @if($submitted)<span class="badge text-bg-primary ms-1">{{ $submitted }} submitted</span>@endif
     </form>
 
     @error('rows')<div class="alert alert-danger py-2">{{ $message }}</div>@enderror
@@ -45,7 +45,7 @@
         @if($canCreate && count($rows))
             <div class="d-flex gap-2 mt-3">
                 <button name="action" value="save" class="btn btn-outline-secondary"><i class="bi bi-save me-1" aria-hidden="true"></i>Save draft</button>
-                <button name="action" value="submit" class="btn btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Submit for approval</button>
+                <button name="action" value="submit" class="btn btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Submit</button>
             </div>
         @endif
     </form>

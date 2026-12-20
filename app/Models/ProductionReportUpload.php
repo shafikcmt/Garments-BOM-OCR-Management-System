@@ -16,6 +16,42 @@ class ProductionReportUpload extends Model
 
     public const TYPES = ['line_plan' => 'Line Plan', 'dpr' => 'Daily Production Report (DPR)', 'dhu' => 'Daily Sewing DHU Report', 'shipment' => 'Style Wise Shipment Plan'];
 
+    /**
+     * The permission that lets a person upload one file type without the
+     * all-types "Upload Excel" right: whoever may enter that data by hand may
+     * also bring it in from Excel. Gives the per-user entry points on the
+     * Admin > Users form (App\Support\PortalAccess) their upload half.
+     */
+    public const TYPE_PERMISSIONS = [
+        'line_plan' => 'production_reports.line_plan.create',
+        'dpr' => 'production_reports.dpr.create',
+        'dhu' => 'production_reports.dhu.create',
+        'shipment' => 'production_reports.shipment.create',
+    ];
+
+    /**
+     * File types this person may upload. "Upload Excel" (upload.create) still
+     * means every type, as before; otherwise one type per entry permission.
+     *
+     * @return list<string>
+     */
+    public static function allowedTypes(?User $user): array
+    {
+        if (! $user) {
+            return [];
+        }
+        if ($user->can('production_reports.upload.create')) {
+            return array_keys(self::TYPES);
+        }
+
+        return array_values(array_filter(array_keys(self::TYPES), fn ($t) => $user->can(self::TYPE_PERMISSIONS[$t])));
+    }
+
+    public static function mayUpload(?User $user, string $type): bool
+    {
+        return in_array($type, self::allowedTypes($user), true);
+    }
+
     public function uploader()
     {
         return $this->belongsTo(User::class, 'uploaded_by');

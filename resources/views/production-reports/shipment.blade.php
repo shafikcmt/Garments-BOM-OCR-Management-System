@@ -11,7 +11,7 @@
 @section('content')
 <div class="container-fluid">
     <x-page-header icon="truck" eyebrow="Production" title="Shipment Plan" copy="Style-wise ex-factory plan: how much is ordered, packed and shipped, and what is still open.">
-        <x-slot:actions>@if($canUpload)<a href="{{ route('production_reports.upload') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-upload" aria-hidden="true"></i>Upload Excel</a>@endif</x-slot:actions>
+        <x-slot:actions>@if($canUpload)<a href="{{ route('production_reports.upload', ['type' => 'shipment']) }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-upload" aria-hidden="true"></i>Upload Excel</a>@endif</x-slot:actions>
     </x-page-header>
     <x-flash />
     @include('production-reports._nav')

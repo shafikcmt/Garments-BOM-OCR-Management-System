@@ -48,7 +48,7 @@ class ProductionReportController extends Controller
         return view('production-reports.index', [
             'd' => $data, 'view' => $view, 'sources' => ProductionReportService::SOURCES, 'filters' => ['month' => $month, 'up_to' => $upTo, 'floor' => $floor, 'source' => $source],
             'canExport' => $request->user()->can('production_reports.dashboard.export'),
-            'canUpload' => $request->user()->can('production_reports.upload.create'),
+            'canUpload' => $request->user()->can('production_reports.upload.any'),
             'canEntry' => $request->user()->can('production_reports.dpr.view'),
             'canPlan' => $request->user()->can('production_reports.line_plan.view'),
         ]);
@@ -198,7 +198,7 @@ class ProductionReportController extends Controller
         }
 
         return redirect()->route('production_reports.entry', ['date' => $date])
-            ->with('success', $saved.' line(s) '.($status === 'submitted' ? 'submitted for approval.' : 'saved as draft.'));
+            ->with('success', $saved.' line(s) '.($status === 'submitted' ? 'submitted. The reports now include them.' : 'saved as draft. Drafts are not counted in the reports until you submit.'));
     }
 
     public function entryApprove(Request $request)
@@ -219,9 +219,10 @@ class ProductionReportController extends Controller
     {
         $pending = null;
         $preview = null;
+        $allowed = ProductionReportUpload::allowedTypes($request->user());
 
         if ($request->query('upload')) {
-            $pending = ProductionReportUpload::where('status', 'pending')->findOrFail($request->query('upload'));
+            $pending = ProductionReportUpload::where('status', 'pending')->whereIn('type', $allowed)->findOrFail($request->query('upload'));
             $parsed = $this->import->parse($pending->type, Storage::disk('local')->path($pending->path));
             $preview = [
                 'rows' => array_slice($parsed['rows'], 0, 12), 'total' => count($parsed['rows']), 'warnings' => $parsed['warnings'],
@@ -234,15 +235,16 @@ class ProductionReportController extends Controller
 
         return view('production-reports.upload', [
             'limitBytes' => $limit, 'limitMb' => round($limit / 1048576, 1),
-            'types' => ProductionReportUpload::TYPES, 'pending' => $pending, 'preview' => $preview,
-            'recent' => ProductionReportUpload::with('uploader:id,name')->latest()->limit(10)->get(),
+            'types' => array_intersect_key(ProductionReportUpload::TYPES, array_flip($allowed)), 'pending' => $pending, 'preview' => $preview,
+            'selectedType' => in_array($request->query('type'), $allowed, true) ? $request->query('type') : null,
+            'recent' => ProductionReportUpload::with('uploader:id,name')->whereIn('type', $allowed)->latest()->limit(10)->get(),
         ]);
     }
 
     public function uploadStore(Request $request)
     {
         $data = $request->validate([
-            'type' => ['required', 'in:'.implode(',', array_keys(ProductionReportUpload::TYPES))],
+            'type' => ['required', 'in:'.implode(',', ProductionReportUpload::allowedTypes($request->user()))],
             'file' => ['required', 'file', 'mimes:xlsx,xlsm', 'max:20480'],
         ], ['file.mimes' => 'Upload an Excel file (.xlsx).']);
 
@@ -274,6 +276,8 @@ class ProductionReportController extends Controller
 
     public function uploadConfirm(Request $request, ProductionReportUpload $upload)
     {
+        abort_unless(ProductionReportUpload::mayUpload($request->user(), $upload->type), 403);
+
         // A double click must not import twice: claim the upload first.
         $claimed = ProductionReportUpload::where('id', $upload->id)->where('status', 'pending')->update(['status' => 'importing']);
         abort_unless($claimed === 1, 404);
@@ -344,14 +348,23 @@ class ProductionReportController extends Controller
 
         $month = $parsed['from'] ? substr($parsed['from'], 0, 7) : null;
 
-        $target = ['dhu' => 'production_reports.dhu', 'shipment' => 'production_reports.shipment'][$upload->type] ?? 'production_reports.index';
+        // Land on a page this person can open: someone with only DPR or Line Plan
+        // entry rights does not see the Overview.
+        $user = $request->user();
+        $target = match ($upload->type) {
+            'dhu' => 'production_reports.dhu',
+            'shipment' => 'production_reports.shipment',
+            'line_plan' => $user->can('production_reports.view') ? 'production_reports.index' : 'production_reports.plan',
+            default => $user->can('production_reports.view') ? 'production_reports.index' : 'production_reports.entry',
+        };
 
         return redirect()->route($target, array_filter(['month' => $month]))
             ->with('success', count($parsed['rows']).' row(s) imported from '.$upload->original_name.'.');
     }
 
-    public function uploadCancel(ProductionReportUpload $upload)
+    public function uploadCancel(Request $request, ProductionReportUpload $upload)
     {
+        abort_unless(ProductionReportUpload::mayUpload($request->user(), $upload->type), 403);
         abort_unless($upload->status === 'pending', 404);
         Storage::disk('local')->delete($upload->path);
         $upload->update(['status' => 'cancelled']);

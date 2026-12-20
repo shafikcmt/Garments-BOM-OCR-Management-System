@@ -1133,7 +1133,11 @@ class UserController extends Controller
 
             if ($request->boolean('portal_access.'.$key)) {
                 $on = array_merge($on, $toggle['permissions']);
-            } else {
+            } elseif (! $request->has('portal_access_was') || $request->boolean('portal_access_was.'.$key)) {
+                // Revoke only a switch that was on when the form opened. A switch
+                // that was already off may stand for a partial grant made in the
+                // matrix (for example View without Entry); leaving the form
+                // untouched must not take that away.
                 $off = array_merge($off, $toggle['permissions']);
             }
         }

@@ -13,7 +13,7 @@
     <x-page-header icon="shield-check" eyebrow="Production" title="DHU Quality" copy="Defects found per 100 pieces checked. The factory goal is below {{ $d['target'] }}%.">
         <x-slot:actions>
             @if($canEntry)<a href="{{ route('production_reports.dhu.entry') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-pencil-square" aria-hidden="true"></i>Daily DHU Entry</a>@endif
-            @if($canUpload)<a href="{{ route('production_reports.upload') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-upload" aria-hidden="true"></i>Upload Excel</a>@endif
+            @if($canUpload)<a href="{{ route('production_reports.upload', ['type' => 'dhu']) }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-upload" aria-hidden="true"></i>Upload Excel</a>@endif
         </x-slot:actions>
     </x-page-header>
     <x-flash />
