@@ -137,6 +137,22 @@ class PermissionCatalog
      */
     public const ACTION_ORDER = ['view', 'create', 'edit', 'delete', 'export', 'approve', 'manage', 'issue', 'return', 'adjust', 'review', 'accounts', 'final'];
 
+    /**
+     * Permissions drawn somewhere other than their name says.
+     *
+     * bom.store_columns.edit is "edit the Store columns in Workspace". By its
+     * name it would sit alone in a "Bom" module at the bottom of the matrix,
+     * far from the Workspace View box it always goes with, so an admin who
+     * ticked Workspace never saw it. Drawn as the Edit box on the same General
+     * Stock / Workspace row instead. Display only: the name, and so every
+     * check of it, is unchanged.
+     *
+     * @var array<string, array{0: string, 1: string|null, 2: string}>  name => [module, section, action]
+     */
+    private const PLACEMENT = [
+        'bom.store_columns.edit' => ['store', 'workspace', 'edit'],
+    ];
+
     /** Permissions that are one-off switches rather than a module action. */
     private const SPECIAL_MODULE = 'Special Approvals';
 
@@ -280,6 +296,10 @@ class PermissionCatalog
      */
     private function moduleKeyOf(string $name): string
     {
+        if (isset(self::PLACEMENT[$name])) {
+            return self::PLACEMENT[$name][0];
+        }
+
         if (! str_contains($name, '.')) {
             return self::SPECIAL_MODULE;
         }
@@ -290,6 +310,10 @@ class PermissionCatalog
     /** Middle part of a three-part name, or null for a plain module.action. */
     private function sectionKeyOf(string $name): ?string
     {
+        if (isset(self::PLACEMENT[$name])) {
+            return self::PLACEMENT[$name][1];
+        }
+
         $parts = explode('.', $name);
 
         return count($parts) >= 3 ? $parts[1] : null;
@@ -301,6 +325,10 @@ class PermissionCatalog
      */
     private function actionKeyOf(string $name): string
     {
+        if (isset(self::PLACEMENT[$name])) {
+            return self::PLACEMENT[$name][2];
+        }
+
         return str_contains($name, '.') ? Str::afterLast($name, '.') : $name;
     }
 
