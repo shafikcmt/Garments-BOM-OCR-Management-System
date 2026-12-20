@@ -26,7 +26,7 @@
             </a>
             @if(isset($allowed['edit']))
                 <a href="{{ route('store.purchasing.po.edit', $order) }}" class="btn btn-outline-primary">
-                    <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
+                    <i class="bi bi-pencil me-1" aria-hidden="true"></i>{{ $order->isDraft() ? 'Edit' : 'Edit PO' }}
                 </a>
             @endif
         </x-slot:actions>
@@ -132,16 +132,29 @@
         <div class="alert alert-danger"><strong>Cancelled:</strong> {{ $order->cancel_reason }}</div>
     @endif
 
-    @if(isset($allowed['check']) || isset($allowed['authorise']) || isset($allowed['send_back']) || $order->isDraft() || $order->status === 'checked')
+    @if(isset($allowed['check']) || isset($allowed['authorise']) || isset($allowed['undo_authorise']) || isset($allowed['send_back']) || $order->isDraft() || $order->status === 'checked')
         <div class="po-bar">
             @if(isset($allowed['check']))
                 <form method="POST" action="{{ route('store.purchasing.po.check', $order) }}">@csrf
                     <button class="btn btn-primary"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Check PO</button>
                 </form>
             @endif
+            @if(isset($allowed['edit']) && (isset($allowed['check']) || isset($allowed['authorise'])))
+                {{-- Before approving: change a quantity, rate or term first. --}}
+                <a href="{{ route('store.purchasing.po.edit', $order) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit PO</a>
+            @endif
             @if(isset($allowed['authorise']))
-                <form method="POST" action="{{ route('store.purchasing.po.authorise', $order) }}">@csrf
+                <form method="POST" action="{{ route('store.purchasing.po.authorise', $order) }}"
+                      data-confirm-title="Authorise {{ $order->po_no }}?" data-confirm-message="Authorising makes the PO Issued and Store can receive goods against it. You can still take it back until goods are received."
+                      data-confirm-label="Authorise PO" data-confirm-tone="primary">@csrf
                     <button class="btn btn-success"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Authorise PO</button>
+                </form>
+            @endif
+            @if(isset($allowed['undo_authorise']))
+                <form method="POST" action="{{ route('store.purchasing.po.unauthorise', $order) }}"
+                      data-confirm-title="Take back authorisation?" data-confirm-message="{{ $order->po_no }} goes back to Checked and Store can no longer receive against it until it is authorised again."
+                      data-confirm-label="Undo Authorise" data-confirm-tone="danger">@csrf
+                    <button class="btn btn-outline-danger"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Undo Authorise</button>
                 </form>
             @endif
             @if(isset($allowed['send_back']))
@@ -154,6 +167,14 @@
             @elseif($order->status === 'checked' && ! isset($allowed['authorise']))
                 <span class="po-note">Step 3 of 4: the {{ \App\Support\PurchasingSettings::poSignLabels()['authorised'] }}, who is neither the maker nor the checker, has to authorise it before Store can receive goods.</span>
             @endif
+        </div>
+    @endif
+
+    @if(isset($allowed['edit']) && ! $order->isDraft() && ! isset($allowed['authorise']) && ! isset($allowed['check']))
+        <div class="po-bar">
+            <i class="bi bi-pencil-square text-primary fs-5" aria-hidden="true"></i>
+            <span class="po-note mb-0"><strong>Need to change a quantity, rate or term?</strong> Press <strong>Edit PO</strong>, change it, and give a short reason. The PO keeps its approvals and the change is saved in its history.</span>
+            <a href="{{ route('store.purchasing.po.edit', $order) }}" class="btn btn-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit PO</a>
         </div>
     @endif
 
@@ -191,6 +212,10 @@
                 @endif
             </div>
         </div>
+    @endif
+
+    @if(($amendments ?? collect())->isNotEmpty())
+        @include('store.purchasing._po-amendments', ['amendments' => $amendments])
     @endif
 
     @if(! $order->isPending() && $order->status !== 'cancelled')

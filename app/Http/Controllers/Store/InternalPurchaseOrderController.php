@@ -211,6 +211,7 @@ class InternalPurchaseOrderController extends Controller
             'order' => $order,
             'allowed' => $this->service->allowed($order, $request->user()),
             'received' => $this->service->receivedByLine($order),
+            'amendments' => \App\Models\GsPurchaseOrderAmendment::query()->where('gs_purchase_order_id', $order->id)->latest('id')->get(),
         ]);
     }
 
@@ -220,6 +221,10 @@ class InternalPurchaseOrderController extends Controller
         $order->load('items');
 
         return view('store.purchasing.po-edit', [
+            'maxQty' => $order->items->mapWithKeys(fn ($i) => [$i->id => $this->service->maxQtyFor($i)])->all(),
+            'received' => $this->service->receivedByLine($order),
+            'amending' => ! $order->isDraft(),
+            'amendments' => \App\Models\GsPurchaseOrderAmendment::query()->where('gs_purchase_order_id', $order->id)->latest('id')->get(),
             'order' => $order,
             'presets' => \App\Models\GsPoTermPreset::grouped(),
         ]);
@@ -247,6 +252,12 @@ class InternalPurchaseOrderController extends Controller
             'payment_terms' => ['nullable', 'string', 'max:1000'],
             'delivery_terms' => ['nullable', 'string', 'max:1000'],
             'remarks' => ['nullable', 'string', 'max:1000'],
+            'lines' => ['nullable', 'array'],
+            'lines.*.qty' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'lines.*.rate' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'lines.*.due_on' => ['nullable', 'string', 'max:60'],
+            'lines.*.remarks' => ['nullable', 'string', 'max:500'],
+            'amend_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         // Terms of Delivery print in a fixed box: five lines at most.
@@ -255,7 +266,7 @@ class InternalPurchaseOrderController extends Controller
             return back()->withInput()->withErrors(['delivery_terms' => 'Terms of delivery can have up to 5 lines.']);
         }
 
-        $this->service->update($order, $data);
+        $this->service->update($order, \Illuminate\Support\Arr::except($data, ['lines', 'amend_reason']), $request->user(), $data['lines'] ?? [], $data['amend_reason'] ?? null);
 
         return redirect()->route('store.purchasing.po.show', $order)->with('success', $order->po_no.' saved.');
     }
@@ -290,7 +301,15 @@ class InternalPurchaseOrderController extends Controller
         abort_unless(isset($this->service->allowed($order, $request->user())['authorise']), 403, 'You cannot authorise this purchase order.');
         $this->service->authorise($order, $request->user());
 
-        return back()->with('success', $order->po_no.' authorised. Store can now receive goods against it.');
+        return back()->with('success', $order->po_no.' authorised and issued. Store can now receive goods against it.');
+    }
+
+    public function unauthorise(Request $request, GsPurchaseOrder $order)
+    {
+        abort_unless(isset($this->service->allowed($order, $request->user())['undo_authorise']), 403, 'You cannot take back this authorisation.');
+        $this->service->unauthorise($order);
+
+        return back()->with('success', $order->po_no.' is back to Checked. Authorise it again when it is ready.');
     }
 
     public function cancel(Request $request, GsPurchaseOrder $order)

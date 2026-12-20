@@ -56,7 +56,7 @@
                             <th class="text-end" style="min-width:70px;">Items</th>
                             <th class="text-end" style="min-width:120px;">Amount</th>
                             <th style="min-width:150px;">Status</th>
-                            <th class="text-end" style="min-width:{{ $isAdmin ? 420 : 330 }}px;">Action</th>
+                            <th class="text-end" style="min-width:{{ $isAdmin ? 520 : 440 }}px;">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -81,8 +81,17 @@
                                         </form>
                                     @endif
                                     @if(isset($can['authorise']))
-                                        <form method="POST" action="{{ route('store.purchasing.po.authorise', $po) }}" class="d-inline">@csrf
+                                        <form method="POST" action="{{ route('store.purchasing.po.authorise', $po) }}" class="d-inline"
+                                              data-confirm-title="Authorise {{ $po->po_no }}?" data-confirm-message="Authorising makes the PO Issued and Store can receive goods against it. You can still take it back until goods are received."
+                                              data-confirm-label="Authorise PO" data-confirm-tone="primary">@csrf
                                             <button class="btn btn-sm btn-success"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Authorise PO</button>
+                                        </form>
+                                    @endif
+                                    @if(isset($can['undo_authorise']))
+                                        <form method="POST" action="{{ route('store.purchasing.po.unauthorise', $po) }}" class="d-inline"
+                                              data-confirm-title="Take back authorisation?" data-confirm-message="{{ $po->po_no }} goes back to Checked and Store can no longer receive against it until it is authorised again."
+                                              data-confirm-label="Undo Authorise" data-confirm-tone="danger">@csrf
+                                            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Undo Authorise</button>
                                         </form>
                                     @endif
                                     <a href="{{ route('store.purchasing.po.pdf', $po) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF</a>

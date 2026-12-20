@@ -15,7 +15,7 @@
     @include('store.stock._stock-ui')
 
     <x-page-header icon="file-earmark-text" eyebrow="General Stock Purchasing" :title="'Edit '.$order->po_no"
-                   copy="Quantity and rate come from the approved Comparative Statement and cannot be changed here." />
+                   copy="{{ $amending ? 'This PO is already checked or issued. Change what is needed and give a reason; the change is recorded in its history.' : 'Change the items and the terms, then save.' }}" />
 
     <x-flash />
 
@@ -47,6 +47,64 @@
 
         <div class="row g-3">
             <div class="col-12 col-xl-9">
+                <div class="pe-card">
+                    <div class="pe-card-head"><i class="bi bi-list-check" aria-hidden="true"></i>Items</div>
+                    <div class="pe-card-body">
+                        @error('lines')<div class="alert alert-danger py-2 small">{{ $message }}</div>@enderror
+                        <div class="table-responsive">
+                            <table class="table align-middle table-sm mb-0">
+                                <thead>
+                                    <tr>
+                                        <th style="min-width:200px;">Item</th>
+                                        <th class="text-end" style="width:90px;">Received</th>
+                                        <th style="width:120px;">Qty</th>
+                                        <th style="width:120px;">Rate</th>
+                                        <th style="width:110px;">Due on</th>
+                                        <th style="min-width:160px;">Remarks</th>
+                                        <th class="text-end" style="width:110px;">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($order->items as $line)
+                                        @php($max = $maxQty[$line->id] ?? null)
+                                        <tr>
+                                            <td class="fw-semibold">{{ $line->item_name }}<div class="small text-muted fw-normal">{{ $line->uom }}</div></td>
+                                            <td class="text-end">{{ $fmt($received[$line->id] ?? 0) }}</td>
+                                            <td><input type="number" step="any" min="{{ $fmt($received[$line->id] ?? 0) }}" @if($max !== null) max="{{ $fmt($max) }}" @endif
+                                                       name="lines[{{ $line->id }}][qty]" class="form-control form-control-sm text-end" data-po-qty
+                                                       value="{{ old('lines.'.$line->id.'.qty', $fmt($line->qty)) }}" aria-label="Quantity"
+                                                       @if($max !== null) title="Most you can order: {{ $fmt($max) }}" @endif></td>
+                                            <td><input type="number" step="any" min="0" name="lines[{{ $line->id }}][rate]" class="form-control form-control-sm text-end" data-po-rate
+                                                       value="{{ old('lines.'.$line->id.'.rate', $fmt($line->rate)) }}" aria-label="Rate"></td>
+                                            <td><input type="text" maxlength="60" name="lines[{{ $line->id }}][due_on]" class="form-control form-control-sm"
+                                                       value="{{ old('lines.'.$line->id.'.due_on', $line->due_on) }}" aria-label="Due on"></td>
+                                            <td><input type="text" maxlength="500" name="lines[{{ $line->id }}][remarks]" class="form-control form-control-sm"
+                                                       value="{{ old('lines.'.$line->id.'.remarks', $line->remarks) }}" aria-label="Remarks"></td>
+                                            <td class="text-end" data-po-amount>{{ $fmt($line->amount, 2) }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                                <tfoot>
+                                    <tr><th colspan="6" class="text-end">Total</th><th class="text-end" id="poEditTotal">{{ $fmt($order->total_amount, 2) }}</th></tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        <div class="small text-muted mt-2">The quantity cannot go below what Store has already received{{ $order->statement ? ', and cannot be more than the requisition still needs' : '' }}.</div>
+                        @if($amending)
+                            <div class="mt-3">
+                                <label class="form-label fw-semibold" for="amend_reason">Reason for the change <span class="text-danger">*</span></label>
+                                <input type="text" id="amend_reason" name="amend_reason" maxlength="500" required
+                                       class="form-control @error('amend_reason') is-invalid @enderror" value="{{ old('amend_reason') }}"
+                                       placeholder="For example: supplier agreed a lower quantity">
+                                @error('amend_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                        @endif
+                    </div>
+                </div>
+                @if($amendments->isNotEmpty())
+                    @include('store.purchasing._po-amendments', ['amendments' => $amendments])
+                @endif
+
                 <div class="pe-card">
                     <div class="pe-card-head"><i class="bi bi-people" aria-hidden="true"></i>Parties</div>
                     <div class="pe-card-body">
@@ -180,6 +238,22 @@
         </div>
     </form>
 </div>
+<script>
+(function () {
+    var total = document.getElementById('poEditTotal');
+    function recalc() {
+        var sum = 0;
+        document.querySelectorAll('[data-po-qty]').forEach(function (q) {
+            var tr = q.closest('tr'), r = tr.querySelector('[data-po-rate]');
+            var a = (parseFloat(q.value) || 0) * (parseFloat(r.value) || 0);
+            tr.querySelector('[data-po-amount]').textContent = a.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            sum += a;
+        });
+        if (total) total.textContent = sum.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+    document.querySelectorAll('[data-po-qty],[data-po-rate]').forEach(function (i) { i.addEventListener('input', recalc); });
+})();
+</script>
 @endsection
 
 @section('scripts')
