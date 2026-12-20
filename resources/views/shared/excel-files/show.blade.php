@@ -1750,6 +1750,44 @@
         .excel-work-card .table-toolbar .server-search-input { min-width: 0; flex: 1 1 100%; }
         .excel-table-wrap { max-height: 72vh; }
     }
+
+    /* =====================================================================
+     * Compact rows: 20+ rows before the grid scrolls (was 7-8).
+     * The global table style in components.css (10px !important cell padding,
+     * 10px gap between rows, rounded row ends) carries 12 class-level
+     * selectors, so the 11-class "dense cells" rules above were losing to it.
+     * The table's id outranks any number of classes, so it is used here
+     * instead of repeating the class again. Presentation only.
+     * ===================================================================== */
+    .content #excelDataTable { --ws-cell-h: 21px; border-spacing: 0 !important; }
+    .content #excelDataTable tbody tr { height: 23px; }
+    .content #excelDataTable tbody td {
+        padding: 1px 3px !important; font-size: 12px !important; line-height: 1.2;
+        border-top: 0 !important; border-bottom: 1px solid #EEF3F8 !important; border-radius: 0 !important;
+    }
+    .content #excelDataTable tbody td:first-child { white-space: nowrap; line-height: 1.15; }
+    .content #excelDataTable .excel-readonly-cell { padding: 1px 6px !important; min-height: var(--ws-cell-h); }
+    .content #excelDataTable input.form-control { padding-top: 1px; padding-bottom: 1px; }
+
+    /* Lock / duplicate / delete marks sit on the same line as the row number
+       (no wrapping), so a locked row is no taller than a plain one. */
+    #excelDataTable .file-row-lock-badge,
+    #excelDataTable .po-row-lock-badge,
+    #excelDataTable .row-duplicate-badge,
+    #excelDataTable .row-delete-btn { margin: 0 0 0 4px; padding-top: 0; padding-bottom: 0; line-height: 1.4; font-size: 9.5px; white-space: nowrap; vertical-align: middle; }
+
+    /* Header: Freeze and the role chip share one line; filters a little lower. */
+    .content #excelDataTable thead tr:first-child th { padding: 4px 6px 5px !important; }
+    #excelDataTable thead th .header-title { margin-bottom: 2px; }
+    #excelDataTable thead th .col-pin-btn { height: 18px; margin: 0 2px 0 0; vertical-align: middle; }
+    #excelDataTable thead th .header-meta { display: inline-flex; margin-top: 0; vertical-align: middle; }
+    .content #excelDataTable thead tr.filter-row th { padding: 2px 4px !important; }
+
+    /* Grid fills the screen below the toolbar instead of a fixed 78%. */
+    .excel-table-wrap { max-height: max(360px, calc(100vh - 140px)); }
+    .ws-details-hidden .excel-table-wrap { max-height: calc(100vh - 150px); }
+    @media (max-width: 575px) { .excel-table-wrap { max-height: 72vh; } }
+    .content #excelDataTable thead tr.filter-row .filter-input { height: 24px !important; min-height: 24px !important; font-size: 11.5px; }
 </style>
 
 <div class="container-fluid">
