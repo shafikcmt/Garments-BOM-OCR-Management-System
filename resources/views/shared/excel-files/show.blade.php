@@ -1776,6 +1776,23 @@
     #excelDataTable .row-duplicate-badge,
     #excelDataTable .row-delete-btn { margin: 0 0 0 4px; padding-top: 0; padding-bottom: 0; line-height: 1.4; font-size: 9.5px; white-space: nowrap; vertical-align: middle; }
 
+    /* Lock mark in the Row column: icon only, details in a popup on click. */
+    #excelDataTable .row-lock-pop { border: 0; cursor: pointer; width: 18px; height: 18px; padding: 0 !important; justify-content: center; border-radius: 50%; font-size: 10px; margin-left: 3px; }
+    #excelDataTable .row-lock-pop + .row-lock-pop { margin-left: 2px; }
+    #excelDataTable .row-lock-pop:focus-visible { outline: 2px solid #b91c1c; outline-offset: 1px; }
+    .row-lock-popover { --bs-popover-max-width: 280px; --bs-popover-font-size: 12px; --bs-popover-header-font-size: 12px; --bs-popover-header-padding-y: 6px; --bs-popover-body-padding-y: 8px; }
+    .row-lock-popover .popover-header { font-weight: 800; color: #b91c1c; }
+
+    /* Long text stays on one line (cut with "..."), so one long value no
+       longer makes its whole row two or three lines tall. Click the cell to
+       read it in full. */
+    .content #excelDataTable .excel-readonly-cell { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; line-height: calc(var(--ws-cell-h) - 2px); }
+
+    /* Column filter row: hidden until "Column Filters" is pressed, or while a
+       column filter is in use. Gives the grid one more line of rows. */
+    .ws-filters-hidden #excelDataTable thead tr.filter-row { display: none; }
+    #toggleColumnFilters.is-on { background: var(--po-tint, #E0F2FE); border-color: var(--po-blue, #006C9D); color: var(--po-blue-deep, #004B70); }
+
     /* Header: Freeze and the role chip share one line; filters a little lower. */
     .content #excelDataTable thead tr:first-child th { padding: 4px 6px 5px !important; }
     #excelDataTable thead th .header-title { margin-bottom: 2px; }
@@ -1884,6 +1901,13 @@
     @endif
 
     <script>try { if (localStorage.getItem('ws_details_hidden') === '1') document.documentElement.classList.add('ws-details-hidden'); } catch (e) {}</script>
+    {{-- Column filter row is hidden by default (more rows on screen); it stays
+         open while a column filter or ticked-value filter is in use. --}}
+    @php
+        $hasColumnFilters = collect($filterValues ?? [])->contains(fn ($v) => trim((string) $v) !== '')
+            || ! empty($pickValues ?? []);
+    @endphp
+    <script>try { if (!@json($hasColumnFilters) && localStorage.getItem('ws_filters_shown') !== '1') document.documentElement.classList.add('ws-filters-hidden'); } catch (e) {}</script>
     <div class="order-summary-card mb-2">
         <div class="order-summary-top">
             <div class="order-summary-meta">
@@ -2245,6 +2269,7 @@
                             <option value="{{ $header->id }}">{{ $header->header_name }} — {{ ucfirst(str_replace('_', ' ', optional($header->ownerRole)->name ?? 'N/A')) }}</option>
                         @endforeach
                     </select>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="toggleColumnFilters" aria-pressed="false"><i class="bi bi-funnel me-1" aria-hidden="true"></i><span>Column Filters</span></button>
                     <button type="button" class="btn btn-outline-secondary btn-sm" id="jumpToMyColumnsButton">My Columns</button>
                     <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="unfreezeAllColumns"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Unfreeze all</button>
                 </div>
@@ -2479,20 +2504,32 @@
                                             <i class="bi bi-trash" aria-hidden="true"></i><span>Delete</span>
                                         </button>
                                     @endif
+                                    {{-- Lock marks: only a lock icon here, so a locked row is as
+                                         short as any other. Click (or hover) shows what locks it,
+                                         e.g. the Payment Request number, in a small popup. --}}
                                     @if($isFileLockedForUser ?? false)
-                                        <div class="file-row-lock-badge" title="This workspace file is locked by admin">
-                                            <i class="bi bi-lock-fill" aria-hidden="true"></i> File Locked
-                                        </div>
+                                        <button type="button" class="file-row-lock-badge row-lock-pop js-row-lock-pop"
+                                                data-lock-title="File Locked"
+                                                data-lock-text="This workspace file is locked by admin."
+                                                title="File Locked">
+                                            <i class="bi bi-lock-fill" aria-hidden="true"></i><span class="visually-hidden">File Locked</span>
+                                        </button>
                                     @endif
                                     @if($praLock)
-                                        <div class="po-row-lock-badge" title="Payment Request {{ $praLock['pra_no'] }} already uses this row, so its quantity{{ $praLock['phase'] === 'approved' ? ', PI Rate and PI Amount' : '' }} cannot be changed.">
-                                            <i class="bi bi-lock-fill" aria-hidden="true"></i> In {{ $praLock['pra_no'] }}
-                                        </div>
+                                        <button type="button" class="po-row-lock-badge row-lock-pop js-row-lock-pop"
+                                                data-lock-title="In {{ $praLock['pra_no'] }}"
+                                                data-lock-text="Payment Request {{ $praLock['pra_no'] }} already uses this row, so its quantity{{ $praLock['phase'] === 'approved' ? ', PI Rate and PI Amount' : '' }} cannot be changed."
+                                                title="In {{ $praLock['pra_no'] }}">
+                                            <i class="bi bi-lock-fill" aria-hidden="true"></i><span class="visually-hidden">In {{ $praLock['pra_no'] }}</span>
+                                        </button>
                                     @endif
                                     @if($isPoRowLocked)
-                                        <div class="po-row-lock-badge" title="PO {{ $rowLockedInfo['po_no'] ?? '' }} locked{{ !empty($rowLockedInfo['reason'] ?? '') ? ': ' . $rowLockedInfo['reason'] : '' }}">
-                                            <i class="bi bi-lock-fill" aria-hidden="true"></i> PO Locked
-                                        </div>
+                                        <button type="button" class="po-row-lock-badge row-lock-pop js-row-lock-pop"
+                                                data-lock-title="PO Locked{{ !empty($rowLockedInfo['po_no'] ?? '') ? ' - ' . $rowLockedInfo['po_no'] : '' }}"
+                                                data-lock-text="PO {{ $rowLockedInfo['po_no'] ?? '' }} locked{{ !empty($rowLockedInfo['reason'] ?? '') ? ': ' . $rowLockedInfo['reason'] : '' }}"
+                                                title="PO Locked">
+                                            <i class="bi bi-lock-fill" aria-hidden="true"></i><span class="visually-hidden">PO Locked</span>
+                                        </button>
                                     @endif
                                 </td>
 
@@ -5275,6 +5312,55 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     syncSheetHeadHeight();
     window.addEventListener('resize', syncSheetHeadHeight);
+
+    // "Column Filters" shows / hides the filter row under the headers.
+    const filtersToggle = document.getElementById('toggleColumnFilters');
+    function paintFiltersToggle() {
+        const shown = !document.documentElement.classList.contains('ws-filters-hidden');
+        if (!filtersToggle) return;
+        filtersToggle.classList.toggle('is-on', shown);
+        filtersToggle.setAttribute('aria-pressed', shown ? 'true' : 'false');
+        filtersToggle.querySelector('span').textContent = shown ? 'Hide Filters' : 'Column Filters';
+    }
+    if (filtersToggle) {
+        paintFiltersToggle();
+        filtersToggle.addEventListener('click', function () {
+            const nowHidden = document.documentElement.classList.toggle('ws-filters-hidden');
+            try { localStorage.setItem('ws_filters_shown', nowHidden ? '0' : '1'); } catch (e) {}
+            paintFiltersToggle();
+            setTimeout(syncSheetHeadHeight, 0);
+            if (!nowHidden) {
+                const first = table?.querySelector('thead tr.filter-row .filter-input');
+                if (first) first.focus({ preventScroll: true });
+            }
+        });
+    }
+
+    // Lock icon in the Row column: click shows what locks the row.
+    if (window.bootstrap && window.bootstrap.Popover) {
+        let openLock = null;
+        const closeLock = function () {
+            if (openLock) { window.bootstrap.Popover.getInstance(openLock)?.hide(); openLock = null; }
+        };
+        document.addEventListener('click', function (event) {
+            const btn = event.target.closest('.js-row-lock-pop');
+            if (!btn) { if (!event.target.closest('.row-lock-popover')) closeLock(); return; }
+            event.preventDefault();
+            event.stopPropagation();
+            if (openLock === btn) { closeLock(); return; }
+            closeLock();
+            btn.removeAttribute('title');
+            window.bootstrap.Popover.getOrCreateInstance(btn, {
+                trigger: 'manual', placement: 'right', container: 'body',
+                customClass: 'row-lock-popover',
+                title: btn.dataset.lockTitle || 'Locked',
+                content: btn.dataset.lockText || '',
+            }).show();
+            openLock = btn;
+        }, true);
+        document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeLock(); });
+        document.querySelector('.excel-table-wrap')?.addEventListener('scroll', closeLock, { passive: true });
+    }
 });
 </script>
 <script>
