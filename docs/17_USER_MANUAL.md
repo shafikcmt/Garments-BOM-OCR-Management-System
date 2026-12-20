@@ -1430,6 +1430,7 @@ DHU means defects found per 100 pieces checked. The factory goal is below 5%.
 ### Daily summary mail to management
 - Every day the system emails a one-page summary (output against plan, month to date, DHU, shipment, lines to follow up, next ex-factory dates, data checks) for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).
 - **Who gets it and when:** open **Production Reports**, then **Mail Recipients**. This screen is for people who hold the permission "Daily Summary Mail (send now / manage recipients)". Admin always has it.
+- **If the screen shows "Mail is not connected":** the server is not set up to send real mail, so nobody receives anything and **Send now** shows a red message instead of success. Ask IT to set the mail (SMTP) settings on the server.
 
 **Add people**
 1. Type one or more email addresses in **Email addresses** (one per line, or separated by commas). Buyers and shared mailboxes are fine; they do not have to be system users.

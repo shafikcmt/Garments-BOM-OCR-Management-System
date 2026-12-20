@@ -84,6 +84,7 @@ it('summarises shipment and flags dates that passed without full shipment', func
 
 it('sends the daily summary to active To and Cc recipients only', function () {
     \Illuminate\Support\Facades\Mail::fake();
+    config(['mail.default' => 'smtp']);
     ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 90, 'source' => 'upload', 'status' => 'approved']);
 
     \App\Models\ProductionMailRecipient::create(['email' => 'to@example.test', 'recipient_type' => 'to']);
@@ -137,6 +138,7 @@ it('lets a manager add, change and remove mail recipients', function () {
 
 it('sends the scheduled summary once a day, only inside the chosen hour', function () {
     \Illuminate\Support\Facades\Mail::fake();
+    config(['mail.default' => 'smtp']);
     ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 90, 'source' => 'upload', 'status' => 'approved']);
     \App\Models\ProductionMailRecipient::create(['email' => 'to@example.test']);
     \App\Models\AppSetting::put('production_mail.send_time', '19:30');
@@ -168,4 +170,16 @@ it('shows the overview, sewing and day pages with the common filters', function 
 it('blocks the day and sewing pages without permission', function () {
     $this->actingAs(User::factory()->create())->get(route('production_reports.days'))->assertForbidden();
     $this->actingAs(User::factory()->create())->get(route('production_reports.production'))->assertForbidden();
+});
+
+it('does not claim success when the server only logs mail', function () {
+    \Illuminate\Support\Facades\Mail::fake();
+    config(['mail.default' => 'log']);
+    ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 90, 'source' => 'upload', 'status' => 'approved']);
+    \App\Models\ProductionMailRecipient::create(['email' => 'a@example.com', 'recipient_type' => 'to', 'is_active' => true]);
+
+    $r = app(\App\Services\ProductionDailySummaryMailer::class)->send();
+
+    expect($r['ok'])->toBeFalse()->and($r['message'])->toContain('log mails only');
+    \Illuminate\Support\Facades\Mail::assertNothingSent();
 });

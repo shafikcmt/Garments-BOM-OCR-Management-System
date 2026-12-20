@@ -43,6 +43,12 @@ class ProductionDailySummaryMailer
         return ProductionMailRecipient::active()->orderBy('email')->get()->map(fn ($r) => $r->label().($r->recipient_type === 'to' ? '' : ' ['.strtoupper($r->recipient_type).']'))->values()->all();
     }
 
+    /** True when the server only writes mail to a log file (or memory) instead of delivering it. */
+    public static function deliveryDisabled(): bool
+    {
+        return in_array(config('mail.default'), ['log', 'array'], true);
+    }
+
     /** @return array{ok: bool, message: string} */
     public function send(?string $date = null, ?int $sentBy = null): array
     {
@@ -57,6 +63,15 @@ class ProductionDailySummaryMailer
         $to = $this->recipients();
         if ($to === []) {
             return ['ok' => false, 'message' => 'Nobody is set to receive the summary mail. Add people on the Mail Recipients screen.'];
+        }
+
+        if (self::deliveryDisabled()) {
+            EmailLog::create([
+                'recipients' => implode(', ', $to), 'subject' => 'Daily production summary '.$data['date_label'], 'body' => 'Not delivered: the server mail setting is "'.config('mail.default').'".',
+                'sent_by' => $sentBy, 'status' => 'failed', 'error' => 'Mail driver is "'.config('mail.default').'", so no real mail is sent.',
+            ]);
+
+            return ['ok' => false, 'message' => 'No mail was delivered. The server is set to log mails only, not to send them. Ask IT to set the real mail (SMTP) settings on the server, then send again.'];
         }
 
         $mail = new ProductionDailySummaryMail($data, route('production_reports.index', ['month' => substr($data['date'], 0, 7)]));
