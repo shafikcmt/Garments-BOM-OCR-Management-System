@@ -23,8 +23,35 @@ class ProductionReportImport
     /** @return Result */
     public function parse(string $type, string $path): array
     {
+        if ($type === 'dhu') {
+            return $this->dhu(new XlsxLite($path));
+        }
+
         $reader = IOFactory::createReaderForFile($path);
         $reader->setReadDataOnly(false); // date formats are needed to tell a date from a number
+
+        // The DHU and shipment workbooks are big (charts, thousands of styled cells). Read only
+        // the sheets and the columns and rows that hold numbers, or one upload takes minutes.
+        if (in_array($type, ['dhu', 'shipment'], true) && method_exists($reader, 'listWorksheetNames')) {
+            $wanted = array_values(array_filter(
+                $reader->listWorksheetNames($path),
+                fn ($n) => $type === 'dhu' ? (bool) preg_match('/^\s*\d{1,2}-[A-Za-z]{3}\s*$/', $n) : in_array($n, ['Month wise', 'Summary'], true)
+            ));
+            $reader->setLoadSheetsOnly($wanted ?: null);
+            $reader->setReadDataOnly(false);
+            $reader->setReadFilter(new class($type === 'dhu' ? 64 : 12, $type === 'dhu' ? 340 : 1500) implements \PhpOffice\PhpSpreadsheet\Reader\IReadFilter
+            {
+                public function __construct(private int $maxCol, private int $maxRow)
+                {
+                }
+
+                public function readCell($columnAddress, $row, $worksheetName = ""): bool
+                {
+                    return $row <= $this->maxRow && \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($columnAddress) <= $this->maxCol;
+                }
+            });
+        }
+
         $book = $reader->load($path);
 
         try {
@@ -231,14 +258,14 @@ class ProductionReportImport
      *
      * @return Result
      */
-    private function dhu(\PhpOffice\PhpSpreadsheet\Spreadsheet $book): array
+    private function dhu(XlsxLite $book): array
     {
         $rows = [];
         $warnings = [];
         $now = Carbon::now('Asia/Dhaka');
 
-        foreach ($book->getWorksheetIterator() as $sheet) {
-            if (! preg_match('/^\s*(\d{1,2})-([A-Za-z]{3})\s*$/', $sheet->getTitle(), $m)) {
+        foreach ($book->sheets() as $title => $sheetPath) {
+            if (! preg_match('/^\s*(\d{1,2})-([A-Za-z]{3})\s*$/', $title, $m)) {
                 continue; // a weekly summary or other sheet
             }
 
@@ -252,7 +279,7 @@ class ProductionReportImport
                 $date->subYear(); // a December sheet read in January belongs to last year
             }
 
-            $grid = $this->grid($sheet);
+            $grid = $book->grid($sheetPath, 70, 340);
             $head = null;
             foreach (array_slice($grid, 0, 15, true) as $i => $r) {
                 if ($this->norm($r[1] ?? '') === 'line' && str_contains($this->norm($r[5] ?? ''), 'total check')) {
@@ -262,7 +289,7 @@ class ProductionReportImport
             }
 
             if ($head === null) {
-                $warnings[] = "Sheet \"{$sheet->getTitle()}\" has no DHU heading row and was skipped.";
+                $warnings[] = "Sheet \"{$title}\" has no DHU heading row and was skipped.";
 
                 continue;
             }
@@ -276,7 +303,7 @@ class ProductionReportImport
             }
 
             if ($totalCol === null) {
-                $warnings[] = "Sheet \"{$sheet->getTitle()}\" has no \"Total Defects\" column and was skipped.";
+                $warnings[] = "Sheet \"{$title}\" has no \"Total Defects\" column and was skipped.";
 
                 continue;
             }
@@ -295,8 +322,12 @@ class ProductionReportImport
                     $floor = $this->text($r[0]);
                 }
 
-                $line = $this->lineNo($r[1] ?? null);
-                if ($line === null) {
+                if ($this->norm($r[1] ?? '') === 'line') {
+                    break; // a second table further down the sheet (a running total) starts with the same heading
+                }
+
+                $line = is_string($r[1] ?? null) ? $this->lineNo($r[1]) : null; // lines are written "Line: 07"; a bare number here is a date or a rank
+                if ($line === null || $line > 99) {
                     continue; // floor totals and blanks
                 }
 
@@ -308,14 +339,18 @@ class ProductionReportImport
                     }
                 }
 
-                if ($check === 0 && $defects === []) {
-                    continue; // a line with nothing checked that day
+                if ($check === 0) {
+                    if ($defects !== []) {
+                        $warnings[] = $title.' line '.$line.': defects are written but no checked quantity, so the row was left out.';
+                    }
+
+                    continue; // nothing checked that day: DHU cannot be worked out
                 }
 
                 $style = trim((string) ($r[3] ?? ''));
                 if ($style === '') {
                     $style = '(style not entered)';
-                    $warnings[] = $sheet->getTitle().' line '.$line.': style is blank in the Excel.';
+                    $warnings[] = $title.' line '.$line.': style is blank in the Excel.';
                 }
 
                 $rows[] = [
@@ -323,7 +358,7 @@ class ProductionReportImport
                     'buyer' => $this->text($r[2] ?? null), 'style' => mb_substr($style, 0, 255),
                     'colour' => (string) $this->text($r[4] ?? null),
                     'check_qty' => $check, 'pass_qty' => (int) round((float) (is_numeric($r[6] ?? null) ? $r[6] : 0)),
-                    'total_defects' => array_sum($defects), 'defects' => $defects,
+                    'total_defects' => is_numeric($r[$totalCol] ?? null) ? (int) round((float) $r[$totalCol]) : array_sum($defects), 'defects' => $defects,
                 ];
             }
         }

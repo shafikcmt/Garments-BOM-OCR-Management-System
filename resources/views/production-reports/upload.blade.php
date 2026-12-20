@@ -29,7 +29,7 @@
                 @csrf
                 <div class="col-md-3"><label class="form-label small mb-1" for="uType">Report</label>
                     <select id="uType" name="type" class="form-select form-select-sm">@foreach($types as $k => $label)<option value="{{ $k }}" @selected(old('type') === $k)>{{ $label }}</option>@endforeach</select></div>
-                <div class="col-md-6"><label class="form-label small mb-1" for="uFile">Excel file (.xlsx)</label><input id="uFile" type="file" name="file" accept=".xlsx,.xlsm" class="form-control form-control-sm" required></div>
+                <div class="col-md-6"><label class="form-label small mb-1" for="uFile">Excel file (.xlsx)</label><input id="uFile" type="file" name="file" accept=".xlsx,.xlsm" class="form-control form-control-sm" required data-limit="{{ $limitBytes }}"><div id="uFileMsg" class="small text-danger mt-1" role="alert"></div><div class="form-text">Largest file this server accepts: {{ $limitMb }} MB.</div></div>
                 <div class="col-md-3"><button class="btn btn-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Upload and preview</button></div>
                 @error('file')<div class="col-12 text-danger small">{{ $message }}</div>@enderror
             </form>
@@ -47,4 +47,14 @@
             </tbody></table></div>
     </div></div>
 </div>
+@section('scripts')
+<script>
+    document.getElementById('uFile')?.addEventListener('change', function () {
+        var f = this.files[0], msg = document.getElementById('uFileMsg');
+        if (f && f.size > Number(this.dataset.limit)) {
+            msg.textContent = 'This file is ' + (f.size / 1048576).toFixed(1) + ' MB, but the server accepts only ' + (this.dataset.limit / 1048576).toFixed(1) + ' MB. Ask IT to raise upload_max_filesize and post_max_size, or remove old sheets from the workbook.';
+            this.value = '';
+        } else { msg.textContent = ''; }
+    });
+</script>
 @endsection

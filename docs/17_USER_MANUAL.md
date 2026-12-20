@@ -1392,6 +1392,8 @@ Who sees what: Admin chooses it for each person (Users, then Edit, then the "Pro
 3. Press **Save draft**, or **Submit for approval** when the day is final.
 4. A person with approval access presses **Approve** to make the day final. Drafts are not counted on the dashboard.
 
+**File too big?** The Upload page shows the largest file the server accepts. If your Excel is bigger, the page tells you before uploading. Ask IT to raise `upload_max_filesize` and `post_max_size` (the monthly DHU workbook is about 9 MB), or remove old sheets from the workbook.
+
 ### Line Plan
 Open **Line Plan**, pick the month and add a row (date, line, buyer, style, plan quantity). Rows that came from an Excel upload can only be replaced by uploading again.
 
