@@ -8,6 +8,7 @@
         ['production_reports.dhu', 'DHU Quality', 'shield-check', 'production_reports.dhu.view'],
         ['production_reports.shipment', 'Shipment', 'truck', 'production_reports.shipment.view'],
         ['production_reports.upload', 'Upload Excel', 'upload', 'production_reports.upload.create'],
+        ['production_reports.mail.index', 'Mail Recipients', 'envelope-at', 'production_reports.mail.manage'],
     ];
 @endphp
 <ul class="nav nav-pills gap-2 mb-3">

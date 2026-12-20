@@ -82,19 +82,18 @@ it('summarises shipment and flags dates that passed without full shipment', func
     $this->actingAs(prodUser(['production_reports.shipment.view']))->get(route('production_reports.shipment', ['month' => '2026-12']))->assertOk();
 });
 
-it('sends the daily summary only to active users who may receive it', function () {
+it('sends the daily summary to active To and Cc recipients only', function () {
     \Illuminate\Support\Facades\Mail::fake();
     ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 90, 'source' => 'upload', 'status' => 'approved']);
 
-    $in = prodUser(['production_reports.mail.receive']);
-    $out = prodUser([]);
-    $off = prodUser(['production_reports.mail.receive']);
-    $off->update(['status' => 0]);
+    \App\Models\ProductionMailRecipient::create(['email' => 'to@example.test', 'recipient_type' => 'to']);
+    \App\Models\ProductionMailRecipient::create(['email' => 'cc@example.test', 'recipient_type' => 'cc']);
+    \App\Models\ProductionMailRecipient::create(['email' => 'off@example.test', 'recipient_type' => 'to', 'is_active' => false]);
 
     $r = app(\App\Services\ProductionDailySummaryMailer::class)->send('2026-12-01');
 
-    expect($r['ok'])->toBeTrue();
-    \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\ProductionDailySummaryMail::class, fn ($m) => $m->hasTo($in->email) && ! $m->hasTo($out->email) && ! $m->hasTo($off->email));
+    expect($r['ok'])->toBeTrue()->and($r['message'])->toContain('to@example.test')->and($r['message'])->not->toContain('off@example.test');
+    \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\ProductionDailySummaryMail::class, fn ($m) => $m->hasTo('to@example.test') && $m->hasCc('cc@example.test') && ! $m->hasTo('off@example.test') && ! $m->hasCc('off@example.test'));
 });
 
 it('renders the summary mail and refuses to send with no recipients', function () {
@@ -114,9 +113,40 @@ it('imports an upload once even if confirm is pressed twice', function () {
     $this->actingAs($u)->post(route('production_reports.upload.confirm', $up))->assertNotFound();
 });
 
-it('names the people who received the summary mail', function () {
-    $r = \App\Models\User::factory()->create(['name' => 'Rafiq Manager', 'email' => 'rafiq@example.test', 'status' => 1]);
-    $r->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('production_reports.mail.receive'));
+it('lets a manager add, change and remove mail recipients', function () {
+    $m = prodUser(['production_reports.mail.manage']);
+    $person = \App\Models\User::factory()->create(['name' => 'Rafiq Manager', 'email' => 'rafiq@example.test', 'status' => 1]);
 
-    expect(app(\App\Services\ProductionDailySummaryMailer::class)->recipientLabels())->toContain('Rafiq Manager (rafiq@example.test)');
+    $this->actingAs($m)->get(route('production_reports.mail.index'))->assertOk();
+    $this->actingAs($m)->post(route('production_reports.mail.store'), ['recipient_type' => 'cc', 'emails' => "a@example.test, B@example.test\nnot-an-email", 'user_ids' => [$person->id]])->assertSessionHas('success');
+
+    expect(\App\Models\ProductionMailRecipient::count())->toBe(3);
+    $a = \App\Models\ProductionMailRecipient::where('email', 'a@example.test')->first();
+    expect($a->recipient_type)->toBe('cc')->and(\App\Models\ProductionMailRecipient::where('email', 'b@example.test')->exists())->toBeTrue();
+    expect(app(\App\Services\ProductionDailySummaryMailer::class)->recipientLabels())->toContain('Rafiq Manager (rafiq@example.test) [CC]');
+
+    $this->actingAs($m)->patch(route('production_reports.mail.update', $a), ['is_active' => 0]);
+    $this->actingAs($m)->post(route('production_reports.mail.bulk'), ['ids' => [$a->id], 'action' => 'to']);
+    expect($a->fresh()->is_active)->toBeFalse()->and($a->fresh()->recipient_type)->toBe('to');
+
+    $this->actingAs($m)->patch(route('production_reports.mail.update', $a), ['remove' => 1]);
+    expect(\App\Models\ProductionMailRecipient::where('email', 'a@example.test')->exists())->toBeFalse();
+
+    $this->actingAs(prodUser(['production_reports.view']))->get(route('production_reports.mail.index'))->assertForbidden();
+});
+
+it('sends the scheduled summary once a day, only inside the chosen hour', function () {
+    \Illuminate\Support\Facades\Mail::fake();
+    ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 90, 'source' => 'upload', 'status' => 'approved']);
+    \App\Models\ProductionMailRecipient::create(['email' => 'to@example.test']);
+    \App\Models\AppSetting::put('production_mail.send_time', '19:30');
+
+    $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-20 18:00', 'Asia/Dhaka'));
+    $this->artisan('production:send-daily-summary --scheduled');
+    \Illuminate\Support\Facades\Mail::assertNothingSent();
+
+    $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-20 19:35', 'Asia/Dhaka'));
+    $this->artisan('production:send-daily-summary --scheduled');
+    $this->artisan('production:send-daily-summary --scheduled');
+    \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\ProductionDailySummaryMail::class, 1);
 });

@@ -19,4 +19,5 @@ Schedule::command('bill-tracker:remind')->dailyAt('09:15')->timezone('Asia/Dhaka
 Schedule::call(fn () => app(\App\Services\VendorMaster::class)->expireOverdue())->name('vendors:expire')->dailyAt('00:30')->timezone('Asia/Dhaka');
 
 // Daily production summary for management (the newest day that has a DPR).
-Schedule::command('production:send-daily-summary')->dailyAt('19:30')->timezone('Asia/Dhaka');
+// Runs every minute; the command itself sends once a day at the time chosen on Production > Mail Recipients (default 19:30).
+Schedule::command('production:send-daily-summary --scheduled')->everyMinute()->withoutOverlapping()->timezone('Asia/Dhaka');

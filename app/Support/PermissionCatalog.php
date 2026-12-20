@@ -91,7 +91,7 @@ class PermissionCatalog
         'upload' => 'Excel Upload',
         'dhu' => 'DHU Quality',
         'shipment' => 'Shipment Plan',
-        'mail' => 'Daily Summary Mail (receive / send)',
+        'mail' => 'Daily Summary Mail (send now / manage recipients)',
     ];
 
     /** Per-module sub-section order. Sections not listed follow, alphabetically. */

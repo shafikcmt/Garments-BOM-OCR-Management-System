@@ -47,6 +47,14 @@ Route::prefix('production-reports')
             });
         });
 
+        Route::middleware('can:production_reports.mail.manage')->prefix('mail')->name('mail.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Production\ProductionMailController::class, 'index'])->name('index');
+            Route::post('/recipients', [\App\Http\Controllers\Production\ProductionMailController::class, 'store'])->name('store');
+            Route::post('/recipients/bulk', [\App\Http\Controllers\Production\ProductionMailController::class, 'bulk'])->name('bulk');
+            Route::patch('/recipients/{recipient}', [\App\Http\Controllers\Production\ProductionMailController::class, 'update'])->name('update');
+            Route::post('/settings', [\App\Http\Controllers\Production\ProductionMailController::class, 'settings'])->name('settings');
+        });
+
         Route::post('/mail/send', [ProductionReportController::class, 'mailSend'])->middleware('can:production_reports.mail.send')->name('mail.send');
 
         Route::middleware('can:production_reports.upload.create')->group(function () {

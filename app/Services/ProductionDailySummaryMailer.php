@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Mail\ProductionDailySummaryMail;
 use App\Models\EmailLog;
-use App\Models\User;
+use App\Models\ProductionMailRecipient;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -15,17 +15,32 @@ class ProductionDailySummaryMailer
     {
     }
 
-    /** @return list<string> */
-    public function recipients(): array
+    /** Active recipients grouped as the mail needs them. If nobody is set as "To", the Cc people become "To" so the mail still goes out.
+     *  @return array{to: list<string>, cc: list<string>, bcc: list<string>} */
+    public function recipientGroups(): array
     {
-        return User::permission('production_reports.mail.receive')->where('status', 1)->whereNotNull('email')->pluck('email')->unique()->values()->all();
+        $rows = ProductionMailRecipient::active()->orderBy('email')->get(['email', 'recipient_type']);
+        $g = ['to' => [], 'cc' => [], 'bcc' => []];
+        foreach ($rows as $r) {
+            $g[array_key_exists($r->recipient_type, $g) ? $r->recipient_type : 'to'][] = $r->email;
+        }
+        if ($g['to'] === [] && $g['cc'] !== []) {
+            [$g['to'], $g['cc']] = [$g['cc'], []];
+        }
+
+        return $g;
     }
 
-    /** "Name (email)" for each person who will get the mail, so the sender can see who it went to. */
+    /** @return list<string> every active address */
+    public function recipients(): array
+    {
+        return array_values(array_unique(array_merge(...array_values($this->recipientGroups()))));
+    }
+
+    /** "Name (email)" for each active recipient, so the sender can see who it went to. */
     public function recipientLabels(): array
     {
-        return User::permission('production_reports.mail.receive')->where('status', 1)->whereNotNull('email')->get(['name', 'email'])
-            ->unique('email')->map(fn ($u) => $u->name.' ('.$u->email.')')->values()->all();
+        return ProductionMailRecipient::active()->orderBy('email')->get()->map(fn ($r) => $r->label().($r->recipient_type === 'to' ? '' : ' ['.strtoupper($r->recipient_type).']'))->values()->all();
     }
 
     /** @return array{ok: bool, message: string} */
@@ -38,9 +53,10 @@ class ProductionDailySummaryMailer
             return ['ok' => false, 'message' => 'There is no DPR data to report yet, so no mail was sent.'];
         }
 
+        $groups = $this->recipientGroups();
         $to = $this->recipients();
         if ($to === []) {
-            return ['ok' => false, 'message' => 'Nobody is set to receive the summary mail. Give users the "Daily Summary Mail - receive" permission.'];
+            return ['ok' => false, 'message' => 'Nobody is set to receive the summary mail. Add people on the Mail Recipients screen.'];
         }
 
         $mail = new ProductionDailySummaryMail($data, route('production_reports.index', ['month' => substr($data['date'], 0, 7)]));
@@ -48,7 +64,7 @@ class ProductionDailySummaryMailer
         $error = null;
 
         try {
-            Mail::to($to)->send($mail);
+            Mail::to($groups['to'])->cc($groups['cc'])->bcc($groups['bcc'])->send($mail);
         } catch (\Throwable $e) {
             $status = 'failed';
             $error = $e->getMessage();

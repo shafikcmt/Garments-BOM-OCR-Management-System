@@ -1419,10 +1419,24 @@ DHU means defects found per 100 pieces checked. The factory goal is below 5%.
 3. To add or correct a row by hand, use "Add or update a shipment row". Rows from an Excel upload can only be replaced by uploading again.
 
 ### Daily summary mail to management
-- Every day at 7:30 PM the system emails a one-page summary (output against plan, month to date, DHU, shipment, lines to follow up, next ex-factory dates, data checks) for the newest day that has a DPR.
-- **Who gets it:** every active user who has the permission "Daily Summary Mail (receive)" under Production Reports. Admin gives or removes it on the user's Edit screen, or see everyone on Module Access.
-- **Send now:** a person with "Daily Summary Mail (send)" sees **Send summary mail now** on the Production Reports dashboard. After sending, the green message lists the name and email of every person who got it. The mail is also recorded in Sent Emails (the Recipients column shows the same list).
-- If nobody is set to receive it, or there is no DPR yet, nothing is sent and a message says why.
+- Every day the system emails a one-page summary (output against plan, month to date, DHU, shipment, lines to follow up, next ex-factory dates, data checks) for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).
+- **Who gets it and when:** open **Production Reports**, then **Mail Recipients**. This screen is for people who hold the permission "Daily Summary Mail (send now / manage recipients)". Admin always has it.
+
+**Add people**
+1. Type one or more email addresses in **Email addresses** (one per line, or separated by commas). Buyers and shared mailboxes are fine; they do not have to be system users.
+2. Choose **Add as**: **To** (main receiver), **Cc** (copy) or **Bcc** (hidden copy).
+3. To pick people who already have a login, open **Pick from system users**, tick them, then press **Add to list**.
+
+**Change or remove people**
+- On a row, change the **Type** and press **Save**, press **Make inactive** to pause that person without deleting, or **Remove** to delete them from the list.
+- To change many at once, tick the rows (or the top box for all), choose an action (make active, make inactive, change to To / Cc / Bcc, remove) and press **Apply to ticked**.
+- Use the search box and the type and status filters to find a person in a long list.
+
+**Send time**
+1. In the **Send time** box choose the time and press **Save time**.
+2. Untick **Send the summary automatically every day** to switch daily sending off. The mail goes out once a day, within the hour after the chosen time.
+
+**Send now:** **Send summary mail now** (on this screen and on the dashboard) sends the newest summary straight away to everyone who is active. The green message lists each name and email, and the mail is also recorded in Sent Emails. If nobody is active, or there is no DPR yet, nothing is sent and a message says why.
 
 ### Admin: who can open which module (Module Access)
 1. Open **Users & Roles**, then **Module Access**.
