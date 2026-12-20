@@ -471,22 +471,130 @@ class PurchaseOrderService
     }
 
     /**
-     * Edit the header of a draft PO. The item lines come from the approved
-     * Comparative Statement and are not editable, and the BIN is fixed.
-     *
-     * @param  array<string, mixed>  $data
+     * Most that may be ordered on one PO line: what the requisition line still needs, after
+     * every OTHER live PO's quantity. Null when the line is not tied to a requisition line.
      */
-    public function update(GsPurchaseOrder $po, array $data): GsPurchaseOrder
+    public function maxQtyFor(GsPurchaseOrderItem $item): ?float
     {
-        if (! $po->isDraft()) {
-            throw ValidationException::withMessages(['po' => 'Only a draft purchase order can be edited.']);
+        if (! $item->purchase_requisition_item_id) {
+            return null;
         }
 
-        DB::transaction(function () use ($po, $data) {
-            $po->update(array_intersect_key($data, array_flip([
-                'po_date', 'reference_no', 'invoice_to', 'consignee', 'dispatched_through',
-                'destination', 'payment_terms', 'delivery_terms', 'remarks',
-            ])));
+        $need = (float) PurchaseRequisitionItem::query()->whereKey($item->purchase_requisition_item_id)->value('to_be_procured_qty');
+        $others = (float) GsPurchaseOrderItem::query()
+            ->where('purchase_requisition_item_id', $item->purchase_requisition_item_id)
+            ->where('id', '<>', $item->id)
+            ->whereHas('order', fn ($q) => $q->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED))
+            ->sum('qty');
+
+        return max(0.0, round($need - $others, 4));
+    }
+
+    /**
+     * Edit a PO: the header, and (when given) the item lines — quantity, rate, due on, remarks.
+     * A Draft is edited by whoever may make POs. A Checked / Issued / Partly Received PO is
+     * edited only by someone holding Internal PO: Edit after approval; it keeps its approvals,
+     * a reason is required, and the change is written to the PO's amendment history.
+     *
+     * @param  array<string, mixed>  $data   header fields
+     * @param  array<int|string, array<string, mixed>>  $lines  item id => [qty, rate, due_on, remarks]
+     */
+    public function update(GsPurchaseOrder $po, array $data, ?User $user = null, array $lines = [], ?string $reason = null): GsPurchaseOrder
+    {
+        $amending = ! $po->isDraft();
+
+        if (! $po->isDraft() && ! in_array($po->status, [GsPurchaseOrder::STATUS_CHECKED, GsPurchaseOrder::STATUS_ISSUED, GsPurchaseOrder::STATUS_PARTIAL], true)) {
+            throw ValidationException::withMessages(['po' => 'This purchase order can no longer be edited.']);
+        }
+
+        if ($amending && mb_strlen(trim((string) $reason)) < 3) {
+            throw ValidationException::withMessages(['amend_reason' => 'Write a short reason for the change.']);
+        }
+
+        $po->loadMissing('items');
+        $received = $this->receivedByLine($po);
+        $changes = [];
+        $newRows = [];
+
+        foreach ($lines as $itemId => $in) {
+            /** @var GsPurchaseOrderItem|null $item */
+            $item = $po->items->firstWhere('id', (int) $itemId);
+            if (! $item) {
+                continue;
+            }
+
+            $qty = round((float) ($in['qty'] ?? $item->qty), 4);
+            $rate = round((float) ($in['rate'] ?? $item->rate), 4);
+            $dueOn = array_key_exists('due_on', $in) ? (filled($in['due_on']) ? trim((string) $in['due_on']) : null) : $item->due_on;
+            $remarks = array_key_exists('remarks', $in) ? (filled($in['remarks']) ? trim((string) $in['remarks']) : null) : $item->remarks;
+            $label = $item->item_name;
+
+            if ($qty <= 0) {
+                throw ValidationException::withMessages(['lines' => $label.': quantity must be more than 0.']);
+            }
+            if ($rate <= 0) {
+                throw ValidationException::withMessages(['lines' => $label.': enter the rate.']);
+            }
+            $got = (float) ($received[$item->id] ?? 0);
+            if ($qty + 0.00005 < $got) {
+                throw ValidationException::withMessages(['lines' => $label.': Store has already received '.rtrim(rtrim(number_format($got, 4, '.', ''), '0'), '.').', so the quantity cannot go below that.']);
+            }
+            $max = $this->maxQtyFor($item);
+            if ($max !== null && $qty > $max + 0.00005) {
+                throw ValidationException::withMessages(['lines' => $label.': only '.rtrim(rtrim(number_format($max, 4, '.', ''), '0'), '.').' can be ordered (the requisition needs no more).']);
+            }
+
+            foreach (['qty' => [(float) $item->qty, $qty], 'rate' => [(float) $item->rate, $rate]] as $field => [$was, $now]) {
+                if (abs($was - $now) > 0.00005) {
+                    $changes[] = ['item' => $label, 'field' => $field, 'from' => $was, 'to' => $now];
+                }
+            }
+            if ((string) $item->due_on !== (string) $dueOn) {
+                $changes[] = ['item' => $label, 'field' => 'due_on', 'from' => $item->due_on, 'to' => $dueOn];
+            }
+            if ((string) $item->remarks !== (string) $remarks) {
+                $changes[] = ['item' => $label, 'field' => 'remarks', 'from' => $item->remarks, 'to' => $remarks];
+            }
+
+            $newRows[$item->id] = ['qty' => $qty, 'rate' => $rate, 'amount' => round($qty * $rate, 4), 'due_on' => $dueOn, 'remarks' => $remarks];
+        }
+
+        $header = array_intersect_key($data, array_flip([
+            'po_date', 'reference_no', 'invoice_to', 'consignee', 'dispatched_through',
+            'destination', 'payment_terms', 'delivery_terms', 'remarks',
+        ]));
+
+        foreach ($header as $field => $value) {
+            if ((string) $po->{$field} !== (string) $value && ! ($field === 'po_date' && (string) $po->po_date?->toDateString() === (string) $value)) {
+                $changes[] = ['item' => 'PO', 'field' => $field, 'from' => $po->{$field} instanceof \Carbon\CarbonInterface ? $po->{$field}->toDateString() : $po->{$field}, 'to' => $value];
+            }
+        }
+
+        DB::transaction(function () use ($po, $header, $newRows, $amending, $user, $reason, $changes) {
+            $po->update($header);
+
+            foreach ($newRows as $itemId => $row) {
+                GsPurchaseOrderItem::query()->whereKey($itemId)->update($row);
+            }
+
+            if ($newRows !== []) {
+                $po->update(['total_amount' => round((float) GsPurchaseOrderItem::query()->where('gs_purchase_order_id', $po->id)->sum('amount'), 2)]);
+            }
+
+            if ($amending && $changes !== []) {
+                \App\Models\GsPurchaseOrderAmendment::create([
+                    'gs_purchase_order_id' => $po->id,
+                    'user_id' => $user?->id,
+                    'user_name' => $user?->name,
+                    'status_at_time' => $po->status,
+                    'reason' => trim((string) $reason),
+                    'changes' => $changes,
+                ]);
+            }
+
+            $po->unsetRelation('items');
+            $this->syncReceiving($po->fresh());
+            $this->syncRequisitions($po);
         });
 
         return $po->fresh('items');
@@ -560,6 +668,23 @@ class PurchaseOrderService
         return $po;
     }
 
+    /** Issued -> Checked: take back an authorisation made by mistake. Refused once Store has received goods. */
+    public function unauthorise(GsPurchaseOrder $po): GsPurchaseOrder
+    {
+        if ($po->status !== GsPurchaseOrder::STATUS_ISSUED) {
+            throw ValidationException::withMessages(['po' => 'Only an issued purchase order can be taken back to Checked.']);
+        }
+
+        if ($po->receivings()->exists()) {
+            throw ValidationException::withMessages(['po' => 'Store has already received goods against this purchase order, so the authorisation cannot be taken back.']);
+        }
+
+        $po->forceFill(['status' => GsPurchaseOrder::STATUS_CHECKED, 'authorised_by' => null, 'authorised_at' => null])->save();
+        $this->syncRequisitions($po);
+
+        return $po;
+    }
+
     /** A PO nobody has received against can be cancelled; its quantity goes back to the queue only through a new CS. */
     public function cancel(GsPurchaseOrder $po, string $reason): GsPurchaseOrder
     {
@@ -610,7 +735,10 @@ class PurchaseOrderService
         }
 
         return array_filter([
-            'edit' => $po->isDraft() && $user->can('store.purchase_po.create'),
+            // A Draft: whoever may make POs. After Check / Authorise: only Internal PO: Edit after approval.
+            'edit' => ($po->isDraft() && $user->can('store.purchase_po.create'))
+                || (in_array($po->status, [GsPurchaseOrder::STATUS_CHECKED, GsPurchaseOrder::STATUS_ISSUED, GsPurchaseOrder::STATUS_PARTIAL], true)
+                    && $user->can('store.purchase_po.edit_approved')),
             // Reference No. alone stays editable after the PO is checked or
             // issued (a supplier's quotation ref often comes later); not once cancelled.
             'reference' => $po->status !== GsPurchaseOrder::STATUS_CANCELLED && $user->can('store.purchase_po.create'),
@@ -618,6 +746,10 @@ class PurchaseOrderService
                 && ((int) $po->created_by !== (int) $user->id || self::isDesignatedChecker($user)),
             'send_back' => $po->status === GsPurchaseOrder::STATUS_CHECKED
                 && ($user->can('store.purchase_po.review') || $user->can('store.purchase_po.approve')),
+            // Undo a wrong Authorise: the person who authorised it (or Admin), while nothing is received.
+            'undo_authorise' => $po->status === GsPurchaseOrder::STATUS_ISSUED && $user->can('store.purchase_po.approve')
+                && ((int) $po->authorised_by === (int) $user->id || $user->hasRole('admin'))
+                && ! $po->receivings()->exists(),
             'authorise' => $po->status === GsPurchaseOrder::STATUS_CHECKED && $user->can('store.purchase_po.approve')
                 && (int) $po->created_by !== (int) $user->id && (int) $po->checked_by !== (int) $user->id,
             'cancel' => in_array($po->status, [GsPurchaseOrder::STATUS_DRAFT, GsPurchaseOrder::STATUS_CHECKED, GsPurchaseOrder::STATUS_ISSUED], true)

@@ -179,7 +179,7 @@ final class PurchasingSettings
     {
         $toggles = PortalAccess::toggles();
 
-        return collect(['purchase_cs_check', 'purchase_cs_approve', 'purchase_po_check', 'purchase_po_authorise'])
+        return collect(['purchase_cs_check', 'purchase_cs_approve', 'purchase_po_check', 'purchase_po_authorise', 'purchase_po_edit'])
             ->mapWithKeys(fn ($key) => [$key => [
                 'label' => $toggles[$key]['label'],
                 'description' => $toggles[$key]['description'],

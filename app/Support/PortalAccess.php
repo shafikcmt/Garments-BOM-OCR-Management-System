@@ -54,6 +54,12 @@ final class PortalAccess
                 'icon' => 'bi-patch-check',
                 'permissions' => ['store.purchase_po.view', 'store.purchase_po.approve'],
             ],
+            'purchase_po_edit' => [
+                'label' => 'Internal PO: Edit after approval',
+                'description' => 'Correct a purchase order (quantity, rate, remarks, terms) after it has been checked or authorised. Every change is recorded with a reason.',
+                'icon' => 'bi-pencil-square',
+                'permissions' => ['store.purchase_po.view', 'store.purchase_po.edit_approved'],
+            ],
         ];
     }
 }
