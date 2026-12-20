@@ -45,6 +45,7 @@ Route::prefix('admin')
     ->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+        Route::get('module-access', [\App\Http\Controllers\Admin\ModuleAccessController::class, 'index'])->name('module-access.index');
         Route::resource('roles', RoleController::class)->except(['show']);
         Route::resource('headers', HeaderController::class)->except(['show']);
         Route::get('unmapped-columns', [\App\Http\Controllers\Admin\UnmappedColumnController::class, 'index'])->name('unmapped.index');

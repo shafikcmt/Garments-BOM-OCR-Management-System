@@ -8,7 +8,7 @@
     $isMerchReports = request()->routeIs('merchant.status.*') || request()->routeIs('merchant.reports.*') || request()->routeIs('merchant.analytics.*') || request()->routeIs('merchant.ocr.*') || request()->routeIs('store.reports.*');
     $isAdminDashboard = request()->routeIs('admin.dashboard');
     $isAdminWorkspace = request()->routeIs('admin.workspace') || request()->routeIs('uploaded-files.*') || request()->routeIs('admin.headers.*') || request()->routeIs('admin.unmapped.*');
-    $isAdminUserRole = request()->routeIs('admin.users.*') || request()->routeIs('admin.roles.*');
+    $isAdminUserRole = request()->routeIs('admin.users.*') || request()->routeIs('admin.roles.*') || request()->routeIs('admin.module-access.*');
     $isAdminBookingSettings = request()->routeIs('admin.suppliers.*') || request()->routeIs('admin.supplier-options.*') || request()->routeIs('admin.buyers.*') || request()->routeIs('admin.booking-delivery-destinations.*') || request()->routeIs('admin.booking-instructions.*') || request()->routeIs('admin.po-generate-control.*');
     $isAdminSettings = request()->routeIs('admin.alert-settings.*') || request()->routeIs('admin.payment-settings.*') || request()->routeIs('admin.email-templates.*') || request()->routeIs('admin.pra-approvers.*') || request()->routeIs('admin.pra-approvals.*') || request()->routeIs('admin.pra-routing.*') || request()->routeIs('admin.pra-extra-columns.*') || request()->routeIs('admin.pra-steps.*') || request()->routeIs('admin.payment_requests.*');
     // Store screens Admin shares with the store role: Bulk Issuing corrections,
@@ -320,6 +320,7 @@
                             <span class="sidebar-submenu-rail"></span>
                             <a href="{{ route('admin.users.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.users.*') ? 'is-active' : '' }}">Users</a>
                             <a href="{{ route('admin.roles.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.roles.*') ? 'is-active' : '' }}">Roles</a>
+                            <a href="{{ route('admin.module-access.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.module-access.*') ? 'is-active' : '' }}">Module Access</a>
                         </div>
                     </li>
 
@@ -1098,6 +1099,22 @@
                     </ul>
                 </div>
             @endif
+
+            @can('production_reports.view')
+                <div class="sidebar-section">
+                    <div class="sidebar-section-label">Production</div>
+                    <ul class="sidebar-list">
+                        <li class="sidebar-item">
+                            <a href="{{ route('production_reports.index') }}" class="sidebar-nav-link {{ request()->routeIs('production_reports.*') ? 'is-active' : '' }}">
+                                <span class="sidebar-link-main">
+                                    <span class="sidebar-icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
+                                    <span class="sidebar-link-text">Production Reports</span>
+                                </span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            @endcan
 
             @can('manage-style-budgets')
                 <div class="sidebar-section">

@@ -23,7 +23,7 @@ final class DepartmentModules
         'commercial' => ['orders', 'vendors', 'shipments', 'payments', 'reports'],
         'store' => ['store', 'material', 'materials', 'vendors', 'reports'],
         'accounts' => ['payments', 'reports', 'pra'],
-        'production' => [],
+        'production' => ['production_reports', 'orders'],
         'management' => '*',
     ];
 

@@ -42,6 +42,7 @@ class PermissionCatalog
         'roles' => 'Roles & Permissions',
         'reports' => 'Store Reports',
         'audit' => 'Audit Log',
+        'production_reports' => 'Production Reports',
     ];
 
     /**
@@ -51,7 +52,7 @@ class PermissionCatalog
      */
     private const MODULE_ORDER = [
         'store', 'material', 'orders', 'materials', 'vendors', 'shipments',
-        'payments', 'reports', 'ocr', 'booking', 'email', 'users', 'roles', 'audit',
+        'payments', 'reports', 'ocr', 'booking', 'email', 'production_reports', 'users', 'roles', 'audit',
     ];
 
     /**
@@ -82,12 +83,19 @@ class PermissionCatalog
         // Booking Setup / Email Templates
         'instructions' => 'PO Instructions',
         'templates' => 'Subject & Body',
+
+        // Production Reports
+        'dashboard' => 'Dashboard (export)',
+        'line_plan' => 'Line Plan',
+        'dpr' => 'Daily Production Report (DPR)',
+        'upload' => 'Excel Upload',
     ];
 
     /** Per-module sub-section order. Sections not listed follow, alphabetically. */
     private const SECTION_ORDER = [
         'store' => ['stock_report', 'items', 'receiving', 'issues', 'requisition', 'purchase_cs', 'purchase_po', 'bill_tracker', 'requirement_issue', 'category_summary', 'setup'],
         'material' => ['closing_stock', 'receiving', 'bulk_issue', 'requisitions'],
+        'production_reports' => ['dashboard', 'line_plan', 'dpr', 'upload'],
     ];
 
     /**

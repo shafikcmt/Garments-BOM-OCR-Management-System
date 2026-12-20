@@ -1373,6 +1373,40 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 
 ---
 
+## 5a. Production Reports
+
+Before, the Line Plan and the Daily Production Report (DPR) lived in separate Excel files. Now both are in one place, and the dashboard compares plan with actual output for you.
+
+Who sees what: Admin chooses it for each person (Users, then Edit, then the "Production Reports" module). A person sees only the screens they were given: Dashboard, Line Plan, Daily Entry, Upload Excel.
+
+### Option A: Upload your Excel file
+1. Open **Production Reports**, then **Upload Excel**.
+2. Choose the report (Line Plan or DPR) and your .xlsx file, then press **Upload and preview**.
+3. Check the preview and any yellow warnings.
+4. Press **Import** to save, or **Cancel** to throw the upload away. Nothing is saved until you press Import.
+5. Uploading the same dates again replaces the rows for the same date, line and style. Nothing else is deleted.
+
+### Option B: Enter output every day
+1. Open **Daily Entry** and pick the date. The lines planned for that day appear, with the last known operators, hours and SMV filled in.
+2. Type each line's **Output**. Leave it blank if not ready. Type **0** if the line made nothing.
+3. Press **Save draft**, or **Submit for approval** when the day is final.
+4. A person with approval access presses **Approve** to make the day final. Drafts are not counted on the dashboard.
+
+### Line Plan
+Open **Line Plan**, pick the month and add a row (date, line, buyer, style, plan quantity). Rows that came from an Excel upload can only be replaced by uploading again.
+
+### Dashboard
+- **Summary:** output against plan, pieces short, zero-output line days, style changes, average output per running line, efficiency, and a daily plan-versus-actual chart.
+- **Daily details / Line details:** the same numbers day by day and line by line. Use **Daily Excel** or **Lines Excel** to download them.
+- **Data source:** use upload, entry, or both. **Compare both** shows the days where the upload and the daily entry disagree.
+- Status: On track is 95% of plan or more, Watch is 85% to 95%, Behind is under 85%.
+- Zero-output day: the line has a DPR row with output 0. Style change: a line runs a different style from its previous day.
+
+### Admin: who can open which module (Module Access)
+1. Open **Users & Roles**, then **Module Access**.
+2. Each active user shows Full, Partial or None for every module. Pick one module to see the exact actions each user holds, and filter by department.
+3. Press **Edit access** on a row to change that person's permissions.
+
 ## 6. Follow-ups: asking someone to chase
 
 A follow-up is a small task: **one person, one style, one due date.** It follows the "Time and Action" way of working used by garments ERP systems: everyone has a to-do list, tasks have a traffic light, and nothing is forgotten.
