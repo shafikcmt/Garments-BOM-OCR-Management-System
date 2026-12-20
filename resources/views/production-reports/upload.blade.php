@@ -12,16 +12,21 @@
         <div class="card mb-3"><div class="card-body">
             <h2 class="h6 mb-1">Check before importing</h2>
             <p class="small text-muted mb-3">{{ $pending->typeLabel() }} · {{ $pending->original_name }} · {{ $preview['total'] }} row(s) · {{ $preview['from'] ?? '—' }} to {{ $preview['to'] ?? '—' }}</p>
-            @foreach($preview['warnings'] as $w)<div class="alert alert-warning py-1 small mb-2">{{ $w }}</div>@endforeach
+            <div class="mb-3">            <div class="d-flex gap-2">
+                <form method="POST" action="{{ route('production_reports.upload.confirm', $pending) }}">@csrf<button class="btn btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Import {{ $preview['total'] }} rows</button></form>
+                <form method="POST" action="{{ route('production_reports.upload.cancel', $pending) }}">@csrf<button class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Cancel</button></form>
+            </div></div>
+            @if(count($preview['warnings']))
+                <details class="alert alert-warning py-2 small mb-3">
+                    <summary>{{ count($preview['warnings']) }} note(s) about rows that were adjusted or left out. Click to read.</summary>
+                    <ul class="mb-0 mt-2 ps-3">@foreach($preview['warnings'] as $w)<li>{{ $w }}</li>@endforeach</ul>
+                </details>
+            @endif
             <div class="table-responsive"><table class="table table-sm mb-3">
                 <thead><tr>@foreach(array_keys($preview['rows'][0] ?? []) as $h)<th>{{ str_replace('_', ' ', ucfirst($h)) }}</th>@endforeach</tr></thead>
                 <tbody>@foreach($preview['rows'] as $row)<tr>@foreach($row as $v)<td>{{ is_array($v) ? implode(", ", array_map(fn ($n, $c) => "$n $c", array_keys($v), $v)) : $v }}</td>@endforeach</tr>@endforeach</tbody>
             </table></div>
             <p class="small text-muted">Showing the first {{ count($preview['rows']) }} rows. Rows for the same date, line and style are replaced; nothing else is deleted.</p>
-            <div class="d-flex gap-2">
-                <form method="POST" action="{{ route('production_reports.upload.confirm', $pending) }}">@csrf<button class="btn btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Import {{ $preview['total'] }} rows</button></form>
-                <form method="POST" action="{{ route('production_reports.upload.cancel', $pending) }}">@csrf<button class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Cancel</button></form>
-            </div>
         </div></div>
     @else
         <div class="card mb-3"><div class="card-body">
