@@ -51,11 +51,11 @@
         <div><x-month-picker :value="$d['month']" :all="false" /></div>
         <div>
             <label for="prdSource" class="form-label small mb-1">Data source</label>
-            <select id="prdSource" name="source" class="form-select form-select-sm">
+            <select id="prdSource" name="source" class="form-select" style="min-height:42px">
                 @foreach($sources as $key => $label)<option value="{{ $key }}" @selected($d['source'] === $key)>{{ $label }}</option>@endforeach
             </select>
         </div>
-        <button class="btn btn-primary btn-sm"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Apply</button>
+        <button class="btn btn-primary" style="min-height:42px"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Apply</button>
         <span class="small text-muted ms-auto">{{ $d['month_label'] }} · {{ $d['counts']['upload'] }} upload row(s), {{ $d['counts']['entry'] }} entry row(s)</span>
     </form>
 

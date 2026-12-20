@@ -30,12 +30,12 @@
         </div></div>
     @else
         <div class="card mb-3"><div class="card-body">
-            <form method="POST" action="{{ route('production_reports.upload.store') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
+            <form method="POST" action="{{ route('production_reports.upload.store') }}" enctype="multipart/form-data" class="row g-3 align-items-start">
                 @csrf
                 <div class="col-md-3"><label class="form-label small mb-1" for="uType">Report</label>
                     <select id="uType" name="type" class="form-select form-select-sm">@foreach($types as $k => $label)<option value="{{ $k }}" @selected(old('type') === $k)>{{ $label }}</option>@endforeach</select></div>
                 <div class="col-md-6"><label class="form-label small mb-1" for="uFile">Excel file (.xlsx)</label><input id="uFile" type="file" name="file" accept=".xlsx,.xlsm" class="form-control form-control-sm" required data-limit="{{ $limitBytes }}"><div id="uFileMsg" class="small text-danger mt-1" role="alert"></div><div class="form-text">Largest file this server accepts: {{ $limitMb }} MB.</div></div>
-                <div class="col-md-3"><button class="btn btn-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Upload and preview</button></div>
+                <div class="col-md-3 pt-md-4 mt-md-1"><button class="btn btn-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Upload and preview</button></div>
                 @error('file')<div class="col-12 text-danger small">{{ $message }}</div>@enderror
             </form>
         </div></div>
@@ -52,6 +52,8 @@
             </tbody></table></div>
     </div></div>
 </div>
+@endsection
+
 @section('scripts')
 <script>
     document.getElementById('uFile')?.addEventListener('change', function () {
