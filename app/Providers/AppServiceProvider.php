@@ -26,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
     {
         \App\Services\SupplyChainWorkspaceSync::observe();
 
+        // SMTP details saved on the Admin screen (Settings, Mail) override the server's mail setting.
+        \App\Support\MailSettings::apply();
+
         // $timestamp->local(): the same instant on the Dhaka clock, for display.
         \Illuminate\Support\Carbon::macro('local', fn () => \App\Support\LocalTime::of($this));
 

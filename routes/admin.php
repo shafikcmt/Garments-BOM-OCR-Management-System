@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\BookingInstructionController;
 use App\Http\Controllers\Admin\PoGenerateControlController;
 use App\Http\Controllers\Admin\AlertSettingController;
 use App\Http\Controllers\Admin\PaymentSettingController;
+use App\Http\Controllers\Admin\MailSettingController;
 use App\Http\Controllers\Admin\RequisitionSignatureSettingController;
 use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\EmailTemplateController;
@@ -97,6 +98,10 @@ Route::prefix('admin')
         
         Route::get('/alert-settings', [AlertSettingController::class, 'edit'])->name('alert-settings.edit');
         Route::put('/alert-settings', [AlertSettingController::class, 'update'])->name('alert-settings.update');
+
+        Route::get('/mail-settings', [MailSettingController::class, 'edit'])->name('mail-settings.edit');
+        Route::put('/mail-settings', [MailSettingController::class, 'update'])->name('mail-settings.update');
+        Route::post('/mail-settings/test', [MailSettingController::class, 'test'])->name('mail-settings.test');
 
         // The steps and signature boxes of a departmental PRA (how many, order, who for, box titles).
         Route::get('/pra-steps', [\App\Http\Controllers\Admin\PraStepController::class, 'index'])->name('pra-steps.index');

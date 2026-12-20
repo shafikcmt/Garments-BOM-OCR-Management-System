@@ -183,3 +183,25 @@ it('does not claim success when the server only logs mail', function () {
     expect($r['ok'])->toBeFalse()->and($r['message'])->toContain('log mails only');
     \Illuminate\Support\Facades\Mail::assertNothingSent();
 });
+
+it('lets only admin save SMTP settings, keeps the password encrypted and applies them', function () {
+    $this->actingAs(User::factory()->create())->get(route('admin.mail-settings.edit'))->assertForbidden();
+
+    Role::findOrCreate('admin', 'web');
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $this->actingAs($admin)->get(route('admin.mail-settings.edit'))->assertOk()->assertSee('Mail (SMTP) Settings');
+    $this->actingAs($admin)->put(route('admin.mail-settings.update'), [
+        'enabled' => 1, 'host' => 'smtp.example.com', 'port' => 587, 'encryption' => 'tls', 'username' => 'u', 'password' => 'secret-pass',
+        'from_address' => 'reports@example.com', 'from_name' => 'HAPL',
+    ])->assertSessionHasNoErrors();
+
+    expect(\App\Models\AppSetting::get('mail_smtp.password'))->not->toBe('secret-pass')->and(\App\Models\AppSetting::get('mail_smtp.password'))->not->toBe('');
+    config(['mail.default' => 'log']);
+    \App\Support\MailSettings::apply();
+    expect(config('mail.default'))->toBe('smtp')->and(config('mail.mailers.smtp.host'))->toBe('smtp.example.com')->and(config('mail.mailers.smtp.password'))->toBe('secret-pass')->and(config('mail.from.address'))->toBe('reports@example.com');
+
+    $this->actingAs($admin)->get(route('admin.mail-settings.edit'))->assertOk()->assertDontSee('secret-pass');
+    $this->actingAs($admin)->put(route('admin.mail-settings.update'), ['enabled' => 1, 'host' => '', 'port' => 587, 'encryption' => 'tls', 'from_address' => ''])->assertSessionHasErrors(['host', 'from_address']);
+});

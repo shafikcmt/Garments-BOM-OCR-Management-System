@@ -10,7 +10,7 @@
     $isAdminWorkspace = request()->routeIs('admin.workspace') || request()->routeIs('uploaded-files.*') || request()->routeIs('admin.headers.*') || request()->routeIs('admin.unmapped.*');
     $isAdminUserRole = request()->routeIs('admin.users.*') || request()->routeIs('admin.roles.*') || request()->routeIs('admin.module-access.*');
     $isAdminBookingSettings = request()->routeIs('admin.suppliers.*') || request()->routeIs('admin.supplier-options.*') || request()->routeIs('admin.buyers.*') || request()->routeIs('admin.booking-delivery-destinations.*') || request()->routeIs('admin.booking-instructions.*') || request()->routeIs('admin.po-generate-control.*');
-    $isAdminSettings = request()->routeIs('admin.alert-settings.*') || request()->routeIs('admin.payment-settings.*') || request()->routeIs('admin.email-templates.*') || request()->routeIs('admin.pra-approvers.*') || request()->routeIs('admin.pra-approvals.*') || request()->routeIs('admin.pra-routing.*') || request()->routeIs('admin.pra-extra-columns.*') || request()->routeIs('admin.pra-steps.*') || request()->routeIs('admin.payment_requests.*');
+    $isAdminSettings = request()->routeIs('admin.alert-settings.*') || request()->routeIs('admin.mail-settings.*') || request()->routeIs('admin.payment-settings.*') || request()->routeIs('admin.email-templates.*') || request()->routeIs('admin.pra-approvers.*') || request()->routeIs('admin.pra-approvals.*') || request()->routeIs('admin.pra-routing.*') || request()->routeIs('admin.pra-extra-columns.*') || request()->routeIs('admin.pra-steps.*') || request()->routeIs('admin.payment_requests.*');
     // Store screens Admin shares with the store role: Bulk Issuing corrections,
     // reports, and the General Stock purchase / setup screens Admin owns the
     // edit and delete rights for. Store's own sidebar block lists these
@@ -373,6 +373,7 @@
                         <div class="sidebar-submenu {{ $isAdminSettings ? 'is-open' : '' }}">
                             <span class="sidebar-submenu-rail"></span>
                             <a href="{{ route('admin.alert-settings.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.alert-settings.*') ? 'is-active' : '' }}">Alert Settings</a>
+                            <a href="{{ route('admin.mail-settings.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.mail-settings.*') ? 'is-active' : '' }}">Mail (SMTP)</a>
                             <a href="{{ route('admin.payment-settings.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.payment-settings.*') ? 'is-active' : '' }}">PI / PRA Settings</a>
                             @php
                                 // The approver pool belongs to the OLD check-and-approve process. It is

@@ -7,7 +7,7 @@
     <x-page-header icon="envelope-at" eyebrow="Production" title="Mail Recipients" copy="Choose who receives the daily production summary mail, and at what time it goes out." />
     <x-flash />
     @if(\App\Services\ProductionDailySummaryMailer::deliveryDisabled())
-        <div class="alert alert-warning"><b>Mail is not connected.</b> The server only logs mails, it does not send them, so nobody will receive the summary. Ask IT to set the real mail (SMTP) settings on the server.</div>
+        <div class="alert alert-warning"><b>Mail is not connected.</b> The server only logs mails, it does not send them, so nobody will receive the summary. @role('admin')<a href="{{ route('admin.mail-settings.edit') }}" class="alert-link">Set up mail (SMTP) now</a>.@else Ask an Admin to set up Mail (SMTP) under Settings.@endrole</div>
     @endif
     @include('production-reports._nav')
 

@@ -71,7 +71,7 @@ class ProductionDailySummaryMailer
                 'sent_by' => $sentBy, 'status' => 'failed', 'error' => 'Mail driver is "'.config('mail.default').'", so no real mail is sent.',
             ]);
 
-            return ['ok' => false, 'message' => 'No mail was delivered. The server is set to log mails only, not to send them. Ask IT to set the real mail (SMTP) settings on the server, then send again.'];
+            return ['ok' => false, 'message' => 'No mail was delivered. The server is set to log mails only, not to send them. Admin must set up Mail (SMTP) under Admin, Settings, then send again.'];
         }
 
         $mail = new ProductionDailySummaryMail($data, route('production_reports.index', ['month' => substr($data['date'], 0, 7)]));

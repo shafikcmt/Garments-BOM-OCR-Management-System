@@ -1430,7 +1430,7 @@ DHU means defects found per 100 pieces checked. The factory goal is below 5%.
 ### Daily summary mail to management
 - Every day the system emails a one-page summary (output against plan, month to date, DHU, shipment, lines to follow up, next ex-factory dates, data checks) for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).
 - **Who gets it and when:** open **Production Reports**, then **Mail Recipients**. This screen is for people who hold the permission "Daily Summary Mail (send now / manage recipients)". Admin always has it.
-- **If the screen shows "Mail is not connected":** the server is not set up to send real mail, so nobody receives anything and **Send now** shows a red message instead of success. Ask IT to set the mail (SMTP) settings on the server.
+- **If the screen shows "Mail is not connected":** the server is not set up to send real mail, so nobody receives anything and **Send now** shows a red message instead of success. Admin opens **Settings, Mail (SMTP)** and fills the mail server details (see the Mail (SMTP) section).
 
 **Add people**
 1. Type one or more email addresses in **Email addresses** (one per line, or separated by commas). Buyers and shared mailboxes are fine; they do not have to be system users.
@@ -1676,3 +1676,17 @@ Each box has its own list and its own default. A supplier's own payment terms (s
 **Deleting a leftover PRA from the Admin menu.** Admin does not hold the Supply Chain role, so the Supply Chain Payment Request List is not open to Admin. Use **Admin, Settings, Payment Requests** instead (a new menu entry). It lists every PRA, whoever made it, with search and a status filter (choose **Can be deleted** to see Draft, Cancelled and Rejected ones). Press **Delete** on a Draft, Cancelled or Rejected PRA and confirm. A PRA that is in approval or completed shows "In approval or done" and cannot be deleted.
 
 **Menu entries match your access.** **Department Stock** (and its button on the requisition list) now appears only for people who can really open it: the Store, Admin and Management, or users given **Store requisition view** access, and who belong to a department. A Supply Chain user without that access no longer sees a link that ends in "You do not have access".
+
+
+## Mail (SMTP) Settings (Admin)
+
+All emails of the system (daily production summary, approvals, bookings) need a mail server. Admin sets it here, without touching server files.
+
+1. Open **Settings**, then **Mail (SMTP)**.
+2. Tick **Use these settings to send mail**.
+3. Fill **SMTP host**, **Port**, **Security**, **Username** and **Password** (ask IT if you do not know them). Examples: Office 365 = smtp.office365.com, port 587, TLS. Gmail = smtp.gmail.com, port 587, TLS, with an App Password.
+4. Fill **From email** and **From name**. This is what people see as the sender.
+5. Press **Save settings**.
+6. In **Send a test mail**, check your own email address and press **Send test mail**. If it arrives, mail is working. If it fails, the screen shows the reason.
+
+The password is stored encrypted and is never shown again. Leave the password box empty when you save to keep the saved one. If mail is not connected, the Mail Recipients screen shows a yellow warning, and **Send now** does not show success.
