@@ -132,7 +132,7 @@
         <div class="alert alert-danger"><strong>Cancelled:</strong> {{ $order->cancel_reason }}</div>
     @endif
 
-    @if(isset($allowed['check']) || isset($allowed['authorise']) || isset($allowed['send_back']) || $order->isDraft() || $order->status === 'checked')
+    @if(isset($allowed['check']) || isset($allowed['authorise']) || isset($allowed['undo_authorise']) || isset($allowed['send_back']) || $order->isDraft() || $order->status === 'checked')
         <div class="po-bar">
             @if(isset($allowed['check']))
                 <form method="POST" action="{{ route('store.purchasing.po.check', $order) }}">@csrf
@@ -140,8 +140,17 @@
                 </form>
             @endif
             @if(isset($allowed['authorise']))
-                <form method="POST" action="{{ route('store.purchasing.po.authorise', $order) }}">@csrf
+                <form method="POST" action="{{ route('store.purchasing.po.authorise', $order) }}"
+                      data-confirm-title="Authorise {{ $order->po_no }}?" data-confirm-message="Authorising makes the PO Issued and Store can receive goods against it. You can still take it back until goods are received."
+                      data-confirm-label="Authorise PO" data-confirm-tone="primary">@csrf
                     <button class="btn btn-success"><i class="bi bi-patch-check me-1" aria-hidden="true"></i>Authorise PO</button>
+                </form>
+            @endif
+            @if(isset($allowed['undo_authorise']))
+                <form method="POST" action="{{ route('store.purchasing.po.unauthorise', $order) }}"
+                      data-confirm-title="Take back authorisation?" data-confirm-message="{{ $order->po_no }} goes back to Checked and Store can no longer receive against it until it is authorised again."
+                      data-confirm-label="Undo Authorise" data-confirm-tone="danger">@csrf
+                    <button class="btn btn-outline-danger"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Undo Authorise</button>
                 </form>
             @endif
             @if(isset($allowed['send_back']))

@@ -301,7 +301,15 @@ class InternalPurchaseOrderController extends Controller
         abort_unless(isset($this->service->allowed($order, $request->user())['authorise']), 403, 'You cannot authorise this purchase order.');
         $this->service->authorise($order, $request->user());
 
-        return back()->with('success', $order->po_no.' authorised. Store can now receive goods against it.');
+        return back()->with('success', $order->po_no.' authorised and issued. Store can now receive goods against it.');
+    }
+
+    public function unauthorise(Request $request, GsPurchaseOrder $order)
+    {
+        abort_unless(isset($this->service->allowed($order, $request->user())['undo_authorise']), 403, 'You cannot take back this authorisation.');
+        $this->service->unauthorise($order);
+
+        return back()->with('success', $order->po_no.' is back to Checked. Authorise it again when it is ready.');
     }
 
     public function cancel(Request $request, GsPurchaseOrder $order)

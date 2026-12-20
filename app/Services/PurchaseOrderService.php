@@ -668,6 +668,23 @@ class PurchaseOrderService
         return $po;
     }
 
+    /** Issued -> Checked: take back an authorisation made by mistake. Refused once Store has received goods. */
+    public function unauthorise(GsPurchaseOrder $po): GsPurchaseOrder
+    {
+        if ($po->status !== GsPurchaseOrder::STATUS_ISSUED) {
+            throw ValidationException::withMessages(['po' => 'Only an issued purchase order can be taken back to Checked.']);
+        }
+
+        if ($po->receivings()->exists()) {
+            throw ValidationException::withMessages(['po' => 'Store has already received goods against this purchase order, so the authorisation cannot be taken back.']);
+        }
+
+        $po->forceFill(['status' => GsPurchaseOrder::STATUS_CHECKED, 'authorised_by' => null, 'authorised_at' => null])->save();
+        $this->syncRequisitions($po);
+
+        return $po;
+    }
+
     /** A PO nobody has received against can be cancelled; its quantity goes back to the queue only through a new CS. */
     public function cancel(GsPurchaseOrder $po, string $reason): GsPurchaseOrder
     {
@@ -729,6 +746,10 @@ class PurchaseOrderService
                 && ((int) $po->created_by !== (int) $user->id || self::isDesignatedChecker($user)),
             'send_back' => $po->status === GsPurchaseOrder::STATUS_CHECKED
                 && ($user->can('store.purchase_po.review') || $user->can('store.purchase_po.approve')),
+            // Undo a wrong Authorise: the person who authorised it (or Admin), while nothing is received.
+            'undo_authorise' => $po->status === GsPurchaseOrder::STATUS_ISSUED && $user->can('store.purchase_po.approve')
+                && ((int) $po->authorised_by === (int) $user->id || $user->hasRole('admin'))
+                && ! $po->receivings()->exists(),
             'authorise' => $po->status === GsPurchaseOrder::STATUS_CHECKED && $user->can('store.purchase_po.approve')
                 && (int) $po->created_by !== (int) $user->id && (int) $po->checked_by !== (int) $user->id,
             'cancel' => in_array($po->status, [GsPurchaseOrder::STATUS_DRAFT, GsPurchaseOrder::STATUS_CHECKED, GsPurchaseOrder::STATUS_ISSUED], true)
