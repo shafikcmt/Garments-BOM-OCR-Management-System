@@ -17,8 +17,8 @@ class ProductionDailySummary
     {
         $today = Carbon::now('Asia/Dhaka')->toDateString();
 
-        return ProductionDprEntry::where('report_date', '<=', $today)->where(fn ($q) => $q->where('source', 'upload')->orWhere('status', '!=', 'draft'))->max('report_date')
-            ? Carbon::parse(ProductionDprEntry::where('report_date', '<=', $today)->where(fn ($q) => $q->where('source', 'upload')->orWhere('status', '!=', 'draft'))->max('report_date'))->toDateString()
+        return ProductionDprEntry::where('report_date', '<=', $today)->counted()->max('report_date')
+            ? Carbon::parse(ProductionDprEntry::where('report_date', '<=', $today)->counted()->max('report_date'))->toDateString()
             : null;
     }
 
@@ -34,7 +34,7 @@ class ProductionDailySummary
             return null;
         }
 
-        $rows = ProductionDprEntry::whereDate('report_date', $day->toDateString())->where(fn ($q) => $q->where('source', 'upload')->orWhere('status', '!=', 'draft'))->get();
+        $rows = ProductionDprEntry::whereDate('report_date', $day->toDateString())->counted()->get();
         if ($rows->where('source', 'entry')->isNotEmpty()) {
             $rows = $rows->where('source', 'entry'); // a day typed in by the floor replaces the Excel
         }

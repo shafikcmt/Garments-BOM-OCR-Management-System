@@ -80,5 +80,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::before(function (User $user) {
             return $user->hasRole('admin') ? true : null;
         });
+
+        // Production Reports: may this person upload at least one Excel type?
+        // Either the all-types "Upload Excel" right or an entry right for one
+        // type (see ProductionReportUpload::allowedTypes). Not a stored
+        // permission, so it never shows in the matrix.
+        Gate::define('production_reports.upload.any', fn (User $user) => \App\Models\ProductionReportUpload::allowedTypes($user) !== []);
     }
 }

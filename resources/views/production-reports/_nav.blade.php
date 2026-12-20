@@ -9,7 +9,7 @@
         ['production_reports.days', 'Day Details', 'calendar-day', 'production_reports.view'],
         ['production_reports.plan', 'Line Plan', 'calendar3', 'production_reports.line_plan.view'],
         ['production_reports.entry', 'Daily Entry', 'pencil-square', 'production_reports.dpr.view'],
-        ['production_reports.upload', 'Upload Excel', 'upload', 'production_reports.upload.create'],
+        ['production_reports.upload', 'Upload Excel', 'upload', 'production_reports.upload.any'],
         ['production_reports.mail.index', 'Mail Recipients', 'envelope-at', 'production_reports.mail.manage'],
     ];
 @endphp
@@ -24,3 +24,4 @@
         @endif
     @endforeach
 </ul>
+@include('production-reports._gaps')

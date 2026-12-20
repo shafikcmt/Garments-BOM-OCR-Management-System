@@ -31,7 +31,7 @@ class ProductionOverviewService
     /** Newest day that has DPR numbers, inside a month when one is given. */
     public function latestDate(?string $month = null): ?string
     {
-        $q = ProductionDprEntry::query()->where(fn ($w) => $w->where('source', 'upload')->orWhere('status', '!=', 'draft'));
+        $q = ProductionDprEntry::query()->counted();
         if ($month) {
             $s = Carbon::createFromFormat('!Y-m', $month);
             $q->whereDate('report_date', '>=', $s->toDateString())->whereDate('report_date', '<=', $s->copy()->endOfMonth()->toDateString());

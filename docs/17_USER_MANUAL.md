@@ -1383,7 +1383,29 @@ Before, the Line Plan and the Daily Production Report (DPR) lived in separate Ex
 
 In the left menu, **Production Reports** opens a group with Overview, Sewing, DHU Quality, Shipment Plan, Day Details, Line Plan, Daily Entry (DPR), DHU Quality, Shipment Plan and Upload Excel. You see only the ones Admin gave you.
 
-Who sees what: Admin chooses it for each person (Users, then Edit, then the "Production Reports" module). A person sees only the screens they were given: Dashboard, Line Plan, Daily Entry, Upload Excel.
+Who sees what: Admin chooses it for each person. A person sees only the screens they were given.
+
+### Admin: give each person their own production data
+Different people can enter or upload different data, for example one person the DHU, another the Line Plan, another the Shipment Plan.
+
+1. Open **Admin, Users** and press **Create User** (or open a person and press **Edit**).
+2. Find the box **Production Data Entry**. Switch on what this person enters or uploads:
+   - **Line Plan Entry**: add the Line Plan by hand or upload the Line Plan Excel.
+   - **Daily Production Entry (DPR)**: enter each line's daily output or upload the DPR Excel.
+   - **DHU Quality Entry**: enter daily DHU or upload the DHU Excel, and see the DHU Quality page.
+   - **Shipment Plan Entry**: add shipment rows or upload the Shipment Plan Excel, and see the Shipment page.
+   - **View Production Dashboards**: see the Overview, Sewing and Day Details pages that compare all the data. Leave this off for people who only enter data.
+3. Press **Save**.
+
+What the person gets: only the pages of their data, and **Upload Excel** with only their report types in the list. A person who may upload DHU cannot upload a Shipment Plan file. The **Upload Excel** permission in the full permission list still means every report type.
+
+### Missing data alert
+A yellow **Missing data** box tells people what has not been entered yet:
+- **DPR** and **DHU**: each working day (a day the Line Plan has pieces) in the last 30 days, up to yesterday, with no submitted data. Drafts do not count. Press **Enter** next to the date to open that day.
+- **Line Plan**: when the plan ends before today.
+- **Shipment Plan**: when the current month has no shipment rows.
+
+A person sees the box only for their own data on their own pages. The Overview, Sewing and Day Details pages show it for every kind of data the person can see.
 
 ### Overview, Sewing and Day Details
 
@@ -1396,7 +1418,7 @@ Who sees what: Admin chooses it for each person (Users, then Edit, then the "Pro
 
 ### Option A: Upload your Excel file
 1. Open **Production Reports**, then **Upload Excel**.
-2. Choose the report (Line Plan or DPR) and your .xlsx file, then press **Upload and preview**.
+2. Choose the report and your .xlsx file, then press **Upload and preview**. The list shows only the reports you are allowed to upload.
 3. Check the preview and any yellow warnings.
 4. Press **Import** to save, or **Cancel** to throw the upload away. Nothing is saved until you press Import.
 5. Uploading the same dates again replaces the rows for the same date, line and style. Nothing else is deleted.
@@ -1404,8 +1426,8 @@ Who sees what: Admin chooses it for each person (Users, then Edit, then the "Pro
 ### Option B: Enter output every day
 1. Open **Daily Entry** and pick the date. The lines planned for that day appear, with the last known operators, hours and SMV filled in.
 2. Type each line's **Output**. Leave it blank if not ready. Type **0** if the line made nothing.
-3. Press **Save draft**, or **Submit for approval** when the day is final.
-4. A person with approval access presses **Approve** to make the day final. Drafts are not counted on the dashboard.
+3. Press **Save draft**, or **Submit** when the day is ready. Submitted lines are counted on the dashboards straight away; no approval is needed. Drafts are not counted.
+4. Admin can still press **Approve** to lock a day so it can no longer be changed. This is optional.
 
 **File too big?** The Upload page shows the largest file the server accepts. If your Excel is bigger, the page tells you before uploading. Ask IT to raise `upload_max_filesize` and `post_max_size` (the monthly DHU workbook is about 9 MB), or remove old sheets from the workbook.
 
@@ -1422,7 +1444,7 @@ Open **Line Plan**, pick the month and add a row (date, line, buyer, style, plan
 ### DHU Quality
 DHU means defects found per 100 pieces checked. The factory goal is below 5%.
 1. **Upload:** Upload Excel, choose "Daily Sewing DHU Report". Every daily sheet (named like 13-Dec) is read; the weekly summary sheets are skipped. The year is taken from today's date.
-2. **Daily entry:** open **DHU Quality**, then **Daily DHU Entry**, pick the date. Lines that sewed that day (from the DPR) are listed. Type Checked, Passed, Defects and the Main defect, then Save draft or Submit. A person with approval access presses Approve.
+2. **Daily entry:** open **DHU Quality**, then **Daily DHU Entry**, pick the date. Lines that sewed that day (from the DPR) are listed. Type Checked, Passed, Defects and the Main defect, then Save draft or Submit. Submitted lines count on the DHU page straight away; no approval is needed.
 3. The DHU page shows DHU and Right-First-Time for the month, each day against the goal, the top defects, the lines to follow up, and line-wise DHU.
 4. If two rows for the same day, line, style and colour are in the Excel, they are added together.
 

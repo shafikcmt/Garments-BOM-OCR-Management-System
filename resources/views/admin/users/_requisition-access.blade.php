@@ -16,6 +16,7 @@
         ->filter(fn ($t) => collect($t['permissions'])->every(fn ($p) => $scope->mayGrant($p)))
         ->map(function ($t, $key) use ($mine) {
             $held = collect($t['permissions'])->every(fn ($p) => $mine->contains($p));
+            $t['held'] = $held;
             $t['on'] = old('portal_access_control') ? (bool) old('portal_access.'.$key) : $held;
 
             return $t;
@@ -23,16 +24,26 @@
 @endphp
 
 @if($rows->isNotEmpty())
-    <section class="gx-access mb-4" aria-labelledby="portalAccessTitle">
-        <input type="hidden" name="portal_access_control" value="1">
+    <input type="hidden" name="portal_access_control" value="1">
+    @foreach($rows as $key => $toggle)
+        <input type="hidden" name="portal_access_was[{{ $key }}]" value="{{ old('portal_access_control') ? old('portal_access_was.'.$key, 0) : ($toggle['held'] ? 1 : 0) }}">
+    @endforeach
 
+    @php
+        $groupNotes = [
+            'Portal Access' => 'Extra abilities for this person, on top of their role.',
+            'Production Data Entry' => 'Which production data this person enters or uploads. Each switch also opens that data\'s own page.',
+        ];
+    @endphp
+    @foreach($rows->groupBy(fn ($t) => $t['group'] ?? 'Portal Access', true) as $group => $groupRows)
+    <section class="gx-access mb-4" aria-labelledby="portalAccessTitle{{ $loop->index }}">
         <header class="gx-access-head">
-            <h6 id="portalAccessTitle" class="gx-access-title">Portal Access</h6>
-            <p class="gx-access-sub">Extra abilities for this person, on top of their role.</p>
+            <h6 id="portalAccessTitle{{ $loop->index }}" class="gx-access-title">{{ $group }}</h6>
+            <p class="gx-access-sub">{{ $groupNotes[$group] ?? 'Extra abilities for this person, on top of their role.' }}</p>
         </header>
 
         <ul class="gx-access-list">
-            @foreach($rows as $key => $toggle)
+            @foreach($groupRows as $key => $toggle)
                 <li class="gx-access-row js-access-row" data-permissions='@json($toggle['permissions'])'>
                     <label class="gx-access-label" for="access_{{ $key }}">
                         <span class="gx-access-icon" aria-hidden="true"><i class="bi {{ $toggle['icon'] }}"></i></span>
@@ -54,6 +65,7 @@
             @endforeach
         </ul>
     </section>
+    @endforeach
 
     <style>
         .gx-access { border: 1px solid var(--gx-surface-border, #e2e8f0); border-radius: var(--gx-radius-sm, 12px); background: var(--gx-card, #fff); overflow: hidden; }

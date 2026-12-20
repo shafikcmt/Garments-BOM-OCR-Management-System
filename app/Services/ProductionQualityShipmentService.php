@@ -24,7 +24,7 @@ class ProductionQualityShipmentService
         $start = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
 
         $all = ProductionDhuEntry::whereBetween('report_date', [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()])
-            ->where(fn ($q) => $q->where('source', 'upload')->orWhere('status', '!=', 'draft'))->get();
+            ->counted()->get();
 
         if ($lineNos !== null) {
             $all = $all->filter(fn ($r) => in_array((int) $r->line_no, $lineNos, true))->values();

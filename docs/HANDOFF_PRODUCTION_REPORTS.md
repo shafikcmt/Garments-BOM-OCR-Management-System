@@ -25,6 +25,12 @@ Screens (sidebar group "Production Reports"): Overview, Sewing, DHU Quality, Shi
 - Upload: Excel preview then import. The DPR workbook also holds the "Build up plan Vs. actual" sheets (Cutting, Sewing, Finishing) and a "Total" row per day sheet; these fill `production_buildup_days` and `production_dpr_day_totals`. Cutting and Finishing stay empty until the DPR file is uploaded again after the 20 Dec 2026 deploy.
 - Definitions verified against the PDF: planned-zero = output 0 while the Line Plan had pieces for that line and day; plan efficiency = weighted by allocated hours of each sheet's Total row; to sew / to pack = per style max(0, order minus output or packed).
 
+## Per-user entry points (added 20 Dec 2026)
+- Admin > Users form has a "Production Data Entry" box (switches in `App\Support\PortalAccess`, group key): Line Plan, DPR, DHU, Shipment entry, and View Production Dashboards. Entry people do not get the Overview unless that last switch is on.
+- Upload is per file type: `ProductionReportUpload::allowedTypes()` = all types for `production_reports.upload.create`, else one type per `*.create` entry permission. Route gate `production_reports.upload.any` (defined in AppServiceProvider, not a stored permission).
+- No approval step needed: submitted DPR/DHU rows count at once (scope `counted()` in `Models\Concerns\CountsInProductionReports`). Approve stays as an optional admin lock.
+- Missing data alert: `App\Services\ProductionDataGaps` + `production-reports/_gaps.blade.php` (included from `_nav`). Working day = Line Plan day with pieces; last 30 days up to yesterday.
+
 ## Mail
 - Mail Recipients screen: To / Cc / Bcc, bulk add, active toggle, send time. Permission `production_reports.mail.manage`. Table `production_mail_recipients`.
 - Scheduler: `production:send-daily-summary --scheduled` runs every minute from `routes/console.php`; the server must run `php artisan schedule:run` every minute.

@@ -28,7 +28,7 @@ class ProductionQualityShipmentController extends Controller
         $floor = $request->query('floor') ?: null;
         $upTo = $request->query('up_to') ?: null;
 
-        return view('production-reports.dhu', ['filters' => ['month' => $month, 'up_to' => $upTo, 'floor' => $floor], 'd' => $this->service->dhu($month, \App\Support\ProductionFloors::lines($floor), $upTo), 'canUpload' => $request->user()->can('production_reports.upload.create'), 'canEntry' => $request->user()->can('production_reports.dhu.create')]);
+        return view('production-reports.dhu', ['filters' => ['month' => $month, 'up_to' => $upTo, 'floor' => $floor], 'd' => $this->service->dhu($month, \App\Support\ProductionFloors::lines($floor), $upTo), 'canUpload' => \App\Models\ProductionReportUpload::mayUpload($request->user(), 'dhu'), 'canEntry' => $request->user()->can('production_reports.dhu.create')]);
     }
 
     public function dhuEntry(Request $request)
@@ -102,7 +102,7 @@ class ProductionQualityShipmentController extends Controller
             return back()->withInput()->withErrors(['rows' => 'Enter Checked pieces for at least one line.']);
         }
 
-        return redirect()->route('production_reports.dhu.entry', ['date' => $date])->with('success', $saved.' line(s) '.($status === 'submitted' ? 'submitted for approval.' : 'saved as draft.'));
+        return redirect()->route('production_reports.dhu.entry', ['date' => $date])->with('success', $saved.' line(s) '.($status === 'submitted' ? 'submitted. The reports now include them.' : 'saved as draft. Drafts are not counted in the reports until you submit.'));
     }
 
     public function dhuEntryApprove(Request $request)
@@ -124,7 +124,7 @@ class ProductionQualityShipmentController extends Controller
 
         return view('production-reports.shipment', [
             'd' => $this->service->shipment($month), 'canCreate' => $request->user()->can('production_reports.shipment.create'),
-            'canUpload' => $request->user()->can('production_reports.upload.create'),
+            'canUpload' => \App\Models\ProductionReportUpload::mayUpload($request->user(), 'shipment'),
             'rows' => ProductionShipmentRow::whereBetween('ex_factory_date', [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()])->orderBy('ex_factory_date')->orderBy('buyer')->get(),
         ]);
     }

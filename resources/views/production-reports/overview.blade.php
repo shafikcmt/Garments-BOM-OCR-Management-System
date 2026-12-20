@@ -33,7 +33,7 @@
         <div class="card"><div class="card-body text-center py-5">
             <div class="fs-5 fw-semibold mb-1">No production data for {{ $d['month_label'] }}</div>
             <p class="text-muted mb-3">Upload the Line Plan, DPR, DHU and Shipment Excel files. This page then fills in by itself.</p>
-            @can('production_reports.upload.create')<a href="{{ route('production_reports.upload') }}" class="btn btn-primary"><i class="bi bi-upload me-1" aria-hidden="true"></i>Upload Excel</a>@endcan
+            @can('production_reports.upload.any')<a href="{{ route('production_reports.upload') }}" class="btn btn-primary"><i class="bi bi-upload me-1" aria-hidden="true"></i>Upload Excel</a>@endcan
         </div></div>
     @else
         @php

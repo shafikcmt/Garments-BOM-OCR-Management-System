@@ -59,7 +59,9 @@ Route::prefix('production-reports')
 
         Route::post('/mail/send', [ProductionReportController::class, 'mailSend'])->middleware('can:production_reports.mail.send')->name('mail.send');
 
-        Route::middleware('can:production_reports.upload.create')->group(function () {
+        // Upload Excel: the all-types right or an entry right for one type; the
+        // controller then checks the type of each file (ProductionReportUpload::allowedTypes).
+        Route::middleware('can:production_reports.upload.any')->group(function () {
             Route::get('/upload', [ProductionReportController::class, 'upload'])->name('upload');
             Route::post('/upload', [ProductionReportController::class, 'uploadStore'])->name('upload.store');
             Route::post('/upload/{upload}/confirm', [ProductionReportController::class, 'uploadConfirm'])->name('upload.confirm');
