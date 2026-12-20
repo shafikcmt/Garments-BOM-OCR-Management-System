@@ -106,3 +106,10 @@ it('renders the summary mail and refuses to send with no recipients', function (
 
     expect(app(\App\Services\ProductionDailySummaryMailer::class)->send('2026-12-01')['ok'])->toBeFalse();
 });
+
+it('imports an upload once even if confirm is pressed twice', function () {
+    $u = prodUser(['production_reports.upload.create']);
+    $up = \App\Models\ProductionReportUpload::create(['type' => 'dpr', 'original_name' => 'x.xlsx', 'path' => 'production-reports/none.xlsx', 'status' => 'importing', 'row_count' => 1, 'uploaded_by' => $u->id]);
+
+    $this->actingAs($u)->post(route('production_reports.upload.confirm', $up))->assertNotFound();
+});

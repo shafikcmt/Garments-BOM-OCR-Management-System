@@ -272,54 +272,62 @@ class ProductionReportController extends Controller
 
     public function uploadConfirm(Request $request, ProductionReportUpload $upload)
     {
-        abort_unless($upload->status === 'pending', 404);
+        // A double click must not import twice: claim the upload first.
+        $claimed = ProductionReportUpload::where('id', $upload->id)->where('status', 'pending')->update(['status' => 'importing']);
+        abort_unless($claimed === 1, 404);
 
-        $parsed = $this->import->parse($upload->type, Storage::disk('local')->path($upload->path));
+        try {
+            $parsed = $this->import->parse($upload->type, Storage::disk('local')->path($upload->path));
 
-        DB::transaction(function () use ($parsed, $upload, $request) {
-            foreach ($parsed['rows'] as $row) {
-                if ($upload->type === 'dhu') {
-                    ProductionDhuEntry::updateOrCreate(
-                        ['report_date' => $row['report_date'], 'line_no' => $row['line_no'], 'style' => $row['style'], 'colour' => $row['colour'], 'source' => 'upload'],
-                        [
-                            'floor' => $row['floor'], 'buyer' => $row['buyer'], 'check_qty' => $row['check_qty'], 'pass_qty' => $row['pass_qty'],
-                            'total_defects' => $row['total_defects'], 'defects' => $row['defects'], 'status' => 'approved', 'upload_id' => $upload->id, 'entered_by' => $request->user()->id,
-                        ]
-                    );
-                } elseif ($upload->type === 'shipment') {
-                    if ($row['kind'] === 'fob') {
-                        ProductionShipmentFob::updateOrCreate(
-                            ['ex_factory_date' => $row['ex_factory_date'], 'order_status' => $row['order_status'], 'ship_status' => $row['ship_status']],
-                            ['plan_fob' => $row['plan_fob'], 'ship_fob' => $row['ship_fob'], 'upload_id' => $upload->id]
+            DB::transaction(function () use ($parsed, $upload, $request) {
+                foreach ($parsed['rows'] as $row) {
+                    if ($upload->type === 'dhu') {
+                        ProductionDhuEntry::updateOrCreate(
+                            ['report_date' => $row['report_date'], 'line_no' => $row['line_no'], 'style' => $row['style'], 'colour' => $row['colour'], 'source' => 'upload'],
+                            [
+                                'floor' => $row['floor'], 'buyer' => $row['buyer'], 'check_qty' => $row['check_qty'], 'pass_qty' => $row['pass_qty'],
+                                'total_defects' => $row['total_defects'], 'defects' => $row['defects'], 'status' => 'approved', 'upload_id' => $upload->id, 'entered_by' => $request->user()->id,
+                            ]
+                        );
+                    } elseif ($upload->type === 'shipment') {
+                        if ($row['kind'] === 'fob') {
+                            ProductionShipmentFob::updateOrCreate(
+                                ['ex_factory_date' => $row['ex_factory_date'], 'order_status' => $row['order_status'], 'ship_status' => $row['ship_status']],
+                                ['plan_fob' => $row['plan_fob'], 'ship_fob' => $row['ship_fob'], 'upload_id' => $upload->id]
+                            );
+                        } else {
+                            ProductionShipmentRow::updateOrCreate(
+                                ['ex_factory_date' => $row['ex_factory_date'], 'buyer' => $row['buyer'], 'style' => $row['style'], 'source' => 'upload'],
+                                [
+                                    'ihod_date' => $row['ihod_date'], 'ship_status' => $row['ship_status'], 'order_qty' => $row['order_qty'], 'cutting_qty' => $row['cutting_qty'],
+                                    'input_qty' => $row['input_qty'], 'output_qty' => $row['output_qty'], 'pack_qty' => $row['pack_qty'], 'ship_qty' => $row['ship_qty'], 'upload_id' => $upload->id, 'created_by' => $request->user()->id,
+                                ]
+                            );
+                        }
+                    } elseif ($upload->type === 'line_plan') {
+                        ProductionLinePlan::updateOrCreate(
+                            ['plan_date' => $row['plan_date'], 'line_no' => $row['line_no'], 'style' => $row['style'], 'source' => 'upload'],
+                            ['buyer' => $row['buyer'], 'plan_qty' => $row['plan_qty'], 'upload_id' => $upload->id, 'created_by' => $request->user()->id]
                         );
                     } else {
-                        ProductionShipmentRow::updateOrCreate(
-                            ['ex_factory_date' => $row['ex_factory_date'], 'buyer' => $row['buyer'], 'style' => $row['style'], 'source' => 'upload'],
+                        ProductionDprEntry::updateOrCreate(
+                            ['report_date' => $row['report_date'], 'line_no' => $row['line_no'], 'style' => $row['style'], 'source' => 'upload'],
                             [
-                                'ihod_date' => $row['ihod_date'], 'ship_status' => $row['ship_status'], 'order_qty' => $row['order_qty'], 'cutting_qty' => $row['cutting_qty'],
-                                'input_qty' => $row['input_qty'], 'output_qty' => $row['output_qty'], 'pack_qty' => $row['pack_qty'], 'ship_qty' => $row['ship_qty'], 'upload_id' => $upload->id, 'created_by' => $request->user()->id,
+                                'buyer' => $row['buyer'], 'operators' => $row['operators'], 'work_hours' => $row['work_hours'], 'smv' => $row['smv'],
+                                'plan_qty' => $row['plan_qty'], 'output_qty' => $row['output_qty'], 'remarks' => $row['remarks'],
+                                'status' => 'approved', 'upload_id' => $upload->id, 'entered_by' => $request->user()->id,
                             ]
                         );
                     }
-                } elseif ($upload->type === 'line_plan') {
-                    ProductionLinePlan::updateOrCreate(
-                        ['plan_date' => $row['plan_date'], 'line_no' => $row['line_no'], 'style' => $row['style'], 'source' => 'upload'],
-                        ['buyer' => $row['buyer'], 'plan_qty' => $row['plan_qty'], 'upload_id' => $upload->id, 'created_by' => $request->user()->id]
-                    );
-                } else {
-                    ProductionDprEntry::updateOrCreate(
-                        ['report_date' => $row['report_date'], 'line_no' => $row['line_no'], 'style' => $row['style'], 'source' => 'upload'],
-                        [
-                            'buyer' => $row['buyer'], 'operators' => $row['operators'], 'work_hours' => $row['work_hours'], 'smv' => $row['smv'],
-                            'plan_qty' => $row['plan_qty'], 'output_qty' => $row['output_qty'], 'remarks' => $row['remarks'],
-                            'status' => 'approved', 'upload_id' => $upload->id, 'entered_by' => $request->user()->id,
-                        ]
-                    );
                 }
-            }
 
-            $upload->update(['status' => 'imported', 'imported_by' => $request->user()->id, 'imported_at' => now()]);
-        });
+                $upload->update(['status' => 'imported', 'imported_by' => $request->user()->id, 'imported_at' => now()]);
+            });
+        } catch (\Throwable $e) {
+            $upload->update(['status' => 'pending']); // let the person try again
+
+            throw $e;
+        }
 
         $month = $parsed['from'] ? substr($parsed['from'], 0, 7) : null;
 

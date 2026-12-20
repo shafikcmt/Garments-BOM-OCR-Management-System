@@ -55,15 +55,47 @@ class ProductionReportImport
         $book = $reader->load($path);
 
         try {
-            return match ($type) {
+            $result = match ($type) {
                 'line_plan' => $this->linePlan($book->getSheet(0)),
                 'dhu' => $this->dhu($book),
                 'shipment' => $this->shipment($book),
                 default => $this->dpr($book),
             };
+
+            return $type === 'line_plan'
+                ? $this->merged($result, ['plan_date', 'line_no', 'style'], ['plan_qty'])
+                : ($type === 'dpr' ? $this->merged($result, ['report_date', 'line_no', 'style'], ['plan_qty', 'output_qty']) : $result);
         } finally {
             $book->disconnectWorksheets();
         }
+    }
+
+    /**
+     * Rows with the same key (say two lines of the same style on one day) are added together,
+     * never overwritten when saved.
+     *
+     * @param  Result  $result
+     * @param  list<string>  $keys
+     * @param  list<string>  $sum
+     * @return Result
+     */
+    private function merged(array $result, array $keys, array $sum): array
+    {
+        $out = [];
+        foreach ($result['rows'] as $row) {
+            $key = implode('|', array_map(fn ($k) => $row[$k], $keys));
+            if (! isset($out[$key])) {
+                $out[$key] = $row;
+
+                continue;
+            }
+            foreach ($sum as $f) {
+                $out[$key][$f] += $row[$f];
+            }
+        }
+        $result['rows'] = array_values($out);
+
+        return $result;
     }
 
     /** @return Result */
