@@ -139,6 +139,10 @@
                     <button class="btn btn-primary"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Check PO</button>
                 </form>
             @endif
+            @if(isset($allowed['edit']) && (isset($allowed['check']) || isset($allowed['authorise'])))
+                {{-- Before approving: change a quantity, rate or term first. --}}
+                <a href="{{ route('store.purchasing.po.edit', $order) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit PO</a>
+            @endif
             @if(isset($allowed['authorise']))
                 <form method="POST" action="{{ route('store.purchasing.po.authorise', $order) }}"
                       data-confirm-title="Authorise {{ $order->po_no }}?" data-confirm-message="Authorising makes the PO Issued and Store can receive goods against it. You can still take it back until goods are received."
@@ -166,7 +170,7 @@
         </div>
     @endif
 
-    @if(isset($allowed['edit']) && ! $order->isDraft())
+    @if(isset($allowed['edit']) && ! $order->isDraft() && ! isset($allowed['authorise']) && ! isset($allowed['check']))
         <div class="po-bar">
             <i class="bi bi-pencil-square text-primary fs-5" aria-hidden="true"></i>
             <span class="po-note mb-0"><strong>Need to change a quantity, rate or term?</strong> Press <strong>Edit PO</strong>, change it, and give a short reason. The PO keeps its approvals and the change is saved in its history.</span>
