@@ -38,7 +38,7 @@
         .pe-note { font-size: .75rem; min-height: 1rem; }
         .pe-summary dt { font-weight: 500; color: var(--bs-secondary-color, #6c757d); font-size: .78rem; }
         .pe-summary dd { margin-bottom: .6rem; font-weight: 600; }
-        .pe-side { position: sticky; top: 76px; }
+        .pe-side { position: sticky; top: calc(var(--app-header, 60px) + 16px); }
         .pe-ro { background: var(--bs-tertiary-bg, #f4f6f9); }
     </style>
 

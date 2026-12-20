@@ -1296,7 +1296,7 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 **3. Check and approve.** The statement moves **Draft, Waiting for Check, Waiting for Approval, Approved**.
 - **Mark as Checked** is the Manager - SCM step. **Approve** is the final step, with an optional approver note (for example "take approval from internal audit before purchasing").
 - **Send Back** returns it to the person who made it with a note saying what to fix; they correct it and send it again.
-- **Alerts.** Nobody has to ask for a check or approval. When a statement is sent for checking, everyone with the **Comparative Statement: Check** right gets an alert (the **Alerts** button, top right) that opens the statement. When it is checked, everyone with the **Approve** right gets one, and the person who made it is told. They are also told when it is approved or sent back.
+- **Alerts.** Nobody has to ask for a check or approval. When a statement is sent for checking, everyone with the **Comparative Statement: Check** right gets an alert (the **Alerts** button, bottom of the left menu) that opens the statement. When it is checked, everyone with the **Approve** right gets one, and the person who made it is told. They are also told when it is approved or sent back.
 - **Menu and waiting count.** Anyone given a purchasing right sees a **General Stock Purchasing** section in the left menu (**To Purchase**, **Comparative Statement**, **Internal PO**, and **Bill Tracker** for those who may use it), whatever their role (Merchant, Account, Commercial, Supply Chain, Management and so on). A red number beside **Comparative Statement** or **Internal PO** is how many are waiting for that person's check, approval or authorisation.
 - The person who made a statement can never check or approve it. One person may do both the check and the approval if Admin gave them both.
 - **Cancel Statement** (with a reason) puts its items back on **To Purchase**. A statement that already has a purchase order cannot be cancelled until the PO is cancelled.
@@ -1711,6 +1711,10 @@ One click links every line of that material for the buyer. Nothing is linked unl
 2. To keep a new wording, type it in the box and press **Save to list**. Next time just pick it. The same wording is never saved twice.
 3. With a wording picked, **Make default** makes it the one every new PO starts with (marked with a star) and fills an empty box on this screen. **Remove** takes it out of the list (POs already made keep their text).
 Each box has its own list and its own default. A supplier's own payment terms (set on the supplier) still come first for payment on a new PO. Changes to the list apply at once; the PO itself is saved with **Save**.
+
+**Alerts and your account are in the left menu.** On a computer screen there is no bar at the top of the page any more, so every page uses the full screen height. At the bottom of the left menu you find **Alerts** (the bell, with a red number when you have unread alerts) and your name and e-mail. Click **Alerts** to see your notifications. Click your name to open **Profile settings** and **Logout**; the program version is shown at the bottom of that menu. When the menu is collapsed, only the bell and your initials show: click them the same way. On a phone or small tablet the top bar stays, with the **Menu** button, **Alerts** and your name, as before.
+
+**Slim bottom bar.** The copyright line at the bottom of each page is gone on a computer screen (it is now in your name menu), so tables and their page buttons reach the bottom of the screen. In a Workspace file the row count and the **Previous / Next** page buttons sit on one slim line under the sheet.
 
 **Notifications list scrolls.** The **Alerts** bell list now scrolls when there are more notifications than fit; the heading stays at the top while you scroll.
 

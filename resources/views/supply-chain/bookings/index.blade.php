@@ -657,7 +657,7 @@
 
     .booking-preview-modal.bf-web-mode .booking-preview-header-tools { display:none; }
     /* Floating messages (see showAlert): top-right, above the preview window. */
-    .booking-toast-stack { position:fixed; top:76px; right:20px; z-index:2100; display:flex; flex-direction:column; gap:10px; width:min(380px, calc(100vw - 32px)); pointer-events:none; }
+    .booking-toast-stack { position:fixed; top:calc(var(--app-header, 60px) + 16px); right:20px; z-index:2100; display:flex; flex-direction:column; gap:10px; width:min(380px, calc(100vw - 32px)); pointer-events:none; }
     .booking-toast { pointer-events:auto; display:flex; align-items:flex-start; gap:10px; padding:12px 12px 12px 14px; background:#fff; border:1px solid #dbe3ef; border-left-width:4px; box-shadow:0 10px 30px rgba(15,23,42,.18); opacity:0; transform:translateX(16px); transition:opacity .18s ease, transform .18s ease; }
     .booking-toast.is-in { opacity:1; transform:none; }
     .booking-toast-icon { font-size:18px; line-height:1.2; margin-top:1px; }

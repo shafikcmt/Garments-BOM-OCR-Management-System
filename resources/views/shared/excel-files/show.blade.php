@@ -625,7 +625,7 @@
        Remembered per browser (see the toggle in the work-sheet toolbar). */
     .ws-details-hidden .order-summary-card { display: none; }
     .ws-details-hidden .excel-table-wrap { max-height: calc(100vh - 150px); min-height: 360px; }
-    .excel-work-card { scroll-margin-top: 72px; }
+    .excel-work-card { scroll-margin-top: calc(var(--app-header, 60px) + 12px); }
     .ws-toolbar-back { display: none; }
     .ws-details-hidden .ws-toolbar-back { display: inline-flex; }
 
@@ -1792,6 +1792,15 @@
        column filter is in use. Gives the grid one more line of rows. */
     .ws-filters-hidden #excelDataTable thead tr.filter-row { display: none; }
     #toggleColumnFilters.is-on { background: var(--po-tint, #E0F2FE); border-color: var(--po-blue, #006C9D); color: var(--po-blue-deep, #004B70); }
+
+    /* Bottom bar: one slim row (rows count left, pager right), like a
+       data-table footer. The app footer is not shown on desktop. */
+    .excel-work-card .sheet-pagination { padding: 4px 12px; gap: 6px; }
+    .excel-work-card .sheet-pager { gap: 4px; }
+    .excel-work-card .sheet-pager .pager-btn,
+    .excel-work-card .sheet-pager .pager-page,
+    .excel-work-card .sheet-pager .pager-ellipsis { height: 26px; min-width: 28px; padding: 3px 8px; border-radius: 6px; }
+    .excel-work-card .sheet-pager .pager-btn { min-width: 0; }
 
     /* Header: Freeze and the role chip share one line; filters a little lower. */
     .content #excelDataTable thead tr:first-child th { padding: 4px 6px 5px !important; }
