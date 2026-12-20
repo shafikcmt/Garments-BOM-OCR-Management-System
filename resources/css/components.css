@@ -1514,3 +1514,84 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
 }
 .df-wrap > .df-label.df-empty { color: #94a3b8; }
 .df-wrap > .df-label.df-disabled { opacity: .65; }
+
+/* --- No top bar on desktop ---------------------------------------------------
+   From lg up the fixed top bar is hidden and its Alerts and account menu sit
+   at the bottom of the sidebar (layouts/sidebar.blade.php). Every offset that
+   reads --app-header (content margin, sticky panes) follows on its own. Small
+   screens keep the bar, because it holds the Menu button. */
+@media (min-width: 992px) {
+    :root { --app-header: 0px; }
+    .header { display: none; }
+    .app-flash-wrapper { top: 16px; }
+    /* Copyright and version moved into the sidebar account menu, so page
+       content (tables, pagers) runs to the bottom of the screen. */
+    .content > .gx-footer { display: none; }
+}
+.sidebar-account-version { margin-top: 8px; padding: 8px 10px 0; border-top: 1px solid #eef2f7; color: #94a3b8; font-size: 11px; line-height: 1.4; }
+
+.sidebar-account-item { position: relative; margin-bottom: 3px; }
+.sidebar-account-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 6px 9px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--sidebar-text);
+    font-size: 13px;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .18s ease;
+}
+.sidebar-account-btn:hover,
+.sidebar-account-btn[aria-expanded="true"] { background: rgba(30, 41, 59, .82); border-color: rgba(148, 163, 184, .16); }
+.sidebar-account-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
+.sidebar-alert-count {
+    position: absolute;
+    top: -6px;
+    right: -8px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 17px;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--sidebar-bg);
+}
+.sidebar-user-avatar {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+}
+.sidebar-user-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.25; }
+.sidebar-user-name,
+.sidebar-user-email { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-user-name { color: #f8fafc; font-size: 12.5px; font-weight: 700; }
+.sidebar-user-email { color: var(--sidebar-muted); font-size: 11px; font-weight: 500; }
+.sidebar-user-chevron { margin-left: auto; color: var(--sidebar-muted); font-size: 13px; }
+.sidebar-account-menu { width: 280px; padding: 14px; border-radius: 16px; }
+.sidebar-account-menu .dropdown-item { border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 600; }
+.sidebar-account-menu .dropdown-item:hover { background: #f1f5f9; }
+.sidebar-alerts-menu,
+.sidebar-account-menu { z-index: 1080; }
+@media (min-width: 992px) {
+    body.sidebar-collapsed .sidebar-account-btn { justify-content: center; padding-inline: 0; }
+}

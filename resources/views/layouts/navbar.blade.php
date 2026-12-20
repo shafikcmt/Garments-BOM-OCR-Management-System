@@ -33,6 +33,9 @@
     }
 </style>
 
+{{-- Desktop (lg and up) hides this bar: Alerts and the account menu live at
+     the bottom of the sidebar instead, so pages get the full screen height.
+     Small screens keep it, because it holds the Menu button. --}}
 <header class="header">
     <div class="d-flex align-items-center gap-3 min-w-0">
         {{-- Carries a visible label, so it needs the pill variant — the plain
@@ -57,105 +60,10 @@
     </div>
 
     <div class="d-flex align-items-center gap-2 gap-sm-3">
-        @php
-            $navNotifications = \App\Models\AppNotification::with('actor')
-                ->where('user_id', auth()->id())
-                ->visibleTo(auth()->user())
-                ->latest()
-                ->limit(8)
-                ->get();
-
-            $unreadNotificationCount = \App\Models\AppNotification::where('user_id', auth()->id())
-                ->visibleTo(auth()->user())
-                ->whereNull('read_at')
-                ->count();
-        @endphp
-
-        <div class="dropdown">
-            {{-- The visible word is "Alerts", so the accessible name starts with
-                 it too: a speech-input user can only say what they can read.
-                 The count stays in that label as well, which tells a
-                 screen-reader user how many are waiting without opening the
-                 menu. The old title="" is gone — it is not announced reliably,
-                 is invisible on touch, and the visible label now does its job. --}}
-            <button class="app-icon-btn app-icon-btn-labelled" type="button" data-bs-toggle="dropdown" aria-expanded="false"
-                    aria-label="Alerts{{ $unreadNotificationCount > 0 ? ', '.$unreadNotificationCount.' unread' : '' }}">
-                {{-- The badge is anchored to the bell rather than to the button
-                     so it stays on the icon now that the button is a wide pill. --}}
-                <span class="position-relative d-inline-flex">
-                    <i class="bi bi-bell fs-6" aria-hidden="true"></i>
-                    @if($unreadNotificationCount > 0)
-                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger shadow-sm">
-                            {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
-                        </span>
-                    @endif
-                </span>
-                <span class="app-icon-btn-text">Alerts</span>
-            </button>
-
-            <div class="dropdown-menu dropdown-menu-end p-0 border-0 shadow-lg" style="width:min(380px, calc(100vw - 32px)); border-radius:20px; max-height:min(460px, calc(100vh - 90px)); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;">
-                <div class="px-3 py-3 border-bottom bg-light d-flex justify-content-between align-items-center gap-2" style="position:sticky; top:0; z-index:1;">
-                    <div>
-                        <strong class="text-slate-900">Notifications</strong>
-                        <div class="small text-muted">Latest system updates</div>
-                    </div>
-
-                    @if($unreadNotificationCount > 0)
-                        <form method="POST" action="{{ route('notifications.read-all') }}">
-                            @csrf
-                            <button class="btn btn-sm btn-link text-decoration-none fw-bold">Mark all read</button>
-                        </form>
-                    @endif
-                </div>
-
-                @forelse($navNotifications as $notification)
-                    @php
-                        $isPiMissingAlert = $notification->type === 'pi_missing_alert';
-                        $notificationBg = $notification->read_at
-                            ? ''
-                            : ($isPiMissingAlert ? 'bg-danger-subtle' : 'bg-sky-50');
-                        $notificationIconClass = $isPiMissingAlert ? 'bg-danger text-white' : 'bg-primary text-white';
-                        $notificationIcon = $isPiMissingAlert ? 'bi-exclamation-octagon-fill' : 'bi-info-lg';
-
-                        // Requisition notices: an icon and colour per kind. The
-                        // heading and the sentence beside it are what say it.
-                        [$notificationIconClass, $notificationIcon] = [
-                            'requisition_waiting' => ['bg-primary text-white', 'bi-hourglass-split'],
-                            'requisition_returned' => ['bg-warning text-dark', 'bi-arrow-return-left'],
-                            'requisition_approved' => ['bg-success text-white', 'bi-check-lg'],
-                            'requisition_cancelled' => ['bg-danger text-white', 'bi-x-lg'],
-                            'requisition_merged' => ['bg-info text-dark', 'bi-intersect'],
-                        ][$notification->type] ?? [$notificationIconClass, $notificationIcon];
-                    @endphp
-                    <a href="{{ route('notifications.open', $notification->id) }}"
-                       class="dropdown-item py-3 px-3 {{ $notificationBg }}">
-                        <div class="d-flex gap-2">
-                            <span class="flex-shrink-0 d-inline-flex align-items-center justify-content-center rounded-4 {{ $notificationIconClass }}" style="width:32px;height:32px;">
-                                <i class="bi {{ $notificationIcon }}"></i>
-                            </span>
-                            <span class="min-w-0">
-                                <span class="d-block fw-bold {{ $isPiMissingAlert ? 'text-danger' : 'text-slate-900' }} text-truncate">{{ $notification->title }}</span>
-                                <span class="d-block small {{ $isPiMissingAlert ? 'text-danger-emphasis' : 'text-muted' }} text-wrap">{{ $notification->message }}</span>
-                                <span class="d-block small text-muted mt-1">{{ $notification->created_at->diffForHumans() }}</span>
-                            </span>
-                        </div>
-                    </a>
-                @empty
-                    <div class="p-4 text-center text-muted small">
-                        <i class="bi bi-bell-slash fs-3 d-block mb-2 text-slate-400" aria-hidden="true"></i>
-                        No notifications
-                    </div>
-                @endforelse
-            </div>
-        </div>
+        @include('layouts._alerts-menu', ['variant' => 'header'])
 
         @php
             $navAvatarUrl = auth()->user()->avatarUrl();
-            // Role drives what this user can see, so it is worth surfacing —
-            // it also makes "why can't I see X?" support questions quicker.
-            $navRole = auth()->user()->getRoleNames()->map(
-                fn ($role) => \Illuminate\Support\Str::headline($role)
-            )->implode(', ');
         @endphp
         <div class="profile-wrapper">
             {{-- Opens on hover for pointer users and on focus for keyboard
@@ -185,31 +93,7 @@
             </button>
 
             <div class="profile-card">
-                <div class="d-flex align-items-center gap-3 border-bottom pb-3 mb-2">
-                    @if($navAvatarUrl)
-                        <img src="{{ $navAvatarUrl }}" class="rounded-4" style="width:44px;height:44px;object-fit:cover;" alt="{{ auth()->user()->name }}">
-                    @else
-                        <span class="rounded-4 d-inline-flex align-items-center justify-content-center bg-primary text-white fw-bold" style="width:44px;height:44px;font-size:16px;">{{ auth()->user()->initials() }}</span>
-                    @endif
-                    <div class="min-w-0">
-                        <strong class="d-block text-truncate">{{ auth()->user()->name }}</strong>
-                        <p class="mb-0 text-muted small text-truncate">{{ auth()->user()->email }}</p>
-                        @if($navRole !== '')
-                            <span class="badge bg-primary-subtle text-primary mt-1">{{ $navRole }}</span>
-                        @endif
-                    </div>
-                </div>
-
-                <a href="{{ route('profile.edit') }}" class="dropdown-item">
-                    <i class="bi bi-person me-2 text-primary" aria-hidden="true"></i> Profile settings
-                </a>
-
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="dropdown-item text-danger w-100 text-start">
-                        <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i> Logout
-                    </button>
-                </form>
+                @include('layouts._account-card')
             </div>
         </div>
     </div>

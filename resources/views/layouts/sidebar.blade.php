@@ -154,7 +154,7 @@
                 <span class="brand-mark"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i></span>
                 <span class="min-w-0">
                     <span class="sidebar-brand-title">HAPL Threadloop</span>
-                    <span class="sidebar-brand-subtitle">Workflow System</span>
+                    <span class="sidebar-brand-subtitle">Humana Apparels Pvt. Ltd</span>
                 </span>
             </a>
             <button type="button" class="btn btn-sm d-lg-none sidebar-close-btn" id="sidebarClose" aria-label="Close sidebar" >
@@ -1163,6 +1163,30 @@
              collapsed it shows a short "Expand" label under the icon, so the
              control is never icon-only. --}}
         <div class="sidebar-footer d-none d-lg-block">
+            {{-- Alerts and the signed-in account, moved here from the top bar
+                 (which desktop no longer shows) so pages get the full height. --}}
+            @include('layouts._alerts-menu', ['variant' => 'sidebar'])
+            @php $sidebarAvatarUrl = auth()->user()->avatarUrl(); @endphp
+            <div class="dropend sidebar-account-item">
+                <button type="button" class="sidebar-account-btn sidebar-user-btn" data-bs-toggle="dropdown" aria-expanded="false"
+                        data-bs-popper-config='{"strategy":"fixed"}' data-tip="{{ auth()->user()->name }}"
+                        aria-label="Account menu for {{ auth()->user()->name }}">
+                    @if($sidebarAvatarUrl)
+                        <img src="{{ $sidebarAvatarUrl }}" class="sidebar-user-avatar" alt="">
+                    @else
+                        <span class="sidebar-user-avatar">{{ auth()->user()->initials() }}</span>
+                    @endif
+                    <span class="sidebar-link-text sidebar-user-text">
+                        <span class="sidebar-user-name">{{ auth()->user()->name }}</span>
+                        <span class="sidebar-user-email">{{ auth()->user()->email }}</span>
+                    </span>
+                    <i class="bi bi-chevron-expand sidebar-user-chevron sidebar-link-text" aria-hidden="true"></i>
+                </button>
+                <div class="dropdown-menu sidebar-account-menu border-0 shadow-lg">
+                    @include('layouts._account-card')
+                </div>
+            </div>
+
             <button type="button" class="sidebar-collapse-btn" id="sidebarCollapseToggle"
                     aria-expanded="true" aria-controls="appSidebar">
                 <span class="sidebar-icon"><i class="bi bi-chevron-double-left" aria-hidden="true"></i></span>
