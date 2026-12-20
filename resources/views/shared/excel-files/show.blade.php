@@ -2800,12 +2800,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function firstHeaderForCurrentUser() {
         const roles = Array.isArray(currentUserRoleSlugs) ? currentUserRoleSlugs : [];
+        const owned = roles.length > 0
+            ? sheetHeaders.find(header => roles.includes(header.owner_role_slug))
+            : null;
 
-        if (roles.length === 0) {
-            return null;
+        // Admin edits every column, so "first editable" is just column one.
+        if (owned || roles.includes('admin')) {
+            return owned || null;
         }
 
-        return sheetHeaders.find(header => roles.includes(header.owner_role_slug)) || null;
+        /* No column is owned by the user's own role - a Store - Buyer / Style
+         * Stock user edits the Store columns through a per-user grant, and
+         * those columns are owned by the store role. Their columns are then
+         * the ones they can edit, which the header row already marks. */
+        const editableTh = table
+            ? table.querySelector('thead tr:first-child th[data-can-edit="1"]')
+            : null;
+
+        return editableTh ? headerById(editableTh.dataset.headerId) : null;
     }
 
     function scrollToCurrentUserColumns(focusFirstEditable = false) {

@@ -942,7 +942,7 @@ A PRA moves through five steps: 2 Merchant Team Check, 3 Merchant Head Approval,
 1. Press **Change approvers** on the step. A window opens with the people list (the ones already chosen are ticked and shown first).
 2. Type in the search box to find a person by name or email. Switch on **Selected only** to see just the ticked ones. The counter shows how many are selected.
 3. Choose **All buyers** or **Specific buyers** at the top of the window (for specific buyers, tick the buyers; use the search box to find them). A rule for specific buyers is used instead of the all-buyers rule for those buyers.
-4. Press **Save**. Any one of the chosen people can complete the step.
+4. Press **Save Profile**. Any one of the chosen people can complete the step.
 5. **Add specific buyers** on a card opens the same window in **Specific buyers** mode: tick **one or more buyers** (but not all), tick the people, and press **Save**. The same people are saved for every ticked buyer. Buyers that share the same people appear together as one rule; **Edit** changes its buyers or people (untick a buyer to take it out of the rule) and **Remove** deletes it for all of its buyers.
 6. To go back to the automatic routing, untick everyone and press **Save**.
 
@@ -1069,6 +1069,17 @@ At the last step of a payment request there is a box **Payment reference no. (op
 What you receive and issue also shows in the **Style status** screen (Received, Issued).
 
 Left menu order for Store: **Purchase Requisition, Receiving, Issues, Stock Report, Items, Setup**.
+
+### 5.0 Giving a Store user the Workspace (view and edit)
+
+Store users on **Buyer / Style Stock** or **General Stock** do not get the Workspace by role. An admin (or the Store Admin) gives it per person:
+
+1. Open **Users & Roles**, then **Edit** on the user.
+2. In **Additional Permissions**, find **General Stock > Workspace**.
+3. Tick **View** to let them open the Workspace files. Tick **Edit** as well to let them type in the Store columns. With **View** only, every cell is read-only.
+4. Press **Save Profile**.
+
+In a Workspace file, **My Columns** (top right of the sheet) jumps to the first column you can edit. For Store users that is the first Store column.
 
 ### 5.1 Purchase requisition: from a section's sheet to the final approval
 
