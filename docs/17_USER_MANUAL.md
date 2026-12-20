@@ -1421,7 +1421,7 @@ DHU means defects found per 100 pieces checked. The factory goal is below 5%.
 ### Daily summary mail to management
 - Every day at 7:30 PM the system emails a one-page summary (output against plan, month to date, DHU, shipment, lines to follow up, next ex-factory dates, data checks) for the newest day that has a DPR.
 - **Who gets it:** every active user who has the permission "Daily Summary Mail (receive)" under Production Reports. Admin gives or removes it on the user's Edit screen, or see everyone on Module Access.
-- **Send now:** a person with "Daily Summary Mail (send)" sees **Send summary mail now** on the Production Reports dashboard. The mail is recorded in Sent Emails.
+- **Send now:** a person with "Daily Summary Mail (send)" sees **Send summary mail now** on the Production Reports dashboard. After sending, the green message lists the name and email of every person who got it. The mail is also recorded in Sent Emails (the Recipients column shows the same list).
 - If nobody is set to receive it, or there is no DPR yet, nothing is sent and a message says why.
 
 ### Admin: who can open which module (Module Access)

@@ -21,6 +21,13 @@ class ProductionDailySummaryMailer
         return User::permission('production_reports.mail.receive')->where('status', 1)->whereNotNull('email')->pluck('email')->unique()->values()->all();
     }
 
+    /** "Name (email)" for each person who will get the mail, so the sender can see who it went to. */
+    public function recipientLabels(): array
+    {
+        return User::permission('production_reports.mail.receive')->where('status', 1)->whereNotNull('email')->get(['name', 'email'])
+            ->unique('email')->map(fn ($u) => $u->name.' ('.$u->email.')')->values()->all();
+    }
+
     /** @return array{ok: bool, message: string} */
     public function send(?string $date = null, ?int $sentBy = null): array
     {
@@ -54,7 +61,7 @@ class ProductionDailySummaryMailer
         ]);
 
         return $status === 'sent'
-            ? ['ok' => true, 'message' => 'Summary for '.$data['date_label'].' sent to '.count($to).' user(s).']
+            ? ['ok' => true, 'message' => 'Summary for '.$data['date_label'].' sent to '.count($to).' user(s): '.implode(', ', $this->recipientLabels()).'.']
             : ['ok' => false, 'message' => 'The mail could not be sent. Check the mail (SMTP) settings and try again.'];
     }
 }

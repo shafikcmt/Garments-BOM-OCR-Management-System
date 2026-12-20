@@ -113,3 +113,10 @@ it('imports an upload once even if confirm is pressed twice', function () {
 
     $this->actingAs($u)->post(route('production_reports.upload.confirm', $up))->assertNotFound();
 });
+
+it('names the people who received the summary mail', function () {
+    $r = \App\Models\User::factory()->create(['name' => 'Rafiq Manager', 'email' => 'rafiq@example.test', 'status' => 1]);
+    $r->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('production_reports.mail.receive'));
+
+    expect(app(\App\Services\ProductionDailySummaryMailer::class)->recipientLabels())->toContain('Rafiq Manager (rafiq@example.test)');
+});
