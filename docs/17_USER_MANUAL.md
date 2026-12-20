@@ -1377,9 +1377,18 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 
 Before, the Line Plan and the Daily Production Report (DPR) lived in separate Excel files. Now both are in one place, and the dashboard compares plan with actual output for you.
 
-In the left menu, **Production Reports** opens a group with Dashboard, Line Plan, Daily Entry (DPR), DHU Quality, Shipment Plan and Upload Excel. You see only the ones Admin gave you.
+In the left menu, **Production Reports** opens a group with Overview, Sewing, DHU Quality, Shipment Plan, Day Details, Line Plan, Daily Entry (DPR), DHU Quality, Shipment Plan and Upload Excel. You see only the ones Admin gave you.
 
 Who sees what: Admin chooses it for each person (Users, then Edit, then the "Production Reports" module). A person sees only the screens they were given: Dashboard, Line Plan, Daily Entry, Upload Excel.
+
+### Overview, Sewing and Day Details
+
+- **Overview** is the first screen. It shows the whole of Humana in one view, like the daily summary PDF: Cutting, Sewing, Finishing and Shipped cards (green = On track 95% or more, amber = Watch 85 to 95%, red = Behind under 85%), efficiency, average output, zero output days, style changes, DHU, the three floors, shipment against production, charts by day, and a "Needs attention" list.
+- **Sewing** shows the detailed sewing dashboard (lines, zero days, style changes).
+- **Day Details** lists every day of the month in one table. Click a date to see each floor and line for that day: line plan, DPR plan, output, status and efficiency.
+- **One filter everywhere:** Month, Up to date and Floor. Choose them and press **Apply**. Press **Latest** to go back to the newest date. Cutting, Finishing and Shipped always show all floors.
+- **Cutting and Finishing:** they come from the "Build up plan Vs. actual" sheets of the DPR workbook. Upload the DPR Excel again once to load them.
+- **Floors:** 8th Floor = lines 1 to 6, 9th Floor = lines 7 to 17, 6th Floor = lines 18 to 24.
 
 ### Option A: Upload your Excel file
 1. Open **Production Reports**, then **Upload Excel**.

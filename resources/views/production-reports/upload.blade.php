@@ -16,6 +16,9 @@
                 <form method="POST" action="{{ route('production_reports.upload.confirm', $pending) }}">@csrf<button class="btn btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Import {{ $preview['total'] }} rows</button></form>
                 <form method="POST" action="{{ route('production_reports.upload.cancel', $pending) }}">@csrf<button class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Cancel</button></form>
             </div></div>
+            @if(($preview['buildup_days'] ?? 0) > 0)
+                <p class="small text-success mb-3"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Also found Cutting, Sewing and Finishing totals for {{ $preview['buildup_days'] }} day(s) (Build up sheet). They will be imported too.</p>
+            @endif
             @if(count($preview['warnings']))
                 <details class="alert alert-warning py-2 small mb-3">
                     <summary>{{ count($preview['warnings']) }} note(s) about rows that were adjusted or left out. Click to read.</summary>

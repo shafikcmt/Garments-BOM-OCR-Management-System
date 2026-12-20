@@ -1,0 +1,410 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ProductionBuildupDay;
+use App\Models\ProductionDprEntry;
+use App\Models\ProductionLinePlan;
+use App\Models\ProductionShipmentFob;
+use App\Models\ProductionShipmentRow;
+use App\Support\ProductionFloors;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * The management picture: Humana total, cumulative from the 1st of the month up to a chosen day,
+ * with cutting, sewing, finishing, shipment, efficiency, DHU and the three floors side by side.
+ * Same words and thresholds as the printed Daily Production Summary:
+ *   On track 95% or more of plan, Watch 85-95%, Behind under 85%.
+ */
+class ProductionOverviewService
+{
+    public function __construct(private ProductionReportService $reports, private ProductionQualityShipmentService $quality)
+    {
+    }
+
+    public static function status(?float $pct): array
+    {
+        return $pct === null ? ['—', 'secondary'] : ($pct >= 95 ? ['On track', 'success'] : ($pct >= 85 ? ['Watch', 'warning'] : ['Behind', 'danger']));
+    }
+
+    /** Newest day that has DPR numbers, inside a month when one is given. */
+    public function latestDate(?string $month = null): ?string
+    {
+        $q = ProductionDprEntry::query()->where(fn ($w) => $w->where('source', 'upload')->orWhere('status', '!=', 'draft'));
+        if ($month) {
+            $s = Carbon::createFromFormat('!Y-m', $month);
+            $q->whereDate('report_date', '>=', $s->toDateString())->whereDate('report_date', '<=', $s->copy()->endOfMonth()->toDateString());
+        }
+        $d = $q->max('report_date');
+
+        return $d ? Carbon::parse($d)->toDateString() : null;
+    }
+
+    public function latestMonth(): string
+    {
+        $d = $this->latestDate() ?? ProductionLinePlan::max('plan_date');
+
+        return $d ? Carbon::parse($d)->format('Y-m') : Carbon::now('Asia/Dhaka')->format('Y-m');
+    }
+
+    /** The day the numbers run up to: the one asked for if it lies in the month, else the newest DPR day. */
+    public function resolveUpTo(string $month, ?string $upTo): ?string
+    {
+        $s = Carbon::createFromFormat('!Y-m', $month);
+        if ($upTo && preg_match('/^\d{4}-\d{2}-\d{2}$/', $upTo) && Carbon::parse($upTo)->between($s, $s->copy()->endOfMonth())) {
+            return $upTo;
+        }
+
+        return $this->latestDate($month);
+    }
+
+    /** @return array<string, mixed> */
+    public function build(string $month, ?string $upTo = null, ?string $floor = null): array
+    {
+        $start = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
+        $end = $start->copy()->endOfMonth();
+        $upTo = $this->resolveUpTo($month, $upTo);
+        $floor = array_key_exists((string) $floor, ProductionFloors::MAP) ? $floor : null;
+        $base = ['month' => $month, 'month_label' => $start->format('F Y'), 'floor' => $floor, 'floor_label' => ProductionFloors::label($floor), 'up_to' => $upTo, 'has_data' => false];
+
+        if (! $upTo) {
+            return $base;
+        }
+
+        $rep = $this->reports->build($month, 'any', ProductionFloors::lines($floor), $upTo);
+        if (! $rep['has_data']) {
+            return $base;
+        }
+
+        $to = Carbon::parse($upTo);
+        $ld = $rep['line_days'];
+        $days = max(1, $rep['daily']->count());
+        $sew = $this->metrics($ld, $days);
+
+        // All lines together: use the Total row of each DPR sheet (what the printed report does), weighted by allocated hours.
+        if ($floor === null) {
+            $tot = \App\Models\ProductionDprDayTotal::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $upTo)->get();
+            if ($tot->sum('allocated') > 0) {
+                $w = (float) $tot->sum('allocated');
+                $ea = $tot->sum(fn ($t) => $t->actual_eff * $t->allocated) / $w * 100;
+                $ep = $tot->sum(fn ($t) => $t->plan_eff * $t->allocated) / $w * 100;
+                $sew['eff'] = round($ea, 1);
+                $sew['eff_plan'] = round($ep, 1);
+                $sew['eff_gap'] = round($ea - $ep, 1);
+            }
+        }
+
+        $floors = [];
+        foreach (ProductionFloors::MAP as $key => $f) {
+            $g = $ld->filter(fn ($r) => ProductionFloors::of($r['line']) === $key)->values();
+            if ($g->isNotEmpty()) {
+                $floors[$key] = $this->metrics($g, $days) + ['key' => $key, 'label' => $f['label'], 'range' => ProductionFloors::range($key), 'lines_total' => $g->pluck('line')->unique()->count()];
+            }
+        }
+
+        $stages = [];
+        $bu = ProductionBuildupDay::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $upTo)->get();
+        foreach (ProductionBuildupDay::STAGES as $key => $label) {
+            $g = $bu->where('stage', $key)->filter(fn ($r) => $r->plan_qty > 0 || $r->actual_qty > 0);
+            if ($key === 'sewing') {
+                continue; // sewing comes from the DPR lines, which can be split by floor
+            }
+            $plan = (int) $g->sum('plan_qty');
+            $act = (int) $g->sum('actual_qty');
+            $n = max(1, $g->count());
+            $stages[$key] = [
+                'label' => $label, 'plan' => $plan, 'actual' => $act, 'var' => $act - $plan, 'pct' => $plan > 0 ? round($act / $plan * 100, 1) : null,
+                'avg' => (int) round($act / $n), 'plan_avg' => (int) round($plan / $n), 'has' => $g->isNotEmpty(),
+            ];
+        }
+
+        $ship = $this->shipment($start, $end, $to);
+        $dhu = $this->quality->dhu($month, ProductionFloors::lines($floor), $upTo);
+
+        $lastDpr = $this->latestDate();
+        $missing = $lastDpr ? ProductionLinePlan::whereDate('plan_date', '>', $lastDpr)->whereDate('plan_date', '<=', Carbon::now('Asia/Dhaka')->toDateString())
+            ->where('plan_qty', '>', 0)->orderBy('plan_date')->pluck('plan_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()->values()->all() : [];
+
+        $cut = $stages['cutting'] ?? null;
+        $fin = $stages['finishing'] ?? null;
+        $sentence = sprintf(
+            'Humana %s: Sewing %s of plan (%s)%s%s. Efficiency %s vs plan %s. Zero output days %d.%s',
+            $this->range($start, $to), $this->pct($sew['pct']), $this->signed($sew['var']).', '.$this->signedPct($sew['pct']),
+            $cut && $cut['has'] ? ', Cutting '.$this->pct($cut['pct']) : '', $fin && $fin['has'] ? ', Finishing '.$this->pct($fin['pct']) : '',
+            $this->pct($sew['eff']), $this->pct($sew['eff_plan']), $sew['zero'],
+            $ship['upto']['order'] > 0 ? ' Shipped '.$this->pct($ship['upto']['pct']).' of orders up to '.$to->format('j M').'.' : ''
+        );
+
+        return array_merge($base, [
+            'has_data' => true, 'range_label' => $this->range($start, $to), 'up_to_label' => $to->format('D, j M Y'), 'sentence' => $sentence,
+            'sewing' => $sew, 'floors' => $floors, 'stages' => $stages, 'ship' => $ship, 'dhu' => $dhu, 'daily' => $rep['daily'], 'lines' => $rep['lines'],
+            'attention' => $this->attention($rep, $ship, $dhu, $to),
+            'sources' => [
+                'dpr_to' => $to->format('j M'), 'ship_asof' => $to->format('j M'), 'has_ship' => $ship['has'],
+                'has_buildup' => $bu->isNotEmpty(), 'has_dhu' => $dhu['has_data'], 'missing' => array_map(fn ($d) => Carbon::parse($d)->format('j M'), array_slice($missing, 0, 4)),
+            ],
+            'checks' => $this->checks($rep, $bu, $ld),
+        ]);
+    }
+
+    /**
+     * One row per DPR day: sewing against plan, the three floors, running lines, efficiency, cutting, finishing,
+     * DHU and what was due to ship that day. Used by the Day Details page.
+     *
+     * @return array<string, mixed>
+     */
+    public function days(string $month, ?string $upTo = null, ?string $floor = null): array
+    {
+        $start = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
+        $upTo = $this->resolveUpTo($month, $upTo);
+        $floor = array_key_exists((string) $floor, ProductionFloors::MAP) ? $floor : null;
+        $base = ['month' => $month, 'month_label' => $start->format('F Y'), 'floor' => $floor, 'up_to' => $upTo, 'has_data' => false, 'rows' => collect()];
+        if (! $upTo) {
+            return $base;
+        }
+
+        $lines = ProductionFloors::lines($floor);
+        $rep = $this->reports->build($month, 'any', $lines, $upTo);
+        if (! $rep['has_data']) {
+            return $base;
+        }
+
+        $ld = $rep['line_days']->groupBy('date');
+        $totals = $floor === null ? \App\Models\ProductionDprDayTotal::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $upTo)->get()->keyBy(fn ($t) => $t->report_date->toDateString()) : collect();
+        $bu = ProductionBuildupDay::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $upTo)->get()->groupBy(fn ($b) => $b->report_date->toDateString());
+        $dhu = $this->quality->dhu($month, $lines, $upTo)['daily']->keyBy('date');
+        $ship = ProductionShipmentRow::whereDate('ex_factory_date', '>=', $start->toDateString())->whereDate('ex_factory_date', '<=', $upTo)->get()
+            ->groupBy(fn ($r) => $r->ex_factory_date->toDateString());
+
+        $rows = $rep['daily']->map(function (array $d) use ($ld, $totals, $bu, $dhu, $ship) {
+            $g = $ld->get($d['date'], collect());
+            $fp = [];
+            foreach (ProductionFloors::MAP as $key => $f) {
+                $fg = $g->filter(fn ($r) => ProductionFloors::of($r['line']) === $key);
+                $p = (int) $fg->sum('plan');
+                $fp[$key] = $fg->isEmpty() || $p <= 0 ? null : round($fg->sum('output') / $p * 100, 1);
+            }
+            $stage = fn (string $k) => ($b = $bu->get($d['date'])?->firstWhere('stage', $k)) ? ['plan' => $b->plan_qty, 'actual' => $b->actual_qty, 'pct' => $b->plan_qty > 0 ? round($b->actual_qty / $b->plan_qty * 100, 1) : null] : null;
+            $t = $totals->get($d['date']);
+            $sh = $ship->get($d['date']);
+
+            return $d + [
+                'floors' => $fp, 'cutting' => $stage('cutting'), 'finishing' => $stage('finishing'),
+                'eff_a' => $t ? round($t->actual_eff * 100, 1) : $d['eff'], 'eff_p' => $t ? round($t->plan_eff * 100, 1) : $d['eff_plan'],
+                'dhu' => ($x = $dhu->get($d['date'])) ? $x['dhu'] : null,
+                'ship_order' => $sh ? (int) $sh->sum('order_qty') : null, 'ship_qty' => $sh ? (int) $sh->sum('ship_qty') : null,
+            ];
+        })->values();
+
+        return array_merge($base, ['has_data' => true, 'rows' => $rows, 'range_label' => $this->range($start, Carbon::parse($upTo))]);
+    }
+
+    /**
+     * All lines of one day, grouped by floor, with the month-to-date result of each line next to the day.
+     *
+     * @return array<string, mixed>
+     */
+    public function dayDetail(string $month, string $date, ?string $floor = null): array
+    {
+        $floor = array_key_exists((string) $floor, ProductionFloors::MAP) ? $floor : null;
+        $rep = $this->reports->build($month, 'any', ProductionFloors::lines($floor), $date);
+        $ld = $rep['line_days'];
+        $today = $ld->where('date', $date);
+        $cum = $ld->groupBy('line');
+
+        $lp = ProductionLinePlan::whereDate('plan_date', $date)->get();
+        $lp = $lp->where('source', 'entry')->isNotEmpty() ? $lp->where('source', 'entry') : $lp;
+        $lpBy = $lp->groupBy('line_no')->map(fn ($g) => (int) $g->sum('plan_qty'));
+        $hasLp = $lp->isNotEmpty();
+
+        $floors = [];
+        foreach (ProductionFloors::MAP as $key => $f) {
+            $rows = $today->filter(fn ($r) => ProductionFloors::of($r['line']) === $key)->sortBy('line')->map(function (array $r) use ($cum, $lpBy, $hasLp) {
+                $c = $cum->get($r['line'], collect());
+                $cp = (int) $c->sum('plan');
+                $linePlan = $hasLp ? (int) $lpBy->get($r['line'], 0) : null;
+                $pct = $r['plan'] > 0 ? round($r['output'] / $r['plan'] * 100, 1) : null;
+                $diff = $r['output'] - $r['plan'];
+
+                if ($r['output'] === 0) {
+                    $status = ['Empty', 'dark'];
+                    $note = $r['plan'] > 0 ? 'Plan in DPR, no output' : ($linePlan ? 'Planned, not run' : '');
+                } else {
+                    $status = ProductionOverviewService::status($pct);
+                    $note = $hasLp && ! $linePlan ? 'Ran without Line Plan' : ($diff > 0 ? 'Above plan +'.number_format($diff) : ($diff === 0 ? 'Plan achieved' : 'Short '.number_format(-$diff).' pcs'));
+                }
+
+                return $r + [
+                    'line_plan' => $linePlan, 'var' => $diff, 'pct' => $pct, 'status' => $status, 'note' => $note,
+                    'cum_pct' => $cp > 0 ? round($c->sum('output') / $cp * 100, 1) : null, 'zero_days' => $c->where('output', 0)->count(),
+                    'eff_a' => $r['allocated'] > 0 ? round($r['earned'] / $r['allocated'] * 100, 1) : null,
+                    'eff_p' => $r['allocated'] > 0 ? round($r['plan_earned'] / $r['allocated'] * 100, 1) : null,
+                ];
+            })->values();
+
+            if ($rows->isEmpty()) {
+                continue;
+            }
+
+            $plan = (int) $rows->sum('plan');
+            $out = (int) $rows->sum('output');
+            $cm = $ld->filter(fn ($r) => ProductionFloors::of($r['line']) === $key);
+            $cmPlan = (int) $cm->sum('plan');
+            $alloc = (float) $rows->sum('allocated');
+
+            $floors[$key] = [
+                'key' => $key, 'label' => $f['label'], 'range' => ProductionFloors::range($key), 'rows' => $rows,
+                'total' => [
+                    'line_plan' => $hasLp ? (int) $rows->sum(fn ($r) => (int) $r['line_plan']) : null, 'plan' => $plan, 'output' => $out, 'var' => $out - $plan,
+                    'pct' => $plan > 0 ? round($out / $plan * 100, 1) : null, 'cum_pct' => $cmPlan > 0 ? round($cm->sum('output') / $cmPlan * 100, 1) : null,
+                    'running' => $rows->where('output', '>', 0)->count(), 'lines' => $rows->count(),
+                    'eff_a' => $alloc > 0 ? round($rows->sum('earned') / $alloc * 100, 1) : null, 'eff_p' => $alloc > 0 ? round($rows->sum('plan_earned') / $alloc * 100, 1) : null,
+                ],
+            ];
+        }
+
+        return ['date' => $date, 'label' => Carbon::parse($date)->format('l, j F Y'), 'floors' => $floors, 'has_line_plan' => $hasLp];
+    }
+
+    /** Totals and averages for any set of line-days. */
+    private function metrics(Collection $ld, int $days): array
+    {
+        $plan = (int) $ld->sum('plan');
+        $out = (int) $ld->sum('output');
+        $run = $ld->where('output', '>', 0)->count();
+        $planned = $ld->where('plan', '>', 0)->count();
+        $avgLine = $run ? (int) round($out / $run) : 0;
+        $planLine = $planned ? (int) round($plan / $planned) : 0;
+
+        $changes = 0;
+        $changeLines = [];
+        foreach ($ld->groupBy('line') as $line => $g) {
+            $g = $g->sortBy('date')->values();
+            $n = 0;
+            for ($i = 1; $i < $g->count(); $i++) {
+                $n += $g[$i]['style'] !== $g[$i - 1]['style'] ? 1 : 0;
+            }
+            $changes += $n;
+            if ($n >= 2) {
+                $changeLines[] = (int) $line;
+            }
+        }
+        sort($changeLines);
+
+        $zeroByLine = $ld->where('output', 0)->groupBy('line')->map->count()->sortDesc();
+        $lineCount = max(1, $ld->pluck('line')->unique()->count());
+        $effA = $this->eff($ld, 'earned');
+        $effP = $this->eff($ld, 'plan_earned');
+
+        return [
+            'plan' => $plan, 'output' => $out, 'var' => $out - $plan, 'pct' => $plan > 0 ? round($out / $plan * 100, 1) : null,
+            'days' => $days, 'avg_day' => (int) round($out / $days), 'plan_day' => (int) round($plan / $days),
+            'avg_line' => $avgLine, 'plan_line' => $planLine, 'avg_line_gap' => (int) round(($run ? $out / $run : 0) - ($planned ? $plan / $planned : 0)),
+            'avg_line_pct' => $planned && $plan > 0 ? round((($run ? $out / $run : 0) / ($plan / $planned) - 1) * 100, 1) : null, 'avg_line_x' => $run ? $out / $run : 0, 'plan_line_x' => $planned ? $plan / $planned : 0,
+            'zero' => $ld->where('output', 0)->count(), 'planned_zero' => $ld->where('output', 0)->where('planned', true)->count(),
+            'empty_actual' => round($ld->where('output', 0)->count() / $days, 1), 'empty_plan' => round($ld->where('planned', false)->count() / $days, 1),
+            'lines' => $lineCount, 'top_zero' => $zeroByLine->take(4)->map(fn ($n, $l) => ['line' => (int) $l, 'days' => $n])->values()->all(),
+            'changes' => $changes, 'changes_avg' => round($changes / $lineCount, 1), 'change_lines' => $changeLines,
+            'eff' => $effA, 'eff_plan' => $effP, 'eff_gap' => $effA !== null && $effP !== null ? round($effA - $effP, 1) : null,
+        ];
+    }
+
+    private function eff(Collection $ld, string $key): ?float
+    {
+        $alloc = (float) $ld->sum('allocated');
+
+        return $alloc > 0 ? round($ld->sum($key) / $alloc * 100, 1) : null;
+    }
+
+    /** @return array<string, mixed> */
+    private function shipment(Carbon $start, Carbon $end, Carbon $to): array
+    {
+        $rows = ProductionShipmentRow::whereDate('ex_factory_date', '>=', $start->toDateString())->whereDate('ex_factory_date', '<=', $end->toDateString())->get();
+        $fob = ProductionShipmentFob::whereDate('ex_factory_date', '>=', $start->toDateString())->whereDate('ex_factory_date', '<=', $end->toDateString())->get();
+        $by = fn (Collection $g) => ['order' => (int) $g->sum('order_qty'), 'cutting' => (int) $g->sum('cutting_qty'), 'input' => (int) $g->sum('input_qty'), 'output' => (int) $g->sum('output_qty'), 'pack' => (int) $g->sum('pack_qty'), 'ship' => (int) $g->sum('ship_qty')];
+        $pc = fn ($a, $b) => $b > 0 ? round($a / $b * 100, 1) : null;
+
+        $past = $rows->filter(fn ($r) => $r->ex_factory_date->lte($to));
+        $next = $rows->filter(fn ($r) => $r->ex_factory_date->gt($to));
+        $u = $by($past);
+        $up = $by($next);
+        $all = $by($rows);
+        $fobPast = $fob->filter(fn ($r) => $r->ex_factory_date->lte($to));
+
+        return [
+            'has' => $rows->isNotEmpty(),
+            'upto' => $u + ['pct' => $pc($u['ship'], $u['order']), 'left' => max(0, $u['order'] - $u['ship']), 'var' => $u['ship'] - $u['order'],
+                'fob_plan' => (float) $fobPast->sum('plan_fob'), 'fob_ship' => (float) $fobPast->sum('ship_fob'), 'fob_pct' => $pc((float) $fobPast->sum('ship_fob'), (float) $fobPast->sum('plan_fob'))],
+            'month' => $all + ['pct' => $pc($all['ship'], $all['order'])],
+            'next' => $up + [
+                'from' => $next->min('ex_factory_date')?->format('j M'), 'to' => $next->max('ex_factory_date')?->format('j M'),
+                'cutting_pct' => $pc($up['cutting'], $up['order']), 'input_pct' => $pc($up['input'], $up['order']), 'output_pct' => $pc($up['output'], $up['order']), 'pack_pct' => $pc($up['pack'], $up['order']),
+                'to_sew' => (int) $next->sum(fn ($r) => max(0, $r->order_qty - $r->output_qty)), 'to_pack' => (int) $next->sum(fn ($r) => max(0, $r->order_qty - $r->pack_qty)),
+            ],
+            'by_date' => $next->groupBy(fn ($r) => $r->ex_factory_date->toDateString())->sortKeys()->map(function (Collection $g, string $d) use ($by, $pc) {
+                $t = $by($g);
+
+                return $t + ['date' => $d, 'label' => Carbon::parse($d)->format('j M · D'), 'pack_pct' => $pc($t['pack'], $t['order']), 'left' => max(0, $t['order'] - $t['pack'])];
+            })->values(),
+        ];
+    }
+
+    /** What a manager should look at first, most urgent first. @return list<array{level: string, text: string}> */
+    private function attention(array $rep, array $ship, array $dhu, Carbon $to): array
+    {
+        $out = [];
+
+        foreach ($ship['by_date']->filter(fn ($d) => Carbon::parse($d['date'])->lte($to->copy()->addDays(3)) && ($d['pack_pct'] ?? 100) < 95)->take(3) as $d) {
+            $out[] = ['level' => 'danger', 'text' => sprintf('Ex-factory %s: %s pcs not packed yet (%s%% packed).', $d['label'], number_format($d['left']), $d['pack_pct'] ?? 0)];
+        }
+
+        foreach ($rep['lines']->filter(fn ($l) => $l['pct'] !== null && $l['pct'] < 85 && $l['plan'] >= 500)->sortBy('pct')->take(3) as $l) {
+            $out[] = ['level' => 'warning', 'text' => sprintf('Line %02d is at %s%% of plan, %d zero-output day(s).', $l['line'], $l['pct'], $l['zero'])];
+        }
+
+        foreach (($dhu['worst_lines'] ?? collect())->take(2) as $l) {
+            if ($l['dhu'] > $dhu['target']) {
+                $out[] = ['level' => 'warning', 'text' => sprintf('Line %02d DHU is %s%%, above the %s%% target.', $l['line'], $l['dhu'], $dhu['target'])];
+            }
+        }
+
+        return array_slice($out, 0, 6);
+    }
+
+    /** Data checks, in plain words. @return list<string> */
+    private function checks(array $rep, Collection $bu, Collection $ld): array
+    {
+        $c = array_slice($rep['flags'], 0, 4);
+
+        // The build-up sheet and the DPR lines should say the same about sewing.
+        foreach ($bu->where('stage', 'sewing') as $b) {
+            $dprOut = (int) $ld->where('date', $b->report_date->toDateString())->sum('output');
+            if ($dprOut > 0 && abs($dprOut - $b->actual_qty) >= 10 && count($c) < 6) {
+                $c[] = sprintf('%s sewing: %s in the DPR lines, %s in the build-up sheet.', $b->report_date->format('j M'), number_format($dprOut), number_format($b->actual_qty));
+            }
+        }
+
+        return $c;
+    }
+
+    private function range(Carbon $a, Carbon $b): string
+    {
+        return $a->format('j').'–'.$b->format('j M');
+    }
+
+    private function pct(?float $v): string
+    {
+        return $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
+    }
+
+    private function signed(int $v): string
+    {
+        return ($v < 0 ? '−' : '+').number_format(abs($v));
+    }
+
+    private function signedPct(?float $pct): string
+    {
+        return $pct === null ? '' : ($pct >= 100 ? '+' : '−').rtrim(rtrim(number_format(abs(100 - $pct), 1), '0'), '.').'%';
+    }
+}

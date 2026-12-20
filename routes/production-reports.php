@@ -14,7 +14,9 @@ Route::prefix('production-reports')
     ->name('production_reports.')
     ->group(function () {
         Route::middleware('can:production_reports.view')->group(function () {
-            Route::get('/', [ProductionReportController::class, 'index'])->name('index');
+            Route::get('/', [\App\Http\Controllers\Production\ProductionOverviewController::class, 'index'])->name('index');
+            Route::get('/days', [\App\Http\Controllers\Production\ProductionOverviewController::class, 'days'])->name('days');
+            Route::get('/sewing', [ProductionReportController::class, 'index'])->name('production');
             Route::get('/export', [ProductionReportController::class, 'export'])->middleware('can:production_reports.dashboard.export')->name('export');
         });
 

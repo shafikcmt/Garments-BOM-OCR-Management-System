@@ -22,10 +22,13 @@ class ProductionQualityShipmentController extends Controller
 
     public function dhu(Request $request)
     {
-        $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
+        $request->validate(['month' => ['nullable', 'date_format:Y-m'], 'up_to' => ['nullable', 'date'], 'floor' => ['nullable', 'in:'.implode(',', array_keys(\App\Support\ProductionFloors::MAP))]]);
         $month = $request->query('month') ?: (ProductionDhuEntry::max('report_date') ? Carbon::parse(ProductionDhuEntry::max('report_date'))->format('Y-m') : now('Asia/Dhaka')->format('Y-m'));
 
-        return view('production-reports.dhu', ['d' => $this->service->dhu($month), 'canUpload' => $request->user()->can('production_reports.upload.create'), 'canEntry' => $request->user()->can('production_reports.dhu.create')]);
+        $floor = $request->query('floor') ?: null;
+        $upTo = $request->query('up_to') ?: null;
+
+        return view('production-reports.dhu', ['filters' => ['month' => $month, 'up_to' => $upTo, 'floor' => $floor], 'd' => $this->service->dhu($month, \App\Support\ProductionFloors::lines($floor), $upTo), 'canUpload' => $request->user()->can('production_reports.upload.create'), 'canEntry' => $request->user()->can('production_reports.dhu.create')]);
     }
 
     public function dhuEntry(Request $request)

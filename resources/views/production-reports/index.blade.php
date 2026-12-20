@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Production Reports')
+@section('title', 'Sewing Production')
 
 @section('styles')
 <style>
@@ -24,14 +24,14 @@
     $k = $d['kpi'];
     $status = fn ($pct) => $pct === null ? ['—', 'secondary'] : ($pct >= 95 ? ['On track', 'success'] : ($pct >= 85 ? ['Watch', 'warning'] : ['Behind', 'danger']));
     $fmt = fn ($v) => $v === null ? '—' : number_format($v);
-    $qs = fn (array $extra = []) => array_merge(['month' => $d['month'], 'source' => $d['source']], $extra);
+    $qs = fn (array $extra = []) => array_merge(['month' => $d['month'], 'source' => $d['source'], 'up_to' => $filters['up_to'], 'floor' => $filters['floor']], $extra);
     $max = max(1, (int) $d['daily']->max(fn ($r) => max($r['dpr_plan'], $r['output'])));
 @endphp
 
 @section('content')
 <div class="container-fluid">
-    <x-page-header icon="graph-up-arrow" eyebrow="Production" title="Production Reports"
-                   copy="Line plan against actual sewing output, zero-output lines, style changes and efficiency.">
+    <x-page-header icon="scissors" eyebrow="Production" title="Sewing Production"
+                   copy="Sewing output against plan, zero-output lines, style changes and efficiency, line by line.">
         <x-slot:actions>
             @can('production_reports.mail.send')
                 <form method="POST" action="{{ route('production_reports.mail.send') }}" class="d-inline" onsubmit="return confirm('Send the daily summary mail to all assigned users now?')">@csrf
@@ -47,17 +47,7 @@
     <x-flash />
     @include('production-reports._nav')
 
-    <form method="GET" class="d-flex flex-wrap align-items-end gap-3 mb-3">
-        <div><x-month-picker :value="$d['month']" :all="false" /></div>
-        <div>
-            <label for="prdSource" class="form-label small mb-1">Data source</label>
-            <select id="prdSource" name="source" class="form-select" style="min-height:42px">
-                @foreach($sources as $key => $label)<option value="{{ $key }}" @selected($d['source'] === $key)>{{ $label }}</option>@endforeach
-            </select>
-        </div>
-        <button class="btn btn-primary" style="min-height:42px"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Apply</button>
-        <span class="small text-muted ms-auto">{{ $d['month_label'] }} · {{ $d['counts']['upload'] }} upload row(s), {{ $d['counts']['entry'] }} entry row(s)</span>
-    </form>
+    @include('production-reports._filters', ['route' => 'production_reports.production', 'showSource' => true, 'sources' => $sources, 'note' => $d['month_label'].' · '.$d['counts']['upload'].' upload row(s), '.$d['counts']['entry'].' entry row(s)'])
 
     @if(! $d['has_data'])
         <div class="card"><div class="card-body text-center py-5">
@@ -69,7 +59,7 @@
     @else
         <ul class="nav nav-tabs mb-3">
             @foreach(['summary' => 'Summary', 'daily' => 'Daily details', 'lines' => 'Line details'] + ($d['compare'] !== null ? ['compare' => 'Upload vs entry'] : []) as $key => $label)
-                <li class="nav-item"><a class="nav-link {{ $view === $key ? 'active' : '' }}" href="{{ route('production_reports.index', $qs(['view' => $key])) }}">{{ $label }}</a></li>
+                <li class="nav-item"><a class="nav-link {{ $view === $key ? 'active' : '' }}" href="{{ route('production_reports.production', $qs(['view' => $key])) }}">{{ $label }}</a></li>
             @endforeach
         </ul>
 

@@ -2,11 +2,13 @@
 @php
     $u = auth()->user();
     $items = [
-        ['production_reports.index', 'Dashboard', 'speedometer2', 'production_reports.view'],
-        ['production_reports.plan', 'Line Plan', 'calendar3', 'production_reports.line_plan.view'],
-        ['production_reports.entry', 'Daily Entry', 'pencil-square', 'production_reports.dpr.view'],
+        ['production_reports.index', 'Overview', 'speedometer2', 'production_reports.view'],
+        ['production_reports.production', 'Sewing', 'scissors', 'production_reports.view'],
         ['production_reports.dhu', 'DHU Quality', 'shield-check', 'production_reports.dhu.view'],
         ['production_reports.shipment', 'Shipment', 'truck', 'production_reports.shipment.view'],
+        ['production_reports.days', 'Day Details', 'calendar-day', 'production_reports.view'],
+        ['production_reports.plan', 'Line Plan', 'calendar3', 'production_reports.line_plan.view'],
+        ['production_reports.entry', 'Daily Entry', 'pencil-square', 'production_reports.dpr.view'],
         ['production_reports.upload', 'Upload Excel', 'upload', 'production_reports.upload.create'],
         ['production_reports.mail.index', 'Mail Recipients', 'envelope-at', 'production_reports.mail.manage'],
     ];

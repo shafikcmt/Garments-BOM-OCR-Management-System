@@ -19,12 +19,19 @@ class ProductionQualityShipmentService
     public const DHU_TARGET = 5.0;
 
     /** @return array<string, mixed> */
-    public function dhu(string $month): array
+    public function dhu(string $month, ?array $lineNos = null, ?string $upTo = null): array
     {
         $start = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
 
         $all = ProductionDhuEntry::whereBetween('report_date', [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()])
             ->where(fn ($q) => $q->where('source', 'upload')->orWhere('status', '!=', 'draft'))->get();
+
+        if ($lineNos !== null) {
+            $all = $all->filter(fn ($r) => in_array((int) $r->line_no, $lineNos, true))->values();
+        }
+        if ($upTo !== null) {
+            $all = $all->filter(fn ($r) => $r->report_date->toDateString() <= $upTo)->values();
+        }
 
         // A day typed in by the floor replaces the uploaded Excel for that day.
         $entryDays = $all->where('source', 'entry')->map(fn ($r) => $r->report_date->toDateString())->unique()->flip();

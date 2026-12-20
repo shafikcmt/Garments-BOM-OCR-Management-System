@@ -172,11 +172,19 @@ class ProductionReportImport
     {
         $rows = [];
         $warnings = [];
+        $buildup = [];
+        $totals = [];
         $sheets = 0;
 
         foreach ($book->getWorksheetIterator() as $sheet) {
             $grid = $this->grid($sheet);
             $headRow = null;
+
+            if (preg_match('/build\s*-?\s*up/i', $sheet->getTitle())) {
+                $buildup = array_merge($buildup, $this->buildup($grid));
+
+                continue;
+            }
 
             foreach (array_slice($grid, 0, 10, true) as $i => $row) {
                 if (in_array('line no.', array_map(fn ($v) => $this->norm($v), $row), true)) {
@@ -237,7 +245,17 @@ class ProductionReportImport
                 $style = trim((string) $get($r, 'style'));
 
                 if ($line === null) {
-                    continue; // floor subtotal rows
+                    // The sheet's own Total row carries the all-lines efficiency; keep it, skip other subtotal rows.
+                    if ($this->norm($get($r, 'line no.')) === 'total' && ! isset($totals[$date])) {
+                        $pe = $get($r, 'efficiency plan');
+                        $ae = $get($r, 'efficiency achieved');
+                        $al = $get($r, 'allocated hrs');
+                        if (is_numeric($pe) && is_numeric($ae) && is_numeric($al)) {
+                            $totals[$date] = ['report_date' => $date, 'plan_eff' => (float) $pe, 'actual_eff' => (float) $ae, 'allocated' => (float) $al];
+                        }
+                    }
+
+                    continue;
                 }
 
                 if ($style === '') {
@@ -276,7 +294,58 @@ class ProductionReportImport
             $warnings[] = 'No daily DPR sheet was found. Each sheet needs a report date and a "Line no." heading row.';
         }
 
-        return $this->result($rows, $warnings, 'report_date');
+        $result = $this->result($rows, $warnings, 'report_date');
+        $result['buildup'] = $buildup;
+        $result['day_totals'] = array_values($totals);
+
+        return $result;
+    }
+
+    /**
+     * The "Build up plan Vs. actual" sheet: blocks headed Cutting / Sewing / Finishing, dates across,
+     * with a Plan row and an Actual row under each. Days with neither are left out.
+     *
+     * @return list<array{report_date: string, stage: string, plan_qty: int, actual_qty: int}>
+     */
+    private function buildup(array $grid): array
+    {
+        $out = [];
+        $stages = ['cutting', 'sewing', 'finishing'];
+
+        foreach ($grid as $i => $row) {
+            $stage = $this->norm($row[0] ?? '');
+            if (! in_array($stage, $stages, true) || ! str_starts_with($this->norm($row[1] ?? ''), 'opening')) {
+                continue;
+            }
+
+            $dates = [];
+            foreach ($row as $c => $v) {
+                if ($c >= 2 && ($d = $this->asDate($v))) {
+                    $dates[$c] = $d;
+                }
+            }
+
+            $plan = $actual = [];
+            for ($j = $i + 1; $j <= $i + 4; $j++) {
+                $label = $this->norm($grid[$j][0] ?? '');
+                foreach ($dates as $c => $d) {
+                    $n = $grid[$j][$c] ?? null;
+                    if ($label === 'plan') {
+                        $plan[$d] = is_numeric($n) ? (int) round($n) : 0;
+                    } elseif ($label === 'actual') {
+                        $actual[$d] = is_numeric($n) ? (int) round($n) : 0;
+                    }
+                }
+            }
+
+            foreach ($dates as $d) {
+                if (($plan[$d] ?? 0) > 0 || ($actual[$d] ?? 0) > 0) {
+                    $out[] = ['report_date' => $d, 'stage' => $stage, 'plan_qty' => $plan[$d] ?? 0, 'actual_qty' => $actual[$d] ?? 0];
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**

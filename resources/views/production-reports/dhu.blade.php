@@ -19,7 +19,7 @@
     <x-flash />
     @include('production-reports._nav')
 
-    <form method="GET" class="d-flex align-items-end gap-3 mb-3"><x-month-picker :value="$d['month']" :all="false" /><button class="btn btn-primary btn-sm"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Apply</button></form>
+    @include('production-reports._filters', ['route' => 'production_reports.dhu'])
 
     @if(! $d['has_data'])
         <div class="card"><div class="card-body text-center py-5"><div class="fs-5 fw-semibold mb-1">No DHU data for {{ $d['month_label'] }}</div><p class="text-muted mb-0">Upload the Daily Sewing DHU report or use Daily DHU Entry.</p></div></div>

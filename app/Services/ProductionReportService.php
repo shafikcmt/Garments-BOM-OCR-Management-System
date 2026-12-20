@@ -31,7 +31,7 @@ class ProductionReportService
     public const SOURCES = ['any' => 'Upload or entry', 'upload' => 'Excel upload', 'entry' => 'Daily entry', 'compare' => 'Compare both'];
 
     /** @return array<string, mixed> */
-    public function build(string $month, string $source = 'any'): array
+    public function build(string $month, string $source = 'any', ?array $lineNos = null, ?string $upTo = null): array
     {
         $start = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
         $end = $start->copy()->endOfMonth();
@@ -42,10 +42,25 @@ class ProductionReportService
             ->get();
         $planAll = ProductionLinePlan::whereBetween('plan_date', [$start->toDateString(), $end->toDateString()])->get();
 
+        // Optional narrowing: only some lines (one floor) and/or only days up to a date.
+        if ($lineNos !== null) {
+            $dprAll = $dprAll->filter(fn ($r) => in_array((int) $r->line_no, $lineNos, true))->values();
+            $planAll = $planAll->filter(fn ($r) => in_array((int) $r->line_no, $lineNos, true))->values();
+        }
+        if ($upTo !== null) {
+            $dprAll = $dprAll->filter(fn ($r) => $r->report_date->toDateString() <= $upTo)->values();
+            $planAll = $planAll->filter(fn ($r) => $r->plan_date->toDateString() <= $upTo)->values();
+        }
+
         $dpr = $this->pick($dprAll, 'report_date', $source);
         $plan = $this->pick($planAll, 'plan_date', $source);
 
         $lineDays = $this->lineDays($dpr);
+
+        // "Planned" = the Line Plan had pieces for that line that day. A day with no Line Plan at all falls back to the DPR plan.
+        $lpByKey = $plan->groupBy(fn ($r) => $r->plan_date->toDateString().'|'.$r->line_no)->map(fn ($g) => (int) $g->sum('plan_qty'));
+        $lpDates = $plan->map(fn ($r) => $r->plan_date->toDateString())->unique()->flip();
+        $lineDays = $lineDays->map(fn ($r) => $r + ['planned' => $lpDates->has($r['date']) ? $lpByKey->get($r['date'].'|'.$r['line'], 0) > 0 : $r['plan'] > 0]);
         $planByDate = $plan->groupBy(fn ($r) => $r->plan_date->toDateString())->map(fn ($g) => (int) $g->sum('plan_qty'));
         $dates = $lineDays->pluck('date')->unique()->sort()->values();
 
@@ -61,7 +76,7 @@ class ProductionReportService
                 'variance' => $out - $dprPlan, 'pct' => $dprPlan > 0 ? round($out / $dprPlan * 100, 1) : null,
                 'zero' => $rows->where('output', 0)->count(), 'running' => $rows->where('output', '>', 0)->count(),
                 'lines' => $rows->count(), 'gap' => $linePlan === null ? null : $dprPlan - $linePlan,
-                'eff' => $this->efficiency($rows),
+                'eff' => $this->efficiency($rows), 'eff_plan' => $this->planEfficiency($rows),
             ];
         })->values();
 
@@ -78,11 +93,11 @@ class ProductionReportService
 
             return [
                 'line' => (int) $line, 'days' => $days->count(), 'run' => $run->count(), 'zero' => $zero,
-                'planned_zero' => $days->where('output', 0)->where('plan', '>', 0)->count(),
+                'planned_zero' => $days->where('output', 0)->where('planned', true)->count(),
                 'changes' => $changes, 'plan' => $plan, 'output' => $out,
                 'avg' => $run->count() ? (int) round($out / $run->count()) : 0,
                 'pct' => $plan > 0 ? round($out / $plan * 100, 1) : null,
-                'eff' => $this->efficiency($days),
+                'eff' => $this->efficiency($days), 'eff_plan' => $this->planEfficiency($days),
                 'attention' => $zero >= 5 || $changes >= 2 || ($plan > 0 && $out / $plan < 0.85),
             ];
         })->sortBy('line')->values();
@@ -97,13 +112,13 @@ class ProductionReportService
             'days' => $daily->count(), 'zero_days' => (int) $lines->sum('zero'),
             'planned_zero' => (int) $lines->sum('planned_zero'), 'style_changes' => (int) $lines->sum('changes'),
             'avg_output' => $runLineDays ? (int) round($out_total / $runLineDays) : 0,
-            'eff' => $this->efficiency($lineDays), 'lines' => $lines->count(),
+            'eff' => $this->efficiency($lineDays), 'eff_plan' => $this->planEfficiency($lineDays), 'lines' => $lines->count(),
             'avg_daily' => $daily->count() ? (int) round($out_total / $daily->count()) : 0,
         ];
 
         return [
             'month' => $start->format('Y-m'), 'month_label' => $start->format('F Y'), 'source' => $source,
-            'has_data' => $lineDays->isNotEmpty(), 'kpi' => $kpi, 'daily' => $daily, 'lines' => $lines,
+            'has_data' => $lineDays->isNotEmpty(), 'kpi' => $kpi, 'daily' => $daily, 'lines' => $lines, 'line_days' => $lineDays,
             'flags' => $this->flags($daily),
             'compare' => $source === 'compare' ? $this->compare($dprAll) : null,
             'counts' => ['upload' => $dprAll->where('source', 'upload')->count(), 'entry' => $dprAll->where('source', 'entry')->count()],
@@ -141,6 +156,7 @@ class ProductionReportService
                 'date' => $main->report_date->toDateString(), 'line' => $main->line_no, 'style' => $main->style,
                 'plan' => (int) $rows->sum('plan_qty'), 'output' => (int) $rows->sum('output_qty'),
                 'earned' => (float) $rows->sum(fn ($r) => $r->output_qty * (float) $r->smv),
+                'plan_earned' => (float) $rows->sum(fn ($r) => $r->plan_qty * (float) $r->smv),
                 'allocated' => (float) ($rows->max('operators') * $rows->max('work_hours') * 60),
             ];
         })->values();
@@ -152,6 +168,14 @@ class ProductionReportService
         $allocated = (float) $lineDays->sum('allocated');
 
         return $allocated > 0 ? round($lineDays->sum('earned') / $allocated * 100, 1) : null;
+    }
+
+    /** The efficiency the DPR plan quantity would give: planned pieces x SMV / allocated minutes. */
+    private function planEfficiency(Collection $lineDays): ?float
+    {
+        $allocated = (float) $lineDays->sum('allocated');
+
+        return $allocated > 0 ? round($lineDays->sum('plan_earned') / $allocated * 100, 1) : null;
     }
 
     /** Things a manager should look at first, in plain words. @return list<string> */

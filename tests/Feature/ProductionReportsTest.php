@@ -150,3 +150,22 @@ it('sends the scheduled summary once a day, only inside the chosen hour', functi
     $this->artisan('production:send-daily-summary --scheduled');
     \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\ProductionDailySummaryMail::class, 1);
 });
+
+it('shows the overview, sewing and day pages with the common filters', function () {
+    $u = prodUser(['production_reports.view']);
+    ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 1000, 'output_qty' => 900, 'source' => 'upload', 'status' => 'approved']);
+    ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 8, 'style' => 'B', 'plan_qty' => 500, 'output_qty' => 600, 'source' => 'upload', 'status' => 'approved']);
+    ProductionDprEntry::create(['report_date' => '2026-12-02', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 1000, 'output_qty' => 950, 'source' => 'upload', 'status' => 'approved']);
+
+    $this->actingAs($u)->get(route('production_reports.index', ['month' => '2026-12']))->assertOk()->assertSee('Production Overview')->assertSee('2,450')->assertSee('of 2,500');
+    $this->actingAs($u)->get(route('production_reports.index', ['month' => '2026-12', 'up_to' => '2026-12-01']))->assertOk()->assertSee('of 1,500');
+    $this->actingAs($u)->get(route('production_reports.index', ['month' => '2026-12', 'floor' => '8th']))->assertOk()->assertSee('of 2,000');
+    $this->actingAs($u)->get(route('production_reports.production', ['month' => '2026-12']))->assertOk()->assertSee('Sewing Production');
+    $this->actingAs($u)->get(route('production_reports.days', ['month' => '2026-12', 'date' => '2026-12-01']))->assertOk()->assertSee('Day-wise summary')->assertSee('Floor total');
+    $this->actingAs($u)->get(route('production_reports.index', ['floor' => 'nope']))->assertSessionHasErrors('floor');
+});
+
+it('blocks the day and sewing pages without permission', function () {
+    $this->actingAs(User::factory()->create())->get(route('production_reports.days'))->assertForbidden();
+    $this->actingAs(User::factory()->create())->get(route('production_reports.production'))->assertForbidden();
+});

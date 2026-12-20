@@ -31,7 +31,7 @@ class ProductionReportController extends Controller
 
     public function index(Request $request)
     {
-        $request->validate(['month' => ['nullable', 'date_format:Y-m'], 'source' => ['nullable', 'in:any,upload,entry,compare'], 'view' => ['nullable', 'in:summary,daily,lines,compare']]);
+        $request->validate(['month' => ['nullable', 'date_format:Y-m'], 'source' => ['nullable', 'in:any,upload,entry,compare'], 'view' => ['nullable', 'in:summary,daily,lines,compare'], 'up_to' => ['nullable', 'date'], 'floor' => ['nullable', 'in:'.implode(',', array_keys(\App\Support\ProductionFloors::MAP))]]);
 
         $month = $request->query('month') ?: $this->latestMonth();
         $source = $request->query('source', 'any');
@@ -41,10 +41,12 @@ class ProductionReportController extends Controller
             $view = 'compare';
         }
 
-        $data = $this->reports->build($month, $source);
+        $floor = $request->query('floor') ?: null;
+        $upTo = $request->query('up_to') ?: null;
+        $data = $this->reports->build($month, $source, \App\Support\ProductionFloors::lines($floor), $upTo);
 
         return view('production-reports.index', [
-            'd' => $data, 'view' => $view, 'sources' => ProductionReportService::SOURCES,
+            'd' => $data, 'view' => $view, 'sources' => ProductionReportService::SOURCES, 'filters' => ['month' => $month, 'up_to' => $upTo, 'floor' => $floor, 'source' => $source],
             'canExport' => $request->user()->can('production_reports.dashboard.export'),
             'canUpload' => $request->user()->can('production_reports.upload.create'),
             'canEntry' => $request->user()->can('production_reports.dpr.view'),
@@ -223,7 +225,7 @@ class ProductionReportController extends Controller
             $parsed = $this->import->parse($pending->type, Storage::disk('local')->path($pending->path));
             $preview = [
                 'rows' => array_slice($parsed['rows'], 0, 12), 'total' => count($parsed['rows']), 'warnings' => $parsed['warnings'],
-                'from' => $parsed['from'], 'to' => $parsed['to'],
+                'from' => $parsed['from'], 'to' => $parsed['to'], 'buildup_days' => collect($parsed['buildup'] ?? [])->pluck('report_date')->unique()->count(),
             ];
         }
 
@@ -319,6 +321,17 @@ class ProductionReportController extends Controller
                             ]
                         );
                     }
+                }
+
+                foreach ($parsed['buildup'] ?? [] as $b) {
+                    \App\Models\ProductionBuildupDay::updateOrCreate(
+                        ['report_date' => $b['report_date'], 'stage' => $b['stage']],
+                        ['plan_qty' => $b['plan_qty'], 'actual_qty' => $b['actual_qty'], 'upload_id' => $upload->id]
+                    );
+                }
+
+                foreach ($parsed['day_totals'] ?? [] as $t) {
+                    \App\Models\ProductionDprDayTotal::updateOrCreate(['report_date' => $t['report_date']], $t + ['upload_id' => $upload->id]);
                 }
 
                 $upload->update(['status' => 'imported', 'imported_by' => $request->user()->id, 'imported_at' => now()]);
