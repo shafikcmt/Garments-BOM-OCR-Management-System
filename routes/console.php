@@ -17,3 +17,6 @@ Schedule::command('bill-tracker:remind')->dailyAt('09:15')->timezone('Asia/Dhaka
 
 // Vendors past their expiry date become inactive (and the change is audited).
 Schedule::call(fn () => app(\App\Services\VendorMaster::class)->expireOverdue())->name('vendors:expire')->dailyAt('00:30')->timezone('Asia/Dhaka');
+
+// Daily production summary for management (the newest day that has a DPR).
+Schedule::command('production:send-daily-summary')->dailyAt('19:30')->timezone('Asia/Dhaka');

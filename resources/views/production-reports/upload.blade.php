@@ -15,7 +15,7 @@
             @foreach($preview['warnings'] as $w)<div class="alert alert-warning py-1 small mb-2">{{ $w }}</div>@endforeach
             <div class="table-responsive"><table class="table table-sm mb-3">
                 <thead><tr>@foreach(array_keys($preview['rows'][0] ?? []) as $h)<th>{{ str_replace('_', ' ', ucfirst($h)) }}</th>@endforeach</tr></thead>
-                <tbody>@foreach($preview['rows'] as $row)<tr>@foreach($row as $v)<td>{{ $v }}</td>@endforeach</tr>@endforeach</tbody>
+                <tbody>@foreach($preview['rows'] as $row)<tr>@foreach($row as $v)<td>{{ is_array($v) ? implode(", ", array_map(fn ($n, $c) => "$n $c", array_keys($v), $v)) : $v }}</td>@endforeach</tr>@endforeach</tbody>
             </table></div>
             <p class="small text-muted">Showing the first {{ count($preview['rows']) }} rows. Rows for the same date, line and style are replaced; nothing else is deleted.</p>
             <div class="d-flex gap-2">

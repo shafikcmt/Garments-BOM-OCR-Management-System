@@ -89,13 +89,16 @@ class PermissionCatalog
         'line_plan' => 'Line Plan',
         'dpr' => 'Daily Production Report (DPR)',
         'upload' => 'Excel Upload',
+        'dhu' => 'DHU Quality',
+        'shipment' => 'Shipment Plan',
+        'mail' => 'Daily Summary Mail (receive / send)',
     ];
 
     /** Per-module sub-section order. Sections not listed follow, alphabetically. */
     private const SECTION_ORDER = [
         'store' => ['stock_report', 'items', 'receiving', 'issues', 'requisition', 'purchase_cs', 'purchase_po', 'bill_tracker', 'requirement_issue', 'category_summary', 'setup'],
         'material' => ['closing_stock', 'receiving', 'bulk_issue', 'requisitions'],
-        'production_reports' => ['dashboard', 'line_plan', 'dpr', 'upload'],
+        'production_reports' => ['dashboard', 'line_plan', 'dpr', 'dhu', 'shipment', 'upload', 'mail'],
     ];
 
     /**

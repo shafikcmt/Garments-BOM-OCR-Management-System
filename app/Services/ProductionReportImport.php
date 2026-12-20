@@ -28,7 +28,12 @@ class ProductionReportImport
         $book = $reader->load($path);
 
         try {
-            return $type === 'line_plan' ? $this->linePlan($book->getSheet(0)) : $this->dpr($book);
+            return match ($type) {
+                'line_plan' => $this->linePlan($book->getSheet(0)),
+                'dhu' => $this->dhu($book),
+                'shipment' => $this->shipment($book),
+                default => $this->dpr($book),
+            };
         } finally {
             $book->disconnectWorksheets();
         }
@@ -220,6 +225,238 @@ class ProductionReportImport
      * @param  list<string>  $warnings
      * @return Result
      */
+    /**
+     * Daily DHU workbook: one sheet per day named like "13-Dec" (weekly summary sheets are
+     * ignored). Defect names sit in the row under the heading, up to "Total Defects".
+     *
+     * @return Result
+     */
+    private function dhu(\PhpOffice\PhpSpreadsheet\Spreadsheet $book): array
+    {
+        $rows = [];
+        $warnings = [];
+        $now = Carbon::now('Asia/Dhaka');
+
+        foreach ($book->getWorksheetIterator() as $sheet) {
+            if (! preg_match('/^\s*(\d{1,2})-([A-Za-z]{3})\s*$/', $sheet->getTitle(), $m)) {
+                continue; // a weekly summary or other sheet
+            }
+
+            try {
+                $date = Carbon::createFromFormat('!j-M-Y', $m[1].'-'.$m[2].'-'.$now->year);
+            } catch (\Throwable) {
+                continue;
+            }
+
+            if ($date->greaterThan($now->copy()->addMonths(2))) {
+                $date->subYear(); // a December sheet read in January belongs to last year
+            }
+
+            $grid = $this->grid($sheet);
+            $head = null;
+            foreach (array_slice($grid, 0, 15, true) as $i => $r) {
+                if ($this->norm($r[1] ?? '') === 'line' && str_contains($this->norm($r[5] ?? ''), 'total check')) {
+                    $head = $i;
+                    break;
+                }
+            }
+
+            if ($head === null) {
+                $warnings[] = "Sheet \"{$sheet->getTitle()}\" has no DHU heading row and was skipped.";
+
+                continue;
+            }
+
+            $totalCol = null;
+            foreach ($grid[$head] as $c => $label) {
+                if ($this->norm($label) === 'total defects') {
+                    $totalCol = $c;
+                    break;
+                }
+            }
+
+            if ($totalCol === null) {
+                $warnings[] = "Sheet \"{$sheet->getTitle()}\" has no \"Total Defects\" column and was skipped.";
+
+                continue;
+            }
+
+            $names = [];
+            for ($c = 8; $c < $totalCol; $c++) {
+                $label = trim((string) ($grid[$head + 1][$c] ?? ''));
+                if ($label !== '') {
+                    $names[$c] = $label;
+                }
+            }
+
+            $floor = null;
+            foreach (array_slice($grid, $head + 2, null, true) as $r) {
+                if (trim((string) ($r[0] ?? '')) !== '' && ! str_starts_with($this->norm($r[0]), 'total')) {
+                    $floor = $this->text($r[0]);
+                }
+
+                $line = $this->lineNo($r[1] ?? null);
+                if ($line === null) {
+                    continue; // floor totals and blanks
+                }
+
+                $check = (int) round((float) (is_numeric($r[5] ?? null) ? $r[5] : 0));
+                $defects = [];
+                foreach ($names as $c => $name) {
+                    if (is_numeric($r[$c] ?? null) && (float) $r[$c] > 0) {
+                        $defects[$name] = (int) round((float) $r[$c]);
+                    }
+                }
+
+                if ($check === 0 && $defects === []) {
+                    continue; // a line with nothing checked that day
+                }
+
+                $style = trim((string) ($r[3] ?? ''));
+                if ($style === '') {
+                    $style = '(style not entered)';
+                    $warnings[] = $sheet->getTitle().' line '.$line.': style is blank in the Excel.';
+                }
+
+                $rows[] = [
+                    'report_date' => $date->toDateString(), 'floor' => $floor, 'line_no' => $line,
+                    'buyer' => $this->text($r[2] ?? null), 'style' => mb_substr($style, 0, 255),
+                    'colour' => (string) $this->text($r[4] ?? null),
+                    'check_qty' => $check, 'pass_qty' => (int) round((float) (is_numeric($r[6] ?? null) ? $r[6] : 0)),
+                    'total_defects' => array_sum($defects), 'defects' => $defects,
+                ];
+            }
+        }
+
+        if ($rows === []) {
+            $warnings[] = 'No daily DHU sheet was found. Each day needs its own sheet named like "13-Dec".';
+        }
+
+        // Two rows with the same day, line, style and colour are added together, never overwritten.
+        $merged = [];
+        foreach ($rows as $r) {
+            $key = $r['report_date'].'|'.$r['line_no'].'|'.$r['style'].'|'.$r['colour'];
+            if (! isset($merged[$key])) {
+                $merged[$key] = $r;
+
+                continue;
+            }
+            foreach (['check_qty', 'pass_qty', 'total_defects'] as $f) {
+                $merged[$key][$f] += $r[$f];
+            }
+            foreach ($r['defects'] as $name => $n) {
+                $merged[$key]['defects'][$name] = ($merged[$key]['defects'][$name] ?? 0) + $n;
+            }
+        }
+
+        return $this->result(array_values($merged), array_slice(array_unique($warnings), 0, 30), 'report_date');
+    }
+
+    /**
+     * Style Wise Shipment Plan: the "Month wise" sheet gives one row per style (date, buyer
+     * and IHOD carry down from the row above); the "Summary" sheet gives FOB per date.
+     *
+     * @return Result
+     */
+    private function shipment(\PhpOffice\PhpSpreadsheet\Spreadsheet $book): array
+    {
+        $rows = [];
+        $warnings = [];
+        $monthSheet = $book->getSheetByName('Month wise');
+
+        if ($monthSheet) {
+            $grid = $this->grid($monthSheet);
+            $head = null;
+            foreach (array_slice($grid, 0, 12, true) as $i => $r) {
+                if (str_contains($this->norm($r[0] ?? ''), 'ex-factory') && $this->norm($r[2] ?? '') === 'buyer') {
+                    $head = $i;
+                    break;
+                }
+            }
+
+            if ($head === null) {
+                $warnings[] = 'The "Month wise" sheet has no Ex-Factory Date / Buyer / Style heading row.';
+            } else {
+                $date = $ihod = null;
+                $buyer = '';
+                $int = fn ($v) => is_numeric($v) ? (int) round((float) $v) : 0;
+
+                foreach (array_slice($grid, $head + 1, null, true) as $r) {
+                    if ($d = $this->asDate($r[0] ?? null)) {
+                        $date = $d;
+                        $ihod = null;
+                        $buyer = '';
+                    } elseif (trim((string) ($r[0] ?? '')) !== '') {
+                        continue; // "12/1/2026 Total" and the grand total
+                    }
+
+                    if ($i = $this->asDate($r[1] ?? null)) {
+                        $ihod = $i;
+                    }
+                    if (trim((string) ($r[2] ?? '')) !== '') {
+                        $buyer = (string) $this->text($r[2]);
+                    }
+
+                    $style = trim((string) ($r[3] ?? ''));
+                    if (! $date || $style === '') {
+                        continue;
+                    }
+
+                    $rows[] = [
+                        'kind' => 'style', 'ex_factory_date' => $date, 'ihod_date' => $ihod, 'buyer' => $buyer,
+                        'style' => mb_substr($style, 0, 255), 'ship_status' => $this->text($r[4] ?? null),
+                        'order_qty' => $int($r[5] ?? null), 'cutting_qty' => $int($r[6] ?? null), 'input_qty' => $int($r[7] ?? null),
+                        'output_qty' => $int($r[8] ?? null), 'pack_qty' => $int($r[9] ?? null), 'ship_qty' => $int($r[10] ?? null),
+                    ];
+                }
+            }
+        } else {
+            $warnings[] = 'No "Month wise" sheet was found, so no style rows were read.';
+        }
+
+        $summary = $book->getSheetByName('Summary');
+        if ($summary) {
+            $grid = $this->grid($summary);
+            $date = null;
+            foreach ($grid as $r) {
+                if ($d = $this->asDate($r[0] ?? null)) {
+                    $date = $d;
+                } elseif (trim((string) ($r[0] ?? '')) !== '') {
+                    continue;
+                }
+
+                $plan = $r[3] ?? null;
+                if (! $date || ! is_numeric($plan) || trim((string) ($r[1] ?? '')) === '') {
+                    continue;
+                }
+
+                $ship = trim((string) ($r[2] ?? ''));
+                $rows[] = [
+                    'kind' => 'fob', 'ex_factory_date' => $date, 'order_status' => (string) $this->text($r[1]),
+                    'ship_status' => $ship === '(blank)' ? '' : $ship,
+                    'plan_fob' => round((float) $plan, 2), 'ship_fob' => round((float) (is_numeric($r[4] ?? null) ? $r[4] : 0), 2),
+                ];
+            }
+        }
+
+        $merged = [];
+        foreach ($rows as $r) {
+            $key = $r['kind'].'|'.$r['ex_factory_date'].'|'.($r['buyer'] ?? $r['order_status']).'|'.($r['style'] ?? $r['ship_status']);
+            if (! isset($merged[$key])) {
+                $merged[$key] = $r;
+
+                continue;
+            }
+            foreach (['order_qty', 'cutting_qty', 'input_qty', 'output_qty', 'pack_qty', 'ship_qty', 'plan_fob', 'ship_fob'] as $f) {
+                if (isset($r[$f])) {
+                    $merged[$key][$f] += $r[$f];
+                }
+            }
+        }
+
+        return $this->result(array_values($merged), $warnings, 'ex_factory_date');
+    }
+
     private function result(array $rows, array $warnings, ?string $dateKey = null): array
     {
         $dates = $dateKey ? array_column($rows, $dateKey) : [];
@@ -240,8 +477,8 @@ class ProductionReportImport
     private function grid(Worksheet $sheet): array
     {
         $grid = [];
-        $maxRow = min($sheet->getHighestDataRow(), 400);
-        $maxCol = min(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestDataColumn()), 60);
+        $maxRow = min($sheet->getHighestDataRow(), 1500);
+        $maxCol = min(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestDataColumn()), 90);
 
         for ($r = 1; $r <= $maxRow; $r++) {
             $row = [];

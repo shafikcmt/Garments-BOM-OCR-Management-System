@@ -14,7 +14,7 @@ class ProductionReportUpload extends Model
 
     protected $casts = ['warnings' => 'array', 'date_from' => 'date', 'date_to' => 'date', 'imported_at' => 'datetime'];
 
-    public const TYPES = ['line_plan' => 'Line Plan', 'dpr' => 'Daily Production Report (DPR)'];
+    public const TYPES = ['line_plan' => 'Line Plan', 'dpr' => 'Daily Production Report (DPR)', 'dhu' => 'Daily Sewing DHU Report', 'shipment' => 'Style Wise Shipment Plan'];
 
     public function uploader()
     {

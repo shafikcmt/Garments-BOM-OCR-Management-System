@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Production\ProductionQualityShipmentController as Q;
 use App\Http\Controllers\Production\ProductionReportController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,6 +31,23 @@ Route::prefix('production-reports')
             Route::post('/entry', [ProductionReportController::class, 'entryStore'])->middleware('can:production_reports.dpr.create')->name('entry.store');
             Route::post('/entry/approve', [ProductionReportController::class, 'entryApprove'])->middleware('can:production_reports.dpr.approve')->name('entry.approve');
         });
+
+        Route::middleware('can:production_reports.dhu.view')->group(function () {
+            Route::get('/dhu', [Q::class, 'dhu'])->name('dhu');
+            Route::get('/dhu/entry', [Q::class, 'dhuEntry'])->name('dhu.entry');
+            Route::post('/dhu/entry', [Q::class, 'dhuEntryStore'])->middleware('can:production_reports.dhu.create')->name('dhu.entry.store');
+            Route::post('/dhu/entry/approve', [Q::class, 'dhuEntryApprove'])->middleware('can:production_reports.dhu.approve')->name('dhu.entry.approve');
+        });
+
+        Route::middleware('can:production_reports.shipment.view')->group(function () {
+            Route::get('/shipment', [Q::class, 'shipment'])->name('shipment');
+            Route::middleware('can:production_reports.shipment.create')->group(function () {
+                Route::post('/shipment', [Q::class, 'shipmentStore'])->name('shipment.store');
+                Route::delete('/shipment/{row}', [Q::class, 'shipmentDestroy'])->name('shipment.destroy');
+            });
+        });
+
+        Route::post('/mail/send', [ProductionReportController::class, 'mailSend'])->middleware('can:production_reports.mail.send')->name('mail.send');
 
         Route::middleware('can:production_reports.upload.create')->group(function () {
             Route::get('/upload', [ProductionReportController::class, 'upload'])->name('upload');

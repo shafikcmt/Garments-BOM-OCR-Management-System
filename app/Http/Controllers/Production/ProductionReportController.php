@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Production;
 
 use App\Exports\VendorSheetExport;
 use App\Http\Controllers\Controller;
+use App\Models\ProductionDhuEntry;
 use App\Models\ProductionDprEntry;
 use App\Models\ProductionLinePlan;
 use App\Models\ProductionReportUpload;
+use App\Models\ProductionShipmentFob;
+use App\Models\ProductionShipmentRow;
 use App\Services\ProductionReportImport;
 use App\Services\ProductionReportService;
 use Carbon\Carbon;
@@ -114,7 +117,7 @@ class ProductionReportController extends Controller
         $request->validate(['date' => ['nullable', 'date']]);
         $date = Carbon::parse($request->query('date') ?: now('Asia/Dhaka')->toDateString())->toDateString();
 
-        $saved = ProductionDprEntry::where('report_date', $date)->where('source', 'entry')->orderBy('line_no')->get();
+        $saved = ProductionDprEntry::whereDate('report_date', $date)->where('source', 'entry')->orderBy('line_no')->get();
         $savedKeys = $saved->map(fn ($r) => $r->line_no.'|'.$r->style)->flip();
 
         $rows = $saved->map(fn ($r) => [
@@ -125,7 +128,7 @@ class ProductionReportController extends Controller
 
         // Lines planned for this day that nobody has entered yet start from the
         // plan and from the last known operators / hours / SMV of the same style.
-        $planned = ProductionLinePlan::where('plan_date', $date)->orderBy('line_no')->get()
+        $planned = ProductionLinePlan::whereDate('plan_date', $date)->orderBy('line_no')->get()
             ->unique(fn ($p) => $p->line_no.'|'.$p->style);
 
         foreach ($planned as $p) {
@@ -201,7 +204,7 @@ class ProductionReportController extends Controller
         $data = $request->validate(['report_date' => ['required', 'date']]);
         $date = Carbon::parse($data['report_date'])->toDateString();
 
-        $count = ProductionDprEntry::where('report_date', $date)->where('source', 'entry')->where('status', 'submitted')
+        $count = ProductionDprEntry::whereDate('report_date', $date)->where('source', 'entry')->where('status', 'submitted')
             ->update(['status' => 'approved', 'approved_by' => $request->user()->id]);
 
         return redirect()->route('production_reports.entry', ['date' => $date])
@@ -271,7 +274,30 @@ class ProductionReportController extends Controller
 
         DB::transaction(function () use ($parsed, $upload, $request) {
             foreach ($parsed['rows'] as $row) {
-                if ($upload->type === 'line_plan') {
+                if ($upload->type === 'dhu') {
+                    ProductionDhuEntry::updateOrCreate(
+                        ['report_date' => $row['report_date'], 'line_no' => $row['line_no'], 'style' => $row['style'], 'colour' => $row['colour'], 'source' => 'upload'],
+                        [
+                            'floor' => $row['floor'], 'buyer' => $row['buyer'], 'check_qty' => $row['check_qty'], 'pass_qty' => $row['pass_qty'],
+                            'total_defects' => $row['total_defects'], 'defects' => $row['defects'], 'status' => 'approved', 'upload_id' => $upload->id, 'entered_by' => $request->user()->id,
+                        ]
+                    );
+                } elseif ($upload->type === 'shipment') {
+                    if ($row['kind'] === 'fob') {
+                        ProductionShipmentFob::updateOrCreate(
+                            ['ex_factory_date' => $row['ex_factory_date'], 'order_status' => $row['order_status'], 'ship_status' => $row['ship_status']],
+                            ['plan_fob' => $row['plan_fob'], 'ship_fob' => $row['ship_fob'], 'upload_id' => $upload->id]
+                        );
+                    } else {
+                        ProductionShipmentRow::updateOrCreate(
+                            ['ex_factory_date' => $row['ex_factory_date'], 'buyer' => $row['buyer'], 'style' => $row['style'], 'source' => 'upload'],
+                            [
+                                'ihod_date' => $row['ihod_date'], 'ship_status' => $row['ship_status'], 'order_qty' => $row['order_qty'], 'cutting_qty' => $row['cutting_qty'],
+                                'input_qty' => $row['input_qty'], 'output_qty' => $row['output_qty'], 'pack_qty' => $row['pack_qty'], 'ship_qty' => $row['ship_qty'], 'upload_id' => $upload->id, 'created_by' => $request->user()->id,
+                            ]
+                        );
+                    }
+                } elseif ($upload->type === 'line_plan') {
                     ProductionLinePlan::updateOrCreate(
                         ['plan_date' => $row['plan_date'], 'line_no' => $row['line_no'], 'style' => $row['style'], 'source' => 'upload'],
                         ['buyer' => $row['buyer'], 'plan_qty' => $row['plan_qty'], 'upload_id' => $upload->id, 'created_by' => $request->user()->id]
@@ -293,7 +319,9 @@ class ProductionReportController extends Controller
 
         $month = $parsed['from'] ? substr($parsed['from'], 0, 7) : null;
 
-        return redirect()->route('production_reports.index', array_filter(['month' => $month]))
+        $target = ['dhu' => 'production_reports.dhu', 'shipment' => 'production_reports.shipment'][$upload->type] ?? 'production_reports.index';
+
+        return redirect()->route($target, array_filter(['month' => $month]))
             ->with('success', count($parsed['rows']).' row(s) imported from '.$upload->original_name.'.');
     }
 
@@ -304,6 +332,14 @@ class ProductionReportController extends Controller
         $upload->update(['status' => 'cancelled']);
 
         return redirect()->route('production_reports.upload')->with('success', 'Upload cancelled. Nothing was imported.');
+    }
+
+    public function mailSend(Request $request, \App\Services\ProductionDailySummaryMailer $mailer)
+    {
+        $data = $request->validate(['date' => ['nullable', 'date']]);
+        $result = $mailer->send($data['date'] ?? null, $request->user()->id);
+
+        return back()->with($result['ok'] ? 'success' : 'error', $result['message']);
     }
 
     /** Month to open when none is chosen: the latest one that has data. */

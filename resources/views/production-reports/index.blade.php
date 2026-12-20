@@ -33,6 +33,10 @@
     <x-page-header icon="graph-up-arrow" eyebrow="Production" title="Production Reports"
                    copy="Line plan against actual sewing output, zero-output lines, style changes and efficiency.">
         <x-slot:actions>
+            @can('production_reports.mail.send')
+                <form method="POST" action="{{ route('production_reports.mail.send') }}" class="d-inline" onsubmit="return confirm('Send the daily summary mail to all assigned users now?')">@csrf
+                    <button class="btn btn-outline-primary d-inline-flex align-items-center gap-2"><i class="bi bi-envelope" aria-hidden="true"></i>Send summary mail now</button></form>
+            @endcan
             @if($canExport && $d['has_data'])
                 <a href="{{ route('production_reports.export', $qs(['part' => 'daily'])) }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-download" aria-hidden="true"></i>Daily Excel</a>
                 <a href="{{ route('production_reports.export', $qs(['part' => 'lines'])) }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-download" aria-hidden="true"></i>Lines Excel</a>

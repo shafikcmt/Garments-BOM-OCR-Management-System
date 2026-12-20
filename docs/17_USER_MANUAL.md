@@ -1402,6 +1402,24 @@ Open **Line Plan**, pick the month and add a row (date, line, buyer, style, plan
 - Status: On track is 95% of plan or more, Watch is 85% to 95%, Behind is under 85%.
 - Zero-output day: the line has a DPR row with output 0. Style change: a line runs a different style from its previous day.
 
+### DHU Quality
+DHU means defects found per 100 pieces checked. The factory goal is below 5%.
+1. **Upload:** Upload Excel, choose "Daily Sewing DHU Report". Every daily sheet (named like 13-Dec) is read; the weekly summary sheets are skipped. The year is taken from today's date.
+2. **Daily entry:** open **DHU Quality**, then **Daily DHU Entry**, pick the date. Lines that sewed that day (from the DPR) are listed. Type Checked, Passed, Defects and the Main defect, then Save draft or Submit. A person with approval access presses Approve.
+3. The DHU page shows DHU and Right-First-Time for the month, each day against the goal, the top defects, the lines to follow up, and line-wise DHU.
+4. If two rows for the same day, line, style and colour are in the Excel, they are added together.
+
+### Shipment Plan
+1. Upload Excel, choose "Style Wise Shipment Plan". The "Month wise" sheet gives the style rows; the "Summary" sheet gives the planned and shipped FOB for each date.
+2. Open **Shipment** to see shipped against ordered, what is still to ship, FOB shipped against FOB planned, each ex-factory date, and each buyer. A date whose ex-factory day has passed but is not fully shipped shows as **Open**.
+3. To add or correct a row by hand, use "Add or update a shipment row". Rows from an Excel upload can only be replaced by uploading again.
+
+### Daily summary mail to management
+- Every day at 7:30 PM the system emails a one-page summary (output against plan, month to date, DHU, shipment, lines to follow up, next ex-factory dates, data checks) for the newest day that has a DPR.
+- **Who gets it:** every active user who has the permission "Daily Summary Mail (receive)" under Production Reports. Admin gives or removes it on the user's Edit screen, or see everyone on Module Access.
+- **Send now:** a person with "Daily Summary Mail (send)" sees **Send summary mail now** on the Production Reports dashboard. The mail is recorded in Sent Emails.
+- If nobody is set to receive it, or there is no DPR yet, nothing is sent and a message says why.
+
 ### Admin: who can open which module (Module Access)
 1. Open **Users & Roles**, then **Module Access**.
 2. Each active user shows Full, Partial or None for every module. Pick one module to see the exact actions each user holds, and filter by department.
