@@ -1827,6 +1827,69 @@
     #excelDataTable thead th .pi-dec-open,
     #excelDataTable thead th .col-fill-open { height: 18px; padding: 0 6px; margin: 0 0 0 2px; vertical-align: middle; }
 
+    /* Header titles: at most two lines, cut with "..." (full name on hover),
+       so a long title can no longer make the header row tall. */
+    #excelDataTable thead th .header-title {
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+        overflow: hidden; max-width: 130px; line-height: 1.25;
+    }
+
+    /* Edge to edge: the sheet card has no outer gap, radius or side borders;
+       sections are told apart by colour and a hairline, not by space. */
+    .excel-work-card { border-radius: 0 !important; border-left: 0 !important; border-right: 0 !important; border-top: 0 !important; box-shadow: none !important; margin-top: 0 !important; margin-bottom: 0 !important; }
+    .order-summary-card { border-radius: 0 !important; border-left: 0 !important; border-right: 0 !important; box-shadow: none !important; margin-bottom: 0 !important; }
+
+    /* Row column: always frozen at the left edge, and laid out in fixed
+       slots (tick box, number right-aligned, lock icon) so numbers line up
+       whether or not a row is locked. */
+    #excelDataTable thead tr:first-child th:first-child,
+    #excelDataTable thead tr.filter-row th:first-child,
+    #excelDataTable tbody td:first-child { position: sticky; left: 0; box-shadow: 2px 0 0 #E2EAF2; }
+    #excelDataTable tbody td:first-child { z-index: 3; background: #fff !important; text-align: left !important; padding-left: 6px !important; }
+    #excelDataTable tbody tr:hover td:first-child { background: #F2F8FD !important; }
+    #excelDataTable tbody tr.row-is-selected > td:first-child { background: var(--po-tint, #E0F2FE) !important; }
+    #excelDataTable thead th { border-radius: 0 !important; }
+    #excelDataTable .row-no { display: inline-block; min-width: 24px; text-align: right; vertical-align: middle; }
+    #excelDataTable thead tr:first-child th:first-child { z-index: 9; }
+    #excelDataTable thead tr.filter-row th:first-child { z-index: 8; }
+
+    /* Column resize grip: a thin strip on the right edge of each heading. */
+    #excelDataTable .col-resize-grip { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; z-index: 4; touch-action: none; }
+    #excelDataTable .col-resize-grip::after { content: ""; position: absolute; top: 20%; bottom: 20%; right: 0; width: 1px; background: #C9D8E5; }
+    #excelDataTable .col-resize-grip:hover::after,
+    .is-col-resizing #excelDataTable .col-resize-grip::after { background: var(--po-blue, #006C9D); width: 2px; }
+    .is-col-resizing, .is-col-resizing * { cursor: col-resize !important; user-select: none !important; }
+
+    /* Search bars: one rounded box with a search icon and an "Enter" hint;
+       the column finder the same shape, with a coloured department tag on
+       each result. */
+    .ws-search-box { position: relative; display: inline-flex; align-items: center; flex: 0 1 300px; min-width: 200px; margin: 0; cursor: text; }
+    .ws-search-box .ws-search-icon { position: absolute; left: 10px; color: #7B93A6; font-size: 13px; pointer-events: none; }
+    .excel-work-card .table-toolbar .ws-search-box .server-search-input { width: 100%; padding-left: 30px; padding-right: 52px; border-radius: 8px; background: #F6F9FC; border: 1px solid #DCE6EF; }
+    .excel-work-card .table-toolbar .ws-search-box .server-search-input:focus { background: #fff; border-color: var(--po-blue, #006C9D); box-shadow: 0 0 0 3px rgba(0, 108, 157, .14); }
+    .ws-search-box .server-search-input::-webkit-search-cancel-button { cursor: pointer; }
+    .ws-search-kbd { position: absolute; right: 8px; padding: 1px 5px; border: 1px solid #DCE6EF; border-bottom-width: 2px; border-radius: 4px; background: #fff; color: #7B93A6; font-family: inherit; font-size: 10px; font-weight: 600; line-height: 1.4; pointer-events: none; }
+    .ws-search-box:focus-within .ws-search-kbd { color: var(--po-blue, #006C9D); border-color: #9CC3DA; }
+    .header-find-tools { position: relative; }
+    .header-find-tools .ts-wrapper { width: min(300px, 54vw); }
+    .header-find-tools .ts-wrapper { position: relative; }
+    .header-find-tools .ts-wrapper .ts-control { padding-left: 30px !important; border-radius: 8px !important; background-color: #F6F9FC !important; }
+    .header-find-tools .ts-wrapper::before { content: ""; position: absolute; left: 10px; top: 50%; width: 13px; height: 13px; transform: translateY(-50%); z-index: 3; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' fill='%237B93A6' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E") no-repeat center; }
+    .header-find-tools .ts-wrapper.focus .ts-control { background-color: #fff !important; }
+    .header-find-dropdown { min-width: 340px; border-radius: 10px; }
+    .header-find-dropdown .ts-dropdown-content { max-height: 360px; }
+    .hf-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .hf-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .hf-role { flex: 0 0 auto; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; background: #EEF2F7; color: #475569; }
+    .hf-role-merchant { background: #dbeafe; color: #1d4ed8; }
+    .hf-role-commercial { background: #ffedd5; color: #c2410c; }
+    .hf-role-supply-chain { background: #dcfce7; color: #15803d; }
+    .hf-role-production { background: #ede9fe; color: #6d28d9; }
+    .hf-role-accounts { background: #fee2e2; color: #b91c1c; }
+    .hf-role-store { background: #ccfbf1; color: #0f766e; }
+    .header-find-dropdown .option.active .hf-role { background: rgba(255,255,255,.22); color: #fff; }
+    .header-find-dropdown .highlight { background: #FDE68A; color: inherit; border-radius: 2px; }
+
     /* Header: Freeze and the role chip share one line; filters a little lower. */
     .content #excelDataTable thead tr:first-child th { padding: 4px 6px 5px !important; }
     #excelDataTable thead th .header-title { margin-bottom: 2px; }
@@ -2246,14 +2309,19 @@
 
             <div class="server-search-bar">
                 <div class="server-search-left">
-                    <input
-                        type="text"
-                        id="globalDocSearch"
-                        class="form-control form-control-sm server-search-input"
-                        value="{{ $globalSearchValue }}"
-                        placeholder="Search entire document, then press Enter"
-                        autocomplete="off"
-                    >
+                    <label class="ws-search-box" for="globalDocSearch">
+                        <i class="bi bi-search ws-search-icon" aria-hidden="true"></i>
+                        <input
+                            type="search"
+                            id="globalDocSearch"
+                            class="form-control form-control-sm server-search-input"
+                            value="{{ $globalSearchValue }}"
+                            placeholder="Search all rows"
+                            aria-label="Search all rows, then press Enter"
+                            autocomplete="off"
+                        >
+                        <kbd class="ws-search-kbd" aria-hidden="true">Enter</kbd>
+                    </label>
                     {{-- Solid rather than outlined: it is the one action on
                          this bar that answers the question the user came here
                          with, and it sat at the same weight as Clear. --}}
@@ -2284,7 +2352,7 @@
                     <span class="sheet-select-status" data-cell-select-status hidden></span>
                 </div>
                 <div class="header-find-tools">
-                    <span class="header-find-label">Header Finder</span>
+                    <span class="header-find-label visually-hidden">Find column</span>
                     {{-- One control, not two. This used to be a text box with
                          its own datalist AND this dropdown, each able to jump
                          on its own. They were not a combo box: the text box
@@ -2298,7 +2366,7 @@
                          written again. Selecting jumps, so Find is gone too. --}}
                     <select id="headerJumpSelect" class="form-select form-select-sm header-find-select"
                             aria-label="Find a column by name">
-                        <option value="">Search headers…</option>
+                        <option value="">Find a column…</option>
                         @foreach($headers as $header)
                             <option value="{{ $header->id }}">{{ $header->header_name }} — {{ ucfirst(str_replace('_', ' ', optional($header->ownerRole)->name ?? 'N/A')) }}</option>
                         @endforeach
@@ -2381,7 +2449,7 @@
                                     data-col-index="{{ $loop->index }}"
                                     data-can-edit="{{ $canEditHeaderColumn ? '1' : '0' }}"
                                 >
-                                    <div class="header-title">{{ $header->header_name }}</div>
+                                    <div class="header-title" title="{{ $header->header_name }}">{{ $header->header_name }}</div>
                                     {{-- One small line of marks, so the label decides the column width:
                                          pin = Freeze, letter = owner department, fx = auto calculated.
                                          The full words stay as hidden text and as hover tips. --}}
@@ -2490,7 +2558,7 @@
                                             <input type="checkbox" class="form-check-input row-select" value="{{ $row->id }}">
                                         </label>
                                     @endif
-                                    {{ $row->row_number }}
+                                    <span class="row-no">{{ $row->row_number }}</span>
                                     {{-- No per-row Duplicate button. It repeated on
                                          every one of 50+ rows for an action used
                                          occasionally, which read as noise in the
@@ -4613,8 +4681,10 @@ document.addEventListener('DOMContentLoaded', function () {
          * that still jumps through the same change handler. */
         if (window.TomSelect) {
             new TomSelect(headerJumpSelect, {
-                allowEmptyOption: true,
-                placeholder: 'Search headers…',
+                /* The empty option is the placeholder, not a pickable item,
+                   so typing does not show "Find a column… comm". */
+                allowEmptyOption: false,
+                placeholder: 'Find a column…',
                 searchField: ['text'],
                 maxOptions: null,
                 /* Same reason as the Order Information dropdowns: this bar sits
@@ -4627,6 +4697,19 @@ document.addEventListener('DOMContentLoaded', function () {
                 dropdownParent: 'body',
                 dropdownClass: 'ts-dropdown header-find-dropdown',
                 render: {
+                    /* Column name first, its department as a small coloured
+                       tag on the right, so the list reads at a glance. */
+                    option: function (data, escape) {
+                        const parts = String(data.text).split(' — ');
+                        const role = parts.length > 1 ? parts.pop() : '';
+                        const slug = role.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                        return '<div class="hf-opt"><span class="hf-name">' + escape(parts.join(' — ')) + '</span>'
+                            + (role ? '<span class="hf-role hf-role-' + escape(slug) + '">' + escape(role) + '</span>' : '')
+                            + '</div>';
+                    },
+                    item: function (data, escape) {
+                        return '<div>' + escape(String(data.text).split(' — ')[0]) + '</div>';
+                    },
                     no_results: function () {
                         return '<div class="no-results">No column matches that name</div>';
                     }
@@ -5350,6 +5433,22 @@ document.addEventListener('DOMContentLoaded', function () {
     syncSheetHeadHeight();
     window.addEventListener('resize', syncSheetHeadHeight);
 
+    // The grid fills the screen exactly: viewport height minus the card's own
+    // toolbar and pager, so the page itself does not need to scroll (or show
+    // a second scroll bar) when the order details are hidden.
+    function fitSheetHeight() {
+        const wrap = document.querySelector('.excel-table-wrap');
+        const card = document.querySelector('.excel-work-card');
+        if (!wrap || !card || window.matchMedia('(max-width: 575px)').matches) return;
+        const c = card.getBoundingClientRect();
+        const w = wrap.getBoundingClientRect();
+        const chrome = (w.top - c.top) + (c.bottom - w.bottom);
+        wrap.style.maxHeight = Math.max(300, window.innerHeight - chrome) + 'px';
+    }
+    fitSheetHeight();
+    window.addEventListener('resize', fitSheetHeight);
+    document.getElementById('toggleColumnFilters')?.addEventListener('click', () => setTimeout(fitSheetHeight, 0));
+
     // "Column Filters" shows / hides the filter row under the headers.
     const filtersToggle = document.getElementById('toggleColumnFilters');
     function paintFiltersToggle() {
@@ -5463,7 +5562,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (id && pins.indexOf(String(id)) !== -1) pinned.push({ id: String(id), n: i + 1, w: th.getBoundingClientRect().width });
         });
 
-        let left = 0, css = '';
+        // Frozen columns start after the Row column, which is always frozen.
+        let left = ths[0] ? ths[0].getBoundingClientRect().width : 0, css = '';
         pinned.forEach(function (p, k) {
             const last = k === pinned.length - 1;
             const edge = last ? 'box-shadow: 3px 0 0 rgba(0,108,157,.35);' : '';
@@ -5502,6 +5602,99 @@ document.addEventListener('DOMContentLoaded', function () {
     applyPins();
     // Column widths settle after fonts/inputs render.
     setTimeout(applyPins, 400);
+})();
+</script>
+<script>
+/* RESIZABLE COLUMNS. Drag the right edge of a column heading to make that
+   column narrower or wider, like Excel. Double-click the edge to go back to
+   the normal width. Widths are remembered per user on this browser, by
+   column, so the same column keeps its width in every file. */
+(function () {
+    const table = document.getElementById('excelDataTable');
+    if (!table) return;
+    const storeKey = 'ws_col_widths_user_{{ (int) auth()->id() }}';
+    const styleEl = document.createElement('style');
+    document.head.appendChild(styleEl);
+    const MIN = 40, MAX = 600;
+
+    function load() { try { return JSON.parse(localStorage.getItem(storeKey) || '{}') || {}; } catch (e) { return {}; } }
+    function save(w) { try { localStorage.setItem(storeKey, JSON.stringify(w)); } catch (e) {} }
+
+    function ths() { return Array.from(table.querySelectorAll('thead tr:first-child th')); }
+
+    function apply() {
+        const widths = load();
+        let css = '';
+        ths().forEach(function (th, i) {
+            const w = widths[th.dataset.headerId];
+            if (!w) return;
+            const n = i + 1;
+            // .content + :not(:first-child) so these outrank the sheet's own
+            // minimum widths, which load later in the page.
+            const col = ':nth-child(' + n + '):not(:first-child)';
+            css += '.content #excelDataTable thead tr:first-child th' + col + ','
+                + '.content #excelDataTable thead tr.filter-row th' + col + ','
+                + '.content #excelDataTable tbody td' + col
+                + '{width:' + w + 'px !important;min-width:' + w + 'px !important;max-width:' + w + 'px !important;}'
+                + '.content #excelDataTable tbody td' + col + ' input.form-control,'
+                + '.content #excelDataTable tbody td' + col + ' .excel-readonly-cell,'
+                + '.content #excelDataTable thead tr.filter-row th' + col + ' .filter-input'
+                + '{min-width:0 !important;max-width:100% !important;}'
+                + '.content #excelDataTable thead tr:first-child th' + col + ' .header-title{max-width:100% !important;}';
+        });
+        styleEl.textContent = css;
+    }
+
+    ths().forEach(function (th) {
+        if (!th.dataset.headerId) return; // the Row column keeps its size
+        const grip = document.createElement('span');
+        grip.className = 'col-resize-grip';
+        grip.title = 'Drag to resize. Double-click to reset.';
+        grip.setAttribute('aria-hidden', 'true');
+        th.appendChild(grip);
+
+        grip.addEventListener('pointerdown', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            const startX = event.clientX;
+            const startW = th.getBoundingClientRect().width;
+            const id = th.dataset.headerId;
+            grip.setPointerCapture(event.pointerId);
+            document.body.classList.add('is-col-resizing');
+
+            function move(e) {
+                const w = Math.round(Math.min(MAX, Math.max(MIN, startW + e.clientX - startX)));
+                const widths = load();
+                widths[id] = w;
+                save(widths);
+                apply();
+            }
+            function up() {
+                grip.removeEventListener('pointermove', move);
+                grip.removeEventListener('pointerup', up);
+                grip.removeEventListener('pointercancel', up);
+                document.body.classList.remove('is-col-resizing');
+                // Frozen columns and the sticky filter row re-measure.
+                window.dispatchEvent(new Event('resize'));
+            }
+            grip.addEventListener('pointermove', move);
+            grip.addEventListener('pointerup', up);
+            grip.addEventListener('pointercancel', up);
+        });
+        grip.addEventListener('click', function (event) { event.stopPropagation(); });
+        grip.addEventListener('dblclick', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            const widths = load();
+            delete widths[th.dataset.headerId];
+            save(widths);
+            apply();
+            window.dispatchEvent(new Event('resize'));
+        });
+    });
+
+    apply();
+    window.dispatchEvent(new Event('resize'));
 })();
 </script>
 @endsection

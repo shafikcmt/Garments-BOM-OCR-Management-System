@@ -1595,3 +1595,36 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
 @media (min-width: 992px) {
     body.sidebar-collapsed .sidebar-account-btn { justify-content: center; padding-inline: 0; }
 }
+
+/* --- Edge-to-edge shell (desktop) -------------------------------------------
+   No outer gap between the sidebar, the screen edges and the page: the page
+   starts right at the sidebar and runs to the right edge and the bottom.
+   Sections are told apart by background colour and hairlines, not by space.
+   The browser's page scroll bar is hidden (mouse wheel, keys and touch still
+   scroll); tables keep their own scroll bars. */
+@media (min-width: 992px) {
+    html { scrollbar-width: none; }
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar { width: 0; height: 0; }
+
+    .content { padding: 0; }
+    .content > .container-fluid { padding-left: 12px; padding-right: 12px; }
+
+    /* The page's own top-level cards bleed to the edges: square corners, no
+       side borders or floating shadow. Plain headings and text keep a small
+       inset so they never touch the sidebar. Nested cards are untouched. */
+    .content > .container-fluid > .card,
+    .content > .container-fluid > .app-page-card,
+    .content > .container-fluid > form > .card,
+    .content > .container-fluid > form > .excel-work-card,
+    .content > .container-fluid > .order-summary-card {
+        margin-left: -12px;
+        margin-right: -12px;
+        border-radius: 0;
+        border-left: 0;
+        border-right: 0;
+        box-shadow: none;
+    }
+    .content > .card,
+    .content > .app-page-card { border-radius: 0; border-left: 0; border-right: 0; box-shadow: none; }
+}
