@@ -329,3 +329,20 @@ it('shows a person only the missing data they work with', function () {
     $this->actingAs($u)->get(route('production_reports.dhu.entry'))->assertOk()
         ->assertSee('Missing data')->assertSee('DHU Quality')->assertDontSee('Daily Production (DPR):');
 });
+
+it('shows the same headline cards on the overview page and in the mail', function () {
+    ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 1000, 'output_qty' => 800, 'source' => 'upload', 'status' => 'approved']);
+
+    $svc = app(\App\Services\ProductionOverviewService::class);
+    $cards = $svc->cards($svc->build('2026-12', '2026-12-01'));
+    $sewing = collect($cards['tiles'])->firstWhere('key', 'sewing');
+    expect(collect($cards['tiles'])->pluck('key')->all())->toBe(['cutting', 'sewing', 'finishing', 'shipped', 'efficiency', 'dhu'])
+        ->and($sewing['value'])->toBe('800')->and($sewing['pct'])->toBe('80%')->and($sewing['status'])->toBe('Behind')
+        ->and(collect($cards['tiles'])->firstWhere('key', 'cutting')['has'])->toBeFalse();
+
+    $this->actingAs(prodUser(['production_reports.view']))->get(route('production_reports.index', ['month' => '2026-12']))
+        ->assertOk()->assertSee('Floor comparison')->assertSee('80%')->assertSee('Behind');
+
+    $html = (new \App\Mail\ProductionDailySummaryMail(app(\App\Services\ProductionDailySummary::class)->build('2026-12-01')))->render();
+    expect($html)->toContain('Month to date')->toContain('Floor comparison')->toContain('80%')->toContain('Behind');
+});

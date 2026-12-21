@@ -61,7 +61,8 @@ class ProductionDailySummary
             'top_defects' => $dhu['top_defects']->take(3)->values()->all(), 'ship' => $ship['kpi'], 'next_ship' => $ship['next_dates']->all(), 'checks' => $checks,
             // The full report, so people with no login still see everything the dashboard shows.
             'all_lines' => $lines->all(),
-            'overview' => $this->overview->build($month, $day->toDateString()),
+            'overview' => $ov = $this->overview->build($month, $day->toDateString()),
+            'cards' => $this->overview->cards($ov),
         ];
     }
 }

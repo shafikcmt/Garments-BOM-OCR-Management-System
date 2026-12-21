@@ -1440,7 +1440,12 @@ A person sees the box only for their own data on their own pages. The Overview, 
 
 ### Overview, Sewing and Day Details
 
-- **Overview** is the first screen. It shows the whole of Humana in one view, like the daily summary PDF: Cutting, Sewing, Finishing and Shipped cards (green = On track 95% or more, amber = Watch 85 to 95%, red = Behind under 85%), efficiency, average output, zero output days, style changes, DHU, the three floors, shipment against production, charts by day, and a "Needs attention" list.
+- **Overview** is the first screen: the management summary of the whole of Humana, from the 1st of the month up to the chosen date. From top to bottom:
+  1. **Six cards:** Cutting, Sewing, Finishing, Shipped, Efficiency and DHU. Each shows the number, the plan, a bar, the gap and a status (green = On track 95% or more, amber = Watch 85 to 95%, red = Behind under 85%). A card shows **No data** when its Excel file is not uploaded.
+  2. **Quick numbers:** output per day, output per running line, zero-output days and style changes, each against plan.
+  3. **Floor comparison:** the three floors side by side in one table (plan, actual, variance, achieved, efficiency, zero days, style changes, status).
+  4. **Sewing by day** and **Efficiency by day** charts.
+  5. **Upcoming orders** (cutting, sewing, packing progress and the next ex-factory dates) and **Needs attention**. Open **Data checks** under it to see where two files do not agree.
 - **Sewing** shows the detailed sewing dashboard (lines, zero days, style changes).
 - **Day Details** lists every day of the month in one table. Click a date to see each floor and line for that day: line plan, DPR plan, output, status and efficiency.
 - **One filter everywhere:** Month, Up to date and Floor. Choose them and press **Apply**. Press **Latest** to go back to the newest date. Cutting, Finishing and Shipped always show all floors.
@@ -1485,8 +1490,8 @@ DHU means defects found per 100 pieces checked. The factory goal is below 5%.
 3. To add or correct a row by hand, use "Add or update a shipment row". Rows from an Excel upload can only be replaced by uploading again.
 
 ### Daily summary mail to management
-- Every day the system emails the full production report (output against plan, month to date, DHU, shipment, lines to follow up, next ex-factory dates, data checks) for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).
-- **The whole report is inside the mail.** Below the summary it shows production by stage (cutting, sewing, finishing, shipped), floor-wise numbers, what needs attention, every line for that day, a day-by-day table and a line-wise table for the month.
+- Every day the system emails the full production report for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).
+- **The mail looks like the Overview page.** It starts with **Today** (output, running lines, zero-output lines, DHU), then the same six month-to-date cards, quick numbers and floor comparison as the Overview, then upcoming orders and what needs attention. Below that it lists every line for the day, a day-by-day table and a line-wise table for the month.
 - **The same report is attached** as a PDF (to print or forward) and an Excel file (sheets: Summary, Lines Today, Daily, Lines Month, Floors, Ex-factory).
 - The mail has no link into the system, because many people on the list have no login. Everything they need is in the mail and the two files.
 - **Who gets it and when:** open **Production Reports**, then **Mail Recipients**. This screen is for people who hold the permission "Daily Summary Mail (send now / manage recipients)". Admin always has it.

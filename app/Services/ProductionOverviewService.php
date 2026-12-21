@@ -388,6 +388,71 @@ class ProductionOverviewService
         return $c;
     }
 
+    /**
+     * The management cards, ready to show: the same six tiles, four quick stats and floor rows on the
+     * Overview page and in the daily mail, so both always say the same thing.
+     * Tone: success / warning / danger / secondary (no data).
+     *
+     * @param  array<string, mixed>  $d  output of build()
+     * @return array{tiles: list<array<string, mixed>>, stats: list<array<string, mixed>>, floors: list<array<string, mixed>>}
+     */
+    public function cards(array $d): array
+    {
+        if (! ($d['has_data'] ?? false)) {
+            return ['tiles' => [], 'stats' => [], 'floors' => []];
+        }
+
+        $sew = $d['sewing'];
+        $su = $d['ship']['upto'];
+        $dhu = $d['dhu'];
+        $n = fn ($v) => number_format((float) $v);
+        $qty = function (string $key, string $label, string $icon, bool $has, int $act, int $plan, ?float $pct, int $var, string $varText) use ($n) {
+            [$status, $tone] = $has ? self::status($pct) : ['No data', 'secondary'];
+
+            return ['key' => $key, 'label' => $label, 'icon' => $icon, 'has' => $has, 'value' => $n($act), 'of' => 'of '.$n($plan),
+                'pct' => $this->pct($pct), 'bar' => min(100, (float) ($pct ?? 0)), 'status' => $status, 'tone' => $tone,
+                'delta' => $this->signed($var).' '.$varText, 'delta_tone' => $var < 0 ? 'neg' : 'pos'];
+        };
+
+        $tiles = [];
+        foreach (['cutting' => ['Cutting', 'scissors'], 'sewing' => ['Sewing', 'vector-pen'], 'finishing' => ['Finishing', 'box-seam']] as $k => [$label, $icon]) {
+            $st = $k === 'sewing' ? ['has' => true, 'actual' => $sew['output'], 'plan' => $sew['plan'], 'pct' => $sew['pct'], 'var' => $sew['var']] : ($d['stages'][$k] ?? ['has' => false, 'actual' => 0, 'plan' => 0, 'pct' => null, 'var' => 0]);
+            $tiles[] = $qty($k, $label, $icon, (bool) $st['has'], (int) $st['actual'], (int) $st['plan'], $st['pct'], (int) $st['var'], 'vs plan');
+        }
+        $tiles[] = $qty('shipped', 'Shipped', 'truck', $su['order'] > 0, $su['ship'], $su['order'], $su['pct'], $su['var'], 'not shipped');
+
+        $gap = $sew['eff_gap'];
+        $effTone = $gap === null ? 'secondary' : ($gap >= -0.5 ? 'success' : ($gap >= -3 ? 'warning' : 'danger'));
+        $tiles[] = ['key' => 'efficiency', 'label' => 'Efficiency', 'icon' => 'speedometer', 'has' => $sew['eff'] !== null, 'value' => $this->pct($sew['eff']), 'of' => 'plan '.$this->pct($sew['eff_plan']),
+            'pct' => null, 'bar' => $sew['eff_plan'] ? min(100, $sew['eff'] / $sew['eff_plan'] * 100) : 0, 'status' => ['success' => 'On plan', 'warning' => 'Watch', 'danger' => 'Below plan', 'secondary' => 'No data'][$effTone], 'tone' => $effTone,
+            'delta' => $gap === null ? '' : ($gap < 0 ? '−' : '+').rtrim(rtrim(number_format(abs($gap), 1), '0'), '.').' pp vs plan', 'delta_tone' => ($gap ?? 0) < 0 ? 'neg' : 'pos'];
+
+        $dk = $dhu['kpi'] ?? null;
+        $dv = $dk['dhu'] ?? null;
+        $dTone = ! ($dhu['has_data'] ?? false) || $dv === null ? 'secondary' : ($dv <= $dhu['target'] ? 'success' : ($dv <= $dhu['target'] * 1.5 ? 'warning' : 'danger'));
+        $tiles[] = ['key' => 'dhu', 'label' => 'DHU', 'icon' => 'shield-check', 'has' => $dTone !== 'secondary', 'value' => $this->pct($dv), 'of' => 'target '.$dhu['target'].'%',
+            'pct' => null, 'bar' => $dv === null ? 0 : min(100, $dv / max(0.1, $dhu['target'] * 2) * 100), 'status' => ['success' => 'Good', 'warning' => 'Watch', 'danger' => 'High', 'secondary' => 'No data'][$dTone], 'tone' => $dTone,
+            'delta' => $dv === null ? '' : 'RFT '.$this->pct($dk['rft']), 'delta_tone' => ''];
+
+        $stats = [
+            ['label' => 'Output per day', 'value' => $n($sew['avg_day']), 'sub' => 'plan '.$n($sew['plan_day']), 'sub_tone' => $sew['avg_day'] < $sew['plan_day'] ? 'neg' : 'pos'],
+            ['label' => 'Per running line', 'value' => $n($sew['avg_line']), 'sub' => 'plan '.$n($sew['plan_line']), 'sub_tone' => $sew['avg_line_gap'] < 0 ? 'neg' : 'pos'],
+            ['label' => 'Zero-output days', 'value' => $n($sew['zero']), 'sub' => $sew['planned_zero'].' had a plan', 'sub_tone' => $sew['zero'] > 0 ? 'neg' : ''],
+            ['label' => 'Style changes', 'value' => $n($sew['changes']), 'sub' => $sew['changes_avg'].' per line', 'sub_tone' => ''],
+        ];
+
+        $floors = [];
+        foreach ($d['floors'] as $f) {
+            [$status, $tone] = self::status($f['pct']);
+            $floors[] = ['label' => $f['label'], 'range' => $f['range'], 'plan' => $n($f['plan']), 'output' => $n($f['output']), 'var' => $this->signed($f['var']), 'var_tone' => $f['var'] < 0 ? 'neg' : 'pos',
+                'pct' => $this->pct($f['pct']), 'bar' => min(100, (float) ($f['pct'] ?? 0)), 'status' => $status, 'tone' => $tone,
+                'eff' => $this->pct($f['eff']), 'eff_plan' => $this->pct($f['eff_plan']), 'eff_tone' => ($f['eff_gap'] ?? 0) < 0 ? 'neg' : 'pos',
+                'per_line' => $n($f['avg_line']), 'zero' => $f['zero'], 'changes' => $f['changes']];
+        }
+
+        return ['tiles' => $tiles, 'stats' => $stats, 'floors' => $floors];
+    }
+
     private function range(Carbon $a, Carbon $b): string
     {
         return $a->format('j').'–'.$b->format('j M');
