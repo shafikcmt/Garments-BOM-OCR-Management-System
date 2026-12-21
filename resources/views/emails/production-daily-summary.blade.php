@@ -31,11 +31,11 @@
 <tr><td style="padding:20px 26px;background:#0f1b4d;border-radius:8px 8px 0 0;color:#ffffff;">
     <div style="font-size:11px;letter-spacing:1px;opacity:.8;">HUMANA APPARELS · PRODUCTION</div>
     <div style="font-size:20px;font-weight:bold;margin-top:4px;">Daily Production Report</div>
-    <div style="font-size:13px;opacity:.85;margin-top:2px;">{{ $s['date_label'] }}@if($has) · month to date {{ $o['range_label'] }}@endif</div>
+    <div style="font-size:13px;opacity:.85;margin-top:2px;">{{ $s['date_label'] }}@if($has) · This month: {{ $o['range_label'] }}@endif</div>
 </td></tr>
 
 {{-- Today --}}
-<tr><td style="padding:18px 26px 4px;"><div style="{{ $h }}">Today</div>
+<tr><td style="padding:18px 26px 4px;"><div style="{{ $h }}">Today's Production ({{ \Carbon\Carbon::parse($s['date'])->format('d M Y') }})</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e8f4;border-radius:8px;border-collapse:separate;"><tr>
     @foreach([['Output', $n($t['output']), 'of '.$n($t['dpr_plan']), $p($t['pct']), $tc($todayTone[1])[1]], ['Running lines', $t['running'], '', '', ''], ['Zero-output lines', $t['zero'], '', '', $t['zero'] > 0 ? '#b42318' : ''], ['DHU', $p($s['dhu_today']['dhu'] ?? null), 'target '.$s['dhu_target'].'%', '', '']] as $i => [$l, $v, $sub, $pc, $col])
         <td width="25%" valign="top" style="padding:12px 14px;{{ $i ? 'border-left:1px solid #eef1f7;' : '' }}">
@@ -48,7 +48,7 @@
 
 @if($has)
 {{-- Month to date: the same six cards as the Overview page --}}
-<tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Month to date · {{ $o['range_label'] }}</div>
+<tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">This Month So Far ({{ $o['range_label'] }})</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0 0;">
 @foreach(array_chunk($cards['tiles'], 3) as $row)
 <tr>
@@ -89,7 +89,7 @@
 </td></tr>
 
 @if(count($cards['floors']))
-<tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Floor comparison</div>
+<tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Floor-wise Performance ({{ $o['range_label'] }})</div>
 <table role="presentation" width="100%" cellpadding="6" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Floor</td><td align="right">Plan</td><td align="right">Actual</td><td align="right">Variance</td><td align="right">Achieved</td><td align="right">Efficiency</td><td align="right">Zero days</td><td align="right">Status</td></tr>
 @foreach($cards['floors'] as $f)
 @php [$c1, $c2, $c3] = $tc($f['tone']); @endphp
@@ -100,7 +100,7 @@
 
 @if($o['ship']['has'] && $o['ship']['by_date']->isNotEmpty())
 @php $sn = $o['ship']['next']; @endphp
-<tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Upcoming orders · {{ $sn['from'] }}–{{ $sn['to'] }} · {{ $n($sn['order']) }} pcs</div>
+<tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Upcoming Shipments ({{ $sn['from'] }} – {{ $sn['to'] }}) · {{ $n($sn['order']) }} pcs to ship</div>
 <table role="presentation" width="100%" cellpadding="6" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Ex-factory</td><td align="right">Order</td><td align="right">Cutting</td><td align="right">Sewn</td><td align="right">Packed</td><td align="right">Packed %</td><td align="right">Left</td></tr>
 @foreach($o['ship']['by_date']->take(5) as $sd)
 <tr><td style="{{ $td }}">{{ $sd['label'] }}</td><td align="right" style="{{ $td }}">{{ $n($sd['order']) }}</td><td align="right" style="{{ $td }}">{{ $n($sd['cutting']) }}</td><td align="right" style="{{ $td }}">{{ $n($sd['output']) }}</td><td align="right" style="{{ $td }}">{{ $n($sd['pack']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($sd['pack_pct']) }};">{{ $p($sd['pack_pct']) }}</td><td align="right" style="{{ $td }}">{{ $n($sd['left']) }}</td></tr>
@@ -109,13 +109,13 @@
 @endif
 
 @if(count($o['attention']))
-<tr><td style="padding:16px 26px 4px;font-size:12px;"><div style="{{ $h }}">Needs attention</div>@foreach($o['attention'] as $a)<div style="padding:4px 0;border-bottom:1px solid #f0f3f9;"><span style="color:{{ $a['level'] === 'danger' ? '#dc2626' : '#f59e0b' }};">●</span> {{ $a['text'] }}</div>@endforeach</td></tr>
+<tr><td style="padding:16px 26px 4px;font-size:12px;"><div style="{{ $h }}">Needs Attention</div>@foreach($o['attention'] as $a)<div style="padding:4px 0;border-bottom:1px solid #f0f3f9;"><span style="color:{{ $a['level'] === 'danger' ? '#dc2626' : '#f59e0b' }};">●</span> {{ $a['text'] }}</div>@endforeach</td></tr>
 @endif
 @endif
 
 @if(count($s['all_lines']))
 @foreach(collect($s['all_lines'])->chunk($pdf ? 24 : 10000) as $chunk)
-<tr><td style="padding:16px 26px 4px;">@if($loop->first)<div style="{{ $h }}">All lines · {{ \Carbon\Carbon::parse($s['date'])->format('d M Y') }}</div>@endif
+<tr><td style="padding:16px 26px 4px;">@if($loop->first)<div style="{{ $h }}">Line-wise Production Today ({{ \Carbon\Carbon::parse($s['date'])->format('d M Y') }})</div>@endif
 <table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Line</td><td>Style</td><td align="right">Plan</td><td align="right">Output</td><td align="right">%</td></tr>
 @foreach($chunk as $l)
 <tr><td style="{{ $td }}">{{ $ln($l['line']) }}</td><td style="{{ $td }}">{{ \Illuminate\Support\Str::limit($l['style'], 34) }}</td><td align="right" style="{{ $td }}">{{ $n($l['plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['output']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($l['pct']) }};">{{ $p($l['pct']) }}</td></tr>
@@ -127,7 +127,7 @@
 
 @if($has && count($o['daily']))
 @foreach(collect($o['daily'])->chunk($pdf ? 24 : 10000) as $chunk)
-<tr><td style="padding:16px 26px 4px;">@if($loop->first)<div style="{{ $h }}">Day by day · {{ $o['range_label'] }}</div>@endif
+<tr><td style="padding:16px 26px 4px;">@if($loop->first)<div style="{{ $h }}">Daily Production This Month ({{ $o['range_label'] }})</div>@endif
 <table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Date</td><td align="right">Plan</td><td align="right">Output</td><td align="right">Variance</td><td align="right">%</td><td align="right">Running</td><td align="right">Zero</td><td align="right">Eff.</td></tr>
 @foreach($chunk as $r)
 <tr><td style="{{ $td }}">{{ $r['label'] }}</td><td align="right" style="{{ $td }}">{{ $n($r['dpr_plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($r['output']) }}</td><td align="right" style="{{ $td }}color:{{ $r['variance'] < 0 ? '#b42318' : '#0b6b4a' }};">{{ $sg($r['variance']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($r['pct']) }};">{{ $p($r['pct']) }}</td><td align="right" style="{{ $td }}">{{ $r['running'] }}</td><td align="right" style="{{ $td }}">{{ $r['zero'] }}</td><td align="right" style="{{ $td }}">{{ $p($r['eff']) }}</td></tr>
@@ -138,7 +138,7 @@
 
 @if($has && count($o['lines']))
 @foreach(collect($o['lines'])->chunk($pdf ? 24 : 10000) as $chunk)
-<tr><td style="padding:16px 26px 4px;">@if($loop->first)<div style="{{ $h }}">Line-wise · {{ $o['range_label'] }}</div>@endif
+<tr><td style="padding:16px 26px 4px;">@if($loop->first)<div style="{{ $h }}">Line-wise Production This Month ({{ $o['range_label'] }})</div>@endif
 <table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Line</td><td align="right">Plan</td><td align="right">Output</td><td align="right">%</td><td align="right">Run days</td><td align="right">Zero days</td><td align="right">Style chg.</td><td align="right">Avg / day</td><td align="right">Eff.</td></tr>
 @foreach($chunk as $l)
 <tr><td style="{{ $td }}">{{ $ln($l['line']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['output']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($l['pct']) }};">{{ $p($l['pct']) }}</td><td align="right" style="{{ $td }}">{{ $l['run'] }}</td><td align="right" style="{{ $td }}">{{ $l['zero'] }}</td><td align="right" style="{{ $td }}">{{ $l['changes'] }}</td><td align="right" style="{{ $td }}">{{ $n($l['avg']) }}</td><td align="right" style="{{ $td }}">{{ $p($l['eff']) }}</td></tr>
