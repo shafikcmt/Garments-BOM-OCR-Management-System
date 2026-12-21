@@ -105,8 +105,15 @@ it('renders the summary mail and refuses to send with no recipients', function (
     ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 90, 'source' => 'upload', 'status' => 'approved']);
 
     $data = app(\App\Services\ProductionDailySummary::class)->build('2026-12-01');
-    $html = (new \App\Mail\ProductionDailySummaryMail($data, 'https://example.test'))->render();
-    expect($html)->toContain('Daily Production Summary')->toContain('90');
+    $mail = new \App\Mail\ProductionDailySummaryMail($data);
+    $html = $mail->render();
+    expect($html)->toContain('Daily Production Report')->toContain('90')
+        ->toContain('All lines')->toContain('Day by day')->toContain('Line-wise')
+        ->not->toContain('<a href')->not->toContain('Open full dashboard');
+
+    // The full report goes with the mail as PDF and Excel, because many people on the list have no login.
+    expect(collect($mail->attachments())->map(fn ($a) => $a->as)->all())->toBe(['production-report-2026-12-01.pdf', 'production-report-2026-12-01.xlsx']);
+    expect(substr($mail->pdf(), 0, 4))->toBe('%PDF')->and(substr($mail->excel(), 0, 2))->toBe('PK');
 
     expect(app(\App\Services\ProductionDailySummaryMailer::class)->send('2026-12-01')['ok'])->toBeFalse();
 });
