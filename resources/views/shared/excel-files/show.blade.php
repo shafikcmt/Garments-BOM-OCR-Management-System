@@ -2000,7 +2000,9 @@
         </form>
     @endif
 
-    <script>try { if (localStorage.getItem('ws_details_hidden') === '1') document.documentElement.classList.add('ws-details-hidden'); } catch (e) {}</script>
+    {{-- The order-details toggle is gone with the boxes it hid; clear an old
+         "hidden" choice so the Back / Export / History bar always shows. --}}
+    <script>try { localStorage.removeItem('ws_details_hidden'); } catch (e) {}</script>
     {{-- Column filter row is hidden by default (more rows on screen); it stays
          open while a column filter or ticked-value filter is in use. --}}
     @php
@@ -2085,53 +2087,10 @@
                      destroy() still enforces the same three checks. --}}
             </div>
         </div>
-        <div class="order-summary-grid">
-            @foreach($orderInfo as $label => $box)
-                @php
-                    $box = is_array($box) ? $box + $blankOrderInfoBox : $blankOrderInfoBox;
-                    $isVaried = $box['header_id'] !== null && count($box['options']) > 1;
-                    $boxId = 'orderInfoFilter' . \Illuminate\Support\Str::slug($label);
-                @endphp
-
-                <div class="order-info-box">
-                    <div class="order-info-label">{{ $label }}</div>
-
-                    @if($isVaried)
-                        {{-- The file carries several of these, so naming one of
-                             them here would describe a fraction of the rows.
-                             The count is the honest summary; the dropdown turns
-                             it into the way to narrow the sheet to one. --}}
-                        <div class="order-info-count">
-                            <span class="order-info-count-figure">{{ number_format($box['distinct']) }}</span>
-                            <span class="order-info-count-noun">{{ $box['noun'] }}</span>
-                        </div>
-
-                        {{-- The counts ride as data rather than inside the
-                             option text, so the dropdown can render the value
-                             and its row count as two separate things. The
-                             option label still carries "(77)" for the case
-                             where Tom Select does not load and the browser
-                             draws a plain <select>. --}}
-                        <select class="form-select form-select-sm order-info-filter"
-                                id="{{ $boxId }}"
-                                data-order-info-filter
-                                data-header-id="{{ $box['header_id'] }}"
-                                data-order-info-counts="{{ json_encode(collect($box['options'])->pluck('count', 'value')) }}"
-                                aria-label="Filter the sheet by {{ $label }}">
-                            <option value="">All {{ $box['noun'] }}</option>
-                            @foreach($box['options'] as $option)
-                                <option value="{{ $option['value'] }}"
-                                        @selected($box['filter_value'] === $option['value'])>
-                                    {{ $option['value'] }} ({{ number_format($option['count']) }})
-                                </option>
-                            @endforeach
-                        </select>
-                    @else
-                        <div class="order-info-value" title="{{ $box['value'] ?: '-' }}">{{ $box['value'] ?: '-' }}</div>
-                    @endif
-                </div>
-            @endforeach
-        </div>
+        {{-- The Buyer / Season / Style / Contract / Shipment boxes that sat
+             here were removed at the owner's request: every user can see and
+             filter those values in the sheet's own columns (Column Filters),
+             so the strip only pushed the grid down. --}}
 
         {{-- Every cell edit has been recorded since the workspace was built.
              Six departments write to the same sheet, so this answers the
@@ -2207,14 +2166,6 @@
                 <div class="table-toolbar-left">
                     <h4 class="section-title">Excel Work Sheet</h4>
                     <p class="paste-note">Select cells by dragging, then Ctrl+V to paste into all of them. Copy from Excel works too.</p>
-                    <div class="d-flex gap-1 mt-1 d-print-none">
-                        <button type="button" id="toggleOrderDetails" class="btn btn-outline-secondary btn-sm" style="min-height:28px;font-size:11px;" aria-pressed="false">
-                            <i class="bi bi-arrows-collapse me-1" aria-hidden="true"></i><span id="toggleOrderDetailsText">Hide order details</span>
-                        </button>
-                        <a href="{{ url()->previous() }}" class="btn btn-outline-secondary btn-sm ws-toolbar-back" style="min-height:28px;font-size:11px;align-items:center;">
-                            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back
-                        </a>
-                    </div>
                 </div>
 
                 <div class="d-flex gap-2 flex-wrap align-items-center">
@@ -5436,17 +5387,18 @@ document.addEventListener('DOMContentLoaded', function () {
     syncSheetHeadHeight();
     window.addEventListener('resize', syncSheetHeadHeight);
 
-    // The grid fills the screen exactly: viewport height minus the card's own
-    // toolbar and pager, so the page itself does not need to scroll (or show
-    // a second scroll bar) when the order details are hidden.
+    // The grid fills the screen exactly: viewport height minus everything
+    // above the card (the slim Order Information bar), the card's own toolbar
+    // and its pager, so the page itself does not need to scroll.
     function fitSheetHeight() {
         const wrap = document.querySelector('.excel-table-wrap');
         const card = document.querySelector('.excel-work-card');
         if (!wrap || !card || window.matchMedia('(max-width: 575px)').matches) return;
         const c = card.getBoundingClientRect();
         const w = wrap.getBoundingClientRect();
+        const above = Math.max(0, c.top + window.scrollY);
         const chrome = (w.top - c.top) + (c.bottom - w.bottom);
-        wrap.style.maxHeight = Math.max(300, window.innerHeight - chrome) + 'px';
+        wrap.style.maxHeight = Math.max(300, window.innerHeight - above - chrome) + 'px';
     }
     fitSheetHeight();
     window.addEventListener('resize', fitSheetHeight);

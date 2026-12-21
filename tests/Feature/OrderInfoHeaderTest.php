@@ -164,7 +164,11 @@ it('counts blank rows as no value rather than as a value of their own', function
         ->not->toContain('');
 });
 
-it('renders the count and the filter dropdown for a varied field', function () {
+it('keeps the Order Information boxes off the sheet', function () {
+    // The owner removed the Buyer / Season / Style / Contract / Shipment
+    // boxes from the sheet: everyone filters those values in the columns
+    // themselves, so the strip only pushed the grid down. The counts are
+    // still worked out for the controller (asserted above and below).
     $file = oiFile([
         'Style Name' => ['Orevo', 'Orevo', 'Bijo2731'],
     ]);
@@ -174,16 +178,10 @@ it('renders the count and the filter dropdown for a varied field', function () {
         ->assertOk()
         ->getContent();
 
-    // The figure and its noun are separate elements so the figure can carry the
-    // visual weight, so they are asserted separately rather than as one string.
-    expect($page)->toContain('>2</span>')
-        ->toContain('order-info-count-noun">styles<')
-        ->toContain('data-order-info-filter')
-        // The per-value counts reach the dropdown as data, for the badge...
-        ->toContain('data-order-info-counts')
-        // ...and stay in the option label too, which is what a browser shows if
-        // Tom Select fails to load and the plain <select> is drawn instead.
-        ->toContain('Orevo (2)');
+    expect($page)->toContain('Order Information')
+        ->not->toContain('class="order-summary-grid"')
+        ->not->toContain('order-info-count-noun">styles<')
+        ->not->toContain('Orevo (2)');
 });
 
 // --- The dropdown may only appear where the filter will actually work ------
@@ -242,16 +240,10 @@ it('does not name one contract number as if it described the file', function () 
         'Initial Contract Number' => ['4800095661', '4800095663', '4800095665'],
     ]);
 
-    $page = test()->actingAs(oiUser())
-        ->get(route('uploaded-files.show', $file->id))
-        ->assertOk()
-        ->getContent();
+    $box = oiOrderInfo($file)['Contract Number'];
 
-    expect($page)->toContain('>3</span>')
-        ->toContain('order-info-count-noun">contract numbers<');
-
-    // The label users know is kept; the underlying column is the real one.
-    expect($page)->toContain('Contract Number');
+    expect($box['distinct'])->toBe(3)
+        ->and($box['noun'])->toBe('contract numbers');
 });
 
 // --- The filter reuses the existing mechanism ------------------------------
