@@ -36,10 +36,10 @@
                 </div>
                 <form method="GET" class="d-flex gap-2 ms-auto flex-shrink-0" role="search">
                     @if($curStatus !== '')<input type="hidden" name="status" value="{{ $curStatus }}">@endif
-                    <input type="search" name="search" value="{{ $filters['search'] ?? '' }}" class="form-control form-control-sm" style="min-width:240px;" placeholder="PO no, supplier or item" aria-label="Search">
-                    <button class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button>
+                    <input type="search" name="search" value="{{ $filters['search'] ?? '' }}" class="form-control form-control-sm" style="width:260px;" placeholder="PO no, supplier or item" aria-label="Search">
+                    <button class="btn btn-sm btn-primary text-nowrap flex-shrink-0"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button>
                     @if(array_filter($filters))
-                        <a href="{{ route('store.purchasing.po.index') }}" class="btn btn-sm btn-outline-secondary text-nowrap"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
+                        <a href="{{ route('store.purchasing.po.index') }}" class="btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
                     @endif
                 </form>
             </div>
