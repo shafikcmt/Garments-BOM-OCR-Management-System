@@ -1863,18 +1863,21 @@
     /* Search bars: one rounded box with a search icon and an "Enter" hint;
        the column finder the same shape, with a coloured department tag on
        each result. */
-    .ws-search-box { position: relative; display: inline-flex; align-items: center; flex: 0 1 300px; min-width: 200px; margin: 0; cursor: text; }
-    .ws-search-box .ws-search-icon { position: absolute; left: 10px; color: #7B93A6; font-size: 13px; pointer-events: none; }
-    .excel-work-card .table-toolbar .ws-search-box .server-search-input { width: 100%; padding-left: 30px; padding-right: 52px; border-radius: 8px; background: #F6F9FC; border: 1px solid #DCE6EF; }
-    .excel-work-card .table-toolbar .ws-search-box .server-search-input:focus { background: #fff; border-color: var(--po-blue, #006C9D); box-shadow: 0 0 0 3px rgba(0, 108, 157, .14); }
+    .ws-search-box { position: relative; display: inline-flex; align-items: center; flex: 0 1 320px; width: 320px; max-width: 100%; min-width: 220px; margin: 0; cursor: text; }
+    .ws-search-box .ws-search-icon { position: absolute; left: 11px; z-index: 2; color: #7B93A6; font-size: 13px; pointer-events: none; }
+    /* The search bar sits under the toolbar, not inside it, so these are
+       scoped to the box itself. */
+    .ws-search-box .server-search-input.form-control { width: 100% !important; height: 32px; min-height: 32px; padding: 4px 56px 4px 32px !important; border-radius: 8px !important; background: #F6F9FC; border: 1px solid #DCE6EF !important; font-size: 12.5px; }
+    @media (min-width: 992px) { .server-search-left { flex-wrap: nowrap; } .server-search-left > .btn { white-space: nowrap; } }
+    .ws-search-box .server-search-input.form-control:focus { background: #fff; border-color: var(--po-blue, #006C9D); box-shadow: 0 0 0 3px rgba(0, 108, 157, .14); }
     .ws-search-box .server-search-input::-webkit-search-cancel-button { cursor: pointer; }
-    .ws-search-kbd { position: absolute; right: 8px; padding: 1px 5px; border: 1px solid #DCE6EF; border-bottom-width: 2px; border-radius: 4px; background: #fff; color: #7B93A6; font-family: inherit; font-size: 10px; font-weight: 600; line-height: 1.4; pointer-events: none; }
+    .ws-search-kbd { position: absolute; right: 8px; z-index: 2; padding: 1px 5px; border: 1px solid #DCE6EF; border-bottom-width: 2px; border-radius: 4px; background: #fff; color: #7B93A6; font-family: inherit; font-size: 10px; font-weight: 600; line-height: 1.4; pointer-events: none; }
     .ws-search-box:focus-within .ws-search-kbd { color: var(--po-blue, #006C9D); border-color: #9CC3DA; }
     .header-find-tools { position: relative; }
     .header-find-tools .ts-wrapper { width: min(300px, 54vw); }
     .header-find-tools .ts-wrapper { position: relative; }
-    .header-find-tools .ts-wrapper .ts-control { padding-left: 30px !important; border-radius: 8px !important; background-color: #F6F9FC !important; }
-    .header-find-tools .ts-wrapper::before { content: ""; position: absolute; left: 10px; top: 50%; width: 13px; height: 13px; transform: translateY(-50%); z-index: 3; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' fill='%237B93A6' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E") no-repeat center; }
+    .header-find-tools .ts-wrapper .ts-control { padding-left: 32px !important; border-radius: 8px !important; background-color: #F6F9FC !important; }
+    .header-find-tools .ts-wrapper::before { content: ""; position: absolute; left: 11px; top: 50%; width: 13px; height: 13px; transform: translateY(-50%); z-index: 3; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' fill='%237B93A6' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E") no-repeat center; }
     .header-find-tools .ts-wrapper.focus .ts-control { background-color: #fff !important; }
     .header-find-dropdown { min-width: 340px; border-radius: 10px; }
     .header-find-dropdown .ts-dropdown-content { max-height: 360px; }
