@@ -27,8 +27,7 @@
     @include('store.stock._stock-ui')
 
     <x-page-header icon="columns-gap" eyebrow="General Stock Purchasing"
-                   :title="$cs ? 'Edit '.$cs->cs_no : 'New Comparative Statement'"
-                   copy="Enter each supplier's rate for every item, then choose the supplier for each item.">
+                   :title="$cs ? 'Edit '.$cs->cs_no : 'New Comparative Statement'">
         <x-slot:actions>
             <a href="{{ $cs ? route('store.purchasing.cs.show', $cs) : route('store.purchasing.queue') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back
@@ -57,7 +56,6 @@
                     <div class="col-6 col-md-3">
                         <label class="form-label" for="csNo">CS No</label>
                         <input type="text" id="csNo" class="form-control" value="{{ $nextNo }}" readonly>
-                        @unless($cs)<div class="form-text">Confirmed when you save.</div>@endunless
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="form-label" for="csDate">Date</label>
@@ -122,7 +120,6 @@
                         </div>
                     @endfor
                 </div>
-                <div class="form-text mt-2">At least {{ $minSuppliers }} suppliers are needed before the statement can be sent for checking.</div>
             </div>
         </div>
 
@@ -142,12 +139,12 @@
                 @error('lines')<div class="alert alert-danger py-2 small">{{ $message }}</div>@enderror
 
                 <div class="row g-2 align-items-end mb-2" id="gridTools">
-                    <div class="col-12 col-md-4">
+                    <div class="col-12 col-md-3">
                         <label class="form-label small mb-1" for="rowSearch">Find an item</label>
                         <input type="search" id="rowSearch" class="form-control form-control-sm" placeholder="Type part of an item name">
                     </div>
                     @if($categoryNames->count() > 1)
-                        <div class="col-6 col-md-3">
+                        <div class="col-6 col-md-2">
                             <label class="form-label small mb-1" for="catFilter">Category</label>
                             <select id="catFilter" class="form-select form-select-sm">
                                 <option value="">All categories</option>
@@ -163,18 +160,24 @@
                             <option value="nochoice">Items with no supplier chosen</option>
                         </select>
                     </div>
-                    <div class="col-12 col-md-2">
-                        <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="copyList">
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small mb-1" for="freezeCols">Freeze columns</label>
+                        <select id="freezeCols" class="form-select form-select-sm">
+                            <option value="0">None</option>
+                            <option value="2">Item</option>
+                            <option value="3">Item, Qty</option>
+                            <option value="4">Item to Specification</option>
+                            <option value="5">Item to Current supplier</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="copyList" title="Copy the items in order, to paste into Excel. Paste a supplier price column back into the first price box with Ctrl+V.">
                             <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy item list
                         </button>
                     </div>
-                    <div class="col-12 small text-muted" id="progress" aria-live="polite"></div>
+                    <div class="col-12 d-flex flex-wrap gap-1" id="progress" aria-live="polite"></div>
                 </div>
-                <div class="form-text mb-2">
-                    <i class="bi bi-clipboard-data me-1" aria-hidden="true"></i>
-                    Many prices? Press <strong>Copy item list</strong> and paste it into Excel to send suppliers the items in this order. When their quotation comes back in the same order, copy the price column from the supplier's Excel quotation (same item order), click the first price box under that supplier and paste (Ctrl+V). Copy two columns to fill two suppliers at once. Press Enter to move down to the next item.
-                </div>
-                <div class="table-responsive">
+                <div class="table-responsive gx-stock-scroll" id="csScroll">
                     <table class="table align-middle gx-stock-table" id="csTable">
                         <thead>
                             <tr>
@@ -200,7 +203,7 @@
                             @foreach($lines as $i => $line)
                                 @if(filled($line['category'] ?? null) && ($i === 0 || ($lines[$i - 1]['category'] ?? null) !== $line['category']))
                                     <tr class="table-light" data-cat-row="{{ $line['category'] }}">
-                                        <td colspan="{{ $totalCols }}" class="fw-semibold"><i class="bi bi-tags text-primary me-1" aria-hidden="true"></i>{{ $line['category'] }}</td>
+                                        <td colspan="{{ $totalCols }}" class="fw-semibold"><span class="d-inline-block position-sticky" style="left:.5rem;"><i class="bi bi-tags text-primary me-1" aria-hidden="true"></i>{{ $line['category'] }}</span></td>
                                     </tr>
                                 @endif
                                 <tr data-line="{{ $i }}" data-name="{{ mb_strtolower($line['item_name'] ?? '') }}" data-cat="{{ $line['category'] ?? '' }}">
@@ -272,7 +275,6 @@
                         </tfoot>
                     </table>
                 </div>
-                <div class="form-text">The green price is the lowest on that item. The lowest supplier is chosen for you; tick the circle beside another supplier's price to choose that one instead. The chosen price is shaded and is the one printed in green and ordered.</div>
             </div>
         </div>
 
@@ -303,7 +305,6 @@
                                 </div>
                             @endforeach
                         </div>
-                        <div class="form-text">New sheets start with the boxes set by Admin in Settings &rarr; CS Signatures; change them here for this sheet only. Leave a title empty to drop that box. Up to {{ \App\Models\GsComparativeStatement::MAX_SIGNATORIES }} boxes; the name and date fill in automatically as the sheet is submitted, checked and approved.</div>
                     </div>
                 </div>
             </div>
@@ -515,17 +516,22 @@
         form.querySelectorAll('tr[data-cat-row]').forEach(function (h) { h.hidden = !shownCats[h.dataset.catRow]; });
     }
 
+    // One compact pill per supplier: green once every item has a price.
+    function chip(html, done) {
+        return '<span class="badge rounded-pill fw-normal border ' + (done ? 'bg-success-subtle text-success-emphasis border-success-subtle' : 'bg-light text-body-secondary') + '">' + html + '</span>';
+    }
+
     function progress() {
         var keys = activeKeys(), n = rows.length, parts = [];
         keys.forEach(function (k) {
             var c = rows.filter(function (r) { return priced(r, k); }).length;
             // The name is typed by a person and this line is set as HTML, so escape it.
             var label = supplierLabel(k).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; });
-            parts.push(label + ': ' + c + '/' + n + ' priced');
+            parts.push(chip(label + ' <strong>' + c + '/' + n + '</strong>', c === n));
         });
         var chosen = rows.filter(function (r) { return r.querySelector('[data-choose]:checked'); }).length;
-        parts.push('Chosen: ' + chosen + '/' + n);
-        document.getElementById('progress').innerHTML = parts.join('<br>');
+        parts.push(chip('Chosen <strong>' + chosen + '/' + n + '</strong>', chosen === n));
+        document.getElementById('progress').innerHTML = parts.join('');
     }
 
     [search, catSel, viewSel].forEach(function (el) { if (el) el.addEventListener('input', applyFilter); });
@@ -608,6 +614,46 @@
     });
 
     recalc(); progress();
+})();
+</script>
+<script>
+// Freeze columns: the headings always stay on top while scrolling down the items, and
+// the user picks how many left-hand columns stay put while scrolling sideways to the
+// later suppliers. The choice is remembered on this browser.
+(function () {
+    var table = document.getElementById('csTable');
+    var sel = document.getElementById('freezeCols');
+    if (!table || !sel) return;
+    var storeKey = 'cs_freeze_cols_user_{{ (int) auth()->id() }}';
+    var styleEl = document.createElement('style');
+    document.head.appendChild(styleEl);
+
+    try { var saved = localStorage.getItem(storeKey); if (saved !== null && sel.querySelector('option[value="' + saved + '"]')) sel.value = saved; else sel.value = '2'; } catch (e) { sel.value = '2'; }
+
+    function apply() {
+        var rows = table.tHead.rows;
+        var heads = Array.prototype.slice.call(rows[0].children);
+        // Second heading row sits under the first one (supplier names).
+        var css = '#csTable thead tr:nth-child(2) > th{top:' + rows[0].getBoundingClientRect().height + 'px}';
+        var n = parseInt(sel.value, 10) || 0, left = 0;
+        for (var i = 0; i < n && i < heads.length; i++) {
+            var edge = i === n - 1 ? 'box-shadow:inset -2px 0 0 #cbd5e1;' : '';
+            css += '#csTable thead tr:first-child > th:nth-child(' + (i + 1) + '){left:' + left + 'px;z-index:4;' + edge + '}'
+                + '#csTable tbody tr[data-line] > td:nth-child(' + (i + 1) + '){position:sticky;left:' + left + 'px;z-index:1;background:#fff;' + edge + '}';
+            left += heads[i].getBoundingClientRect().width;
+        }
+        styleEl.textContent = css;
+    }
+
+    sel.addEventListener('change', function () {
+        try { localStorage.setItem(storeKey, sel.value); } catch (e) {}
+        apply();
+    });
+    window.addEventListener('resize', apply);
+    document.getElementById('addSupplier')?.addEventListener('click', function () { setTimeout(apply, 0); });
+    apply();
+    // Column widths settle once fonts and inputs have rendered.
+    setTimeout(apply, 400);
 })();
 </script>
 @endsection
