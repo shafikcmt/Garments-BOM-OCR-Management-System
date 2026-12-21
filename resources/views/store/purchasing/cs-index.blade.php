@@ -9,8 +9,7 @@
 
     @include('store.stock._stock-ui')
 
-    <x-page-header icon="columns-gap" eyebrow="General Stock Purchasing" title="Comparative Statements"
-                   copy="Supplier rates compared item by item. An approved statement is what the purchase order is made from.">
+    <x-page-header icon="columns-gap" eyebrow="General Stock Purchasing" title="Comparative Statements">
         <x-slot:actions>
             @if($canCreate)
                 <a href="{{ route('store.purchasing.queue') }}" class="btn btn-primary">
@@ -25,27 +24,26 @@
 
     <div class="card gx-stock-card">
         <div class="gx-stock-card-body">
-            <form method="GET" class="row g-3 gx-stock-filter mb-3">
-                <div class="col-6 col-md-3 col-xl-2">
-                    <label class="form-label" for="statusFilter">Status</label>
-                    <select name="status" id="statusFilter" class="form-select">
-                        <option value="">All</option>
-                        @foreach($statusLabels as $value => $label)
-                            <option value="{{ $value }}" @selected(($filters['status'] ?? '') === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
+            {{-- Status as one-click chips, search on the same line. --}}
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                @php($curStatus = $filters['status'] ?? '')
+                <div class="d-flex flex-wrap gap-1" role="group" aria-label="Filter by status">
+                    <a href="{{ route('store.purchasing.cs.index', array_filter(['search' => $filters['search'] ?? null])) }}"
+                       class="badge rounded-pill gx-stock-chip fw-semibold px-3 py-2 {{ $curStatus === '' ? 'text-bg-primary' : 'bg-light text-body-secondary' }}" @if($curStatus === '') aria-current="true" @endif>All</a>
+                    @foreach($statusLabels as $value => $label)
+                        <a href="{{ route('store.purchasing.cs.index', array_filter(['status' => $value, 'search' => $filters['search'] ?? null])) }}"
+                           class="badge rounded-pill gx-stock-chip fw-semibold px-3 py-2 {{ $curStatus === $value ? 'text-bg-primary' : 'bg-light text-body-secondary' }}" @if($curStatus === $value) aria-current="true" @endif>{{ $label }}</a>
+                    @endforeach
                 </div>
-                <div class="col-12 col-md-6 col-xl-4">
-                    <label class="form-label" for="search">Search</label>
-                    <input type="text" name="search" id="search" value="{{ $filters['search'] ?? '' }}" class="form-control" placeholder="CS no, item or supplier">
-                </div>
-                <div class="col-12 col-xl-3 gx-stock-filter-actions">
-                    <button class="btn btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
+                <form method="GET" class="d-flex gap-2 ms-auto flex-shrink-0" role="search">
+                    @if($curStatus !== '')<input type="hidden" name="status" value="{{ $curStatus }}">@endif
+                    <input type="search" name="search" value="{{ $filters['search'] ?? '' }}" class="form-control form-control-sm" style="width:260px;" placeholder="CS no, item or supplier" aria-label="Search">
+                    <button class="btn btn-sm btn-primary text-nowrap flex-shrink-0"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button>
                     @if(array_filter($filters))
-                        <a href="{{ route('store.purchasing.cs.index') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
+                        <a href="{{ route('store.purchasing.cs.index') }}" class="btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
                     @endif
-                </div>
-            </form>
+                </form>
+            </div>
 
             <div class="table-responsive">
                 <table class="table align-middle gx-stock-table">
