@@ -1607,8 +1607,14 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
     html::-webkit-scrollbar,
     body::-webkit-scrollbar { width: 0; height: 0; }
 
-    .content { padding: 0; }
+    /* --app-edge-gap: the thin strip of page colour left between the sidebar,
+       the page's blocks and the right screen edge. Top and bottom stay flush. */
+    .content { padding: 0; --app-edge-gap: 4px; }
     .content > .container-fluid { padding-left: 12px; padding-right: 12px; }
+    /* A plain top-level row must not pull itself up into the block above it
+       (Bootstrap's negative gutter margin): blocks above now have no bottom
+       margin, so that pull would cover their last line. */
+    .content > .container-fluid > .row { margin-top: 0; }
 
     /* Flat surfaces on every page: no big rounded corners or floating
        shadows. Cards inside a page (charts, panels, tiles) keep a small 4px
@@ -1627,10 +1633,10 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
        split by a hairline instead of a gap. Headings, breadcrumbs and
        alerts outside a card keep a small inset so they never touch the
        sidebar. */
-    .content > .container-fluid > :is(.card, .app-page-card, .app-hero-card, .excel-work-card, .order-summary-card, .table-card, .filters-card),
+    .content > .container-fluid > :is(.card, .app-page-card, .app-hero-card, .hero-card, .excel-work-card, .order-summary-card, .table-card, .filters-card, .gx-stock-card, .booking-card, .bi-surface, .po-panel, .upload-card, .supplier-hero),
     .content > .container-fluid > form > :is(.card, .excel-work-card, .app-page-card) {
-        margin-left: -12px;
-        margin-right: -12px;
+        margin-left: calc(var(--app-edge-gap) - 12px);
+        margin-right: calc(var(--app-edge-gap) - 12px);
         margin-top: 0;
         margin-bottom: 0 !important;
         border-radius: 0 !important;
@@ -1644,20 +1650,20 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
 
     /* A top-level row of cards (KPI tiles, two-column panels) becomes a
        strip of flush tiles split by 1px lines of the page colour. */
-    .content > .container-fluid > .row:has(> * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card)) {
+    .content > .container-fluid > .row:has(> * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card, .pim-stat, .gx-stock-card)) {
         --bs-gutter-x: 1px;
         --bs-gutter-y: 1px;
-        margin-left: -12px;
-        margin-right: -12px;
+        margin-left: calc(var(--app-edge-gap) - 12px);
+        margin-right: calc(var(--app-edge-gap) - 12px);
         margin-top: 0;
         margin-bottom: 0 !important;
     }
-    .content > .container-fluid > .row:has(> * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card)) > * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card) {
+    .content > .container-fluid > .row:has(> * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card, .pim-stat, .gx-stock-card)) > * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card, .pim-stat, .gx-stock-card) {
         border-radius: 0 !important;
         border: 0;
         box-shadow: none;
     }
-    .content > .container-fluid > .row:has(> * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card)) > * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card):only-child {
+    .content > .container-fluid > .row:has(> * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card, .pim-stat, .gx-stock-card)) > * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card, .pim-stat, .gx-stock-card):only-child {
         height: 100%;
     }
 
