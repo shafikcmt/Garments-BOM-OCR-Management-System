@@ -396,18 +396,26 @@
     @endforeach
 @endif
 
+{{-- Dense list: one hairline between rows, no floating row cards, so a
+     screen shows many more files. Always loaded (it used to sit inside the
+     delete-permission block, so Store users got a different table). --}}
+<style>
+    .content .table.gx-file-table--modern { border-collapse: collapse !important; border-spacing: 0 !important; min-width: 0; }
+    .content .table.gx-file-table--modern thead th { border: 0 !important; border-bottom: 1px solid #E2EAF2 !important; border-radius: 0 !important; background: #F6F9FC !important; padding: 8px 10px !important; font-size: 11px !important; letter-spacing: .04em; text-transform: uppercase; color: #5B7383 !important; white-space: nowrap; }
+    .content .table.gx-file-table--modern tbody tr { box-shadow: none !important; transform: none !important; }
+    .content .table.gx-file-table--modern tbody td { border: 0 !important; border-bottom: 1px solid #EEF3F8 !important; border-radius: 0 !important; box-shadow: none !important; background: #fff !important; padding: 6px 10px !important; font-size: 13px !important; line-height: 1.3; }
+    .content .table.gx-file-table--modern tbody tr:hover td { background: #F2F8FD !important; }
+    .content .table.gx-file-table--modern tbody tr.table-warning td { background: #fffbeb !important; }
+    .content .table.gx-file-table--modern tbody td:first-child { color: inherit !important; font-weight: 400; }
+    .content .table.gx-file-table--modern .btn-sm { min-height: 26px; height: 26px; padding: 2px 10px; font-size: 12px; line-height: 1.6; border-radius: 6px !important; }
+    [data-file-table] .card-body { padding: 10px 12px; }
+    [data-file-table] .gx-table-scroll { max-height: calc(100vh - 210px); }
+</style>
+
 @if($canDeleteFilesByRole)
     {{-- The row cards each form their own stacking layer; lift the row whose
          menu is open so the menu is not painted under the row below it. --}}
     <style>
-        .gx-file-table--modern { border-collapse: separate; border-spacing: 0 6px; }
-        .gx-file-table--modern thead th { border: 0; background: transparent; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--bs-secondary-color, #64748b); white-space: nowrap; }
-        .gx-file-table--modern tbody tr { box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
-        .gx-file-table--modern tbody td { border: 0; background: var(--bs-body-bg, #fff); padding-top: .8rem; padding-bottom: .8rem; }
-        .gx-file-table--modern tbody td:first-child { border-radius: 12px 0 0 12px; }
-        .gx-file-table--modern tbody td:last-child { border-radius: 0 12px 12px 0; }
-        .gx-file-table--modern tbody tr:hover td { background: var(--bs-primary-bg-subtle, #eef4ff); }
-        .gx-file-table--modern tbody tr.table-warning td { background: #fffbeb; }
         .gx-avatar { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; background: var(--bs-primary-bg-subtle, #dbeafe); color: var(--bs-primary, #2563eb); font-weight: 700; font-size: .8rem; }
         .gx-chip { display: inline-block; padding: .15rem .55rem; border-radius: 999px; background: var(--bs-tertiary-bg, #f1f5f9); border: 1px solid var(--bs-border-color, #e2e8f0); font-size: .78rem; font-weight: 600; }
         .gx-status { display: inline-flex; align-items: center; gap: 6px; padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 600; }
