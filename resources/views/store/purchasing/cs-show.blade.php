@@ -37,31 +37,63 @@
 
     <x-flash />
 
-    {{-- One compact row: status, who made it, and the Cancel / Delete controls. --}}
-    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-        @include('store.purchasing._badge', ['status' => $cs->status, 'label' => $cs->statusLabel()])
-        <span class="small text-muted">Made by {{ $cs->creator?->name ?? '—' }} on {{ $cs->created_at?->dmy() }}</span>
-        @if($allowed === [])
-            <span class="text-muted small">· No action is waiting on you for this statement.</span>
-        @endif
-        <div class="ms-auto d-flex flex-wrap gap-2 align-items-start">
-            @if(auth()->user()?->hasRole('admin'))
-                <div>
-                    @include('store.purchasing._delete-modal', [
-                        'id' => 'deleteCsShow',
-                        'action' => route('store.purchasing.cs.destroy', $cs),
-                        'title' => 'Delete '.$cs->cs_no,
-                        'what' => 'This permanently removes '.$cs->cs_no.'. Its items go back on the To Purchase list. It cannot be deleted while it has a purchase order.',
-                    ])
+    @include('store.purchasing._doc-ui')
+    @php
+        $st = $cs->status;
+        $csCancelled = $st === 'cancelled';
+        $livePoCount = $cs->purchaseOrders->where('status', '!=', \App\Models\GsPurchaseOrder::STATUS_CANCELLED)->count();
+        $preparer = $cs->preparedBy ?? $cs->creator;
+        // The four steps of a statement and where this one stands. done / current / todo.
+        $csSteps = [
+            ['label' => 'Prepared', 'who' => $preparer?->name, 'at' => $cs->prepared_at ?? $cs->created_at,
+                'state' => $st === 'draft' ? 'current' : 'done', 'wait' => 'Send for checking'],
+            ['label' => 'Checked', 'who' => $cs->checkedBy?->name, 'at' => $cs->checked_at,
+                'state' => in_array($st, ['checked', 'approved'], true) ? 'done' : ($st === 'submitted' ? 'current' : 'todo'), 'wait' => 'Waiting now'],
+            ['label' => 'Approved', 'who' => $cs->approvedBy?->name, 'at' => $cs->approved_at,
+                'state' => $st === 'approved' ? 'done' : ($st === 'checked' ? 'current' : 'todo'), 'wait' => 'Waiting now'],
+            ['label' => 'Purchase order', 'who' => $livePoCount ? $livePoCount.' PO'.($livePoCount === 1 ? '' : 's').' made' : null, 'at' => null,
+                'state' => $st !== 'approved' ? 'todo' : ($livePoCount && $poPlan->where('items', '>', 0)->isEmpty() ? 'done' : 'current'), 'wait' => 'To be made'],
+        ];
+        $chosenTotal = $comparison['chosen_total'] ?? 0;
+    @endphp
+
+    <div class="po-hero">
+        <div class="po-hero-top">
+            <div class="po-hero-supplier">
+                <div class="po-k">Comparative Statement</div>
+                <div class="po-name">{{ $cs->suppliers->pluck('name')->filter()->implode(' · ') ?: '—' }}</div>
+                <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+                    @include('store.purchasing._badge', ['status' => $cs->status, 'label' => $cs->statusLabel()])
+                    <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ $cs->cs_date?->dmy() ?? $cs->created_at?->dmy() }}</span>
+                    <span>· Made by {{ $cs->creator?->name ?? '—' }}</span>
                 </div>
-            @endif
-            @if(in_array('cancel', $allowed, true))
-                <form method="POST" action="{{ route('store.purchasing.cs.cancel', $cs) }}" class="d-flex flex-wrap gap-2 align-items-start">@csrf
-                    <input type="text" name="reason" class="form-control form-control-sm @error('reason') is-invalid @enderror" style="min-width:220px;" maxlength="1000" placeholder="Why cancel?" aria-label="Reason for cancelling">
-                    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel Statement</button>
-                </form>
-            @endif
+            </div>
+            <div class="po-tiles">
+                <div class="po-tile"><div class="po-k">Items</div><div class="po-v">{{ $cs->items->count() }}</div></div>
+                <div class="po-tile"><div class="po-k">Suppliers</div><div class="po-v">{{ $cs->suppliers->count() }}</div></div>
+                @if($chosenTotal > 0)
+                    <div class="po-tile accent"><div class="po-k">Chosen total</div><div class="po-v">{{ number_format((float) $chosenTotal, 2) }}</div></div>
+                @endif
+            </div>
         </div>
+        @unless($csCancelled)
+            <div class="po-steps">
+                @foreach($csSteps as $s)
+                    <div class="po-step {{ $s['state'] }}">
+                        <span class="po-dot">@if($s['state'] === 'done')<i class="bi bi-check-lg" aria-hidden="true"></i>@else{{ $loop->iteration }}@endif</span>
+                        <div>
+                            <div class="po-s-label">{{ $s['label'] }}</div>
+                            <div class="po-s-sub">
+                                @if($s['state'] === 'current' && ! ($s['label'] === 'Purchase order' && $s['who'])){{ $s['wait'] }}
+                                @elseif($s['who']){{ $s['who'] }}@if($s['at']) · {{ $s['at']->format('d-M-Y') }}@endif
+                                @elseif($s['state'] === 'done')Done
+                                @else Not yet @endif
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endunless
     </div>
 
     @if($cs->status === 'draft' && $cs->return_note)
@@ -70,61 +102,86 @@
         </div>
     @endif
 
-    @if($cs->status === 'cancelled')
+    @if($csCancelled)
         <div class="alert alert-danger"><strong>Cancelled:</strong> {{ $cs->cancel_reason }}</div>
     @endif
 
-    {{-- What this user can do next. Same answer the routes use, so a button never leads to a 403. --}}
-    @if(array_intersect(['submit', 'check', 'approve', 'make_po', 'send_back'], $allowed))
-    <div class="card gx-stock-card mb-3">
-        <div class="gx-stock-card-body d-flex flex-wrap align-items-start gap-3">
-            @if(in_array('submit', $allowed, true))
-                <form method="POST" action="{{ route('store.purchasing.cs.submit', $cs) }}">@csrf
-                    <button class="btn btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Send for Checking</button>
-                </form>
-            @endif
+    {{-- One action bar. The buttons are the same answer the routes use, so a button never leads to a 403. --}}
+    <div class="po-bar">
+        @if(in_array('submit', $allowed, true))
+            <form method="POST" action="{{ route('store.purchasing.cs.submit', $cs) }}">@csrf
+                <button class="btn btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Send for Checking</button>
+            </form>
+        @endif
 
-            @if(in_array('check', $allowed, true))
-                <form method="POST" action="{{ route('store.purchasing.cs.check', $cs) }}">@csrf
-                    <button class="btn btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Mark as Checked</button>
-                </form>
-            @endif
+        @if(in_array('check', $allowed, true))
+            <form method="POST" action="{{ route('store.purchasing.cs.check', $cs) }}">@csrf
+                <button class="btn btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Mark as Checked</button>
+            </form>
+        @endif
 
-            @if(in_array('approve', $allowed, true))
-                <form method="POST" action="{{ route('store.purchasing.cs.approve', $cs) }}" class="d-flex flex-wrap gap-2 align-items-start">@csrf
-                    <input type="text" name="approver_note" class="form-control" style="min-width:280px;" maxlength="1000" placeholder="Approver note (optional)" aria-label="Approver note">
-                    <button class="btn btn-success"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Approve</button>
-                </form>
-            @endif
+        @if(in_array('approve', $allowed, true))
+            <form method="POST" action="{{ route('store.purchasing.cs.approve', $cs) }}" class="d-flex flex-wrap gap-2 align-items-center">@csrf
+                <input type="text" name="approver_note" class="form-control" style="min-width:260px;" maxlength="1000" placeholder="Approver note (optional)" aria-label="Approver note">
+                <button class="btn btn-success"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Approve</button>
+            </form>
+        @endif
 
-            @if(in_array('make_po', $allowed, true))
-                @php($toOrder = $poPlan->where('items', '>', 0)->count())
-                <form method="POST" action="{{ route('store.purchasing.po.preview', $cs) }}" data-po-form>@csrf
-                    <input type="hidden" name="basis" value="{{ $basis }}">
-                    <button class="btn btn-success"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>{{ $toOrder > 1 ? 'Preview All Purchase Orders (' . $toOrder . ')' : 'Preview Purchase Order' }}</button>
-                </form>
-            @endif
+        @if(in_array('make_po', $allowed, true))
+            @php($toOrder = $poPlan->where('items', '>', 0)->count())
+            <form method="POST" action="{{ route('store.purchasing.po.preview', $cs) }}" data-po-form>@csrf
+                <input type="hidden" name="basis" value="{{ $basis }}">
+                <button class="btn btn-success"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>{{ $toOrder > 1 ? 'Preview All Purchase Orders (' . $toOrder . ')' : 'Preview Purchase Order' }}</button>
+            </form>
+        @endif
 
-            @if(in_array('send_back', $allowed, true))
-                <form method="POST" action="{{ route('store.purchasing.cs.send-back', $cs) }}" class="d-flex flex-wrap gap-2 align-items-start">@csrf
-                    <input type="text" name="note" class="form-control @error('note') is-invalid @enderror" style="min-width:280px;" maxlength="1000" placeholder="What needs to be corrected?" aria-label="Reason for sending back">
-                    <button class="btn btn-outline-warning"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>Send Back</button>
-                </form>
+        @if(in_array('send_back', $allowed, true))
+            <button type="button" class="btn btn-outline-warning" data-reason-toggle="csSendBackBox" aria-expanded="{{ $errors->has('note') ? 'true' : 'false' }}" aria-controls="csSendBackBox">
+                <i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>Send Back
+            </button>
+        @endif
+
+        @if(! array_intersect(['submit', 'check', 'approve', 'make_po', 'send_back'], $allowed) && ! $csCancelled && $st !== 'approved')
+            <span class="small text-muted"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{{ $cs->statusLabel() }}</span>
+        @endif
+
+        <div class="po-bar-end">
+            <button type="button" id="csPreviewBtn" class="btn btn-sm btn-outline-primary" aria-expanded="false" aria-controls="csPreviewCard">
+                <i class="bi bi-eye me-1" aria-hidden="true"></i><span>Preview Statement</span>
+            </button>
+            @if(in_array('cancel', $allowed, true))
+                <button type="button" class="btn btn-sm btn-outline-danger" data-reason-toggle="csCancelBox" aria-expanded="{{ $errors->has('reason') ? 'true' : 'false' }}" aria-controls="csCancelBox">
+                    <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel Statement
+                </button>
+            @endif
+            @if(auth()->user()?->hasRole('admin'))
+                @include('store.purchasing._delete-modal', [
+                    'id' => 'deleteCsShow',
+                    'action' => route('store.purchasing.cs.destroy', $cs),
+                    'title' => 'Delete '.$cs->cs_no,
+                    'what' => 'This permanently removes '.$cs->cs_no.'. Its items go back on the To Purchase list. It cannot be deleted while it has a purchase order.',
+                ])
             @endif
         </div>
+
+        @if(in_array('send_back', $allowed, true))
+            <form method="POST" action="{{ route('store.purchasing.cs.send-back', $cs) }}" class="po-reason" id="csSendBackBox" @unless($errors->has('note')) hidden @endunless>@csrf
+                <input type="text" name="note" class="form-control form-control-sm @error('note') is-invalid @enderror" maxlength="1000" placeholder="What needs to be corrected?" aria-label="Reason for sending back">
+                <button class="btn btn-sm btn-warning"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>Confirm Send Back</button>
+                @error('note')<div class="text-danger small w-100">{{ $message }}</div>@enderror
+            </form>
+        @endif
+        @if(in_array('cancel', $allowed, true))
+            <form method="POST" action="{{ route('store.purchasing.cs.cancel', $cs) }}" class="po-reason" id="csCancelBox" @unless($errors->has('reason')) hidden @endunless>@csrf
+                <input type="text" name="reason" class="form-control form-control-sm @error('reason') is-invalid @enderror" maxlength="1000" placeholder="Reason for cancelling" aria-label="Reason for cancelling">
+                <button class="btn btn-sm btn-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Confirm Cancel</button>
+                @error('reason')<div class="text-danger small w-100">{{ $message }}</div>@enderror
+            </form>
+        @endif
     </div>
-    @endif
 
-    {{-- WHO THE PURCHASE ORDERS GO TO. By default each line is ordered from the supplier with the lowest
-         real price; a supplier that did not price a line (blank or 0) is ignored for it. The other
-         choice orders from the supplier the committee ticked on the CS. --}}
-    @if(in_array('make_po', $allowed, true) && ($poPlan->isNotEmpty() || ($unpricedLines ?? collect())->isNotEmpty()))
-        <div class="small text-muted mb-3">
-            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Each item is ordered from the supplier chosen (highlighted) on this statement. A supplier with no price on an item is ignored for it. You check the purchase order before it is generated.
-            @if(($unpricedLines ?? collect())->isNotEmpty())
-                <div class="text-warning mt-1">{{ $unpricedLines->count() }} item(s) have no usable price and cannot be ordered: {{ $unpricedLines->pluck('item_name')->take(4)->implode(', ') }}{{ $unpricedLines->count() > 4 ? '…' : '' }}</div>
-            @endif
-        </div>
+    @if(in_array('make_po', $allowed, true) && ($unpricedLines ?? collect())->isNotEmpty())
+        <div class="alert alert-warning py-2 small">{{ $unpricedLines->count() }} item(s) have no usable price and cannot be ordered: {{ $unpricedLines->pluck('item_name')->take(4)->implode(', ') }}{{ $unpricedLines->count() > 4 ? '…' : '' }}</div>
     @endif
 
     {{-- QUANTITY TO ORDER. The approved quantities are the start; change a line here before the
@@ -134,8 +191,7 @@
     @if(in_array('make_po', $allowed, true) && ($pendingLines ?? collect())->isNotEmpty())
         <div class="card gx-stock-card mb-3">
             <div class="gx-stock-card-body">
-                <h6 class="mb-1">Quantity to order</h6>
-                <p class="small text-muted mb-2">Change a quantity before making the purchase order. The rate stays as approved. Enter 0 to leave a line out for now. Quantities you do not change are ordered as approved.</p>
+                <div class="po-card-title"><i class="bi bi-123 text-primary" aria-hidden="true"></i>Quantity to order<span class="po-count">Enter 0 to leave a line out</span></div>
                 <div class="table-responsive">
                     <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                         <thead><tr><th>Item</th><th>Supplier</th><th class="text-end">Approved qty</th><th class="text-end">Rate</th><th class="text-end" style="width:140px;">Order qty</th><th class="text-end">Amount</th></tr></thead>
@@ -167,8 +223,7 @@
     @if($poPlan->count() > 1)
         <div class="card gx-stock-card mb-3">
             <div class="gx-stock-card-body">
-                <h6 class="mb-1">Purchase orders by supplier</h6>
-                <p class="small text-muted mb-2">The items go to the supplier chosen for each line, one purchase order per supplier. Make them together with the button above, or one supplier at a time here.</p>
+                <div class="po-card-title"><i class="bi bi-shop text-primary" aria-hidden="true"></i>Purchase orders by supplier<span class="po-count">One PO per supplier</span></div>
                 <div class="table-responsive">
                     <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
                         <thead><tr><th>Supplier</th><th class="text-end">Items to order</th><th class="text-end">Amount</th><th>Purchase orders made</th><th></th></tr></thead>
@@ -215,10 +270,7 @@
     @if($cs->purchaseOrders->isNotEmpty())
         <div class="card gx-stock-card mb-3">
             <div class="gx-stock-card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                    <h6 class="mb-0">Purchase orders</h6>
-                    <span class="small text-muted">{{ $livePos->count() }} active</span>
-                </div>
+                <div class="po-card-title"><i class="bi bi-file-earmark-text text-primary" aria-hidden="true"></i>Purchase orders<span class="po-count">{{ $livePos->count() }} active</span></div>
 
                 @if($livePos->isNotEmpty())
                     <div class="table-responsive">
@@ -278,7 +330,7 @@
         @php($money = fn ($n) => number_format((float) $n, 2))
         <div class="card gx-stock-card mb-3">
             <div class="gx-stock-card-body">
-                <h6 class="mb-2">Price comparison</h6>
+                <div class="po-card-title"><i class="bi bi-bar-chart text-primary" aria-hidden="true"></i>Price comparison</div>
                 <div class="table-responsive">
                     <table class="table gx-table table-sm align-middle mb-2" style="min-width:0">
                         <thead><tr><th>Supplier</th><th class="text-end">Items quoted</th><th class="text-end">Total of its quote</th><th class="text-end">Lowest on</th><th class="text-end">Chosen on</th><th class="text-end">Chosen amount</th></tr></thead>
@@ -328,12 +380,7 @@
         </div>
     @endif
 
-    {{-- The printed form stays hidden until asked for, so the page opens short. --}}
-    <div class="mb-3">
-        <button type="button" id="csPreviewBtn" class="btn btn-outline-primary" aria-expanded="false" aria-controls="csPreviewCard">
-            <i class="bi bi-eye me-1" aria-hidden="true"></i><span>Preview Statement</span>
-        </button>
-    </div>
+    {{-- The printed form stays hidden until Preview Statement is pressed, so the page opens short. --}}
     <div class="card gx-stock-card mb-5" id="csPreviewCard" hidden>
         <div class="gx-stock-card-body">
             <div class="table-responsive" style="min-width:0;">
