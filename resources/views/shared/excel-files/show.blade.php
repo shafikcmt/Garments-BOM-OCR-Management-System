@@ -1827,6 +1827,32 @@
     #excelDataTable thead th .pi-dec-open,
     #excelDataTable thead th .col-fill-open { height: 18px; padding: 0 6px; margin: 0 0 0 2px; vertical-align: middle; }
 
+    /* Header titles: at most two lines, cut with "..." (full name on hover),
+       so a long title can no longer make the header row tall. */
+    #excelDataTable thead th .header-title {
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+        overflow: hidden; max-width: 130px; line-height: 1.25;
+    }
+
+    /* Edge to edge: the sheet card has no outer gap, radius or side borders;
+       sections are told apart by colour and a hairline, not by space. */
+    .excel-work-card { border-radius: 0 !important; border-left: 0 !important; border-right: 0 !important; border-top: 0 !important; box-shadow: none !important; margin-top: 0 !important; margin-bottom: 0 !important; }
+    .order-summary-card { border-radius: 0 !important; border-left: 0 !important; border-right: 0 !important; box-shadow: none !important; margin-bottom: 0 !important; }
+
+    /* Row column: always frozen at the left edge, and laid out in fixed
+       slots (tick box, number right-aligned, lock icon) so numbers line up
+       whether or not a row is locked. */
+    #excelDataTable thead tr:first-child th:first-child,
+    #excelDataTable thead tr.filter-row th:first-child,
+    #excelDataTable tbody td:first-child { position: sticky; left: 0; box-shadow: 2px 0 0 #E2EAF2; }
+    #excelDataTable tbody td:first-child { z-index: 3; background: #fff !important; text-align: left !important; padding-left: 6px !important; }
+    #excelDataTable tbody tr:hover td:first-child { background: #F2F8FD !important; }
+    #excelDataTable tbody tr.row-is-selected > td:first-child { background: var(--po-tint, #E0F2FE) !important; }
+    #excelDataTable thead th { border-radius: 0 !important; }
+    #excelDataTable .row-no { display: inline-block; min-width: 24px; text-align: right; vertical-align: middle; }
+    #excelDataTable thead tr:first-child th:first-child { z-index: 9; }
+    #excelDataTable thead tr.filter-row th:first-child { z-index: 8; }
+
     /* Header: Freeze and the role chip share one line; filters a little lower. */
     .content #excelDataTable thead tr:first-child th { padding: 4px 6px 5px !important; }
     #excelDataTable thead th .header-title { margin-bottom: 2px; }
@@ -2381,7 +2407,7 @@
                                     data-col-index="{{ $loop->index }}"
                                     data-can-edit="{{ $canEditHeaderColumn ? '1' : '0' }}"
                                 >
-                                    <div class="header-title">{{ $header->header_name }}</div>
+                                    <div class="header-title" title="{{ $header->header_name }}">{{ $header->header_name }}</div>
                                     {{-- One small line of marks, so the label decides the column width:
                                          pin = Freeze, letter = owner department, fx = auto calculated.
                                          The full words stay as hidden text and as hover tips. --}}
@@ -2490,7 +2516,7 @@
                                             <input type="checkbox" class="form-check-input row-select" value="{{ $row->id }}">
                                         </label>
                                     @endif
-                                    {{ $row->row_number }}
+                                    <span class="row-no">{{ $row->row_number }}</span>
                                     {{-- No per-row Duplicate button. It repeated on
                                          every one of 50+ rows for an action used
                                          occasionally, which read as noise in the
@@ -5350,6 +5376,22 @@ document.addEventListener('DOMContentLoaded', function () {
     syncSheetHeadHeight();
     window.addEventListener('resize', syncSheetHeadHeight);
 
+    // The grid fills the screen exactly: viewport height minus the card's own
+    // toolbar and pager, so the page itself does not need to scroll (or show
+    // a second scroll bar) when the order details are hidden.
+    function fitSheetHeight() {
+        const wrap = document.querySelector('.excel-table-wrap');
+        const card = document.querySelector('.excel-work-card');
+        if (!wrap || !card || window.matchMedia('(max-width: 575px)').matches) return;
+        const c = card.getBoundingClientRect();
+        const w = wrap.getBoundingClientRect();
+        const chrome = (w.top - c.top) + (c.bottom - w.bottom);
+        wrap.style.maxHeight = Math.max(300, window.innerHeight - chrome) + 'px';
+    }
+    fitSheetHeight();
+    window.addEventListener('resize', fitSheetHeight);
+    document.getElementById('toggleColumnFilters')?.addEventListener('click', () => setTimeout(fitSheetHeight, 0));
+
     // "Column Filters" shows / hides the filter row under the headers.
     const filtersToggle = document.getElementById('toggleColumnFilters');
     function paintFiltersToggle() {
@@ -5463,7 +5505,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (id && pins.indexOf(String(id)) !== -1) pinned.push({ id: String(id), n: i + 1, w: th.getBoundingClientRect().width });
         });
 
-        let left = 0, css = '';
+        // Frozen columns start after the Row column, which is always frozen.
+        let left = ths[0] ? ths[0].getBoundingClientRect().width : 0, css = '';
         pinned.forEach(function (p, k) {
             const last = k === pinned.length - 1;
             const edge = last ? 'box-shadow: 3px 0 0 rgba(0,108,157,.35);' : '';

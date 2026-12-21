@@ -257,6 +257,8 @@ Merchandising and Admin work inquiries for the buyers they hold. Management can 
 - **Σ 1,250.50** (green): the total of the column for all rows that match your search or filter. It turns yellow while you have unsaved changes.
 - **Fill** and **.00**: fill one value into many rows, and set PI Amount decimals (only on the columns that have them).
 
+**Full-screen sheet.** The sheet now fills the whole screen with no empty border around it, and it fits the screen height exactly, so only the sheet itself scrolls. The **Row** column always stays on the left while you scroll sideways; row numbers line up, with the lock icon (if any) just after the number. Long column titles show on at most two lines and end with "..."; point at a title to read it in full.
+
 **Column filters.** The filter boxes under the column headers are hidden so more rows fit on the screen. To filter one column, press **Column Filters** (top right of the sheet, next to **My Columns**), type in the box under that column and press Enter. Press **Hide Filters** to hide the boxes again. When a column filter is in use, the boxes stay open so you can see and clear it. The browser remembers your choice. On a small laptop, press **Hide order details** and zoom the browser to 90% (Ctrl and minus) to see even more rows.
 
 **Editing a file across several pages.** A file shows 20, 50 or 100 rows at a time. You can filter by style, edit on one page, move to the next page, edit there too, and press **Save Changes** once. An orange note beside the button, for example "3 unsaved edits on other pages", tells you what is waiting; Save Changes saves them all together with this page's edits. The edits are kept in your browser until you save, so a page change or refresh does not lose them. Only your own browser holds them: if you switch computer before saving, they are gone.
@@ -1721,6 +1723,8 @@ One click links every line of that material for the buyer. Nothing is linked unl
 Each box has its own list and its own default. A supplier's own payment terms (set on the supplier) still come first for payment on a new PO. Changes to the list apply at once; the PO itself is saved with **Save**.
 
 **Alerts and your account are in the left menu.** On a computer screen there is no bar at the top of the page any more, so every page uses the full screen height. At the bottom of the left menu you find **Alerts** (the bell, with a red number when you have unread alerts) and your name and e-mail. Click **Alerts** to see your notifications. Click your name to open **Profile settings** and **Logout**; the program version is shown at the bottom of that menu. When the menu is collapsed, only the bell and your initials show: click them the same way. On a phone or small tablet the top bar stays, with the **Menu** button, **Alerts** and your name, as before.
+
+**No borders around pages.** On a computer screen, pages now start right next to the left menu and run to the right edge of the screen, with no empty gap around them; sections are told apart by colour and thin lines. The browser's scroll bar on the right is hidden. You can still scroll with the mouse wheel, the arrow keys or Page Up / Page Down.
 
 **Slim bottom bar.** The copyright line at the bottom of each page is gone on a computer screen (it is now in your name menu), so tables and their page buttons reach the bottom of the screen. In a Workspace file the row count and the **Previous / Next** page buttons sit on one slim line under the sheet.
 
