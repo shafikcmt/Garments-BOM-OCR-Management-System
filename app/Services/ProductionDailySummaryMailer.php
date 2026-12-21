@@ -74,7 +74,7 @@ class ProductionDailySummaryMailer
             return ['ok' => false, 'message' => 'No mail was delivered. The server is set to log mails only, not to send them. Admin must set up Mail (SMTP) under Admin, Settings, then send again.'];
         }
 
-        $mail = new ProductionDailySummaryMail($data, route('production_reports.index', ['month' => substr($data['date'], 0, 7)]));
+        $mail = new ProductionDailySummaryMail($data);
         $status = 'sent';
         $error = null;
 
@@ -87,7 +87,7 @@ class ProductionDailySummaryMailer
         }
 
         EmailLog::create([
-            'recipients' => implode(', ', $to), 'subject' => $mail->envelope()->subject, 'body' => 'Daily production summary for '.$data['date_label'].'.',
+            'recipients' => implode(', ', $to), 'subject' => $mail->envelope()->subject, 'body' => 'Daily production report for '.$data['date_label'].', with PDF and Excel attached.',
             'sent_by' => $sentBy, 'status' => $status, 'error' => $error,
         ]);
 

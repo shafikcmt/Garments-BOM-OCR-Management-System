@@ -8,7 +8,7 @@ use Carbon\Carbon;
 /** Everything the daily management mail says, for one date, as plain arrays. */
 class ProductionDailySummary
 {
-    public function __construct(private ProductionReportService $reports, private ProductionQualityShipmentService $quality)
+    public function __construct(private ProductionReportService $reports, private ProductionQualityShipmentService $quality, private ProductionOverviewService $overview)
     {
     }
 
@@ -44,7 +44,7 @@ class ProductionDailySummary
             $out = (int) $g->sum('output_qty');
 
             return ['line' => (int) $line, 'style' => $g->sortByDesc('output_qty')->first()->style, 'plan' => $plan, 'output' => $out, 'pct' => $plan > 0 ? round($out / $plan * 100, 1) : null];
-        })->values();
+        })->sortBy('line')->values();
 
         $follow = $lines->where('plan', '>', 0)->sortBy(fn ($l) => $l['pct'])->take(5)->values();
 
@@ -59,6 +59,9 @@ class ProductionDailySummary
             'date' => $day->toDateString(), 'date_label' => $day->format('l, d F Y'), 'month_label' => $day->format('F Y'),
             'today' => $today, 'mtd' => $d['kpi'], 'follow_up' => $follow, 'dhu_today' => $dhuToday, 'dhu_mtd' => $dhu['kpi'], 'dhu_target' => $dhu['target'],
             'top_defects' => $dhu['top_defects']->take(3)->values()->all(), 'ship' => $ship['kpi'], 'next_ship' => $ship['next_dates']->all(), 'checks' => $checks,
+            // The full report, so people with no login still see everything the dashboard shows.
+            'all_lines' => $lines->all(),
+            'overview' => $this->overview->build($month, $day->toDateString()),
         ];
     }
 }

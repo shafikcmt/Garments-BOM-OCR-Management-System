@@ -1485,7 +1485,10 @@ DHU means defects found per 100 pieces checked. The factory goal is below 5%.
 3. To add or correct a row by hand, use "Add or update a shipment row". Rows from an Excel upload can only be replaced by uploading again.
 
 ### Daily summary mail to management
-- Every day the system emails a one-page summary (output against plan, month to date, DHU, shipment, lines to follow up, next ex-factory dates, data checks) for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).
+- Every day the system emails the full production report (output against plan, month to date, DHU, shipment, lines to follow up, next ex-factory dates, data checks) for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).
+- **The whole report is inside the mail.** Below the summary it shows production by stage (cutting, sewing, finishing, shipped), floor-wise numbers, what needs attention, every line for that day, a day-by-day table and a line-wise table for the month.
+- **The same report is attached** as a PDF (to print or forward) and an Excel file (sheets: Summary, Lines Today, Daily, Lines Month, Floors, Ex-factory).
+- The mail has no link into the system, because many people on the list have no login. Everything they need is in the mail and the two files.
 - **Who gets it and when:** open **Production Reports**, then **Mail Recipients**. This screen is for people who hold the permission "Daily Summary Mail (send now / manage recipients)". Admin always has it.
 - **If the screen shows "Mail is not connected":** the server is not set up to send real mail, so nobody receives anything and **Send now** shows a red message instead of success. Admin opens **Settings, Mail (SMTP)** and fills the mail server details (see the Mail (SMTP) section).
 

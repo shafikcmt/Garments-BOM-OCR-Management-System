@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Production;
 
+use App\Exports\ProductionReportWorkbook;
 use App\Exports\VendorSheetExport;
 use App\Http\Controllers\Controller;
 use App\Models\ProductionDhuEntry;
@@ -60,13 +61,9 @@ class ProductionReportController extends Controller
 
         $d = $this->reports->build($request->query('month'), $request->query('source', 'any'));
 
-        if ($request->query('part') === 'daily') {
-            $rows = $d['daily']->map(fn ($r) => [$r['date'], $r['line_plan'], $r['dpr_plan'], $r['output'], $r['variance'], $r['pct'], $r['zero'], $r['running'], $r['eff']])->all();
-            $export = new VendorSheetExport('Daily', ['Date', 'Line Plan', 'DPR Plan', 'Output', 'Variance', 'Achieved %', 'Zero-output Lines', 'Running Lines', 'Efficiency %'], $rows);
-        } else {
-            $rows = $d['lines']->map(fn ($r) => ['Line '.str_pad($r['line'], 2, '0', STR_PAD_LEFT), $r['plan'], $r['output'], $r['pct'], $r['run'], $r['zero'], $r['planned_zero'], $r['changes'], $r['avg'], $r['eff']])->all();
-            $export = new VendorSheetExport('Lines', ['Line', 'DPR Plan', 'Output', 'Achieved %', 'Running Days', 'Zero-output Days', 'Planned, Zero', 'Style Changes', 'Avg Output / Running Day', 'Efficiency %'], $rows);
-        }
+        $export = $request->query('part') === 'daily'
+            ? new VendorSheetExport('Daily', ProductionReportWorkbook::DAILY_HEADINGS, ProductionReportWorkbook::dailyRows($d['daily']))
+            : new VendorSheetExport('Lines', ProductionReportWorkbook::LINE_HEADINGS, ProductionReportWorkbook::lineRows($d['lines']));
 
         return Excel::download($export, "production-{$request->query('part')}-{$d['month']}.xlsx");
     }
