@@ -1802,6 +1802,31 @@
     .excel-work-card .sheet-pager .pager-ellipsis { height: 26px; min-width: 28px; padding: 3px 8px; border-radius: 6px; }
     .excel-work-card .sheet-pager .pager-btn { min-width: 0; }
 
+    /* Narrow columns: header marks are icons, not words, so a column is only
+       as wide as its title (which wraps) or its data needs. */
+    .content #excelDataTable thead tr:first-child th:not(:first-child),
+    .content #excelDataTable thead tr.filter-row th:not(:first-child) { min-width: 92px !important; }
+    #excelDataTable thead th .header-title { max-width: 150px; white-space: normal; word-break: normal; overflow-wrap: normal; }
+    .content #excelDataTable input.form-control { min-width: 84px; }
+    #excelDataTable thead th .formula-chip { text-transform: none; }
+    #excelDataTable .excel-readonly-cell { min-width: 84px; }
+    .content #excelDataTable .filter-input { min-width: 0; width: 100%; }
+    .content #excelDataTable input[type="date"].form-control { min-width: 112px; }
+    #excelDataTable thead th .col-pin-btn { width: 20px; min-width: 20px; padding: 0 !important; justify-content: center; }
+    #excelDataTable thead th .col-pin-btn.is-pinned { background: var(--po-blue, #006C9D); border-color: var(--po-blue, #006C9D); color: #fff; }
+    #excelDataTable thead th .role-chip,
+    #excelDataTable thead th .formula-chip { width: 18px; height: 18px; padding: 0; justify-content: center; border-radius: 50%; font-size: 9.5px; font-weight: 800; cursor: default; }
+    #excelDataTable thead th .formula-chip { width: 20px; border-radius: 5px; font-style: italic; }
+    #excelDataTable thead th.role-merchant .role-chip { background: #dbeafe; color: #1d4ed8; }
+    #excelDataTable thead th.role-commercial .role-chip { background: #ffedd5; color: #c2410c; }
+    #excelDataTable thead th.role-supply-chain .role-chip { background: #dcfce7; color: #15803d; }
+    #excelDataTable thead th.role-production .role-chip { background: #ede9fe; color: #6d28d9; }
+    #excelDataTable thead th.role-accounts .role-chip { background: #fee2e2; color: #b91c1c; }
+    #excelDataTable thead th.role-store .role-chip { background: #ccfbf1; color: #0f766e; }
+    #excelDataTable thead th .pi-total-chip { display: table; margin: 2px auto 0; padding: 1px 6px; font-size: 10px; border-radius: 5px; }
+    #excelDataTable thead th .pi-dec-open,
+    #excelDataTable thead th .col-fill-open { height: 18px; padding: 0 6px; margin: 0 0 0 2px; vertical-align: middle; }
+
     /* Header: Freeze and the role chip share one line; filters a little lower. */
     .content #excelDataTable thead tr:first-child th { padding: 4px 6px 5px !important; }
     #excelDataTable thead th .header-title { margin-bottom: 2px; }
@@ -2357,27 +2382,30 @@
                                     data-can-edit="{{ $canEditHeaderColumn ? '1' : '0' }}"
                                 >
                                     <div class="header-title">{{ $header->header_name }}</div>
-                                    <button type="button" class="col-pin-btn" data-pin-header="{{ $header->id }}" aria-pressed="false"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i><span>Freeze</span></button>
+                                    {{-- One small line of marks, so the label decides the column width:
+                                         pin = Freeze, letter = owner department, fx = auto calculated.
+                                         The full words stay as hidden text and as hover tips. --}}
+                                    <button type="button" class="col-pin-btn" data-pin-header="{{ $header->id }}" aria-pressed="false" title="Freeze column"><i class="bi bi-pin-angle" aria-hidden="true"></i><span class="visually-hidden">Freeze</span></button>
                                     <div class="header-meta">
-                                        <span class="role-chip">{{ $roleLabel }}</span>
+                                        <span class="role-chip" title="{{ $roleLabel }} column"><span aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($roleLabel, 0, 1)) }}</span><span class="visually-hidden">{{ $roleLabel }}</span></span>
                                         @if($isHeaderCalculated)
-                                            <span class="formula-chip">Auto</span>
+                                            <span class="formula-chip" title="Auto calculated"><span aria-hidden="true">fx</span><span class="visually-hidden">Auto</span></span>
                                         @endif
                                     </div>
                                     {{-- Opens the decimals popover. The column is calculated, so it cannot be typed
                                          into; this (or a double-click on a PI Amount cell) is how its precision is set. --}}
                                     @if(($canSetPiDecimals ?? false) && in_array($header->id, $piAmountHeaderIds ?? [], true))
-                                        <button type="button" class="pi-dec-open" id="piDecOpen">Set decimals</button>
+                                        <button type="button" class="pi-dec-open" id="piDecOpen" title="Set decimals">.00</button>
                                     @endif
                                     {{-- Terms and dates are usually the same for a whole PO, so one value can be
                                          applied to every editable row on screen instead of typing it 20 times. --}}
                                     @if($canEditHeaderColumn && preg_match('/\bpi\s*(number|no)\b|delivery\s*term|payment\s*term|ship\s*mode|incoterm|committed\s*(ex\s*mill|eta)|ex[\s-]*mill/i', (string) $header->header_name) && stripos((string) $header->header_name, 'consolidator') === false)
-                                        <button type="button" class="pi-dec-open col-fill-open" data-fill-header="{{ $header->id }}" data-fill-label="{{ $header->header_name }}"><i class="bi bi-arrow-down-square me-1" aria-hidden="true"></i>Fill all rows</button>
+                                        <button type="button" class="pi-dec-open col-fill-open" data-fill-header="{{ $header->id }}" data-fill-label="{{ $header->header_name }}"><i class="bi bi-arrow-down-square me-1" aria-hidden="true"></i>Fill<span class="visually-hidden"> all rows</span></button>
                                     @endif
                                     {{-- Sum of this column over every row the search/filter matches. --}}
                                     @if(isset($columnTotals[$header->id]))
                                         <div class="pi-total-chip" data-total-header="{{ $header->id }}" data-total-base="{{ $columnTotals[$header->id] }}" title="Total {{ $header->header_name }} of the {{ $filteredRowCount }} matching row(s), all pages. Updates as you edit, before you save.">
-                                            Total <b class="pi-total-num">{{ number_format($columnTotals[$header->id], 2) }}</b> <span>({{ $filteredRowCount }} {{ \Illuminate\Support\Str::plural('row', $filteredRowCount) }})</span>
+                                            <span aria-hidden="true">&Sigma;</span><span class="visually-hidden">Total</span> <b class="pi-total-num">{{ number_format($columnTotals[$header->id], 2) }}</b>
                                         </div>
                                     @endif
                                 </th>
@@ -5451,6 +5479,7 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.classList.toggle('is-pinned', on);
             btn.setAttribute('aria-pressed', on ? 'true' : 'false');
             btn.querySelector('span').textContent = on ? 'Unfreeze' : 'Freeze';
+            btn.title = on ? 'Unfreeze column' : 'Freeze column';
         });
         unfreezeAll?.classList.toggle('d-none', pinned.length === 0);
     }
