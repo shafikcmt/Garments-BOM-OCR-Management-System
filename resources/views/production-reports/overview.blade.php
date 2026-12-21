@@ -14,8 +14,7 @@
 
 @section('content')
 <div class="container-fluid">
-    <x-page-header icon="speedometer2" eyebrow="Production" title="Production Overview"
-                   copy="Humana total: cutting, sewing, finishing, shipment, efficiency and quality in one view.">
+    <x-page-header icon="speedometer2" eyebrow="Production" title="Production Overview">
         <x-slot:actions>
             @can('production_reports.mail.send')
                 <form method="POST" action="{{ route('production_reports.mail.send') }}" class="d-inline" onsubmit="return confirm('Send the daily summary mail to all active recipients now?')">@csrf
@@ -37,182 +36,138 @@
         </div></div>
     @else
         @php
-            $sew = $d['sewing']; $src = $d['sources']; $ship = $d['ship']; $dhu = $d['dhu']; $su = $ship['upto']; $sn = $ship['next'];
-            $allFloors = $d['floor'] === null;
-        @endphp
-
-        <div class="ov-banner mb-3">
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                <div>
-                    <div class="small text-uppercase text-muted fw-semibold" style="letter-spacing:.06em">Humana Apparels · Sewing, shipment</div>
-                    <div class="fs-4 fw-bold" style="color:#0f1b4d">Report date: {{ $d['up_to_label'] }}</div>
-                    <div class="small text-muted">Cumulative {{ $d['range_label'] }} · {{ $sew['days'] }} DPR day(s) · {{ $d['floor_label'] }}</div>
-                </div>
-                <div class="d-flex flex-wrap gap-2 justify-content-end">
-                    <span class="ov-chip"><i class="bi bi-check2-circle" aria-hidden="true"></i>DPR to {{ $src['dpr_to'] }}</span>
-                    <span class="ov-chip {{ $src['has_ship'] ? '' : 'warn' }}"><i class="bi bi-truck" aria-hidden="true"></i>{{ $src['has_ship'] ? 'Shipment as of '.$src['ship_asof'] : 'No shipment file' }}</span>
-                    <span class="ov-chip {{ $src['has_buildup'] ? '' : 'warn' }}"><i class="bi bi-layers" aria-hidden="true"></i>{{ $src['has_buildup'] ? 'Cutting and finishing loaded' : 'No build-up sheet' }}</span>
-                    <span class="ov-chip {{ $src['has_dhu'] ? '' : 'warn' }}"><i class="bi bi-shield-check" aria-hidden="true"></i>{{ $src['has_dhu'] ? 'DHU loaded' : 'No DHU file' }}</span>
-                    @if($src['missing'])<span class="ov-chip warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>DPR missing: {{ $src['missing'][0] }}{{ count($src['missing']) > 1 ? ' +'.(count($src['missing']) - 1).' more' : '' }}</span>@endif
-                </div>
-            </div>
-        </div>
-
-        <div class="ov-sentence mb-3"><b>Summary</b> · {{ $d['sentence'] }}</div>
-
-        {{-- Row 1: the four stage cards --}}
-        @php
-            $cut = $d['stages']['cutting'] ?? null; $fin = $d['stages']['finishing'] ?? null;
-            $cards = [
-                ['label' => 'Cutting', 'icon' => 'scissors', 'has' => $cut['has'] ?? false, 'actual' => $cut['actual'] ?? 0, 'plan' => $cut['plan'] ?? 0, 'pct' => $cut['pct'] ?? null, 'var' => $cut['var'] ?? 0, 'avg' => $cut['avg'] ?? 0, 'plan_avg' => $cut['plan_avg'] ?? 0, 'all' => true],
-                ['label' => 'Sewing', 'icon' => 'vector-pen', 'has' => true, 'actual' => $sew['output'], 'plan' => $sew['plan'], 'pct' => $sew['pct'], 'var' => $sew['var'], 'avg' => $sew['avg_day'], 'plan_avg' => $sew['plan_day'], 'all' => false],
-                ['label' => 'Finishing', 'icon' => 'box-seam', 'has' => $fin['has'] ?? false, 'actual' => $fin['actual'] ?? 0, 'plan' => $fin['plan'] ?? 0, 'pct' => $fin['pct'] ?? null, 'var' => $fin['var'] ?? 0, 'avg' => $fin['avg'] ?? 0, 'plan_avg' => $fin['plan_avg'] ?? 0, 'all' => true],
-            ];
-        @endphp
-        <div class="row g-3 mb-3">
-            @foreach($cards as $c)
-                @php [$st, $tn] = $c['has'] ? $status($c['pct']) : ['No data', 'secondary']; @endphp
-                <div class="col-md-6 col-xl-3"><div class="ov-card {{ $tn }}">
-                    <div class="t"><span><i class="bi bi-{{ $c['icon'] }} me-1" aria-hidden="true"></i>{{ $c['label'] }} · {{ $d['range_label'] }}</span>@if($c['all'] && ! $allFloors)<span class="ov-tag">All floors</span>@endif</div>
-                    @if($c['has'])
-                        <div class="big">{{ $n($c['actual']) }} <span class="of">of {{ $n($c['plan']) }}</span></div>
-                        <div class="ov-bar"><i style="width:{{ min(100, $c['pct'] ?? 0) }}%"></i></div>
-                        <div class="d-flex justify-content-between align-items-center"><span class="pct">{{ $p($c['pct']) }}</span><span class="ov-pill {{ $tn }}">{{ $st }}</span></div>
-                        <div class="ov-sub mt-1"><span class="{{ $tone($c['var']) }}">{{ $sg($c['var']) }} pcs ({{ $c['plan'] > 0 ? $sg(round($c['var'] / $c['plan'] * 100, 1)).'%' : '—' }})</span><br>Average per day <b>{{ $n($c['avg']) }}</b> vs plan {{ $n($c['plan_avg']) }}</div>
-                    @else
-                        <div class="ov-sub py-3">Upload the DPR workbook (it holds the "Build up plan Vs. actual" sheet) to see {{ strtolower($c['label']) }}.</div>
-                    @endif
-                </div></div>
-            @endforeach
-            @php [$sst, $stn] = $su['order'] > 0 ? $status($su['pct']) : ['No data', 'secondary']; @endphp
-            <div class="col-md-6 col-xl-3"><div class="ov-card {{ $stn }}">
-                <div class="t"><span><i class="bi bi-truck me-1" aria-hidden="true"></i>Shipped · up to {{ \Illuminate\Support\Carbon::parse($d['up_to'])->format('j M') }}</span>@if(! $allFloors)<span class="ov-tag">All floors</span>@endif</div>
-                @if($su['order'] > 0)
-                    <div class="big">{{ $n($su['ship']) }} <span class="of">of {{ $n($su['order']) }}</span></div>
-                    <div class="ov-bar"><i style="width:{{ min(100, $su['pct'] ?? 0) }}%"></i></div>
-                    <div class="d-flex justify-content-between align-items-center"><span class="pct">{{ $p($su['pct']) }}</span><span class="ov-pill {{ $stn }}">{{ $sst }}</span></div>
-                    <div class="ov-sub mt-1"><span class="{{ $tone($su['var']) }}">{{ $sg($su['var']) }} pcs not shipped</span><br>{{ $d['month_label'] }}: shipped <b>{{ $n($ship['month']['ship']) }}</b> of {{ $n($ship['month']['order']) }} · {{ $p($ship['month']['pct']) }}<br>FOB <b>${{ number_format($su['fob_ship'] / 1000, 1) }}K</b> of ${{ number_format($su['fob_plan'] / 1000, 1) }}K ({{ $p($su['fob_pct']) }})</div>
-                @else
-                    <div class="ov-sub py-3">Upload the Style Wise Shipment Plan to see shipments.</div>
-                @endif
-            </div></div>
-        </div>
-
-        {{-- Row 2: five quick-read cards --}}
-        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-3 mb-3">
-            <div class="col"><div class="ov-card {{ $sew['eff_gap'] === null ? '' : ($sew['eff_gap'] >= -0.5 ? 'success' : ($sew['eff_gap'] >= -3 ? 'warning' : 'danger')) }}">
-                <div class="t">Efficiency · {{ $d['range_label'] }}</div>
-                <div class="big sm">{{ $p($sew['eff']) }}</div>
-                <div class="ov-sub">plan {{ $p($sew['eff_plan']) }} · <span class="{{ $tone($sew['eff_gap']) }}">{{ $pp($sew['eff_gap']) }}</span></div>
-                <div class="ov-sub mt-2">@foreach($d['floors'] as $f)<div>{{ explode(' ', $f['label'])[0] }} <b>{{ $p($f['eff']) }}</b> vs {{ $p($f['eff_plan']) }} <span class="{{ $tone($f['eff_gap']) }}">{{ $pp($f['eff_gap']) }}</span></div>@endforeach</div>
-            </div></div>
-            <div class="col"><div class="ov-card">
-                <div class="t">Average sewing output</div>
-                <div class="big sm">{{ $n($sew['avg_day']) }} <span class="of">per day</span></div>
-                <div class="ov-sub">plan {{ $n($sew['plan_day']) }} · <span class="{{ $tone($sew['avg_day'] - $sew['plan_day']) }}">{{ $sg($sew['avg_day'] - $sew['plan_day']) }}</span></div>
-                <div class="ov-sub mt-2">Per running line <b>{{ $n($sew['avg_line']) }}</b> vs plan {{ $n($sew['plan_line']) }}<br><span class="{{ $tone($sew['avg_line_gap']) }}">{{ $sg($sew['avg_line_gap']) }} ({{ $sew['avg_line_pct'] === null ? '—' : $sg($sew['avg_line_pct']).'%' }})</span></div>
-            </div></div>
-            <div class="col"><div class="ov-card {{ $sew['zero'] >= 50 ? 'danger' : ($sew['zero'] > 0 ? 'warning' : 'success') }}">
-                <div class="t">Zero output days</div>
-                <div class="big sm">{{ $sew['zero'] }}</div>
-                <div class="ov-sub">Empty lines a day · of {{ $sew['lines'] }}<br>Plan <b>{{ $sew['empty_plan'] }}</b> · Actual <b class="{{ $sew['empty_actual'] > $sew['empty_plan'] ? 'ov-neg' : '' }}">{{ $sew['empty_actual'] }}</b></div>
-                <div class="ov-sub mt-2">Had plan, zero output: <b>{{ $sew['planned_zero'] }}</b><br>Most: {{ collect($sew['top_zero'])->map(fn ($z) => 'Line '.str_pad($z['line'], 2, '0', STR_PAD_LEFT).' ('.$z['days'].')')->implode(', ') ?: '—' }}</div>
-            </div></div>
-            <div class="col"><div class="ov-card">
-                <div class="t">Style changes</div>
-                <div class="big sm">{{ $sew['changes'] }}</div>
-                <div class="ov-sub">Average <b>{{ $sew['changes_avg'] }}</b> per line</div>
-                <div class="ov-sub mt-2">Two or more changes:<br>{{ collect($sew['change_lines'])->map(fn ($l) => 'Line '.str_pad($l, 2, '0', STR_PAD_LEFT))->implode(', ') ?: 'None' }}</div>
-            </div></div>
-            @php $dk = $dhu['kpi'] ?? null; $dTone = ! ($dhu['has_data'] ?? false) || $dk['dhu'] === null ? 'secondary' : ($dk['dhu'] <= $dhu['target'] ? 'success' : ($dk['dhu'] <= $dhu['target'] * 1.5 ? 'warning' : 'danger')); @endphp
-            <div class="col"><div class="ov-card {{ $dTone }}">
-                <div class="t">DHU quality</div>
-                @if($dhu['has_data'] ?? false)
-                    <div class="big sm">{{ $p($dk['dhu']) }}</div>
-                    <div class="ov-sub">target below {{ $dhu['target'] }}% · RFT {{ $p($dk['rft']) }}</div>
-                    <div class="ov-sub mt-2">{{ $n($dk['defects']) }} defects in {{ $n($dk['check']) }} checked<br>Days over target <b>{{ $dk['days_over'] }}</b> of {{ $dk['days'] }}<br>Worst: {{ ($w = $dhu['worst_lines']->first()) ? 'Line '.str_pad($w['line'], 2, '0', STR_PAD_LEFT).' ('.$p($w['dhu']).')' : '—' }}</div>
-                @else
-                    <div class="ov-sub py-3">Upload the Daily Sewing DHU report to see quality here.</div>
-                @endif
-            </div></div>
-        </div>
-
-        {{-- Floor-wise --}}
-        <h2 class="h6 mb-2">Floor-wise · {{ $d['range_label'] }}</h2>
-        <div class="row g-3 mb-3">
-            @foreach($d['floors'] as $f)
-                @php [$fst, $ftn] = $status($f['pct']); @endphp
-                <div class="col-lg-4"><div class="ov-card {{ $ftn }}">
-                    <div class="t"><span>{{ $f['label'] }} <span class="text-muted fw-normal">· {{ $f['range'] }}</span></span><span class="ov-pill {{ $ftn }}">{{ $fst }}</span></div>
-                    <div class="d-flex align-items-baseline gap-2"><span class="big">{{ $p($f['pct']) }}</span><span class="of">of plan</span></div>
-                    <div class="ov-bar"><i style="width:{{ min(100, $f['pct'] ?? 0) }}%"></i></div>
-                    <div class="ov-kv"><div><span>Plan</span><b>{{ $n($f['plan']) }}</b></div><div><span>Actual</span><b>{{ $n($f['output']) }}</b></div><div><span>Variance</span><b class="{{ $tone($f['var']) }}">{{ $sg($f['var']) }}</b></div></div>
-                    <div class="ov-sub">Output per running line <b>{{ $n($f['avg_line']) }}</b> vs plan {{ $n($f['plan_line']) }} · <span class="{{ $tone($f['avg_line_gap']) }}">{{ $sg($f['avg_line_gap']) }}</span><br>
-                        Efficiency <b>{{ $p($f['eff']) }}</b> vs {{ $p($f['eff_plan']) }} · <span class="{{ $tone($f['eff_gap']) }}">{{ $pp($f['eff_gap']) }}</span><br>
-                        Empty lines a day <b>{{ $f['empty_actual'] }}</b> vs plan {{ $f['empty_plan'] }} (of {{ $f['lines_total'] }}) · Zero days <b>{{ $f['zero'] }}</b> · Style changes <b>{{ $f['changes'] }}</b></div>
-                </div></div>
-            @endforeach
-        </div>
-
-        {{-- Shipment vs production --}}
-        @if($ship['has'])
-            <h2 class="h6 mb-2">Shipment vs production · as of {{ \Illuminate\Support\Carbon::parse($d['up_to'])->format('j M') }}</h2>
-            <div class="row g-3 mb-3">
-                <div class="col-lg-5"><div class="ov-card {{ $stn }}">
-                    <div class="t">Up to {{ \Illuminate\Support\Carbon::parse($d['up_to'])->format('j M') }}</div>
-                    <div class="big sm">{{ $n($su['ship']) }} <span class="of">of {{ $n($su['order']) }} pcs shipped · {{ $p($su['pct']) }}</span></div>
-                    <div class="ov-bar"><i style="width:{{ min(100, $su['pct'] ?? 0) }}%"></i></div>
-                    <div class="ov-sub">Not shipped <b class="{{ $su['left'] > 0 ? 'ov-neg' : '' }}">{{ $n($su['left']) }} pcs</b></div>
-                    <div class="ov-sub mt-2">Packed {{ $n($su['pack']) }} · Sewing output {{ $n($su['output']) }} · Cutting {{ $n($su['cutting']) }} (orders due up to this date)</div>
-                </div></div>
-                <div class="col-lg-7"><div class="ov-card">
-                    <div class="t"><span>Upcoming orders ({{ $sn['from'] ?? '—' }}–{{ $sn['to'] ?? '—' }}) · {{ $n($sn['order']) }} pcs</span><span class="ov-tag">progress on these orders only</span></div>
-                    @foreach([['Cutting', 'cutting', 'cutting_pct'], ['Sewing input', 'input', 'input_pct'], ['Sewing output', 'output', 'output_pct'], ['Packed', 'pack', 'pack_pct']] as [$lb, $k, $pk])
-                        <div class="ov-row"><span class="l">{{ $lb }}</span><span class="bar"><i style="width:{{ min(100, $sn[$pk] ?? 0) }}%"></i></span><span class="v"><b>{{ $p($sn[$pk]) }}</b> · {{ $n($sn[$k]) }}</span></div>
-                    @endforeach
-                    <div class="ov-sub mt-2">To sew <b>{{ $n($sn['to_sew']) }}</b> pcs · To pack <b>{{ $n($sn['to_pack']) }}</b> pcs</div>
-                    @if($ship['by_date']->isNotEmpty())
-                        <div class="ov-sub mt-2"><b>Next ex-factory dates</b></div>
-                        @foreach($ship['by_date']->take(3) as $sd)
-                            <div class="ov-row"><span class="l">{{ $sd['label'] }}</span><span class="bar"><i style="width:{{ min(100, $sd['pack_pct'] ?? 0) }}%;background:{{ ($sd['pack_pct'] ?? 0) >= 95 ? '#16a34a' : (($sd['pack_pct'] ?? 0) >= 80 ? '#f59e0b' : '#dc2626') }}"></i></span><span class="v"><b>{{ $p($sd['pack_pct']) }}</b> packed · {{ $n($sd['left']) }} left</span></div>
-                        @endforeach
-                    @endif
-                </div></div>
-            </div>
-        @endif
-
-        {{-- Day trend --}}
-        @php
+            $c = app(\App\Services\ProductionOverviewService::class)->cards($d);
+            $sew = $d['sewing']; $src = $d['sources']; $ship = $d['ship']; $su = $ship['upto']; $sn = $ship['next'];
+            $upTo = \Illuminate\Support\Carbon::parse($d['up_to'])->format('j M');
             $maxQ = max(1, (int) $d['daily']->max(fn ($r) => max($r['dpr_plan'], $r['output'])));
             $maxE = max(1, (float) $d['daily']->max(fn ($r) => max($r['eff'] ?? 0, $r['eff_plan'] ?? 0)));
         @endphp
+        <style>
+            .mx-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; margin-bottom:12px; }
+            .mx-head h2 { font-size:18px; font-weight:700; color:#0f1b4d; margin:0; }
+            .mx-head .m { font-size:13px; color:#5d6a89; }
+            .mx-flag { font-size:12px; padding:2px 9px; border-radius:999px; background:#fff4dd; color:#7a4d00; border:1px solid #f3d28c; }
+            .mx-tile { border:1px solid #e3e8f4; border-radius:12px; background:#fff; padding:14px 16px; height:100%; --c:#94a3b8; --t:#64748b; }
+            .mx-tone { --c:#94a3b8; --t:#64748b; } .mx-tile.success, .mx-tone.success { --c:#16a34a; --t:#0b6b4a; } .mx-tile.warning, .mx-tone.warning { --c:#f59e0b; --t:#8a5a00; } .mx-tile.danger, .mx-tone.danger { --c:#dc2626; --t:#b42318; }
+            .mx-tile .h { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:600; color:#5d6a89; text-transform:uppercase; letter-spacing:.04em; }
+            .mx-tile .v { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:26px; font-weight:800; color:#0f1b4d; line-height:1.15; margin-top:6px; font-variant-numeric:tabular-nums; }
+            .mx-tile .v small { font-size:13px; font-weight:500; color:#5d6a89; }
+            .mx-tile .bar { height:6px; border-radius:4px; background:#edf1f8; margin:10px 0 8px; overflow:hidden; } .mx-tile .bar i { display:block; height:100%; background:var(--c); }
+            .mx-tile .f { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12.5px; white-space:nowrap; }
+            .mx-tile .pc { font-size:16px; font-weight:800; color:var(--t); }
+            .mx-tile.secondary .v { color:#94a3b8; font-size:20px; }
+            .mx-pill { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; color:var(--t); background:color-mix(in srgb, var(--c) 14%, #fff); }
+            .mx-neg { color:#b42318; font-weight:600; } .mx-pos { color:#0b6b4a; font-weight:600; }
+            .mx-strip { display:grid; grid-template-columns:repeat(4,1fr); border:1px solid #e3e8f4; border-radius:12px; background:#fff; }
+            .mx-strip > div { padding:12px 16px; border-left:1px solid #eef1f7; } .mx-strip > div:first-child { border-left:0; }
+            .mx-strip .l { font-size:12px; color:#5d6a89; } .mx-strip .n { font-size:20px; font-weight:700; color:#0f1b4d; font-variant-numeric:tabular-nums; } .mx-strip .s { font-size:12px; }
+            @media (max-width: 767px) { .mx-strip { grid-template-columns:repeat(2,1fr); } .mx-strip > div:nth-child(3) { border-left:0; } }
+            .mx-card { border:1px solid #e3e8f4; border-radius:12px; background:#fff; padding:14px 16px; height:100%; }
+            .mx-card h3 { font-size:14px; font-weight:700; color:#1b2b4f; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+            .mx-card h3 span { font-size:12px; font-weight:500; color:#5d6a89; }
+            table.mx-t { width:100%; font-size:13px; } table.mx-t th { font-size:11.5px; font-weight:600; color:#5d6a89; text-transform:uppercase; letter-spacing:.03em; padding:6px 8px; border-bottom:1px solid #e3e8f4; white-space:nowrap; }
+            table.mx-t td { padding:9px 8px; border-bottom:1px solid #f0f3f9; font-variant-numeric:tabular-nums; vertical-align:middle; } table.mx-t tr:last-child td { border-bottom:0; }
+            .mx-mbar { display:flex; align-items:center; gap:8px; min-width:150px; } .mx-mbar .b { flex:1; height:6px; border-radius:4px; background:#edf1f8; overflow:hidden; } .mx-mbar .b i { display:block; height:100%; }
+            .mx-leg { font-size:12px; color:#5d6a89; display:flex; gap:12px; } .mx-leg i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+        </style>
+
+        <div class="mx-head">
+            <h2>{{ $d['up_to_label'] }}</h2>
+            <span class="m">{{ $d['range_label'] }} · {{ $sew['days'] }} days · {{ $d['floor_label'] }}</span>
+            @unless($src['has_ship'])<span class="mx-flag">No shipment file</span>@endunless
+            @unless($src['has_buildup'])<span class="mx-flag">No cutting / finishing</span>@endunless
+            @unless($src['has_dhu'])<span class="mx-flag">No DHU file</span>@endunless
+        </div>
+
+        {{-- Six headline numbers --}}
+        <div class="row row-cols-2 row-cols-md-3 row-cols-xxl-6 g-3 mb-3">
+            @foreach($c['tiles'] as $t)
+                <div class="col"><div class="mx-tile {{ $t['tone'] }}">
+                    <div class="h"><span><i class="bi bi-{{ $t['icon'] }} me-1" aria-hidden="true"></i>{{ $t['label'] }}</span>@if($t['has'])<span class="mx-pill">{{ $t['status'] }}</span>@endif</div>
+                    @if($t['has'])
+                        <div class="v">{{ $t['value'] }} <small>{{ $t['of'] }}</small></div>
+                        <div class="bar"><i style="width:{{ $t['bar'] }}%"></i></div>
+                        <div class="f"><span class="{{ $t['delta_tone'] ? 'mx-'.$t['delta_tone'] : 'text-muted' }}">{{ $t['delta'] }}</span>@if($t['pct'])<span class="pc">{{ $t['pct'] }}</span>@endif</div>
+                    @else
+                        <div class="v">No data</div>
+                    @endif
+                </div></div>
+            @endforeach
+        </div>
+
+        {{-- Sewing quick stats --}}
+        <div class="mx-strip mb-3">
+            @foreach($c['stats'] as $st)
+                <div><div class="l">{{ $st['label'] }}</div><div class="n">{{ $st['value'] }}</div><div class="s {{ $st['sub_tone'] ? 'mx-'.$st['sub_tone'] : 'text-muted' }}">{{ $st['sub'] }}</div></div>
+            @endforeach
+        </div>
+
+        {{-- Floors side by side --}}
+        @if($c['floors'])
+            <div class="mx-card mb-3">
+                <h3>Floor comparison <span>{{ $d['range_label'] }}</span></h3>
+                <div class="table-responsive"><table class="mx-t">
+                    <thead><tr><th>Floor</th><th class="text-end">Plan</th><th class="text-end">Actual</th><th class="text-end">Variance</th><th>Achieved</th><th class="text-end">Efficiency</th><th class="text-end">Per line</th><th class="text-end">Zero days</th><th class="text-end">Style chg.</th><th class="text-end">Status</th></tr></thead>
+                    <tbody>
+                    @foreach($c['floors'] as $f)
+                        <tr class="mx-tone {{ $f['tone'] }}">
+                            <td><b>{{ $f['label'] }}</b> <span class="text-muted small">{{ $f['range'] }}</span></td>
+                            <td class="text-end">{{ $f['plan'] }}</td><td class="text-end">{{ $f['output'] }}</td>
+                            <td class="text-end mx-{{ $f['var_tone'] }}">{{ $f['var'] }}</td>
+                            <td><div class="mx-mbar"><span class="b"><i style="width:{{ $f['bar'] }}%;background:var(--c)"></i></span><b style="color:var(--t)">{{ $f['pct'] }}</b></div></td>
+                            <td class="text-end"><b>{{ $f['eff'] }}</b> <span class="text-muted small">/ {{ $f['eff_plan'] }}</span></td>
+                            <td class="text-end">{{ $f['per_line'] }}</td><td class="text-end">{{ $f['zero'] }}</td><td class="text-end">{{ $f['changes'] }}</td>
+                            <td class="text-end"><span class="mx-pill">{{ $f['status'] }}</span></td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table></div>
+            </div>
+        @endif
+
+        {{-- Trend --}}
         <div class="row g-3 mb-3">
-            <div class="col-lg-6"><div class="card h-100"><div class="card-body">
-                <h2 class="h6 mb-1">Sewing by day</h2><div class="small text-muted mb-2">Light bar = DPR plan, dark bar = actual output (pcs)</div>
-                <div class="ov-chart">@foreach($d['daily'] as $r)<div class="c"><div class="p"><i class="pl" style="height:{{ round($r['dpr_plan'] / $maxQ * 116) }}px" title="Plan {{ number_format($r['dpr_plan']) }}"></i><i class="ac {{ ($r['pct'] ?? 100) < 85 ? 'low' : (($r['pct'] ?? 100) < 95 ? 'mid' : '') }}" style="height:{{ round($r['output'] / $maxQ * 116) }}px" title="Output {{ number_format($r['output']) }}"></i></div><div class="d">{{ \Illuminate\Support\Carbon::parse($r['date'])->format('j M') }}</div></div>@endforeach</div>
-            </div></div></div>
-            <div class="col-lg-6"><div class="card h-100"><div class="card-body">
-                <h2 class="h6 mb-1">Efficiency by day</h2><div class="small text-muted mb-2">Light bar = plan %, dark bar = actual % (red: under plan by more than 3 points)</div>
-                <div class="ov-chart">@foreach($d['daily'] as $r)@php $gap = ($r['eff'] ?? 0) - ($r['eff_plan'] ?? 0); @endphp<div class="c"><div class="p"><i class="pl" style="height:{{ round(($r['eff_plan'] ?? 0) / $maxE * 116) }}px" title="Plan {{ $r['eff_plan'] }}%"></i><i class="ac {{ $gap < -3 ? 'low' : ($gap < -0.5 ? 'mid' : '') }}" style="height:{{ round(($r['eff'] ?? 0) / $maxE * 116) }}px" title="Actual {{ $r['eff'] }}%"></i></div><div class="d">{{ \Illuminate\Support\Carbon::parse($r['date'])->format('j M') }}</div></div>@endforeach</div>
-            </div></div></div>
+            <div class="col-lg-6"><div class="mx-card">
+                <h3>Sewing by day <span class="mx-leg"><span><i style="background:#c3cfe3"></i>Plan</span><span><i style="background:#1f4e79"></i>Output</span></span></h3>
+                <div class="ov-chart">@foreach($d['daily'] as $r)<div class="c"><div class="p"><i class="pl" style="height:{{ round($r['dpr_plan'] / $maxQ * 116) }}px" title="Plan {{ number_format($r['dpr_plan']) }}"></i><i class="ac {{ ($r['pct'] ?? 100) < 85 ? 'low' : (($r['pct'] ?? 100) < 95 ? 'mid' : '') }}" style="height:{{ round($r['output'] / $maxQ * 116) }}px" title="Output {{ number_format($r['output']) }} ({{ $r['pct'] ?? '—' }}%)"></i></div><span class="d">{{ \Illuminate\Support\Carbon::parse($r['date'])->format('j') }}</span></div>@endforeach</div>
+            </div></div>
+            <div class="col-lg-6"><div class="mx-card">
+                <h3>Efficiency by day <span class="mx-leg"><span><i style="background:#c3cfe3"></i>Plan</span><span><i style="background:#1f4e79"></i>Actual</span></span></h3>
+                <div class="ov-chart">@foreach($d['daily'] as $r)@php $gap = ($r['eff'] ?? 0) - ($r['eff_plan'] ?? 0); @endphp<div class="c"><div class="p"><i class="pl" style="height:{{ round(($r['eff_plan'] ?? 0) / $maxE * 116) }}px" title="Plan {{ $r['eff_plan'] }}%"></i><i class="ac {{ $gap < -3 ? 'low' : ($gap < -0.5 ? 'mid' : '') }}" style="height:{{ round(($r['eff'] ?? 0) / $maxE * 116) }}px" title="Actual {{ $r['eff'] }}%"></i></div><span class="d">{{ \Illuminate\Support\Carbon::parse($r['date'])->format('j') }}</span></div>@endforeach</div>
+            </div></div>
         </div>
 
         <div class="row g-3 mb-3">
-            <div class="col-lg-7"><div class="card h-100"><div class="card-body">
-                <h2 class="h6 mb-2">Needs attention</h2>
-                <ul class="ov-list">@forelse($d['attention'] as $a)<li><span class="ov-dot {{ $a['level'] }}"></span><span>{{ $a['text'] }}</span></li>@empty<li><span class="ov-dot"></span><span>Nothing urgent found.</span></li>@endforelse</ul>
-            </div></div></div>
-            <div class="col-lg-5"><div class="card h-100"><div class="card-body">
-                <h2 class="h6 mb-2">Data checks</h2>
-                <ul class="ov-list">@forelse($d['checks'] as $c)<li><span class="ov-dot warning"></span><span>{{ $c }}</span></li>@empty<li><span class="ov-dot"></span><span>All files agree.</span></li>@endforelse</ul>
-            </div></div></div>
+            @if($ship['has'])
+                <div class="col-lg-7"><div class="mx-card">
+                    <h3>Upcoming orders <span>{{ $sn['from'] ?? '—' }}–{{ $sn['to'] ?? '—' }} · {{ $n($sn['order']) }} pcs</span></h3>
+                    @foreach([['Cutting', 'cutting', 'cutting_pct'], ['Sewing input', 'input', 'input_pct'], ['Sewing output', 'output', 'output_pct'], ['Packed', 'pack', 'pack_pct']] as [$lb, $k, $pk])
+                        <div class="ov-row"><span class="l">{{ $lb }}</span><span class="bar"><i style="width:{{ min(100, $sn[$pk] ?? 0) }}%"></i></span><span class="v"><b>{{ $p($sn[$pk]) }}</b> · {{ $n($sn[$k]) }}</span></div>
+                    @endforeach
+                    @if($ship['by_date']->isNotEmpty())
+                        <div class="small fw-semibold mt-3 mb-1">Next ex-factory</div>
+                        @foreach($ship['by_date']->take(3) as $sd)
+                            <div class="ov-row"><span class="l">{{ $sd['label'] }}</span><span class="bar"><i style="width:{{ min(100, $sd['pack_pct'] ?? 0) }}%;background:{{ ($sd['pack_pct'] ?? 0) >= 95 ? '#16a34a' : (($sd['pack_pct'] ?? 0) >= 80 ? '#f59e0b' : '#dc2626') }}"></i></span><span class="v"><b>{{ $p($sd['pack_pct']) }}</b> · {{ $n($sd['left']) }} left</span></div>
+                        @endforeach
+                    @endif
+                </div></div>
+            @endif
+            <div class="{{ $ship['has'] ? 'col-lg-5' : 'col-12' }}"><div class="mx-card">
+                <h3>Needs attention</h3>
+                <ul class="ov-list">@forelse($d['attention'] as $a)<li><span class="ov-dot {{ $a['level'] }}"></span><span>{{ $a['text'] }}</span></li>@empty<li><span class="ov-dot"></span><span>Nothing urgent.</span></li>@endforelse</ul>
+                @if($d['checks'])
+                    <details class="mt-2 small"><summary class="text-muted">Data checks ({{ count($d['checks']) }})</summary>
+                        <ul class="ov-list mt-1">@foreach($d['checks'] as $ck)<li><span class="ov-dot warning"></span><span>{{ $ck }}</span></li>@endforeach</ul>
+                    </details>
+                @endif
+            </div></div>
         </div>
 
         <div class="d-flex flex-wrap gap-2 mb-4">
-            <a class="btn btn-primary" href="{{ route('production_reports.days', $qs) }}"><i class="bi bi-calendar-day me-1" aria-hidden="true"></i>See day-wise details</a>
-            <a class="btn btn-outline-secondary" href="{{ route('production_reports.production', $qs) }}"><i class="bi bi-scissors me-1" aria-hidden="true"></i>Sewing details</a>
-            @can('production_reports.dhu.view')<a class="btn btn-outline-secondary" href="{{ route('production_reports.dhu', $qs) }}"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>DHU details</a>@endcan
-            @can('production_reports.shipment.view')<a class="btn btn-outline-secondary" href="{{ route('production_reports.shipment', ['month' => $qs['month']]) }}"><i class="bi bi-truck me-1" aria-hidden="true"></i>Shipment details</a>@endcan
+            <a class="btn btn-sm btn-outline-primary" href="{{ route('production_reports.days', $qs) }}"><i class="bi bi-calendar-day me-1" aria-hidden="true"></i>Day details</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ route('production_reports.production', $qs) }}"><i class="bi bi-scissors me-1" aria-hidden="true"></i>Sewing details</a>
+            @can('production_reports.dhu.view')<a class="btn btn-sm btn-outline-secondary" href="{{ route('production_reports.dhu', $qs) }}"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>DHU details</a>@endcan
+            @can('production_reports.shipment.view')<a class="btn btn-sm btn-outline-secondary" href="{{ route('production_reports.shipment', ['month' => $qs['month']]) }}"><i class="bi bi-truck me-1" aria-hidden="true"></i>Shipment details</a>@endcan
         </div>
     @endif
 </div>

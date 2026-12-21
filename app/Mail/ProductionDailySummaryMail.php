@@ -42,8 +42,10 @@ class ProductionDailySummaryMail extends Mailable
 
     public function pdf(): string
     {
-        return \Barryvdh\DomPDF\Facade\Pdf::loadView('emails.production-daily-summary', ['s' => $this->s, 'pdf' => true])
-            ->setPaper('a4', 'portrait')->output();
+        // The built-in PDF font has no true minus sign or round dot, so swap them for ones it has.
+        $html = str_replace(['−', '●'], ['-', '•'], view('emails.production-daily-summary', ['s' => $this->s, 'pdf' => true])->render());
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4', 'portrait')->output();
     }
 
     public function excel(): string
