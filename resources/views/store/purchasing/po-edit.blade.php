@@ -59,6 +59,14 @@
                                 <input type="search" id="poRowSearch" class="form-control form-control-sm" placeholder="Type part of an item name">
                             </div>
                             <div class="col-auto small text-muted pb-1" id="poRowCount" aria-live="polite"></div>
+                            @if(collect($maxQty)->filter(fn ($m) => $m !== null)->isNotEmpty())
+                                <div class="col-auto ms-auto pb-1">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" name="allow_over" value="1" id="allowOver" @checked(old('allow_over'))>
+                                        <label class="form-check-label small" for="allowOver">Allow more than the requisition</label>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                         <div class="table-responsive pe-scroll">
                             <table class="table align-middle table-sm mb-0" id="poEditTable">
@@ -79,10 +87,10 @@
                                         <tr data-po-line data-name="{{ mb_strtolower($line->item_name) }}">
                                             <td class="fw-semibold">{{ $line->item_name }}<div class="small text-muted fw-normal">{{ $line->uom }}</div></td>
                                             <td class="text-end">{{ $fmt($received[$line->id] ?? 0) }}</td>
-                                            <td><input type="number" step="any" min="{{ $fmt($received[$line->id] ?? 0) }}" @if($max !== null) max="{{ $fmt($max) }}" @endif
-                                                       name="lines[{{ $line->id }}][qty]" class="form-control form-control-sm text-end" data-po-qty
+                                            <td><input type="number" step="any" min="{{ $fmt($received[$line->id] ?? 0) }}" name="lines[{{ $line->id }}][qty]" class="form-control form-control-sm text-end" data-po-qty
                                                        value="{{ old('lines.'.$line->id.'.qty', $fmt($line->qty)) }}" aria-label="Quantity"
-                                                       @if($max !== null) title="Most you can order: {{ $fmt($max) }}" @endif></td>
+                                                       @if($max !== null) title="Requisition needs {{ $fmt($max) }}" @endif>
+                                                @if($max !== null)<div class="small text-warning-emphasis text-end mt-1 text-nowrap" data-req-max="{{ $max }}" hidden>Requisition: {{ $fmt($max) }}</div>@endif</td>
                                             <td><input type="number" step="any" min="0" name="lines[{{ $line->id }}][rate]" class="form-control form-control-sm text-end" data-po-rate
                                                        value="{{ old('lines.'.$line->id.'.rate', $fmt($line->rate)) }}" aria-label="Rate"></td>
                                             <td><input type="text" maxlength="60" name="lines[{{ $line->id }}][due_on]" class="form-control form-control-sm"
@@ -236,6 +244,16 @@
         if (total) total.textContent = sum.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
     }
     document.querySelectorAll('[data-po-qty],[data-po-rate]').forEach(function (i) { i.addEventListener('input', recalc); });
+
+    // A quantity above what the requisition still needs: say so under the box.
+    function overReq(q) {
+        var hint = q.closest('td').querySelector('[data-req-max]');
+        if (!hint) return;
+        var over = (parseFloat(q.value) || 0) > parseFloat(hint.dataset.reqMax) + 0.00005;
+        hint.hidden = !over;
+        q.classList.toggle('border-warning', over);
+    }
+    document.querySelectorAll('[data-po-qty]').forEach(function (q) { overReq(q); q.addEventListener('input', function () { overReq(q); }); });
 
     // Find an item: hides the other rows only; every row is still saved and counted in the total.
     var search = document.getElementById('poRowSearch');
