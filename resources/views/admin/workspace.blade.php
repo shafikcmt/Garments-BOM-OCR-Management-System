@@ -17,22 +17,7 @@
         ['label' => 'Workspace'],
     ]" />
 
-    <div class="app-hero-card p-4 mb-4">
-        <div class="d-flex align-items-center gap-3">
-            <span class="app-stat-icon" style="width:48px;height:48px;border-radius:17px;font-size:20px;"><i class="bi bi-sliders" aria-hidden="true"></i></span>
-            <div>
-                <div class="app-hero-eyebrow">Workspace</div>
-                <h3 class="app-hero-title mb-1">Workspace Control</h3>
-                <p class="app-hero-copy mb-0">View, open, edit and delete uploaded excel files from here.</p>
-            </div>
-        </div>
-    </div>
-
-    <ul class="nav nav-tabs mb-3">
-        <li class="nav-item">
-            <button class="nav-link active" type="button"><i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Uploaded Files</button>
-        </li>
-    </ul>
+    @include('partials.workspace-list-head', ['icon' => 'sliders', 'title' => 'Workspace Control', 'note' => 'View, open, edit and delete uploaded excel files from here.'])
 
     <div class="card border-0 shadow-sm">
         <div class="card-body p-0">

@@ -174,7 +174,7 @@ it('hides a card when the user lacks that section permission', function () {
         ->and($html)->not->toContain('Pending purchase requisitions');
 });
 
-it('puts the BOM share card on Workspace and nowhere else', function () {
+it('keeps the BOM share card off the Store dashboards and the Workspace list', function () {
     $user = dashUser('store');   // holds both modules and workspace
 
     $dash = $this->actingAs($user)->get(route('store.dashboard'))->assertOk()->getContent();
@@ -184,8 +184,8 @@ it('puts the BOM share card on Workspace and nowhere else', function () {
     expect($dash)->not->toContain('Your share of the BOM')
         ->and($material)->not->toContain('Your share of the BOM');
 
-    // Present on Workspace whenever this department owns BOM columns; the card
-    // is hidden rather than showing a zero when it owns none, so accept either
-    // the card or an explicitly empty share.
-    expect($workspace)->toContain('Uploaded Files');
+    // The owner asked for the card to go from the Workspace list as well, so
+    // the file list starts right under the page title.
+    expect($workspace)->toContain('Store Workspace')
+        ->and($workspace)->not->toContain('Your share of the BOM');
 });
