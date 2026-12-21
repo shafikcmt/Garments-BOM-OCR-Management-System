@@ -14,8 +14,7 @@
 
     @include('store.stock._stock-ui')
 
-    <x-page-header icon="file-earmark-text" eyebrow="General Stock Purchasing" :title="'Edit '.$order->po_no"
-                   copy="{{ $amending ? 'This PO is already checked or issued. Change what is needed and give a reason; the change is recorded in its history.' : 'Change the items and the terms, then save.' }}" />
+    <x-page-header icon="file-earmark-text" eyebrow="General Stock Purchasing" :title="'Edit '.$order->po_no" />
 
     <x-flash />
 
@@ -40,6 +39,9 @@
         .pe-summary dd { margin-bottom: .6rem; font-weight: 600; }
         .pe-side { position: sticky; top: calc(var(--app-header, 60px) + 16px); }
         .pe-ro { background: var(--bs-tertiary-bg, #f4f6f9); }
+        /* Long POs: the table scrolls inside its card so the headings stay on top. */
+        .pe-scroll { max-height: 70vh; overflow: auto; }
+        .pe-scroll > table > thead > tr > th { position: sticky; top: 0; z-index: 2; background: var(--bs-body-bg, #fff); box-shadow: inset 0 -1px 0 var(--bs-border-color, #dfe3e8); }
     </style>
 
     <form method="POST" action="{{ route('store.purchasing.po.update', $order) }}" novalidate id="poEditForm">
@@ -51,8 +53,15 @@
                     <div class="pe-card-head"><i class="bi bi-list-check" aria-hidden="true"></i>Items</div>
                     <div class="pe-card-body">
                         @error('lines')<div class="alert alert-danger py-2 small">{{ $message }}</div>@enderror
-                        <div class="table-responsive">
-                            <table class="table align-middle table-sm mb-0">
+                        <div class="row g-2 align-items-end mb-2">
+                            <div class="col-12 col-md-5 col-lg-4">
+                                <label class="form-label small mb-1" for="poRowSearch">Find an item</label>
+                                <input type="search" id="poRowSearch" class="form-control form-control-sm" placeholder="Type part of an item name">
+                            </div>
+                            <div class="col-auto small text-muted pb-1" id="poRowCount" aria-live="polite"></div>
+                        </div>
+                        <div class="table-responsive pe-scroll">
+                            <table class="table align-middle table-sm mb-0" id="poEditTable">
                                 <thead>
                                     <tr>
                                         <th style="min-width:200px;">Item</th>
@@ -67,7 +76,7 @@
                                 <tbody>
                                     @foreach($order->items as $line)
                                         @php($max = $maxQty[$line->id] ?? null)
-                                        <tr>
+                                        <tr data-po-line data-name="{{ mb_strtolower($line->item_name) }}">
                                             <td class="fw-semibold">{{ $line->item_name }}<div class="small text-muted fw-normal">{{ $line->uom }}</div></td>
                                             <td class="text-end">{{ $fmt($received[$line->id] ?? 0) }}</td>
                                             <td><input type="number" step="any" min="{{ $fmt($received[$line->id] ?? 0) }}" @if($max !== null) max="{{ $fmt($max) }}" @endif
@@ -89,7 +98,6 @@
                                 </tfoot>
                             </table>
                         </div>
-                        <div class="small text-muted mt-2">The quantity cannot go below what Store has already received{{ $order->statement ? ', and cannot be more than the requisition still needs' : '' }}.</div>
                         @if($amending)
                             <div class="mt-3">
                                 <label class="form-label fw-semibold" for="amend_reason">Reason for the change <span class="text-danger">*</span></label>
@@ -148,8 +156,7 @@
                 </div>
 
                 <div class="pe-card">
-                    <div class="pe-card-head"><i class="bi bi-card-text" aria-hidden="true"></i>Terms printed on the PO
-                        <span class="ms-auto small fw-normal text-muted">Pick a saved wording, or type once and press Save to list.</span></div>
+                    <div class="pe-card-head"><i class="bi bi-card-text" aria-hidden="true"></i>Terms printed on the PO</div>
                     <div class="pe-card-body">
                         <div class="row g-3">
                             <div class="col-12 col-lg-4">
@@ -188,29 +195,6 @@
                     </div>
                 </div>
 
-                <div class="pe-card">
-                    <div class="pe-card-head"><i class="bi bi-list-check" aria-hidden="true"></i>Items <span class="ms-auto small fw-normal text-muted">From the approved Comparative Statement. Not editable here.</span></div>
-                    <div class="table-responsive">
-                        <table class="table align-middle mb-0 small">
-                            <thead class="table-light">
-                                <tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end">Amount</th><th>Due on</th><th>Remarks</th></tr>
-                            </thead>
-                            <tbody>
-                                @foreach($order->items as $line)
-                                    <tr>
-                                        <td class="fw-semibold">{{ $line->item_name }} <span class="text-muted">{{ $line->uom }}</span></td>
-                                        <td class="text-end">{{ $fmt($line->qty) }}</td>
-                                        <td class="text-end">{{ $fmt($line->rate) }}</td>
-                                        <td class="text-end">{{ $fmt($line->amount, 2) }}</td>
-                                        <td>{{ $line->due_on }}</td>
-                                        <td>{{ $line->remarks }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                            <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total</td><td class="text-end">{{ $fmt($order->total_amount, 2) }}</td><td colspan="2"></td></tr></tfoot>
-                        </table>
-                    </div>
-                </div>
             </div>
 
             <div class="col-12 col-xl-3">
@@ -252,6 +236,21 @@
         if (total) total.textContent = sum.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
     }
     document.querySelectorAll('[data-po-qty],[data-po-rate]').forEach(function (i) { i.addEventListener('input', recalc); });
+
+    // Find an item: hides the other rows only; every row is still saved and counted in the total.
+    var search = document.getElementById('poRowSearch');
+    var count = document.getElementById('poRowCount');
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#poEditTable tr[data-po-line]'));
+    function filter() {
+        var needle = (search.value || '').trim().toLowerCase(), shown = 0;
+        rows.forEach(function (row) {
+            var show = !needle || row.dataset.name.indexOf(needle) !== -1;
+            row.hidden = !show;
+            if (show) shown++;
+        });
+        count.textContent = needle ? 'Showing ' + shown + ' of ' + rows.length + ' items' : rows.length + ' items';
+    }
+    if (search) { search.addEventListener('input', filter); filter(); }
 })();
 </script>
 @endsection
