@@ -108,7 +108,7 @@ it('renders the summary mail and refuses to send with no recipients', function (
     $mail = new \App\Mail\ProductionDailySummaryMail($data);
     $html = $mail->render();
     expect($html)->toContain('Daily Production Report')->toContain('90')
-        ->toContain('All lines')->toContain('Day by day')->toContain('Line-wise')
+        ->toContain('Line-wise Production Today')->toContain('Daily Production This Month')->toContain('Line-wise Production This Month')
         ->not->toContain('<a href')->not->toContain('Open full dashboard');
 
     // The full report goes with the mail as PDF and Excel, because many people on the list have no login.
@@ -341,8 +341,8 @@ it('shows the same headline cards on the overview page and in the mail', functio
         ->and(collect($cards['tiles'])->firstWhere('key', 'cutting')['has'])->toBeFalse();
 
     $this->actingAs(prodUser(['production_reports.view']))->get(route('production_reports.index', ['month' => '2026-12']))
-        ->assertOk()->assertSee('Floor comparison')->assertSee('80%')->assertSee('Behind');
+        ->assertOk()->assertSee('Floor-wise Performance')->assertSee('80%')->assertSee('Behind');
 
     $html = (new \App\Mail\ProductionDailySummaryMail(app(\App\Services\ProductionDailySummary::class)->build('2026-12-01')))->render();
-    expect($html)->toContain('Month to date')->toContain('Floor comparison')->toContain('80%')->toContain('Behind');
+    expect($html)->toContain('This Month So Far')->toContain('Floor-wise Performance')->toContain('80%')->toContain('Behind');
 });

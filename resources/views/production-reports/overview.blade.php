@@ -105,7 +105,7 @@
         {{-- Floors side by side --}}
         @if($c['floors'])
             <div class="mx-card mb-3">
-                <h3>Floor comparison <span>{{ $d['range_label'] }}</span></h3>
+                <h3>Floor-wise Performance <span>{{ $d['range_label'] }}</span></h3>
                 <div class="table-responsive"><table class="mx-t">
                     <thead><tr><th>Floor</th><th class="text-end">Plan</th><th class="text-end">Actual</th><th class="text-end">Variance</th><th>Achieved</th><th class="text-end">Efficiency</th><th class="text-end">Per line</th><th class="text-end">Zero days</th><th class="text-end">Style chg.</th><th class="text-end">Status</th></tr></thead>
                     <tbody>
@@ -128,11 +128,11 @@
         {{-- Trend --}}
         <div class="row g-3 mb-3">
             <div class="col-lg-6"><div class="mx-card">
-                <h3>Sewing by day <span class="mx-leg"><span><i style="background:#c3cfe3"></i>Plan</span><span><i style="background:#1f4e79"></i>Output</span></span></h3>
+                <h3>Daily Sewing Output <span class="mx-leg"><span><i style="background:#c3cfe3"></i>Plan</span><span><i style="background:#1f4e79"></i>Output</span></span></h3>
                 <div class="ov-chart">@foreach($d['daily'] as $r)<div class="c"><div class="p"><i class="pl" style="height:{{ round($r['dpr_plan'] / $maxQ * 116) }}px" title="Plan {{ number_format($r['dpr_plan']) }}"></i><i class="ac {{ ($r['pct'] ?? 100) < 85 ? 'low' : (($r['pct'] ?? 100) < 95 ? 'mid' : '') }}" style="height:{{ round($r['output'] / $maxQ * 116) }}px" title="Output {{ number_format($r['output']) }} ({{ $r['pct'] ?? '—' }}%)"></i></div><span class="d">{{ \Illuminate\Support\Carbon::parse($r['date'])->format('j') }}</span></div>@endforeach</div>
             </div></div>
             <div class="col-lg-6"><div class="mx-card">
-                <h3>Efficiency by day <span class="mx-leg"><span><i style="background:#c3cfe3"></i>Plan</span><span><i style="background:#1f4e79"></i>Actual</span></span></h3>
+                <h3>Daily Efficiency <span class="mx-leg"><span><i style="background:#c3cfe3"></i>Plan</span><span><i style="background:#1f4e79"></i>Actual</span></span></h3>
                 <div class="ov-chart">@foreach($d['daily'] as $r)@php $gap = ($r['eff'] ?? 0) - ($r['eff_plan'] ?? 0); @endphp<div class="c"><div class="p"><i class="pl" style="height:{{ round(($r['eff_plan'] ?? 0) / $maxE * 116) }}px" title="Plan {{ $r['eff_plan'] }}%"></i><i class="ac {{ $gap < -3 ? 'low' : ($gap < -0.5 ? 'mid' : '') }}" style="height:{{ round(($r['eff'] ?? 0) / $maxE * 116) }}px" title="Actual {{ $r['eff'] }}%"></i></div><span class="d">{{ \Illuminate\Support\Carbon::parse($r['date'])->format('j') }}</span></div>@endforeach</div>
             </div></div>
         </div>
@@ -140,12 +140,12 @@
         <div class="row g-3 mb-3">
             @if($ship['has'])
                 <div class="col-lg-7"><div class="mx-card">
-                    <h3>Upcoming orders <span>{{ $sn['from'] ?? '—' }}–{{ $sn['to'] ?? '—' }} · {{ $n($sn['order']) }} pcs</span></h3>
+                    <h3>Upcoming Shipments <span>{{ $sn['from'] ?? '—' }} – {{ $sn['to'] ?? '—' }} · {{ $n($sn['order']) }} pcs to ship</span></h3>
                     @foreach([['Cutting', 'cutting', 'cutting_pct'], ['Sewing input', 'input', 'input_pct'], ['Sewing output', 'output', 'output_pct'], ['Packed', 'pack', 'pack_pct']] as [$lb, $k, $pk])
                         <div class="ov-row"><span class="l">{{ $lb }}</span><span class="bar"><i style="width:{{ min(100, $sn[$pk] ?? 0) }}%"></i></span><span class="v"><b>{{ $p($sn[$pk]) }}</b> · {{ $n($sn[$k]) }}</span></div>
                     @endforeach
                     @if($ship['by_date']->isNotEmpty())
-                        <div class="small fw-semibold mt-3 mb-1">Next ex-factory</div>
+                        <div class="small fw-semibold mt-3 mb-1">Next Ex-factory Dates</div>
                         @foreach($ship['by_date']->take(3) as $sd)
                             <div class="ov-row"><span class="l">{{ $sd['label'] }}</span><span class="bar"><i style="width:{{ min(100, $sd['pack_pct'] ?? 0) }}%;background:{{ ($sd['pack_pct'] ?? 0) >= 95 ? '#16a34a' : (($sd['pack_pct'] ?? 0) >= 80 ? '#f59e0b' : '#dc2626') }}"></i></span><span class="v"><b>{{ $p($sd['pack_pct']) }}</b> · {{ $n($sd['left']) }} left</span></div>
                         @endforeach
@@ -153,7 +153,7 @@
                 </div></div>
             @endif
             <div class="{{ $ship['has'] ? 'col-lg-5' : 'col-12' }}"><div class="mx-card">
-                <h3>Needs attention</h3>
+                <h3>Needs Attention</h3>
                 <ul class="ov-list">@forelse($d['attention'] as $a)<li><span class="ov-dot {{ $a['level'] }}"></span><span>{{ $a['text'] }}</span></li>@empty<li><span class="ov-dot"></span><span>Nothing urgent.</span></li>@endforelse</ul>
                 @if($d['checks'])
                     <details class="mt-2 small"><summary class="text-muted">Data checks ({{ count($d['checks']) }})</summary>
