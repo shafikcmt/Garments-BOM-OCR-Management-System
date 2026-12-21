@@ -1610,21 +1610,90 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
     .content { padding: 0; }
     .content > .container-fluid { padding-left: 12px; padding-right: 12px; }
 
-    /* The page's own top-level cards bleed to the edges: square corners, no
-       side borders or floating shadow. Plain headings and text keep a small
-       inset so they never touch the sidebar. Nested cards are untouched. */
-    .content > .container-fluid > .card,
-    .content > .container-fluid > .app-page-card,
-    .content > .container-fluid > form > .card,
-    .content > .container-fluid > form > .excel-work-card,
-    .content > .container-fluid > .order-summary-card {
+    /* Flat surfaces on every page: no big rounded corners or floating
+       shadows. Cards inside a page (charts, panels, tiles) keep a small 4px
+       corner so they still read as boxes. */
+    .content {
+        --gx-radius: 4px;
+        --gx-radius-sm: 4px;
+    }
+    .content :is(.card, .app-page-card, .app-hero-card, .app-stat-card, .gx-card, .gx-stat, .table-card, .filters-card) {
+        border-radius: 4px !important;
+        box-shadow: none !important;
+    }
+
+    /* The page's own top-level blocks (page header, cards, tile rows) run
+       from the sidebar to the right screen edge and sit one under another,
+       split by a hairline instead of a gap. Headings, breadcrumbs and
+       alerts outside a card keep a small inset so they never touch the
+       sidebar. */
+    .content > .container-fluid > :is(.card, .app-page-card, .app-hero-card, .excel-work-card, .order-summary-card, .table-card, .filters-card),
+    .content > .container-fluid > form > :is(.card, .excel-work-card, .app-page-card) {
         margin-left: -12px;
         margin-right: -12px;
-        border-radius: 0;
+        margin-top: 0;
+        margin-bottom: 0 !important;
+        border-radius: 0 !important;
+        border-top: 0;
         border-left: 0;
         border-right: 0;
+        border-bottom: 1px solid #e2e8f0;
         box-shadow: none;
     }
+    .content > .container-fluid > .app-hero-card { padding: 12px !important; }
+
+    /* A top-level row of cards (KPI tiles, two-column panels) becomes a
+       strip of flush tiles split by 1px lines of the page colour. */
+    .content > .container-fluid > .row:has(> * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card)) {
+        --bs-gutter-x: 1px;
+        --bs-gutter-y: 1px;
+        margin-left: -12px;
+        margin-right: -12px;
+        margin-top: 0;
+        margin-bottom: 0 !important;
+    }
+    .content > .container-fluid > .row:has(> * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card)) > * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card) {
+        border-radius: 0 !important;
+        border: 0;
+        box-shadow: none;
+    }
+    .content > .container-fluid > .row:has(> * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card)) > * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card):only-child {
+        height: 100%;
+    }
+
+    /* Inputs and buttons follow the same tighter corner. */
+    .content .form-control:not(.rounded-pill),
+    .content .form-select,
+    .content .btn:not(.rounded-pill):not(.rounded-circle) { border-radius: 6px !important; }
+
+    /* Lists and reports: a plain flat grid instead of rounded floating rows.
+       Rows sit flush, split by a hairline, so more rows fit and nothing pokes
+       past the right edge. */
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) {
+        border-spacing: 0 !important;
+    }
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) thead th {
+        padding: 8px 10px !important;
+        background: #f1f5f9 !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+    }
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) thead th:first-child,
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) thead th:last-child,
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) tbody td:first-child,
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) tbody td:last-child,
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) tbody tr:has(td[colspan]) td {
+        border-radius: 0 !important;
+    }
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) tbody td {
+        padding: 7px 10px !important;
+        border-top: 0 !important;
+        box-shadow: none;
+    }
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) tbody td:first-child { border-left: 0 !important; }
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) tbody td:last-child { border-right: 0 !important; }
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) tbody tr:hover td { box-shadow: none; border-color: #e6eef8 !important; }
+    .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) tbody tr:hover { transform: none; }
+
     .content > .card,
     .content > .app-page-card { border-radius: 0; border-left: 0; border-right: 0; box-shadow: none; }
 }
