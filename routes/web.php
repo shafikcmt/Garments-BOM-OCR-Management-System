@@ -56,6 +56,11 @@ Route::middleware(['auth'])->group(function () {
             return redirect()->route('store.purchasing.queue');
         }
 
+        // PO Tracking only: this role is in Supply Chain but cannot open that dashboard.
+        if ($user->hasRole('po_tracking') && $user->can('po_tracking.view')) {
+            return redirect()->route('po_tracking.index');
+        }
+
         $department = \App\Support\DepartmentRoles::departmentOf($user->getRoleNames()->first());
 
         /*
@@ -228,6 +233,7 @@ Route::middleware(['auth'])->group(function () {
 require __DIR__.'/vendor-master.php';
 require __DIR__.'/production-items.php';
 require __DIR__.'/production-reports.php';
+require __DIR__.'/po-tracking.php';
 require __DIR__.'/admin.php';
 require __DIR__.'/merchant.php';
 require __DIR__.'/account.php';

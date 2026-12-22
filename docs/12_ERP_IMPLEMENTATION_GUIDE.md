@@ -530,3 +530,12 @@ Approved Final / Individual requisition (to_be_procured_qty > 0)
 **Not built yet:** Excel export of a CS, e-mailing the PO to the supplier (booking e-mail), supplier invoice / payment from the PO, PO amendments after issue, tolerance on receiving, a purchasing report (requisition line -> CS -> PO -> received -> issued).
 
 **Added 2026-11-17:** Import Buyer Excel can add its rows to the END of an existing file of the same buyer and season (`ExcelFileAppend`, `excel_file_imports`, `excel_rows.excel_file_import_id`), with duplicate-row skipping and an Undo of the latest import while its rows are untouched. Open: merging two existing files; updating existing rows from a new Excel.
+
+## 14. PO Tracking: buyer POs and their PDFs (Phase 1, built 2026-12-22)
+
+Replaces Supply Chain's manual export tracking Excel. Phase 1 has **no AI**: people type or paste the PO beside its PDF (owner's decision, 2026-12-22).
+
+- **Own tables:** `export_pos`, `export_po_lines` (sizes as JSON), `export_po_files` (SHA-256 unique, text for search), `export_po_file` (a PDF can hold several POs, a PO several PDFs), `export_po_logs` (old and new values). Not linked to the order / BOM tables yet.
+- **Access:** permissions `po_tracking.{view,create,edit,delete,export}`; role `po_tracking` in the Supply Chain department, so Buyer Access applies. Screens check the permission, never the role.
+- **PDF text** comes from `pdftotext` (`poppler-utils`), which is optional: `config/po_tracking.php`, `php artisan po-tracking:read-text`.
+- **Not built yet:** reading the PDF with AI and a review screen for it, import of the existing Excel, booking / shipment / document dates per PO, link to order lines and Inbound Shipments, reminders.

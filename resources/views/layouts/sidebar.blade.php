@@ -1101,6 +1101,27 @@
                 </div>
             @endif
 
+            @can('po_tracking.view')
+                <div class="sidebar-section">
+                    <div class="sidebar-section-label">PO Tracking</div>
+                    <ul class="sidebar-list">
+                        @foreach([
+                            ['po_tracking.index', 'Buyer POs', 'bi-list-check', ! request()->routeIs('po_tracking.files.*')],
+                            ['po_tracking.files.index', 'PO PDFs', 'bi-file-earmark-pdf', request()->routeIs('po_tracking.files.*')],
+                        ] as [$ptRoute, $ptLabel, $ptIcon, $ptHere])
+                            <li class="sidebar-item">
+                                <a href="{{ route($ptRoute) }}" class="sidebar-nav-link {{ request()->routeIs('po_tracking.*') && $ptHere ? 'is-active' : '' }}">
+                                    <span class="sidebar-link-main">
+                                        <span class="sidebar-icon"><i class="bi {{ $ptIcon }}" aria-hidden="true"></i></span>
+                                        <span class="sidebar-link-text">{{ $ptLabel }}</span>
+                                    </span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endcan
+
             @canany(['production_reports.view', 'production_reports.line_plan.view', 'production_reports.dpr.view', 'production_reports.dhu.view', 'production_reports.shipment.view', 'production_reports.upload.any', 'production_reports.mail.manage'])
                 @php $isProduction = request()->routeIs('production_reports.*'); @endphp
                 <div class="sidebar-section">
