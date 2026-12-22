@@ -55,10 +55,10 @@ class MasterContractLayout extends PoLayout
     private function contract(string $page, array $items): array
     {
         $found = ['items' => $items];
-        if (preg_match('/^\s*FOB Point\s.*Destination.*\R\s*(.+)$/m', $page, $m)) {
-            $cells = preg_split('/\s{2,}/', trim($m[1]));
-            $found['destination'] = $this->country($cells[2] ?? null);
-            $found['ship_mode'] = $this->shipMode($m[1]);
+        if (preg_match('/^([^\S\n]*FOB Point\s.*Destination.*Commodity.*Ship Via.*)\R(.+)$/m', $page, $m)) {
+            // Cut under the headings: a long port name can leave only one space between two cells.
+            $found['destination'] = $this->country($this->under($m[1], $m[2], 'Destination', 'Commodity'));
+            $found['ship_mode'] = $this->shipMode($this->under($m[1], $m[2], 'Ship Via', 'Label'));
         }
         if (preg_match('/MC Create Date.*\R\s*(.+)$/m', $page, $m) && preg_match('/\d{2}-[A-Z]{3}-\d{4}/', $m[1], $d)) {
             $found['date'] = $this->date('d-M-Y', $d[0]);
@@ -71,6 +71,15 @@ class MasterContractLayout extends PoLayout
         }
 
         return $found;
+    }
+
+    /** The left-aligned value printed under a heading, up to where the next heading starts. */
+    private function under(string $headings, string $values, string $heading, string $next): string
+    {
+        $from = mb_strpos($headings, $heading);
+        $to = mb_strpos($headings, $next, $from);
+
+        return trim(mb_substr($values, $from, $to === false ? null : $to - $from));
     }
 
     /** One "Division Orders" page. */
