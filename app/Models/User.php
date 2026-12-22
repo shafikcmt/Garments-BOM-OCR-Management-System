@@ -483,7 +483,7 @@ class User extends Authenticatable
         $options = PiAlertSettings::departmentOptions();
 
         return $this->getRoleNames()
-            ->map(fn ($role) => $options[$role] ?? Str::headline($role))
+            ->map(fn ($role) => $options[$role] ?? ($role === 'po_tracking' ? DepartmentRoles::roleLabel($role) : Str::headline($role)))
             ->implode(', ');
     }
 

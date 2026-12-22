@@ -4,7 +4,7 @@
     $navAvatarUrl = auth()->user()->avatarUrl();
     // Role drives what this user can see, so it is worth surfacing.
     $navRole = auth()->user()->getRoleNames()->map(
-        fn ($role) => \Illuminate\Support\Str::headline($role)
+        fn ($role) => \App\Support\DepartmentRoles::roleLabel($role)
     )->implode(', ');
 @endphp
 <div class="d-flex align-items-center gap-3 border-bottom pb-3 mb-2">

@@ -25,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // -------------------------
         // Alias Middleware
         // -------------------------
+        // PO Tracking is separate from the BOM / OCR system.
+        $middleware->web(append: [\App\Http\Middleware\KeepToPoTracking::class]);
+
        $middleware->alias([
             // 'role' stays on the project's own RoleCheck. Spatie ships a
             // RoleMiddleware that would answer to the same name, and every one

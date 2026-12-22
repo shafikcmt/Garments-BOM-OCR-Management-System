@@ -71,7 +71,7 @@
                 <select id="userRole" class="form-select" data-user-role>
                     <option value="">All roles</option>
                     @foreach($roleCounts as $role)
-                        <option value="{{ $role->name }}">{{ Str::headline($role->name) }} ({{ $role->users_count }})</option>
+                        <option value="{{ $role->name }}">{{ \App\Support\DepartmentRoles::roleLabel($role->name) }} ({{ $role->users_count }})</option>
                     @endforeach
                 </select>
             </div>
@@ -135,7 +135,7 @@
                             </td>
                             <td>
                                 @if($roleName)
-                                    <span class="badge bg-primary-subtle text-primary">{{ Str::headline($roleName) }}</span>
+                                    <span class="badge bg-primary-subtle text-primary">{{ \App\Support\DepartmentRoles::roleLabel($roleName) }}</span>
                                 @else
                                     <span class="badge bg-secondary-subtle text-secondary">No role</span>
                                 @endif

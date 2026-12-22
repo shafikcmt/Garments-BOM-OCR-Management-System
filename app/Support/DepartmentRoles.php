@@ -42,11 +42,12 @@ class DepartmentRoles
      */
     private const MAP = [
         'merchandising' => ['label' => 'Merchandising', 'roles' => ['merchant']],
-        'supply_chain' => ['label' => 'Supply Chain', 'roles' => ['supply_chain', 'po_tracking']],
+        'supply_chain' => ['label' => 'Supply Chain', 'roles' => ['supply_chain']],
         'commercial' => ['label' => 'Commercial', 'roles' => ['commercial']],
         'store' => ['label' => 'Store', 'roles' => ['store', 'store_general_stock', 'store_material_stock']],
         'accounts' => ['label' => 'Accounts', 'roles' => ['account']],
         'production' => ['label' => 'Production', 'roles' => ['production']],
+        'po_tracking' => ['label' => 'Export/Import Tracking', 'roles' => ['po_tracking']],
         'management' => ['label' => 'Management / Admin', 'roles' => ['admin', 'management']],
     ];
 
@@ -172,7 +173,7 @@ class DepartmentRoles
             'store_general_stock' => 'Store — General Stock',
             'store_material_stock' => 'Store — Buyer / Style Stock',
             'harc' => 'HARC',
-            'po_tracking' => 'PO Tracking',
+            'po_tracking' => 'Export/Import Tracking',
             default => Str::headline($role),
         };
     }
