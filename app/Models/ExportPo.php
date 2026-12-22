@@ -21,6 +21,9 @@ class ExportPo extends Model
         self::CANCELLED => 'Cancelled',
     ];
 
+    /** Colour of the status mark. */
+    public const TONES = ['booked' => 'info', 'shipped' => 'primary', 'documents_sent' => 'primary', 'delivered' => 'success', self::CANCELLED => 'danger'];
+
     /** Not shipped yet, so a passed IHOD means late. */
     public const OPEN_STATUSES = ['placed', 'booked'];
 
@@ -92,6 +95,28 @@ class ExportPo extends Model
     public function isLate(): bool
     {
         return in_array($this->status, self::OPEN_STATUSES, true) && ($this->firstIhod()?->toDateString() ?? '9999') < LocalTime::today()->toDateString();
+    }
+
+    /** Days from today to the first IHOD, below 0 when it has passed; null when shipped or without an IHOD. */
+    public function daysToShip(): ?int
+    {
+        $ihod = $this->firstIhod();
+
+        return $ihod === null || ! in_array($this->status, self::OPEN_STATUSES, true) ? null
+            : (int) Carbon::parse(LocalTime::today()->toDateString())->diffInDays(Carbon::parse($ihod->toDateString()), false);
+    }
+
+    /** "in 10 days", "today", "5 days late". */
+    public function shipHint(): ?string
+    {
+        $days = $this->daysToShip();
+
+        return match (true) {
+            $days === null => null,
+            $days === 0 => 'today',
+            $days > 0 => 'in ' . $days . ($days === 1 ? ' day' : ' days'),
+            default => -$days . ($days === -1 ? ' day' : ' days') . ' late',
+        };
     }
 
     /** Size names used on the lines, in the order they were entered. @return list<string> */

@@ -41,6 +41,7 @@ class ExportPoController extends Controller
             'pos' => $pos, 'filters' => $filters, 'looseFiles' => $looseFiles,
             'buyers' => $this->buyers($request),
             'seasons' => $scoped()->whereNotNull('season')->distinct()->orderBy('season')->pluck('season'),
+            'byStatus' => $scoped()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'counts' => [
                 'all' => $scoped()->count(),
                 'open' => $scoped()->whereIn('status', ExportPo::OPEN_STATUSES)->count(),

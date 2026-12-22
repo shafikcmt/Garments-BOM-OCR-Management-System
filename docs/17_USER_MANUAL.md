@@ -1043,10 +1043,10 @@ Keeps every buyer PO with its PDF in one place, instead of a separate Excel shee
 
 1. Open **PO PDFs**.
 2. Choose the **Buyer**.
-3. Press **Choose Files** and select as many PDFs as you need (30 MB each at most).
+3. Drag the PDFs from your folder and drop them on the box, or click the box and choose them. Take as many as you need (30 MB each at most).
 4. Press **Upload** and keep the page open until it says how many were uploaded.
 
-A PDF that is already in the system is not added twice, even if its file name is different. New PDFs wait under **To enter**.
+A PDF that is already in the system is not added twice, even if its file name is different. New PDFs wait under **To enter**. When nothing is waiting, the page shows **All PDFs**. The number beside each button is how many there are.
 
 **Uploaded a wrong or test PDF?** Press **Delete** on it in **PO PDFs** and confirm. You can delete a PDF that you uploaded yourself while no PO is entered from it. A person with the delete right (Admin) can delete anyone's. If a PO was already entered from it, that PO must be deleted first: the Admin opens the PO and presses **Delete**. The PDF then comes back under **To enter** and can be deleted.
 
@@ -1068,6 +1068,8 @@ A PDF that is already in the system is not added twice, even if its file name is
 
 Tell the Admin which buyer's PDF was not read, so that its layout can be added.
 
+The bar at the bottom stays on the screen and compares the lines with the total on the PDF while you type: green when they match, red when they do not.
+
 **Copy** repeats a line, **Remove** takes it away. You can also copy cells from Excel and paste them into the table: click the first cell, then paste. Dates such as 03-Nov-2026 or 03.11.2026 are read. A date such as 03/11/2026 can mean two days, so it is left empty for you to pick.
 
 The PO is not saved when the sizes do not add up to the line's Qty, the lines do not add up to the total on the PDF, an IHOD is before the PO date (check the year), or the same PO number already exists for that buyer. The message says what to correct.
@@ -1077,7 +1079,7 @@ For a PO without a PDF, press **New PO without PDF** on **Buyer POs**.
 ### 3b.3 When the buyer sends a revised PO
 
 1. Upload the new PDF on **PO PDFs** and press **Enter PO** on it. If the PO is already entered, a yellow message says so.
-2. In **Revised PDF? Link to a PO already entered** check the PO number and press **Link PDF**.
+2. Click **Revised PDF? Link to a PO already entered**, check the PO number and press **Link PDF**.
 3. The PO opens with your earlier entry. Press **Fill from PDF** to bring in the details and lines of the new PDF, or change only what is different yourself. **Fill from PDF** replaces the lines on the screen, so press it before you type. Check the values, write the **Reason for the change**, and press **Save PO**.
 
 Open the PO with **View** to see its **Change history**: who changed what, when, the old value and the new value. All its PDFs are kept, the newest first.
@@ -1095,7 +1097,7 @@ On **Buyer POs** type a PO number, contract, style, colour or destination in **S
 
 A PO can have more than one PDF. In **Buyer POs** the buttons are for the newest one; open the PO with **View** for the older ones.
 
-Use Buyer, Season, Status and IHOD month to shorten the list. The tiles show POs **not shipped**, POs whose **IHOD has passed**, and **PDFs to enter**. **Download Excel** gives the list you see, one row per line.
+Press a status (Placed, Booked, Shipped...) to see only those POs; the number beside it is how many there are. Choosing a Buyer or Season changes the list at once; for the IHOD month press **Search**. Under the IHOD you see how many days are left, or in red how many days late it is. Click a PO number or **View** to open the PO: its totals, the status steps, the lines, the PDFs and the change history. The tiles show POs **not shipped**, POs whose **IHOD has passed**, and **PDFs to enter**. **Download Excel** gives the list you see, one row per line.
 
 **Status** is chosen on the PO: Placed, Booked, Shipped, Documents sent, Delivered or Cancelled. Only a person with the delete right can cancel or delete a PO.
 

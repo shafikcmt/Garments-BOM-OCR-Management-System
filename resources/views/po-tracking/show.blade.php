@@ -3,8 +3,15 @@
 @section('title', 'PO ' . $po->po_no)
 
 @section('content')
-@php $sizes = $po->sizeNames(); @endphp
-<div class="container-fluid">
+@php
+    $sizes = $po->sizeNames();
+    $days = $po->daysToShip();
+    $hasItem = $po->lines->contains(fn ($l) => (string) $l->item_no !== '');
+    $steps = array_diff_key(\App\Models\ExportPo::STATUSES, [\App\Models\ExportPo::CANCELLED => true]);
+    $at = array_search($po->status, array_keys($steps), true);
+@endphp
+@include('po-tracking._ui')
+<div class="container-fluid pt">
     <x-page-header icon="file-earmark-text" eyebrow="PO Tracking" title="PO {{ $po->po_no }}" copy="{{ $po->buyer?->buyer_name }}">
         <x-slot:actions>
             <a href="{{ route('po_tracking.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Buyer POs</a>
@@ -16,64 +23,88 @@
     </x-page-header>
     <x-flash />
 
-    <x-card class="mb-3" body-class="p-3">
-        <dl class="row mb-0 g-2">
-            @foreach([
-                'Status' => $po->statusLabel() . ($po->isLate() ? ' (IHOD passed)' : ''), 'Season' => $po->season, 'Contract no' => $po->contract_no,
-                'PO date' => $po->po_date?->dmy(), 'Buyer version' => $po->buyer_version, 'Total qty' => number_format($po->totalQty()),
-                'Total value' => $po->currency . ' ' . number_format($po->totalValue(), 2), 'Remarks' => $po->remarks,
-            ] as $label => $value)
-                <div class="col-6 col-md-3"><dt class="small text-muted fw-normal">{{ $label }}</dt><dd class="mb-0 fw-semibold">{{ $value ?: '—' }}</dd></div>
-            @endforeach
-        </dl>
-    </x-card>
+    <div class="pt-tiles">
+        <div class="pt-tile"><span class="pt-ico"><i class="bi bi-box-seam" aria-hidden="true"></i></span><div><div class="l">Total qty</div><div class="n">{{ number_format($po->totalQty()) }} <small>pcs</small></div></div></div>
+        <div class="pt-tile"><span class="pt-ico success"><i class="bi bi-cash-stack" aria-hidden="true"></i></span><div><div class="l">Total value</div><div class="n"><small>{{ $po->currency }}</small> {{ number_format($po->totalValue(), 2) }}</div></div></div>
+        <div class="pt-tile"><span class="pt-ico {{ $days === null ? 'muted' : ($days < 0 ? 'danger' : ($days <= 14 ? 'warning' : '')) }}"><i class="bi bi-calendar-event" aria-hidden="true"></i></span><div><div class="l">IHOD</div><div class="n">{{ $po->firstIhod()?->dmy() ?? '—' }}@if($days !== null) <small class="{{ $days < 0 ? 'text-danger' : '' }}">{{ $po->shipHint() }}</small>@endif</div></div></div>
+    </div>
 
-    <x-card class="mb-3" body-class="p-0" title="Lines">
+    <div class="pt-card">
+        <dl class="pt-facts">
+            @foreach(array_filter([
+                'Buyer' => $po->buyer?->buyer_name, 'Season' => $po->season, 'Contract no' => $po->contract_no,
+                'PO date' => $po->po_date?->dmy(), 'Buyer version' => $po->buyer_version, 'Remarks' => $po->remarks,
+            ]) as $label => $value)<div><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>@endforeach
+            @if($at === false)<div><dt>Status</dt><dd><span class="pt-pill danger">{{ $po->statusLabel() }}</span></dd></div>@endif
+        </dl>
+        @if($at !== false)
+            <div class="pt-steps" role="list" aria-label="Status: {{ $po->statusLabel() }}">
+                @foreach(array_values($steps) as $i => $label)
+                    <div role="listitem" class="pt-step {{ $i < $at ? 'done' : ($i === $at ? 'now' : '') }}" @if($i === $at) aria-current="step" @endif><span>@if($i < $at)<i class="bi bi-check-lg" aria-hidden="true"></i>@else{{ $i + 1 }}@endif</span>{{ $label }}</div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
+    <div class="pt-card">
+        <h2 class="pt-h">Lines</h2>
         <div class="table-responsive">
-            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
-                <thead><tr><th>Item</th><th>Style</th><th>Colour</th><th>Destination</th><th>Ship mode</th><th>IHOD</th>@foreach($sizes as $s)<th class="text-end">{{ $s }}</th>@endforeach<th class="text-end">Qty</th><th class="text-end">Price</th><th class="text-end">Value</th></tr></thead>
+            <table class="table gx-table align-middle mb-0" style="min-width:0">
+                <thead><tr>@if($hasItem)<th>Item</th>@endif<th>Style</th><th>Colour</th><th>Destination</th><th>Ship mode</th><th>IHOD</th>@foreach($sizes as $s)<th class="text-end">{{ $s }}</th>@endforeach<th class="text-end">Qty</th><th class="text-end">Price</th><th class="text-end">Value</th></tr></thead>
                 <tbody>
                 @foreach($po->lines as $l)
                     <tr>
-                        <td>{{ $l->item_no ?: '—' }}</td><td>{{ $l->style_no }}@if($l->style_name)<div class="small text-muted">{{ $l->style_name }}</div>@endif</td>
+                        @if($hasItem)<td>{{ $l->item_no ?: '—' }}</td>@endif<td>{{ $l->style_no }}@if($l->style_name)<div class="pt-sub">{{ $l->style_name }}</div>@endif</td>
                         <td>{{ $l->color ?: '—' }}</td><td>{{ $l->destination ?: '—' }}</td><td>{{ $l->shipModeLabel() ?: '—' }}</td><td class="text-nowrap">{{ $l->ihod?->dmy() ?? '—' }}</td>
                         @foreach($sizes as $s)<td class="text-end">{{ ($q = $l->sizeQty((string) $s)) === null ? '' : number_format($q) }}</td>@endforeach
-                        <td class="text-end fw-semibold">{{ number_format($l->qty) }}</td>
+                        <td class="text-end fw-bold">{{ number_format($l->qty) }}</td>
                         <td class="text-end">{{ $l->unit_price === null ? '—' : preg_replace('/(\.\d\d\d*?)0+$/', '$1', number_format((float) $l->unit_price, 4)) }}</td>
                         <td class="text-end">{{ $l->unit_price === null ? '—' : number_format($l->qty * (float) $l->unit_price, 2) }}</td>
                     </tr>
                 @endforeach
                 </tbody>
+                @if($po->lines->count() > 1)
+                    <tfoot><tr><td colspan="{{ $hasItem ? 6 : 5 }}">Total</td>
+                        @foreach($sizes as $s)<td class="text-end">{{ number_format($po->lines->sum(fn ($l) => $l->sizeQty((string) $s) ?? 0)) }}</td>@endforeach
+                        <td class="text-end">{{ number_format($po->totalQty()) }}</td><td></td><td class="text-end">{{ number_format($po->totalValue(), 2) }}</td></tr></tfoot>
+                @endif
             </table>
         </div>
-    </x-card>
+    </div>
 
-    <div class="row g-3">
-        <div class="col-12 col-lg-5">
-            <x-card class="h-100" body-class="p-3" title="PDFs">
+    <div class="pt-two">
+        <div class="pt-card">
+            <h2 class="pt-h">PDFs</h2>
+            <div class="px-3 pb-3 d-grid gap-3">
                 @forelse($po->files as $f)
-                    <div class="d-flex flex-wrap align-items-center gap-2 py-1">
-                        <span class="me-auto text-break">{{ $f->original_name }}<span class="d-block small text-muted">{{ $f->created_at->local()->dmy() }} {{ $f->uploader?->name }}@if($loop->first && ! $loop->last), newest @endif</span></span>
-                        @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $po->po_no])
+                    <div class="pt-file">
+                        <span class="pt-ico"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></span>
+                        <div class="flex-grow-1" style="min-width:0">
+                            <div class="fw-semibold text-break">{{ $f->original_name }} @if($loop->first && ! $loop->last)<span class="pt-pill success">Newest</span>@endif</div>
+                            <div class="pt-sub mb-2">{{ $f->created_at->local()->dmy() }}, {{ $f->uploader?->name }}</div>
+                            @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $po->po_no])
+                        </div>
                     </div>
                 @empty
                     <p class="text-muted mb-0">No PDF on this PO.</p>
                 @endforelse
-            </x-card>
+            </div>
         </div>
-        <div class="col-12 col-lg-7">
-            <x-card class="h-100" body-class="p-3" title="Change history">
+        <div class="pt-card">
+            <h2 class="pt-h">Change history</h2>
+            <ul class="pt-log">
                 @foreach($po->logs as $log)
-                    <div class="{{ $loop->last ? '' : 'border-bottom mb-2 pb-2' }}">
-                        <div class="small"><span class="fw-semibold">{{ \App\Models\ExportPoLog::ACTIONS[$log->action] ?? $log->action }}</span> by {{ $log->user?->name ?? 'a deleted user' }}, {{ $log->created_at->local()->dmyTime() }}@if($log->reason). Reason: {{ $log->reason }}@endif</div>
+                    <li>
+                        <span class="fw-semibold">{{ \App\Models\ExportPoLog::ACTIONS[$log->action] ?? $log->action }}</span> by {{ $log->user?->name ?? 'a deleted user' }}
+                        <div class="pt-sub">{{ $log->created_at->local()->dmyTime() }}@if($log->reason). Reason: {{ $log->reason }}@endif</div>
                         @if($log->changes)
-                            <ul class="small mb-0 ps-3">
+                            <ul class="small mb-0 mt-1 ps-3">
                                 @foreach($log->changes as $c)<li>{{ $c['field'] }}: @if($c['old'] !== null)<span class="text-muted text-decoration-line-through">{{ $c['old'] }}</span> <span aria-hidden="true">&rarr;</span><span class="visually-hidden">changed to</span> @endif<span class="fw-semibold">{{ $c['new'] ?? 'removed' }}</span></li>@endforeach
                             </ul>
                         @endif
-                    </div>
+                    </li>
                 @endforeach
-            </x-card>
+            </ul>
         </div>
     </div>
 </div>

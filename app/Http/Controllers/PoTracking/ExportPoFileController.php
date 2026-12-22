@@ -22,9 +22,10 @@ class ExportPoFileController extends Controller
     {
         $term = trim((string) $request->query('q', ''));
         $buyerId = $request->integer('buyer_id') ?: null;
-        $show = $request->query('show') === 'all' ? 'all' : 'todo';
-
         $scoped = fn () => $this->onlyMyBuyers(ExportPoFile::query(), $request);
+        $todo = $scoped()->doesntHave('pos')->count();
+        // The PDFs waiting for entry come first; with none waiting, or a search, show them all.
+        $show = in_array($request->query('show'), ['all', 'todo'], true) ? $request->query('show') : ($todo > 0 && $term === '' ? 'todo' : 'all');
 
         $files = $scoped()
             ->select(['id', 'buyer_id', 'original_name', 'file_size', 'uploaded_by', 'created_at'])
@@ -38,7 +39,7 @@ class ExportPoFileController extends Controller
         return view('po-tracking.files', [
             'files' => $files, 'term' => $term, 'buyerId' => $buyerId, 'show' => $show,
             'buyers' => $this->buyers($request),
-            'todo' => $scoped()->doesntHave('pos')->count(),
+            'todo' => $todo, 'total' => $scoped()->count(),
             'canReadText' => $pdf->available(),
         ]);
     }
