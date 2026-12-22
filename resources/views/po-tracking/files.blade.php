@@ -7,7 +7,7 @@
 @php $link = fn (string $to) => route('po_tracking.files.index', array_filter(['show' => $to, 'q' => $term, 'buyer_id' => $buyerId])); @endphp
 <div class="container-fluid pt">
     <x-page-header icon="file-earmark-pdf" eyebrow="PO Tracking" title="PO PDFs">
-        <x-slot:actions>@can('po_tracking.create')<a href="{{ route('po_tracking.import.index') }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i>Upload old Excel</a>@endcan <a href="{{ route('po_tracking.index') }}" class="btn btn-outline-secondary"><i class="bi bi-list-check me-1" aria-hidden="true"></i>Buyer POs</a></x-slot:actions>
+        <x-slot:actions>@can('po_tracking.edit')<a href="{{ route('po_tracking.files.match', array_filter(['buyer_id' => $buyerId])) }}" class="btn btn-outline-primary"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Match PDFs to POs</a>@endcan @can('po_tracking.create')<a href="{{ route('po_tracking.import.index') }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i>Upload old Excel</a>@endcan <a href="{{ route('po_tracking.index') }}" class="btn btn-outline-secondary"><i class="bi bi-list-check me-1" aria-hidden="true"></i>Buyer POs</a></x-slot:actions>
     </x-page-header>
     <x-flash />
 
@@ -113,7 +113,7 @@
         const files = [...$('uFiles').files];
         const token = form.querySelector('[name=_token]').value;
         const buyer = $('uBuyer').value;
-        let added = 0, already = 0, failed = 0;
+        let added = 0, already = 0, failed = 0, matches = 0;
 
         $('uButton').disabled = true;
         $('uErrors').replaceChildren();
@@ -131,7 +131,7 @@
             try {
                 const res = await fetch(form.action, { method: 'POST', body, headers: { Accept: 'application/json' } });
                 const json = await res.json().catch(() => ({}));
-                if (res.ok) { added += json.added; already += json.already; }
+                if (res.ok) { added += json.added; already += json.already; matches += json.matches; }
                 else problem = json.errors ? Object.values(json.errors)[0][0] : 'The server refused it. Sign in again and retry.';
             } catch (e) {
                 problem = 'No connection. Try this file again.';
@@ -146,9 +146,10 @@
         }
 
         window.removeEventListener('beforeunload', leaving);
-        $('uText').textContent = `${added} uploaded, ${already} already here, ${failed} failed.`;
+        const canMatch = @json(auth()->user()->can('po_tracking.edit')) && matches > 0;
+        $('uText').textContent = `${added} uploaded, ${already} already here, ${failed} failed.` + (canMatch ? ` ${matches} POs already entered were found in them.` : '');
         $('uButton').disabled = false;
-        if (!failed) setTimeout(() => { window.location = @json(route('po_tracking.files.index')); }, 1200);
+        if (!failed) setTimeout(() => { window.location = canMatch ? @json(route('po_tracking.files.match')) : @json(route('po_tracking.files.index')); }, 1200);
     });
 })();
 </script>

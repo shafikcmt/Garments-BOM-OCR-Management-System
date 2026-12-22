@@ -7,9 +7,11 @@ use App\Models\ExportPo;
 use App\Models\ExportPoFile;
 use App\Services\ExportPos;
 use App\Services\PdfText;
+use App\Services\PoPdfMatcher;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -45,7 +47,7 @@ class ExportPoFileController extends Controller
     }
 
     /** The page sends one PDF per request; without JavaScript the form sends them together. */
-    public function store(Request $request, PdfText $pdf)
+    public function store(Request $request, PdfText $pdf, PoPdfMatcher $matcher)
     {
         $data = $request->validate([
             'buyer_id' => ['required', 'integer', 'exists:buyers,id'],
@@ -63,17 +65,20 @@ class ExportPoFileController extends Controller
 
         $added = 0;
         $already = 0;
+        $matches = 0;
         foreach ($request->file('files') as $upload) {
-            $this->keep($upload, (int) $data['buyer_id'], $request, $pdf) ? $added++ : $already++;
+            $file = $this->keep($upload, (int) $data['buyer_id'], $request, $pdf);
+            $file ? $added++ : $already++;
+            $matches += $file ? $matcher->count($file) : 0;
         }
 
         if ($request->expectsJson()) {
-            return response()->json(['added' => $added, 'already' => $already]);
+            return response()->json(['added' => $added, 'already' => $already, 'matches' => $matches]);
         }
 
         $message = $added . ' PDF(s) uploaded.' . ($already ? ' ' . $already . ' already here.' : '');
 
-        return redirect()->route('po_tracking.files.index')->with($added ? 'success' : 'warning', $message);
+        return redirect()->route($matches && $request->user()->can('po_tracking.edit') ? 'po_tracking.files.match' : 'po_tracking.files.index')->with($added ? 'success' : 'warning', $message);
     }
 
     public function open(Request $request, ExportPoFile $file)
@@ -110,6 +115,74 @@ class ExportPoFileController extends Controller
             ->with('success', 'PDF linked to this PO. Change what is new on it and save.');
     }
 
+    /** PDFs that show the number of a PO entered without its PDF, for a person to confirm. */
+    public function match(Request $request, PoPdfMatcher $matcher)
+    {
+        set_time_limit(180);
+        $buyerId = $request->integer('buyer_id') ?: null;
+
+        return view('po-tracking.match', $matcher->find($this->onlyMyBuyers(ExportPoFile::query(), $request)->when($buyerId, fn ($q, $id) => $q->where('buyer_id', $id))) + [
+            'buyers' => $this->buyers($request), 'buyerId' => $buyerId,
+            'missing' => $this->onlyMyBuyers(ExportPo::query(), $request)->when($buyerId, fn ($q, $id) => $q->where('buyer_id', $id))->doesntHave('files')->count(),
+        ]);
+    }
+
+    /** Links the confirmed pairs, "file-po". The details of the POs stay as they are. */
+    public function linkMatches(Request $request, ExportPos $service)
+    {
+        $pairs = $request->validate(['pairs' => ['required', 'array', 'max:900'], 'pairs.*' => ['string', 'regex:/^\d{1,18}-\d{1,18}$/']], ['pairs.required' => 'Tick at least one PO.'])['pairs'];
+        $pairs = array_map(fn ($pair) => array_map('intval', explode('-', $pair)), array_unique($pairs));
+        $files = $this->onlyMyBuyers(ExportPoFile::query(), $request)->select(['id', 'buyer_id', 'original_name'])->findMany(array_column($pairs, 0))->keyBy('id');
+        $pos = ExportPo::findMany(array_column($pairs, 1))->keyBy('id');
+
+        $linked = DB::transaction(function () use ($pairs, $files, $pos, $service, $request) {
+            $linked = 0;
+            foreach ($pairs as [$fileId, $poId]) {
+                [$file, $po] = [$files->get($fileId), $pos->get($poId)];
+                if ($file && $po && (int) $file->buyer_id === (int) $po->buyer_id) {
+                    $service->attach($po, $file, $request->user());
+                    $linked++;
+                }
+            }
+
+            return $linked;
+        });
+
+        return redirect()->route('po_tracking.files.match', array_filter(['buyer_id' => $request->integer('buyer_id')]))
+            ->with('success', number_format($linked) . ($linked === 1 ? ' PO has' : ' POs have') . ' the PDF now. The PO details were not changed.');
+    }
+
+    /** Upload a PDF straight onto a PO. */
+    public function attach(Request $request, ExportPo $po, PdfText $pdf, ExportPos $service, PoPdfMatcher $matcher)
+    {
+        $this->checkBuyer($request, (int) $po->buyer_id);
+        $upload = $request->validate(['pdf' => ['required', 'file', 'mimes:pdf', 'max:30720']], [
+            'pdf.required' => 'Choose the PDF first.', 'pdf.mimes' => 'Only PDF files can be uploaded.',
+            'pdf.max' => 'The PDF is too large. The limit is 30 MB.', 'pdf.uploaded' => 'The PDF could not be uploaded. It may be too large.',
+        ])['pdf'];
+
+        // The same PDF may be here already, for another PO on it.
+        $file = $this->keep($upload, (int) $po->buyer_id, $request, $pdf)
+            ?? ExportPoFile::where('sha256', hash_file('sha256', $upload->getRealPath()))->firstOrFail();
+        if ((int) $file->buyer_id !== (int) $po->buyer_id) {
+            throw ValidationException::withMessages(['pdf' => 'This PDF is already in the system under another buyer.']);
+        }
+        $service->attach($po, $file, $request->user());
+
+        $back = redirect()->route('po_tracking.show', $po);
+
+        return $matcher->shows($file, $po) ? $back->with('success', 'PDF added to this PO. The PO details were not changed.')
+            : $back->with('warning', 'PDF added, but this PO number was not found in it. Open the PDF and check. If it is the wrong one, press Take off PO.');
+    }
+
+    public function detach(Request $request, ExportPo $po, ExportPoFile $file, ExportPos $service)
+    {
+        $this->checkBuyer($request, (int) $po->buyer_id);
+        $service->detach($po, $file, $request->user());
+
+        return redirect()->route('po_tracking.show', $po)->with('success', 'PDF taken off this PO. The file is kept under PO PDFs.');
+    }
+
     public function destroy(Request $request, ExportPoFile $file)
     {
         $this->checkBuyer($request, (int) $file->buyer_id);
@@ -125,28 +198,26 @@ class ExportPoFileController extends Controller
         return back()->with('success', 'PDF deleted.');
     }
 
-    /** False when this very PDF is already here. */
-    private function keep(UploadedFile $upload, int $buyerId, Request $request, PdfText $pdf): bool
+    /** Null when this very PDF is already here. */
+    private function keep(UploadedFile $upload, int $buyerId, Request $request, PdfText $pdf): ?ExportPoFile
     {
         $hash = hash_file('sha256', $upload->getRealPath());
         if (ExportPoFile::where('sha256', $hash)->exists()) {
-            return false;
+            return null;
         }
 
         $text = $pdf->read($upload->getRealPath());
         $path = $upload->store('po-tracking/' . $buyerId, 'local');
 
         try {
-            ExportPoFile::create([
+            return ExportPoFile::create([
                 'buyer_id' => $buyerId, 'original_name' => mb_substr($upload->getClientOriginalName(), 0, 255), 'file_path' => $path,
                 'file_size' => $upload->getSize(), 'sha256' => $hash, 'text' => $text, 'uploaded_by' => $request->user()->id,
             ]);
         } catch (UniqueConstraintViolationException) {
             Storage::disk('local')->delete($path);
 
-            return false;
+            return null;
         }
-
-        return true;
     }
 }

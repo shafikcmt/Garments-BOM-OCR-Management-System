@@ -39,7 +39,8 @@
             <div class="pt-note warning" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>The PDF prints a total of {{ number_format($draft['stated_qty']) }}, but the lines read from it add up to {{ number_format($sum) }}. Correct the lines before you save.</span></div>
         @endif
     @elseif($file && $drafts->isNotEmpty())
-        <div class="pt-note" role="status"><i class="bi bi-check2-circle" aria-hidden="true"></i><span>Every PO on this PDF is already entered.</span></div>
+        <div class="pt-note" role="status"><i class="bi bi-check2-circle" aria-hidden="true"></i><span class="me-auto">Every PO on this PDF is already entered.</span>
+            @can('po_tracking.edit')<a href="{{ route('po_tracking.files.match', ['buyer_id' => $file->buyer_id]) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Match PDFs to POs</a>@endcan</div>
     @elseif($file && (! $po->exists || request()->boolean('fill')))
         <div class="pt-note muted" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i><span>The system could not read {{ $po->exists ? 'this PO on the PDF' : 'the PO details from this PDF' }}. Enter them by hand.</span></div>
     @endif

@@ -60,7 +60,7 @@ it('keeps an uploaded PDF once, privately, and lists it as to enter', function (
     Storage::disk('local')->assertExists($file->file_path);
 
     $this->post(route('po_tracking.files.store'), ['buyer_id' => $this->hb->id, 'files' => [poPdf('copy.pdf', 'PO-No. 4500001234')]])->assertSessionHas('warning');
-    $this->postJson(route('po_tracking.files.store'), ['buyer_id' => $this->hb->id, 'files' => [poPdf('copy.pdf', 'PO-No. 4500001234')]])->assertExactJson(['added' => 0, 'already' => 1]);
+    $this->postJson(route('po_tracking.files.store'), ['buyer_id' => $this->hb->id, 'files' => [poPdf('copy.pdf', 'PO-No. 4500001234')]])->assertExactJson(['added' => 0, 'already' => 1, 'matches' => 0]);
     expect(ExportPoFile::count())->toBe(1);
 
     $this->get(route('po_tracking.files.index'))->assertOk()->assertSee('Purchase order 4500001234.pdf')->assertSee('To enter');
@@ -429,4 +429,72 @@ it('counts POs per status, tells the days to the IHOD, and shows all PDFs when n
     $po = ExportPo::where('po_no', '4500005678')->first();
     $po->update(['status' => 'shipped']);
     expect($po->fresh()->shipHint())->toBeNull();
+});
+
+it('finds the PDFs of POs entered without one, and links them only when confirmed', function () {
+    $make = function (string $no, Buyer $buyer, int $qty = 50, string $ihod = '2026-11-25') {
+        $po = ExportPo::create(['buyer_id' => $buyer->id, 'po_no' => $no, 'season' => 'S99', 'created_by' => $this->user->id]);
+        $po->lines()->create(['style_no' => 'OLD', 'qty' => $qty, 'ihod' => $ihod, 'position' => 0]);
+
+        return $po;
+    };
+    $one = $make('7000011', $this->hb);
+    $inside = $make('70000', $this->hb);          // only part of a longer number
+    $byName = $make('7990055', $this->hb);
+    $otherBuyer = $make('7000012', $this->macys);
+
+    $this->actingAs($this->user)->postJson(route('po_tracking.files.store'), ['buyer_id' => $this->hb->id, 'files' => [poPdf('contract.pdf', contractText())]])
+        ->assertExactJson(['added' => 1, 'already' => 0, 'matches' => 1]);
+    $contract = ExportPoFile::latest('id')->first();
+    $named = upload($this, poPdf('PO_7990055.pdf', 'scan'));
+    upload($this, poPdf('nothing.pdf', 'no number'));
+
+    $page = $this->get(route('po_tracking.files.match'))->assertOk()->assertSee('Total qty')->assertSee('Page ')->assertSee('File name');
+    $found = collect($page->viewData('rows'))->flatMap(fn ($r) => array_map(fn ($m) => $r['file']->id . '-' . $m['po']->id, $r['pos']))->sort()->values()->all();
+    expect($found)->toBe([$contract->id . '-' . $one->id, $named->id . '-' . $byName->id])
+        ->and(DB::table('export_po_file')->count())->toBe(0);
+
+    // A pair of two buyers is refused, whatever the form sends.
+    $before = $one->fresh()->toArray();
+    $this->post(route('po_tracking.files.match.save'), ['pairs' => [...$found, $contract->id . '-' . $otherBuyer->id]])->assertSessionHas('success');
+    expect($one->files()->pluck('export_po_files.id')->all())->toBe([$contract->id])
+        ->and($otherBuyer->files()->count())->toBe(0)->and($inside->files()->count())->toBe(0)
+        ->and($one->fresh()->toArray())->toBe($before)->and($one->lines()->first()->qty)->toBe(50)
+        ->and($one->logs()->pluck('action')->all())->toBe(['file']);
+
+    $this->get(route('po_tracking.files.match'))->assertOk()->assertSee('No PDF to match');
+    $this->get(route('po_tracking.show', $one))->assertOk()->assertSee('The newest PDF says something else')->assertSee('Take off PO');
+    $this->get(route('po_tracking.index', ['status' => 'nopdf']))->assertOk()->assertSee('70000')->assertDontSee('7990055')->assertViewHas('counts', fn ($c) => $c['nopdf'] === 2);
+    $this->post(route('po_tracking.files.match.save'), [])->assertSessionHasErrors('pairs');
+
+    // A later PDF of the same PO is offered as a revision, not ticked.
+    upload($this, poPdf('contract v2.pdf', contractText() . ' v2'));
+    $rows = $this->get(route('po_tracking.files.match'))->assertSee('Revised?')->viewData('rows');
+    expect($rows)->toHaveCount(1)->and($rows[0]['pos'][0]['extra'])->toBeTrue();
+});
+
+it('adds a PDF on the PO itself and takes it off again', function () {
+    $po = ExportPo::create(['buyer_id' => $this->hb->id, 'po_no' => '7000011']);
+    $attach = fn (UploadedFile $pdf, ExportPo $to) => $this->actingAs($this->user)->post(route('po_tracking.files.attach', $to), ['pdf' => $pdf]);
+
+    $attach(poPdf('right.pdf', 'PO 7000011'), $po)->assertSessionHas('success');
+    $attach(poPdf('wrong.pdf', 'PO 1'), $po)->assertSessionHas('warning');
+    expect($po->files()->count())->toBe(2);
+
+    $wrong = ExportPoFile::firstWhere('original_name', 'wrong.pdf');
+    $this->delete(route('po_tracking.files.detach', [$po, $wrong]))->assertSessionHas('success');
+    expect($po->files()->pluck('original_name')->all())->toBe(['right.pdf'])->and($wrong->fresh())->not->toBeNull()
+        ->and($po->logs()->value('action'))->toBe('file_removed');
+
+    // The same PDF for a second PO is stored once; under another buyer it is refused.
+    $second = ExportPo::create(['buyer_id' => $this->hb->id, 'po_no' => '7000012']);
+    $attach(poPdf('again.pdf', 'PO 7000011'), $second);
+    $foreign = ExportPo::create(['buyer_id' => $this->macys->id, 'po_no' => '7000013']);
+    $attach(poPdf('again.pdf', 'PO 7000011'), $foreign)->assertSessionHasErrors('pdf');
+    expect(ExportPoFile::count())->toBe(2)->and($second->files()->count())->toBe(1)->and($foreign->files()->count())->toBe(0);
+
+    $this->actingAs(User::factory()->create(['status' => 1])->assignRole('management'));
+    $this->get(route('po_tracking.files.match'))->assertForbidden();
+    $this->post(route('po_tracking.files.attach', $po), [])->assertForbidden();
+    $this->delete(route('po_tracking.files.detach', [$po, $wrong]))->assertForbidden();
 });

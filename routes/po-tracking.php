@@ -20,6 +20,12 @@ Route::prefix('po-tracking')
         Route::get('/files', [ExportPoFileController::class, 'index'])->name('files.index');
         Route::get('/files/{file}/open', [ExportPoFileController::class, 'open'])->name('files.open');
         Route::post('/files', [ExportPoFileController::class, 'store'])->middleware('can:po_tracking.create')->name('files.store');
+        Route::middleware('can:po_tracking.edit')->group(function () {
+            Route::get('/files/match', [ExportPoFileController::class, 'match'])->name('files.match');
+            Route::post('/files/match', [ExportPoFileController::class, 'linkMatches'])->name('files.match.save');
+            Route::post('/{po}/pdf', [ExportPoFileController::class, 'attach'])->whereNumber('po')->middleware('can:po_tracking.create')->name('files.attach');
+            Route::delete('/{po}/pdf/{file}', [ExportPoFileController::class, 'detach'])->whereNumber('po')->name('files.detach');
+        });
         Route::post('/files/{file}/link', [ExportPoFileController::class, 'link'])->middleware('can:po_tracking.edit')->name('files.link');
         Route::delete('/files/{file}', [ExportPoFileController::class, 'destroy'])->name('files.destroy');
 
