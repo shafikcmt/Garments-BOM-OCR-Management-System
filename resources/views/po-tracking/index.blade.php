@@ -52,7 +52,7 @@
                 @foreach($looseFiles as $f)
                     <li class="d-flex flex-wrap align-items-center gap-2 py-1">
                         <span class="me-auto text-break">{{ $f->original_name }} <span class="text-muted small">{{ $f->buyer?->buyer_name }}</span></span>
-                        <a href="{{ route('po_tracking.files.open', ['file' => $f, 'find' => $filters['q']]) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Open PDF</a>
+                        @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $filters['q']])
                         @can('po_tracking.create')<a href="{{ route('po_tracking.create', ['file' => $f->id]) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Enter PO</a>@endcan
                     </li>
                 @endforeach
@@ -81,9 +81,13 @@
                         <td class="text-end text-nowrap">{{ $po->currency }} {{ number_format($po->totalValue(), 2) }}</td>
                         <td class="text-nowrap">{{ $dates->first()?->dmy() ?? '—' }}@if($dates->count() > 1)<div class="small text-muted">to {{ $dates->last()->dmy() }}</div>@endif @if($po->isLate())<span class="badge bg-danger text-white">Late</span>@endif</td>
                         <td><span class="badge bg-{{ $tone[$po->status] ?? 'secondary' }}">{{ $po->statusLabel() }}</span></td>
-                        <td class="text-end text-nowrap">
-                            @if($po->files->isNotEmpty())<a href="{{ route('po_tracking.files.open', ['file' => $po->files->first(), 'find' => $po->po_no]) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Open PDF</a>@endif
+                        <td>
+                            <div class="d-flex flex-wrap justify-content-end gap-1 ms-auto" style="width:230px">
+                            @if($po->files->isNotEmpty())
+                                @include('po-tracking._pdf_buttons', ['file' => $po->files->first(), 'find' => $po->po_no])
+                            @endif
                             <a href="{{ route('po_tracking.show', $po) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
+                            </div>
                         </td>
                     </tr>
                 @empty

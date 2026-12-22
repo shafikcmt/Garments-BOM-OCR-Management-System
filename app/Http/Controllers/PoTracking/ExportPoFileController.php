@@ -87,9 +87,10 @@ class ExportPoFileController extends Controller
             return redirect()->to(route('po_tracking.files.open', $file) . ($page ? '#page=' . $page : ''));
         }
 
+        // ?download=1 saves the same file under its own name instead of showing it.
         return Storage::disk('local')->response($file->file_path, $file->original_name, [
             'Content-Type' => 'application/pdf', 'X-Content-Type-Options' => 'nosniff',
-        ]);
+        ], $request->boolean('download') ? 'attachment' : 'inline');
     }
 
     /** A revised PDF of a PO that is already entered: link it, then change what is new. */

@@ -51,7 +51,7 @@
                         <td class="text-nowrap">{{ $f->created_at->local()->dmy() }}<div class="small text-muted">{{ $f->uploader?->name }}</div></td>
                         <td>@forelse($f->pos as $p)<a href="{{ route('po_tracking.show', $p) }}" class="me-1">{{ $p->po_no }}</a>@empty<span class="badge bg-warning text-dark">To enter</span>@endforelse</td>
                         <td class="text-end text-nowrap">
-                            <a href="{{ route('po_tracking.files.open', ['file' => $f] + ($term !== '' ? ['find' => $term] : [])) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Open PDF</a>
+                            @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $term])
                             @can('po_tracking.create')<a href="{{ route('po_tracking.create', ['file' => $f->id]) }}" class="btn btn-{{ $f->pos->isEmpty() ? 'primary' : 'outline-primary' }} btn-sm"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>{{ $f->pos->isEmpty() ? 'Enter PO' : 'Add another PO' }}</a>@endcan
                             @if($f->pos->isEmpty() && $f->mayBeDeletedBy(auth()->user()))
                                 <form method="POST" action="{{ route('po_tracking.files.destroy', $f) }}" class="d-inline" onsubmit="return confirm('Delete this PDF? This cannot be undone.')">@csrf @method('DELETE')<button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button></form>

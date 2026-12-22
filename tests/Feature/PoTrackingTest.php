@@ -399,3 +399,17 @@ it('takes a season that is not on the PDF from the newest PO of the same buyer a
     $save('6100004', 'S99XX', $this->hb, $line);
     expect($open()->assertSee('Taken from PO 6100004 (same style)')->viewData('po')->season)->toBe('S99XX');
 });
+
+it('downloads and prints a PDF for the same people who may open it', function () {
+    $file = upload($this, poPdf('Order 1.pdf', 'PO-No. 4500001234'));
+    $this->post(route('po_tracking.store'), poInput(['file_id' => $file->id]))->assertSessionHasNoErrors();
+    $download = route('po_tracking.files.open', ['file' => $file, 'download' => 1]);
+
+    $this->get($download)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertHeader('Content-Disposition', 'attachment; filename="Order 1.pdf"');
+    expect($this->get(route('po_tracking.files.open', $file))->headers->get('Content-Disposition'))->toStartWith('inline');
+    foreach ([route('po_tracking.index'), route('po_tracking.files.index', ['show' => 'all']), route('po_tracking.show', ExportPo::first()), route('po_tracking.edit', ExportPo::first())] as $page) {
+        $this->get($page)->assertOk()->assertSee($download)->assertSee('data-print-pdf="' . route('po_tracking.files.open', $file) . '"', false);
+    }
+
+    $this->actingAs(User::factory()->create(['status' => 1]))->get($download)->assertForbidden();
+});
