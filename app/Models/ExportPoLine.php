@@ -27,6 +27,20 @@ class ExportPoLine extends Model
         return self::SHIP_MODES[$this->ship_mode] ?? $this->ship_mode;
     }
 
+    /** The ship mode a text such as "Ocean Freight" means. */
+    public static function modeFrom(?string $value): ?string
+    {
+        $value = strtolower((string) $value);
+
+        return match (true) {
+            (bool) preg_match('/sea.*air/', $value) => 'sea_air',
+            (bool) preg_match('/courier|currier|dhl/', $value) => 'courier',
+            (bool) preg_match('/\bair/', $value) => 'air',
+            (bool) preg_match('/\bsea\b|ocean/', $value) => 'sea',
+            default => null,
+        };
+    }
+
     public function sizeQty(string $size): ?int
     {
         foreach ($this->sizes ?? [] as $row) {

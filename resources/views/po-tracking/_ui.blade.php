@@ -54,5 +54,17 @@
 
     .pt-note { display: flex; align-items: flex-start; gap: 9px; padding: 10px 14px; margin-bottom: 1rem; border: 1px solid #cfe0ff; border-radius: 12px; background: #f3f7ff; color: #1e3a8a; font-size: 13.5px; }
     .pt-note.warning { border-color: #f3d28c; background: #fffaf0; color: #7a4d00; } .pt-note.muted { border-color: #e3e8f4; background: #f8fafc; color: #475569; }
+    .pt-save { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; background: #fff; border: 1px solid #e3e8f4; border-radius: 14px; box-shadow: 0 -4px 18px rgba(15, 23, 42, .07); }
+    /* The page area clips sideways; "clip" keeps that and still lets the save bar stick to the screen. */
+    .content:has(.pt-form) { overflow-x: clip; }
+    @media (max-width: 767.98px) { .pt-form .pt-save { position: static; } }
+
+    .pt-upload { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr) auto; gap: 12px; align-items: center; margin: 0; }
+    .pt-upload .form-select, .pt-upload .btn { height: 52px; border-radius: 11px; font-weight: 600; }
+    .pt-drop { position: relative; display: flex; align-items: center; gap: 10px; height: 52px; margin: 0; padding: 0 16px; border: 1.5px dashed #b9c8e6; border-radius: 11px; background: #f8faff; color: #475569; font-weight: 600; font-size: 14px; cursor: pointer; transition: background .15s, border-color .15s; }
+    .pt-drop i { font-size: 20px; color: #2563eb; } .pt-drop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pt-drop:hover, .pt-drop.over, .pt-drop:focus-within { border-color: #2563eb; background: #eef3ff; } .pt-drop.has { border-style: solid; border-color: #16a34a; background: #f0faf4; color: #0b6b4a; }
+    .pt-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    @media (max-width: 767.98px) { .pt-upload { grid-template-columns: 1fr; } }
 </style>
 @endonce

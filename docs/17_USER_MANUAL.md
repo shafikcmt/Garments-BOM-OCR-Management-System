@@ -1088,7 +1088,7 @@ If the buyer changes something by email only, open the PO, press **Edit** and do
 
 ### 3b.4 Find a PO
 
-On **Buyer POs** type a PO number, contract, style, colour or destination in **Search**. It also looks inside the PDFs, so a PO that nobody has entered yet is found too. **Open PDF** opens the file at the page of that PO. A scanned PDF has no text inside, so it is found by its file name only.
+On **Buyer POs** type a PO number, contract, style, colour, destination or a word of the remarks in **Search**. It also looks inside the PDFs, so a PO that nobody has entered yet is found too. **Open PDF** opens the file at the page of that PO. A scanned PDF has no text inside, so it is found by its file name only.
 
 **Download or print a PDF.** Beside **Open PDF**, in **Buyer POs**, **PO PDFs**, on the PO itself and on the entry form:
 
@@ -1100,6 +1100,23 @@ A PO can have more than one PDF. In **Buyer POs** the buttons are for the newest
 Press a status (Placed, Booked, Shipped...) to see only those POs; the number beside it is how many there are. Choosing a Buyer or Season changes the list at once; for the IHOD month press **Search**. Under the IHOD you see how many days are left, or in red how many days late it is. Click a PO number or **View** to open the PO: its totals, the status steps, the lines, the PDFs and the change history. The tiles show POs **not shipped**, POs whose **IHOD has passed**, and **PDFs to enter**. **Download Excel** gives the list you see, one row per line.
 
 **Status** is chosen on the PO: Placed, Booked, Shipped, Documents sent, Delivered or Cancelled. Only a person with the delete right can cancel or delete a PO.
+
+### 3b.4a Upload the old tracking Excel
+
+Brings the POs of your earlier tracking Excel (for example the Export Summary) into **Buyer POs**, so you do not type them again.
+
+1. On **Buyer POs** press **Upload old Excel**.
+2. Drop the Excel file on the box, or click it and choose the file (.xlsx, 20 MB at most). Press **Read and check**. Nothing is added yet.
+3. **Choose the buyers.** The Excel often has a short name. Choose the buyer it means in **Buyer in the system**; some are chosen for you, so check them too. A buyer you leave out is not added. If the buyer is not in the list, ask the Admin to add it in **Admin > Buyers**. Check the **currency** as well, because the Excel does not say it.
+4. Look at **Not added: correct these in Excel**. It gives the PO, the Excel row and the problem, such as no PO number or no quantity. If one row of a PO has a problem, the whole PO waits.
+5. Look at **Added, but look at these**. These POs are added, but something is unusual: the sizes do not add up to the total (only the total is added), or the PO is not shipped although its IHOD has passed (often a wrong year).
+6. Compare the number of POs and pieces with your Excel, then press **Add ... POs**.
+
+**A PO that is already entered is never changed.** It is counted under **Already entered** and skipped. So you can correct the Excel and upload it again: only the missing POs are added.
+
+**What the sheet needs:** a heading row with **Buyer, Style, PO Number** and **Total Qty** (or Total PO Received Qty). These are read too when they are there: Season, Color, Item Number, the size columns left of the total, IHOD, Ship Mode, Destination, Price and Status. Rows with the same buyer and PO number become one PO. A row without a status becomes **Placed**. **Invoice No., Type** and **Previous IHOD** are kept in the PO's **Remarks**, and **Search** finds an invoice number there.
+
+**Uploaded wrongly?** Press **Upload old Excel** again. Under **Earlier uploads** press **Delete these POs**. POs that were changed or got a PDF after the upload are kept. You can take back your own uploads; a person with the delete right can take back anyone's.
 
 ### 3b.5 Admin: create a user who only does PO Tracking
 

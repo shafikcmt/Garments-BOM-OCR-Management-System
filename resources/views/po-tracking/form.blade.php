@@ -20,10 +20,6 @@
     .pt-form iframe { display: block; width: 100%; height: 66vh; min-height: 440px; border: 0; border-radius: 14px; background: #f1f4f9; }
     .pt-link summary { display: inline-flex; align-items: center; gap: 6px; color: #1d4ed8; font-size: 13.5px; font-weight: 600; cursor: pointer; list-style: none; } .pt-link summary::-webkit-details-marker { display: none; }
     #poLines th, #poLines td { border-color: #eef2f7; } #poLines td { padding: 6px 5px !important; } #poLines th { padding: 9px 5px !important; } #poLines tr > :first-child { padding-left: 16px !important; } #poLines tr > :last-child { padding-right: 16px !important; }
-    /* The page area clips sideways; "clip" keeps that and still lets the save bar stick to the screen. */
-    .content:has(.pt-form) { overflow-x: clip; }
-    @media (max-width: 767.98px) { .pt-form .pt-save { position: static; } }
-    .pt-save { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; background: #fff; border: 1px solid #e3e8f4; border-radius: 14px; box-shadow: 0 -4px 18px rgba(15, 23, 42, .07); }
 </style>
 <div class="container-fluid pt pt-form">
     <x-page-header icon="pencil-square" eyebrow="PO Tracking" title="{{ $po->exists ? 'Edit PO ' . $po->po_no : 'Enter PO' }}" copy="{{ $file?->original_name }}">
