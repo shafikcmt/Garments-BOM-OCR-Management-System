@@ -101,7 +101,10 @@ class BookingPoSourceService
         // fallback. Taking whichever matching cell came first in the sheet put the
         // calculated Materials To Be Ordered (a column further left) ahead of the
         // typed figure, so PI Amount was built on the wrong quantity.
-        if (in_array($group, ['materials_ordered', 'sales_contract'], true)) {
+        //
+        // MATERIAL COLOR: the garment (GMTS) colour is only the fallback for a sheet
+        // with no material colour, though its column sits further left.
+        if (in_array($group, ['materials_ordered', 'sales_contract', 'material_color'], true)) {
             foreach ($aliases as $alias) {
                 foreach ($row->cells as $cell) {
                     if (! $cell->header) {
