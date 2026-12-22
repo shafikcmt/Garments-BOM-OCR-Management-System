@@ -1,6 +1,6 @@
 # User Manual — Garments BOM Management System
 
-> **Status: living draft.** Updated up to 2026-10-26. Every new screen or change that users can see adds or edits a section here in the same change. When all modules are finished this file is turned into the final manual (Word / PDF). Sections marked **Not built yet** are listed at the end.
+> **Status: living draft.** Updated up to 2026-12-22. Every new screen or change that users can see adds or edits a section here in the same change. When all modules are finished this file is turned into the final manual (Word / PDF). Sections marked **Not built yet** are listed at the end.
 >
 > Written in simple English for factory and office staff. No technical words.
 
@@ -1035,6 +1035,63 @@ PP Qty can be typed with a unit (for example *25 yds*); only the number is used.
 
 **PRA screen look.** The PRA preview and the PRA page show the sheet with square, aligned boxes: buyer, season and the note in one box, the OCR box beside it at the same height, the Total PI Amount in a full-width bar that lines up with the table, and rows that light up when you point at them. This is only how it looks on screen; the printed PRA and the PDF keep their fixed format.
 
+## 3b. PO Tracking (buyer POs and their PDFs)
+
+Keeps every buyer PO with its PDF in one place, instead of a separate Excel sheet and a folder of PDFs. **Open it:** left menu, **PO Tracking**, then **Buyer POs** or **PO PDFs**.
+
+### 3b.1 Upload the PO PDFs
+
+1. Open **PO PDFs**.
+2. Choose the **Buyer**.
+3. Press **Choose Files** and select as many PDFs as you need (30 MB each at most).
+4. Press **Upload** and keep the page open until it says how many were uploaded.
+
+A PDF that is already in the system is not added twice, even if its file name is different. New PDFs wait under **To enter**.
+
+### 3b.2 Enter a PO
+
+1. On **PO PDFs** press **Enter PO** on the file. The PDF opens on the left, the form on the right.
+2. Fill **PO no**, **Season**, **PO date** and the other details you have.
+3. Type the total printed on the PDF in **Total qty on the PDF**. The system then checks your entry against it.
+4. Fill the **Lines**: one line per style, colour and destination. Press **Add size** for each size and type its name at the top. If you only have the total, leave the sizes empty and fill **Qty**.
+5. Press **Save PO**. If the PDF has more POs, press **Save and add another PO from this PDF** instead.
+
+**Copy** repeats a line, **Remove** takes it away. You can also copy cells from Excel and paste them into the table: click the first cell, then paste. Dates such as 03-Nov-2026 or 03.11.2026 are read. A date such as 03/11/2026 can mean two days, so it is left empty for you to pick.
+
+The PO is not saved when the sizes do not add up to the line's Qty, the lines do not add up to the total on the PDF, an IHOD is before the PO date (check the year), or the same PO number already exists for that buyer. The message says what to correct.
+
+For a PO without a PDF, press **New PO without PDF** on **Buyer POs**.
+
+### 3b.3 When the buyer sends a revised PO
+
+1. Upload the new PDF on **PO PDFs** and press **Enter PO** on it. If the PO is already entered, a yellow message says so.
+2. In **Revised PDF? Link to a PO already entered** check the PO number and press **Link PDF**.
+3. The PO opens with your earlier entry. Change only what is different, write the **Reason for the change**, and press **Save PO**.
+
+Open the PO with **View** to see its **Change history**: who changed what, when, the old value and the new value. All its PDFs are kept, the newest first.
+
+If the buyer changes something by email only, open the PO, press **Edit** and do step 3.
+
+### 3b.4 Find a PO
+
+On **Buyer POs** type a PO number, contract, style, colour or destination in **Search**. It also looks inside the PDFs, so a PO that nobody has entered yet is found too. **Open PDF** opens the file at the page of that PO. A scanned PDF has no text inside, so it is found by its file name only.
+
+Use Buyer, Season, Status and IHOD month to shorten the list. The tiles show POs **not shipped**, POs whose **IHOD has passed**, and **PDFs to enter**. **Download Excel** gives the list you see, one row per line.
+
+**Status** is chosen on the PO: Placed, Booked, Shipped, Documents sent, Delivered or Cancelled. Only a person with the delete right can cancel or delete a PO.
+
+### 3b.5 Admin: create a user who only does PO Tracking
+
+1. Open **Admin > Users** and press **Create User**.
+2. Fill the name, email and password.
+3. **Department:** Supply Chain. **Role:** PO Tracking.
+4. **Buyer Access:** All buyers, or Specific buyers and tick them. The person then sees only those buyers' POs and PDFs.
+5. Set the user **Active** and press **Save User**.
+
+After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, but not delete or cancel. Supply Chain users have PO Tracking beside their usual menu. Management can read and download.
+
+---
+
 ## 4. Accounts
 
 ### 4.0a Payment Tracker, B2B Limit and the SC/LC list (replaces the manual tracker Excel)
@@ -1611,6 +1668,8 @@ Both run with the 08:30 morning reminder (Dhaka time). Press **Save Alert Settin
 | Switch off automatic refresh of Workspace columns from PO / PRA | `.env`: `SUPPLY_CHAIN_SYNC_WORKSPACE=false` |
 | Switch off automatic filling of the standard order tables | `.env`: `BOM_SYNC_TABLES=false` |
 | Make TnA tasks from the auto-apply templates by hand | `php artisan tna:apply` (the scheduler runs it every morning at 08:15, Dhaka time) |
+| Let PO Tracking search inside PDFs | Install `poppler-utils` in the app container (add it to the Dockerfile so a rebuild keeps it), then run `php artisan po-tracking:read-text` once for PDFs uploaded before. Without it the search uses PDF file names only. |
+| A large PO PDF does not upload | Set `upload_max_filesize` and `post_max_size` in the PHP container (and the web server's body limit) to at least 32 MB. |
 | Send the daily follow-up reminders by hand | `php artisan followups:remind` (the scheduler runs it every morning at 08:30, Dhaka time; the server's scheduler must be running) |
 
 On the live server, every push to `master` runs the migrations by itself, and the one-time `bom:sync-tables` fill too. If the Merchandising dashboard stays empty after a deploy, look in the log for "Backfilling order_lines" and run `php artisan bom:sync-tables` by hand.
@@ -1660,6 +1719,7 @@ IT staff who prefer code can switch on **Advanced: edit HTML code**.
 | CS | Comparative Statement: supplier rates compared item by item before a purchase |
 | Internal PO | The purchase order for general stock, made from an approved CS; Store receives against its number |
 | Workspace | The shared sheet of order and material columns |
+| IHOD | The ship (handover) date the buyer asks for on the PO |
 | Pmt Doc No | Payment reference recorded against a line |
 | Follow-up | A task asking one person to chase a style by a date |
 | BOM builder | The Create BOM screen: order lines and materials of a style entered on screen |
@@ -1673,7 +1733,7 @@ IT staff who prefer code can switch on **Advanced: edit HTML code**.
 
 ## 10. Not built yet
 
-Fully automatic BOM (the Consumption Master only proposes), the rest of TnA (mobile app, tasks at PO level), planning, commercial (LC / export documents) extensions, shipment documents, SAP FICO-style accounting, HR. These will be added to this manual as they are delivered.
+Reading buyer PO PDFs automatically (POs are typed or pasted, see 3b), fully automatic BOM (the Consumption Master only proposes), the rest of TnA (mobile app, tasks at PO level), planning, commercial (LC / export documents) extensions, shipment documents, SAP FICO-style accounting, HR. These will be added to this manual as they are delivered.
 
 
 **If a new user is not saved (Admin, Users, Create User).** When something is missing or wrong (for example the password is blank, the email is already used, or the department or role is not chosen), the same page opens again with a red box at the top, "The user was not saved", listing each problem, and the field concerned is marked in red with its message. Fix the points listed and press **Save User** again. Nothing is created until the form is accepted.

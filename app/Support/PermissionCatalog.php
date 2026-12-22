@@ -43,6 +43,7 @@ class PermissionCatalog
         'reports' => 'Store Reports',
         'audit' => 'Audit Log',
         'production_reports' => 'Production Reports',
+        'po_tracking' => 'PO Tracking',
     ];
 
     /**
@@ -51,7 +52,7 @@ class PermissionCatalog
      * ones an admin comes to this screen for. Anything unlisted sorts after.
      */
     private const MODULE_ORDER = [
-        'store', 'material', 'orders', 'materials', 'vendors', 'shipments',
+        'store', 'material', 'orders', 'materials', 'vendors', 'shipments', 'po_tracking',
         'payments', 'reports', 'ocr', 'booking', 'email', 'production_reports', 'users', 'roles', 'audit',
     ];
 

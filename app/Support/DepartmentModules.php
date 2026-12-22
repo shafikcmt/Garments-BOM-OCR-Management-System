@@ -19,7 +19,7 @@ final class DepartmentModules
     /** @var array<string, list<string>|string> */
     private const MAP = [
         'merchandising' => ['orders', 'materials', 'vendors', 'shipments', 'ocr', 'bom', 'booking'],
-        'supply_chain' => ['orders', 'materials', 'vendors', 'shipments', 'booking', 'bom', 'material', 'pra'],
+        'supply_chain' => ['po_tracking', 'orders', 'materials', 'vendors', 'shipments', 'booking', 'bom', 'material', 'pra'],
         'commercial' => ['orders', 'vendors', 'shipments', 'payments', 'reports'],
         'store' => ['store', 'material', 'materials', 'vendors', 'reports'],
         'accounts' => ['payments', 'reports', 'pra'],
