@@ -5,6 +5,7 @@ use App\Models\ExportPo;
 use App\Models\ExportPoFile;
 use App\Models\User;
 use App\Services\PdfText;
+use App\Services\PoPdf\PoPdfReader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,9 @@ beforeEach(function () {
     // The text of a PDF is whatever its test content says after the header.
     $this->mock(PdfText::class, function ($mock) {
         $mock->shouldReceive('available')->andReturn(true);
-        $mock->shouldReceive('read')->andReturnUsing(fn ($path) => substr((string) file_get_contents($path), 9) ?: null);
+        foreach (['read', 'layout'] as $method) {
+            $mock->shouldReceive($method)->andReturnUsing(fn ($path) => substr((string) file_get_contents($path), 9) ?: null);
+        }
     });
     $this->user = User::factory()->create(['status' => 1])->assignRole('po_tracking');
     $this->hb = Buyer::create(['buyer_name' => 'Sample Buyer A', 'is_active' => true]);
@@ -232,4 +235,143 @@ it('offers Export/Import Tracking under Supply Chain on the user form', function
     expect(\App\Support\DepartmentRoles::rolesFor('supply_chain'))->toBe(['supply_chain', 'po_tracking'])
         ->and(\App\Support\DepartmentRoles::departments())->not->toHaveKey('po_tracking')
         ->and($this->user->isBuyerScopedDepartment())->toBeTrue()->and($this->user->isBuyerConfined())->toBeFalse();
+});
+
+it('lets the uploader delete their own PDF while no PO uses it', function () {
+    $file = upload($this, poPdf('test.pdf', 'just a test'));
+    $this->get(route('po_tracking.files.index'))->assertSee('Delete</button>', false);
+
+    // A colleague with the same role sees the PDF but cannot remove it.
+    $other = User::factory()->create(['status' => 1])->assignRole('po_tracking');
+    $this->actingAs($other)->get(route('po_tracking.files.index'))->assertSee('test.pdf')->assertDontSee('Delete</button>', false);
+    $this->delete(route('po_tracking.files.destroy', $file))->assertForbidden();
+
+    $this->actingAs($this->user)->delete(route('po_tracking.files.destroy', $file))->assertSessionHas('success');
+    expect(ExportPoFile::count())->toBe(0);
+    Storage::disk('local')->assertMissing($file->file_path);
+
+    // The same PDF can be uploaded again, and stays once a PO is entered from it.
+    $again = upload($this, poPdf('test.pdf', 'just a test'));
+    $this->post(route('po_tracking.store'), poInput(['file_id' => $again->id]))->assertSessionHasNoErrors();
+    $this->get(route('po_tracking.files.index', ['show' => 'all']))->assertDontSee('Delete</button>', false);
+    $this->delete(route('po_tracking.files.destroy', $again))->assertSessionHas('error');
+    expect(ExportPoFile::count())->toBe(1);
+});
+
+/** An invented master contract: two POs side by side, the same colour and size in two prepacks. */
+function contractText(array $second = ['20', '10']): string
+{
+    return <<<TXT
+          Master Contract No: 700001
+    FOB Point        Port          Destination        Ship Via
+    FOB        CHITTAGONG        UNITED STATES PORTS        OCEAN
+    MMG MC Create Date       Other
+    05-AUG-2026       X
+    STY0001AB     SAMPLE PANT     1234567890     111     60     EA     5.25     315.00     USD
+\f      Division Orders      Master Contract No:     700001
+                                 Purchase Order:          7000011       7000012
+    PID :      STY0001AB         Ship Date                25-NOV-2026
+    Qty per Prepack:                                      6             0
+    0100000000001 100 WHITE            10965 SMALL           6       10       0       10
+    0100000000002 100 WHITE            10970 MEDIUM          6       20       0       20
+    PID :      STY0001AB         Ship Date                25-NOV-2026   02-DEC-2026
+    Qty per Prepack:                                      2             2
+    0100000000001 100 WHITE            10965 SMALL           2       5       {$second[0]}       25
+    0100000000002 100 WHITE            10970 MEDIUM          2       5       {$second[1]}       15
+    Total Division Order Qty:                                40       30       70
+TXT;
+}
+
+it('opens the form filled from the PDF and goes on to the next PO of it', function () {
+    $file = upload($this, poPdf('contract.pdf', contractText()));
+
+    $page = $this->get(route('po_tracking.create', ['file' => $file->id]))->assertOk()->assertSee('Filled from the PDF')->assertSee('7000012: 30 pcs');
+    $po = $page->viewData('po');
+    expect($po->exists)->toBeFalse()->and(ExportPo::count())->toBe(0)
+        ->and($po->po_no)->toBe('7000011')->and($po->contract_no)->toBe('700001')->and($po->po_date->toDateString())->toBe('2026-08-05')
+        ->and($po->lines)->toHaveCount(1)->and($po->totalQty())->toBe(40)->and($page->viewData('draft')['stated_qty'])->toBe(40)
+        ->and($po->lines[0]->only(['style_no', 'style_name', 'color', 'destination', 'ship_mode', 'unit_price']))->toBe([
+            'style_no' => 'STY0001AB', 'style_name' => 'SAMPLE PANT', 'color' => '100 WHITE', 'destination' => 'USA', 'ship_mode' => 'sea', 'unit_price' => '5.2500'])
+        ->and($po->lines[0]->ihod->toDateString())->toBe('2026-11-25')
+        ->and($po->lines[0]->sizes)->toBe([['size' => 'S', 'qty' => 15], ['size' => 'M', 'qty' => 25]]);
+
+    // The person may pick another PO of the PDF.
+    expect($this->get(route('po_tracking.create', ['file' => $file->id, 'po' => '7000012']))->viewData('po')->lines[0]->ihod->toDateString())->toBe('2026-12-02');
+
+    $this->post(route('po_tracking.store'), poInput(['po_no' => '7000011', 'file_id' => $file->id, 'next' => 'another']))->assertSessionHasNoErrors();
+    $next = $this->get(route('po_tracking.create', ['file' => $file->id, 'like' => ExportPo::first()->id]))->assertSee('7000011: entered');
+    expect($next->viewData('po')->po_no)->toBe('7000012')->and($next->viewData('po')->season)->toBe('S99XX');
+
+    $this->post(route('po_tracking.store'), poInput(['po_no' => '7000012', 'file_id' => $file->id]))->assertSessionHasNoErrors();
+    $this->get(route('po_tracking.create', ['file' => $file->id]))->assertSee('Every PO on this PDF is already entered')->assertDontSee('Filled from the PDF');
+});
+
+it('warns when the lines read do not make the printed total, and leaves an unknown PDF to the person', function () {
+    $file = upload($this, poPdf('contract.pdf', contractText(['20', '9'])));
+    $this->get(route('po_tracking.create', ['file' => $file->id, 'po' => '7000012']))->assertSee('prints a total of 30')->assertSee('add up to 29');
+
+    $file = upload($this, poPdf('other.pdf', 'Some other layout'));
+    $this->get(route('po_tracking.create', ['file' => $file->id]))->assertOk()->assertSee('could not read')->assertDontSee('Filled from the PDF');
+});
+
+it('fills a revised PDF into the saved PO only when asked, and logs what changed', function () {
+    $first = upload($this, poPdf('v1.pdf', 'first'));
+    $this->post(route('po_tracking.store'), poInput(['po_no' => '7000011', 'file_id' => $first->id]))->assertSessionHasNoErrors();
+    $po = ExportPo::first();
+    $file = upload($this, poPdf('v2.pdf', contractText()));
+    $this->post(route('po_tracking.files.link', $file), ['link_po_no' => '7000011']);
+
+    $this->get(route('po_tracking.edit', ['po' => $po, 'file' => $file->id]))->assertSee('Fill from PDF')->assertSee('T_Sample');
+    $page = $this->get(route('po_tracking.edit', ['po' => $po, 'file' => $file->id, 'fill' => 1]))->assertOk()->assertSee('Filled from the PDF')->assertDontSee('T_Sample');
+    expect($page->viewData('po')->season)->toBe('S99XX')->and($page->viewData('po')->contract_no)->toBe('700001')
+        ->and($po->fresh()->contract_no)->toBeNull()->and($po->fresh()->totalQty())->toBe(216);
+
+    $this->get(route('po_tracking.edit', ['po' => $po, 'file' => $first->id, 'fill' => 1]))->assertSee('could not read')->assertSee('T_Sample');
+});
+
+it('reads the layout with one row per size', function () {
+    [$po] = app(PoPdfReader::class)->readText(<<<'TXT'
+    Purchase Order:   6000001          Version No:   2
+    Initial Issue Date:   10/08/2026   At Consolidator Date:   01/04/2027
+    Total Ordered Units:   30          Total PO Cost:   $ 150.00
+    Final Destination:            Other
+    SAMPLETOWN # Distribution
+    600100      SAMPLE SHORT      1111      Mid Blue      SEA   01/04/2027   03/01/2027   P31   30   $ 5.00   $ 150.00
+                LONG              WASH
+    600100      SAMPLE SHORT      1111      Mid Blue      24      01/04/2027   03/01/2027   10
+    600100      SAMPLE SHORT      1111      Mid Blue      25      01/04/2027   03/01/2027   20
+    TXT);
+    expect($po)->toMatchArray(['po_no' => '6000001', 'po_date' => '2026-10-08', 'buyer_version' => '2', 'currency' => 'USD', 'stated_qty' => 30])
+        ->and($po['lines'])->toHaveCount(1)
+        ->and($po['lines'][0])->toMatchArray(['destination' => 'SAMPLETOWN', 'ship_mode' => 'sea', 'ihod' => '2027-01-04', 'unit_price' => '5.00', 'qty' => 30, 'sizes' => ['24' => 10, '25' => 20]]);
+});
+
+it('reads the layout with a column per colour, by the place of each number', function () {
+    [$po] = app(PoPdfReader::class)->readText(<<<'TXT'
+PO-No.               Creation date
+4500009999           06.07.2026
+S99XX      Bulk
+Shipping mode:       SCC Sea freight
+Total Quantity       1.030 PC
+Total Value of PO    5.150,00 USD
+                          PO items
+Delivery address:         Sample Company
+                          1 Sample Road
+                          United Kingdom
+Sustainable Material      none
+Item                            00010               00010
+IHOD                       03.11.2026          04.11.2026
+Style                        90001111            90001111
+Formname                     T_Sample            T_Sample
+Color                             001                 402
+Color Description               Black           Dark Blue
+Size 44                                                10
+     46                         1.000                  20
+Total          - PC -           1.000                  30
+Price per unit - USD/PC -        5,00                5,10
+TXT);
+    expect($po)->toMatchArray(['po_no' => '4500009999', 'po_date' => '2026-07-06', 'season' => 'S99XX', 'currency' => 'USD', 'stated_qty' => 1030])
+        ->and($po['lines'])->toHaveCount(2)
+        ->and($po['lines'][0])->toMatchArray(['color' => '001 Black', 'destination' => 'UK', 'ihod' => '2026-11-03', 'qty' => 1000, 'sizes' => ['46' => 1000]])
+        ->and($po['lines'][1])->toMatchArray(['color' => '402 Dark Blue', 'ihod' => '2026-11-04', 'unit_price' => '5.10', 'qty' => 30, 'sizes' => ['44' => 10, '46' => 20]]);
 });

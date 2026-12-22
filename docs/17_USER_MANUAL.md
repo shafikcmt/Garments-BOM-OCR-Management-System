@@ -1048,13 +1048,24 @@ Keeps every buyer PO with its PDF in one place, instead of a separate Excel shee
 
 A PDF that is already in the system is not added twice, even if its file name is different. New PDFs wait under **To enter**.
 
+**Uploaded a wrong or test PDF?** Press **Delete** on it in **PO PDFs** and confirm. You can delete a PDF that you uploaded yourself while no PO is entered from it. A person with the delete right (Admin) can delete anyone's. If a PO was already entered from it, that PO must be deleted first: the Admin opens the PO and presses **Delete**. The PDF then comes back under **To enter** and can be deleted.
+
 ### 3b.2 Enter a PO
 
 1. On **PO PDFs** press **Enter PO** on the file. The PDF opens on the left, the form on the right.
-2. Fill **PO no**, **Season**, **PO date** and the other details you have.
-3. Type the total printed on the PDF in **Total qty on the PDF**. The system then checks your entry against it.
-4. Fill the **Lines**: one line per style, colour and destination. Press **Add size** for each size and type its name at the top. If you only have the total, leave the sizes empty and fill **Qty**.
-5. Press **Save PO**. If the PDF has more POs, press **Save and add another PO from this PDF** instead.
+2. If the system knows the layout of the PDF, the form is **already filled**: PO no, contract, dates, styles, colours, sizes, quantities and prices. A blue message says "Filled from the PDF".
+3. **Check every field against the PDF** and correct what is wrong. Fill what is empty: some buyers do not print everything, for example the season.
+4. Press **Save PO**. Nothing is saved before that.
+5. If the PDF has more than one PO, they are shown as buttons under **POs on this PDF**, with their quantity. Press **Save and add another PO from this PDF** to save and open the next one filled, or press a button to choose one yourself. A green button is a PO already entered; press it to open that PO.
+
+**The form stays empty?** The message "The system could not read the PO details from this PDF" means the layout is new to the system, or the PDF is a scan. Enter the PO by hand:
+
+1. Fill **PO no**, **Season**, **PO date** and the other details you have.
+2. Type the total printed on the PDF in **Total qty on the PDF**. The system then checks your entry against it.
+3. Fill the **Lines**: one line per style, colour and destination. Press **Add size** for each size and type its name at the top. If you only have the total, leave the sizes empty and fill **Qty**.
+4. Press **Save PO**.
+
+Tell the Admin which buyer's PDF was not read, so that its layout can be added.
 
 **Copy** repeats a line, **Remove** takes it away. You can also copy cells from Excel and paste them into the table: click the first cell, then paste. Dates such as 03-Nov-2026 or 03.11.2026 are read. A date such as 03/11/2026 can mean two days, so it is left empty for you to pick.
 
@@ -1066,7 +1077,7 @@ For a PO without a PDF, press **New PO without PDF** on **Buyer POs**.
 
 1. Upload the new PDF on **PO PDFs** and press **Enter PO** on it. If the PO is already entered, a yellow message says so.
 2. In **Revised PDF? Link to a PO already entered** check the PO number and press **Link PDF**.
-3. The PO opens with your earlier entry. Change only what is different, write the **Reason for the change**, and press **Save PO**.
+3. The PO opens with your earlier entry. Press **Fill from PDF** to bring in the details and lines of the new PDF, or change only what is different yourself. **Fill from PDF** replaces the lines on the screen, so press it before you type. Check the values, write the **Reason for the change**, and press **Save PO**.
 
 Open the PO with **View** to see its **Change history**: who changed what, when, the old value and the new value. All its PDFs are kept, the newest first.
 
@@ -1088,7 +1099,7 @@ Use Buyer, Season, Status and IHOD month to shorten the list. The tiles show POs
 4. **Buyer Access:** leave **All buyers** for a person who works with every buyer. Choose **Specific buyers** only to limit them to the ones you tick.
 5. Set the user **Active** and press **Save User**.
 
-After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, but not delete or cancel. Every BOM / OCR screen and file stays closed to them, even with its address. This is also true if you switch on another module for them in Portal Access: give a person who needs both the **Supply Chain** role instead. Supply Chain users have PO Tracking beside their usual menu. Management can read and download.
+After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, and delete a PDF they uploaded while no PO uses it, but not delete or cancel a PO. Every BOM / OCR screen and file stays closed to them, even with its address. This is also true if you switch on another module for them in Portal Access: give a person who needs both the **Supply Chain** role instead. Supply Chain users have PO Tracking beside their usual menu. Management can read and download.
 
 ---
 
@@ -1733,7 +1744,7 @@ IT staff who prefer code can switch on **Advanced: edit HTML code**.
 
 ## 10. Not built yet
 
-Reading buyer PO PDFs automatically (POs are typed or pasted, see 3b), fully automatic BOM (the Consumption Master only proposes), the rest of TnA (mobile app, tasks at PO level), planning, commercial (LC / export documents) extensions, shipment documents, SAP FICO-style accounting, HR. These will be added to this manual as they are delivered.
+Reading buyer PO PDFs of a layout the system does not know yet, and scanned ones (these are typed or pasted, see 3b), fully automatic BOM (the Consumption Master only proposes), the rest of TnA (mobile app, tasks at PO level), planning, commercial (LC / export documents) extensions, shipment documents, SAP FICO-style accounting, HR. These will be added to this manual as they are delivered.
 
 
 **If a new user is not saved (Admin, Users, Create User).** When something is missing or wrong (for example the password is blank, the email is already used, or the department or role is not chosen), the same page opens again with a red box at the top, "The user was not saved", listing each problem, and the field concerned is marked in red with its message. Fix the points listed and press **Save User** again. Nothing is created until the form is accepted.

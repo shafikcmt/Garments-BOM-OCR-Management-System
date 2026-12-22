@@ -23,6 +23,39 @@
     </x-page-header>
     <x-flash />
 
+    @if($draft)
+        @php($sum = array_sum(array_column($draft['lines'], 'qty')))
+        <div class="alert alert-info" role="status">Filled from the PDF. Check every field against the PDF, correct what is wrong, then press Save PO. Nothing is saved before that.</div>
+        @if($draft['stated_qty'] !== null && $draft['stated_qty'] !== $sum)
+            <div class="alert alert-warning" role="alert">The PDF prints a total of {{ number_format($draft['stated_qty']) }}, but the lines read from it add up to {{ number_format($sum) }}. Correct the lines before you save.</div>
+        @endif
+    @elseif($file && $drafts->isNotEmpty())
+        <div class="alert alert-info" role="status">Every PO on this PDF is already entered.</div>
+    @elseif($file && (! $po->exists || request()->boolean('fill')))
+        <div class="alert alert-secondary" role="status">The system could not read {{ $po->exists ? 'this PO on the PDF' : 'the PO details from this PDF' }}. Enter them by hand.</div>
+    @endif
+
+    @if($drafts->count() > 1)
+        <x-card class="mb-3" body-class="p-3" title="POs on this PDF">
+            <div class="d-flex flex-wrap gap-2">
+                @foreach($drafts as $key => $d)
+                    @if($id = $entered->get($key))
+                        <a href="{{ route('po_tracking.show', $id) }}" class="btn btn-outline-success btn-sm"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>{{ $d['po_no'] }}: entered</a>
+                    @else
+                        <a href="{{ route('po_tracking.create', array_filter(['file' => $file->id, 'like' => request()->integer('like'), 'po' => $d['po_no']])) }}" class="btn btn-sm {{ $d === $draft ? 'btn-primary' : 'btn-outline-primary' }}" @if($d === $draft) aria-current="true" @endif><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>{{ $d['po_no'] }}: {{ number_format($d['stated_qty'] ?? array_sum(array_column($d['lines'], 'qty'))) }} pcs</a>
+                    @endif
+                @endforeach
+            </div>
+        </x-card>
+    @endif
+
+    @if($file && $po->exists && ! $draft)
+        <x-card class="mb-3" body-class="p-3">
+            <a href="{{ route('po_tracking.edit', ['po' => $po, 'file' => $file->id, 'fill' => 1]) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-arrow-down me-1" aria-hidden="true"></i>Fill from PDF</a>
+            <span class="small text-muted ms-2">For a revised PDF: replaces the details and lines below with those on the PDF. You check them before saving.</span>
+        </x-card>
+    @endif
+
     @if($known->isNotEmpty())
         <div class="alert alert-warning" role="alert">This PDF shows PO {{ $known->implode(', ') }}, already entered. If it is a revised PDF, link it to that PO below instead of entering it again.</div>
     @endif
@@ -65,7 +98,7 @@
                         <div class="col-6"><label class="form-label mb-1" for="status">Status</label>
                             <select name="status" id="status" class="form-select form-select-sm">@foreach($statuses as $k => $label)<option value="{{ $k }}" @selected(old('status', $po->status) === $k)>{{ $label }}</option>@endforeach</select></div>
                         <div class="col-6"><label class="form-label mb-1" for="stated_qty">Total qty on the PDF</label>
-                            <input type="number" min="0" name="stated_qty" id="stated_qty" value="{{ old('stated_qty') }}" class="form-control form-control-sm @error('stated_qty') is-invalid @enderror" placeholder="To check your entry"></div>
+                            <input type="number" min="0" name="stated_qty" id="stated_qty" value="{{ old('stated_qty', $draft['stated_qty'] ?? null) }}" class="form-control form-control-sm @error('stated_qty') is-invalid @enderror" placeholder="To check your entry"></div>
                         <div class="col-12"><label class="form-label mb-1" for="remarks">Remarks</label><textarea name="remarks" id="remarks" rows="2" class="form-control form-control-sm">{{ old('remarks', $po->remarks) }}</textarea></div>
                         @if($po->exists)<div class="col-12"><label class="form-label mb-1" for="reason">Reason for the change</label><input name="reason" id="reason" maxlength="255" value="{{ old('reason') }}" class="form-control form-control-sm" placeholder="For example: buyer moved the IHOD by email"></div>@endif
                     </div>

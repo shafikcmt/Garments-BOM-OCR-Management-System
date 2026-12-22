@@ -20,7 +20,7 @@ Route::prefix('po-tracking')
         Route::get('/files/{file}/open', [ExportPoFileController::class, 'open'])->name('files.open');
         Route::post('/files', [ExportPoFileController::class, 'store'])->middleware('can:po_tracking.create')->name('files.store');
         Route::post('/files/{file}/link', [ExportPoFileController::class, 'link'])->middleware('can:po_tracking.edit')->name('files.link');
-        Route::delete('/files/{file}', [ExportPoFileController::class, 'destroy'])->middleware('can:po_tracking.delete')->name('files.destroy');
+        Route::delete('/files/{file}', [ExportPoFileController::class, 'destroy'])->name('files.destroy');
 
         Route::middleware('can:po_tracking.create')->group(function () {
             Route::get('/create', [ExportPoController::class, 'create'])->name('create');

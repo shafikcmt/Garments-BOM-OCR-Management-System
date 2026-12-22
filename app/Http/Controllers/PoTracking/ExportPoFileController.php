@@ -61,16 +61,16 @@ class ExportPoFileController extends Controller
         $this->checkBuyer($request, (int) $data['buyer_id']);
 
         $added = 0;
-        $already = [];
+        $already = 0;
         foreach ($request->file('files') as $upload) {
-            $this->keep($upload, (int) $data['buyer_id'], $request, $pdf) ? $added++ : $already[] = $upload->getClientOriginalName();
+            $this->keep($upload, (int) $data['buyer_id'], $request, $pdf) ? $added++ : $already++;
         }
 
         if ($request->expectsJson()) {
-            return response()->json(['added' => $added, 'already' => count($already)]);
+            return response()->json(['added' => $added, 'already' => $already]);
         }
 
-        $message = $added . ' PDF(s) uploaded.' . ($already ? ' Already uploaded before: ' . implode(', ', $already) . '.' : '');
+        $message = $added . ' PDF(s) uploaded.' . ($already ? ' ' . $already . ' already here.' : '');
 
         return redirect()->route('po_tracking.files.index')->with($added ? 'success' : 'warning', $message);
     }
@@ -111,8 +111,9 @@ class ExportPoFileController extends Controller
     public function destroy(Request $request, ExportPoFile $file)
     {
         $this->checkBuyer($request, (int) $file->buyer_id);
+        abort_unless($file->mayBeDeletedBy($request->user()), 403);
         if ($file->pos()->exists()) {
-            return back()->with('error', 'This PDF belongs to a PO, so it cannot be deleted.');
+            return back()->with('error', 'A PO was entered from this PDF, so it cannot be deleted. Delete that PO first.');
         }
 
         $path = $file->file_path;

@@ -7,6 +7,7 @@ use App\Models\ExportPo;
 use App\Models\ExportPoFile;
 use App\Models\ExportPoLine;
 use App\Services\ExportPos;
+use App\Services\PoPdf\PoPdfReader;
 use App\Support\LocalTime;
 use App\Support\TableXlsx;
 use Illuminate\Http\Request;
@@ -49,7 +50,7 @@ class ExportPoController extends Controller
         ]);
     }
 
-    public function create(Request $request)
+    public function create(Request $request, PoPdfReader $reader)
     {
         $file = $request->filled('file') ? ExportPoFile::findOrFail($request->integer('file')) : null;
         if ($file) {
@@ -63,12 +64,25 @@ class ExportPoController extends Controller
             $po->fill($like->only(['contract_no', 'season', 'po_date', 'currency']));
         }
 
+        // The POs printed on the PDF; the form opens with the one asked for, or the first not entered yet.
+        $drafts = collect($file ? $reader->read($file) : [])->keyBy(fn ($d) => ExportPo::keyFor($d['po_no']));
+        $entered = $drafts->isEmpty() ? collect() : ExportPo::where('buyer_id', $file->buyer_id)
+            ->whereIn('po_key', $drafts->keys()->map(fn ($k) => (string) $k))->pluck('id', 'po_key');
+        $left = $drafts->diffKeys($entered);
+        $draft = $left->get(ExportPo::keyFor((string) $request->query('po', ''))) ?? $left->first();
+        if ($draft) {
+            $reader->fill($po, $draft);
+        }
+
         // POs of this buyer already entered whose number is in the PDF: probably a revision.
         $known = ! $file || $file->text === null ? collect() : ExportPo::where('buyer_id', $file->buyer_id)
             ->whereDoesntHave('files', fn ($q) => $q->whereKey($file->id))
             ->pluck('po_no')->filter(fn ($no) => mb_strlen($no) >= 5 && $file->pageOf($no) !== null)->take(10)->values();
 
-        return view('po-tracking.form', $this->formData($request, $po, $file) + ['known' => $known, 'sizes' => $like?->sizeNames() ?? []]);
+        return view('po-tracking.form', $this->formData($request, $po, $file) + [
+            'known' => $known, 'sizes' => $draft ? $po->sizeNames() : ($like?->sizeNames() ?? []),
+            'draft' => $draft, 'drafts' => $drafts, 'entered' => $entered,
+        ]);
     }
 
     public function store(Request $request, ExportPos $service)
@@ -96,13 +110,24 @@ class ExportPoController extends Controller
         return view('po-tracking.show', ['po' => $po->load(['buyer', 'lines', 'files.uploader:id,name', 'logs.user:id,name'])]);
     }
 
-    public function edit(Request $request, ExportPo $po)
+    public function edit(Request $request, ExportPo $po, PoPdfReader $reader)
     {
         $this->checkBuyer($request, (int) $po->buyer_id);
         $po->load(['lines', 'files']);
         $file = $request->filled('file') ? $po->files->firstWhere('id', $request->integer('file')) : $po->files->first();
 
-        return view('po-tracking.form', $this->formData($request, $po, $file) + ['known' => collect(), 'sizes' => $po->sizeNames()]);
+        // "Fill from PDF" puts a revised PDF's values in the form; the change is saved, and logged, with Save PO.
+        $draft = null;
+        if ($file && $request->boolean('fill')) {
+            $draft = collect($reader->read($file))->first(fn ($d) => ExportPo::keyFor($d['po_no']) === $po->po_key);
+            if ($draft) {
+                $reader->fill($po, $draft);
+            }
+        }
+
+        return view('po-tracking.form', $this->formData($request, $po, $file) + [
+            'known' => collect(), 'sizes' => $po->sizeNames(), 'draft' => $draft, 'drafts' => collect(), 'entered' => collect(),
+        ]);
     }
 
     public function update(Request $request, ExportPo $po, ExportPos $service)
