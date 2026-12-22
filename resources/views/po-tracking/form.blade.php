@@ -14,7 +14,18 @@
     ])->all();
     $page = $file ? $file->pageOf($po->po_no) : null;
 @endphp
-<div class="container-fluid">
+@include('po-tracking._ui')
+<style>
+    .pt-form .form-control, .pt-form .form-select { border-radius: 9px; } .pt-form .form-label { font-size: 12.5px; font-weight: 600; color: #5d6a89; }
+    .pt-form iframe { display: block; width: 100%; height: 66vh; min-height: 440px; border: 0; border-radius: 14px; background: #f1f4f9; }
+    .pt-link summary { display: inline-flex; align-items: center; gap: 6px; color: #1d4ed8; font-size: 13.5px; font-weight: 600; cursor: pointer; list-style: none; } .pt-link summary::-webkit-details-marker { display: none; }
+    #poLines th, #poLines td { border-color: #eef2f7; } #poLines td { padding: 6px 5px !important; } #poLines th { padding: 9px 5px !important; } #poLines tr > :first-child { padding-left: 16px !important; } #poLines tr > :last-child { padding-right: 16px !important; }
+    /* The page area clips sideways; "clip" keeps that and still lets the save bar stick to the screen. */
+    .content:has(.pt-form) { overflow-x: clip; }
+    @media (max-width: 767.98px) { .pt-form .pt-save { position: static; } }
+    .pt-save { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; background: #fff; border: 1px solid #e3e8f4; border-radius: 14px; box-shadow: 0 -4px 18px rgba(15, 23, 42, .07); }
+</style>
+<div class="container-fluid pt pt-form">
     <x-page-header icon="pencil-square" eyebrow="PO Tracking" title="{{ $po->exists ? 'Edit PO ' . $po->po_no : 'Enter PO' }}" copy="{{ $file?->original_name }}">
         <x-slot:actions>
             @if($file)
@@ -27,51 +38,49 @@
 
     @if($draft)
         @php($sum = array_sum(array_column($draft['lines'], 'qty')))
-        <div class="alert alert-info" role="status">Filled from the PDF. Check every field against the PDF, correct what is wrong, then press Save PO. Nothing is saved before that.</div>
+        <div class="pt-note" role="status"><i class="bi bi-magic" aria-hidden="true"></i><span><b>Filled from the PDF.</b> Check every field, then press Save PO.</span></div>
         @if($draft['stated_qty'] !== null && $draft['stated_qty'] !== $sum)
-            <div class="alert alert-warning" role="alert">The PDF prints a total of {{ number_format($draft['stated_qty']) }}, but the lines read from it add up to {{ number_format($sum) }}. Correct the lines before you save.</div>
+            <div class="pt-note warning" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>The PDF prints a total of {{ number_format($draft['stated_qty']) }}, but the lines read from it add up to {{ number_format($sum) }}. Correct the lines before you save.</span></div>
         @endif
     @elseif($file && $drafts->isNotEmpty())
-        <div class="alert alert-info" role="status">Every PO on this PDF is already entered.</div>
+        <div class="pt-note" role="status"><i class="bi bi-check2-circle" aria-hidden="true"></i><span>Every PO on this PDF is already entered.</span></div>
     @elseif($file && (! $po->exists || request()->boolean('fill')))
-        <div class="alert alert-secondary" role="status">The system could not read {{ $po->exists ? 'this PO on the PDF' : 'the PO details from this PDF' }}. Enter them by hand.</div>
+        <div class="pt-note muted" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i><span>The system could not read {{ $po->exists ? 'this PO on the PDF' : 'the PO details from this PDF' }}. Enter them by hand.</span></div>
+    @endif
+    @if($known->isNotEmpty())
+        <div class="pt-note warning" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>This PDF shows PO {{ $known->implode(', ') }}, already entered. If it is a revised PDF, link it to that PO below instead of entering it again.</span></div>
     @endif
 
     @if($drafts->count() > 1)
-        <x-card class="mb-3" body-class="p-3" title="POs on this PDF">
-            <div class="d-flex flex-wrap gap-2">
+        <div class="pt-card pt-pad">
+            <h2 class="pt-h">POs on this PDF <span class="pt-sub">{{ $drafts->intersectByKeys($entered)->count() }} of {{ $drafts->count() }} entered</span></h2>
+            <div class="pt-chips">
                 @foreach($drafts as $key => $d)
                     @if($id = $entered->get($key))
-                        <a href="{{ route('po_tracking.show', $id) }}" class="btn btn-outline-success btn-sm"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>{{ $d['po_no'] }}: entered</a>
+                        <a href="{{ route('po_tracking.show', $id) }}" class="pt-chip done"><i class="bi bi-check-lg" aria-hidden="true"></i>{{ $d['po_no'] }}: entered</a>
                     @else
-                        <a href="{{ route('po_tracking.create', array_filter(['file' => $file->id, 'like' => request()->integer('like'), 'po' => $d['po_no']])) }}" class="btn btn-sm {{ $d === $draft ? 'btn-primary' : 'btn-outline-primary' }}" @if($d === $draft) aria-current="true" @endif><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>{{ $d['po_no'] }}: {{ number_format($d['stated_qty'] ?? array_sum(array_column($d['lines'], 'qty'))) }} pcs</a>
+                        <a href="{{ route('po_tracking.create', array_filter(['file' => $file->id, 'like' => request()->integer('like'), 'po' => $d['po_no']])) }}" class="pt-chip {{ $d === $draft ? 'active' : '' }}" @if($d === $draft) aria-current="true" @endif>{{ $d['po_no'] }}: {{ number_format($d['stated_qty'] ?? array_sum(array_column($d['lines'], 'qty'))) }} pcs</a>
                     @endif
                 @endforeach
             </div>
-        </x-card>
+        </div>
     @endif
 
     @if($file && $po->exists && ! $draft)
-        <x-card class="mb-3" body-class="p-3">
-            <a href="{{ route('po_tracking.edit', ['po' => $po, 'file' => $file->id, 'fill' => 1]) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-arrow-down me-1" aria-hidden="true"></i>Fill from PDF</a>
-            <span class="small text-muted ms-2">For a revised PDF: replaces the details and lines below with those on the PDF. You check them before saving.</span>
-        </x-card>
-    @endif
-
-    @if($known->isNotEmpty())
-        <div class="alert alert-warning" role="alert">This PDF shows PO {{ $known->implode(', ') }}, already entered. If it is a revised PDF, link it to that PO below instead of entering it again.</div>
+        <div class="pt-note muted align-items-center"><i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i><span class="me-auto">Revised PDF? Bring its details and lines into this form.</span>
+            <a href="{{ route('po_tracking.edit', ['po' => $po, 'file' => $file->id, 'fill' => 1]) }}" class="btn btn-outline-primary btn-sm">Fill from PDF</a></div>
     @endif
 
     @if($file && ! $po->exists)
         @can('po_tracking.edit')
-            <x-card class="mb-3" body-class="p-3">
-                <form method="POST" action="{{ route('po_tracking.files.link', $file) }}" class="row g-2 align-items-end">
+            <details class="pt-link mb-3" @if($known->isNotEmpty() || $errors->has('link_po_no')) open @endif>
+                <summary><i class="bi bi-link-45deg" aria-hidden="true"></i>Revised PDF? Link to a PO already entered</summary>
+                <form method="POST" action="{{ route('po_tracking.files.link', $file) }}" class="pt-filter mt-2">
                     @csrf
-                    <div class="col-12 col-md-auto"><label class="form-label mb-1" for="linkPo">Revised PDF? Link to a PO already entered</label>
-                        <input name="link_po_no" id="linkPo" value="{{ old('link_po_no', $known->count() === 1 ? $known->first() : '') }}" class="form-control form-control-sm" placeholder="PO number"></div>
-                    <div class="col-auto"><button class="btn btn-outline-primary btn-sm"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Link PDF</button></div>
+                    <input name="link_po_no" id="linkPo" value="{{ old('link_po_no', $known->count() === 1 ? $known->first() : '') }}" class="form-control" style="width:220px" placeholder="PO number" aria-label="PO number already entered">
+                    <button class="btn btn-outline-primary">Link PDF</button>
                 </form>
-            </x-card>
+            </details>
         @endcan
     @endif
 
@@ -83,11 +92,12 @@
         <div class="row g-3 mb-3">
             @if($file)
                 <div class="col-12 col-xl-7">
-                    <iframe src="{{ route('po_tracking.files.open', $file) }}{{ $page ? '#page=' . $page : '' }}" title="PO PDF" class="w-100 border rounded" style="height:62vh;min-height:420px"></iframe>
+                    <div class="pt-card mb-0"><iframe src="{{ route('po_tracking.files.open', $file) }}{{ $page ? '#page=' . $page : '' }}" title="PO PDF"></iframe></div>
                 </div>
             @endif
             <div class="col-12 {{ $file ? 'col-xl-5' : '' }}">
-                <x-card class="h-100" body-class="p-3" title="PO details">
+                <div class="pt-card pt-pad h-100 mb-0">
+                    <h2 class="pt-h">PO details</h2>
                     <div class="row g-2">
                         <div class="col-6"><label class="form-label mb-1" for="buyer_id">Buyer</label>
                             @if($file || $po->exists)<input id="buyer_id" class="form-control form-control-sm" value="{{ $file?->buyer?->buyer_name ?? $po->buyer?->buyer_name }}" disabled>
@@ -96,7 +106,7 @@
                             ['po_date', 'PO date', $po->po_date?->toDateString(), 'date', false], ['buyer_version', 'Buyer version', $po->buyer_version, 'text', false], ['currency', 'Currency', $po->currency, 'text', true]] as [$name, $label, $value, $type, $required])
                             <div class="col-6"><label class="form-label mb-1" for="{{ $name }}">{{ $label }}</label>
                                 <input type="{{ $type }}" name="{{ $name }}" id="{{ $name }}" value="{{ old($name, $value) }}" class="form-control form-control-sm @error($name) is-invalid @enderror" @required($required) @if($name === 'currency') maxlength="3" @endif @if($name === 'season') list="poSeasons" placeholder="Pick or type" @endif>
-                                @if($name === 'season' && $seasonFrom && old('season', $value) === $value)<div class="form-text text-warning-emphasis" id="seasonFrom">Not on this PDF. Taken from PO {{ $seasonFrom->po_no }} (same style). Check it.</div>@endif</div>
+                                @if($name === 'season' && $seasonFrom && old('season', $value) === $value)<div class="pt-sub soon mt-1" id="seasonFrom">Not on this PDF. Taken from PO {{ $seasonFrom->po_no }} (same style). Check it.</div>@endif</div>
                         @endforeach
                         <div class="col-6"><label class="form-label mb-1" for="status">Status</label>
                             <select name="status" id="status" class="form-select form-select-sm">@foreach($statuses as $k => $label)<option value="{{ $k }}" @selected(old('status', $po->status) === $k)>{{ $label }}</option>@endforeach</select></div>
@@ -105,16 +115,17 @@
                         <div class="col-12"><label class="form-label mb-1" for="remarks">Remarks</label><textarea name="remarks" id="remarks" rows="2" class="form-control form-control-sm">{{ old('remarks', $po->remarks) }}</textarea></div>
                         @if($po->exists)<div class="col-12"><label class="form-label mb-1" for="reason">Reason for the change</label><input name="reason" id="reason" maxlength="255" value="{{ old('reason') }}" class="form-control form-control-sm" placeholder="For example: buyer moved the IHOD by email"></div>@endif
                     </div>
-                </x-card>
+                </div>
             </div>
         </div>
 
-        <x-card class="mb-3" body-class="p-0" title="Lines">
-            <x-slot:actions>
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="addSize"><i class="bi bi-layout-three-columns me-1" aria-hidden="true"></i>Add size</button>
-                <button type="button" class="btn btn-outline-primary btn-sm" id="addLine"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add line</button>
-            </x-slot:actions>
-            <p class="small text-muted px-3 mb-2">One line per style, colour and destination. You can paste cells from Excel. Leave the sizes empty if you only have the total.</p>
+        <div class="pt-card">
+            <h2 class="pt-h">Lines <span class="pt-sub">One per style, colour and destination. You can paste from Excel.</span>
+                <span class="end">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="addSize"><i class="bi bi-layout-three-columns me-1" aria-hidden="true"></i>Add size</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="addLine"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add line</button>
+                </span>
+            </h2>
             <div class="alert alert-warning mx-3 mb-2 py-2 d-none" id="pasteNote" role="alert"></div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0" id="poLines" style="min-width:0">
@@ -125,10 +136,12 @@
             </div>
             <datalist id="poSeasons">@foreach($seasons as $s)<option value="{{ $s }}"></option>@endforeach</datalist>
             <datalist id="poPlaces">@foreach($destinations as $d)<option value="{{ $d }}"></option>@endforeach</datalist>
-        </x-card>
+        </div>
 
-        <div class="d-flex flex-wrap gap-2 mb-4">
-            <button class="btn btn-primary"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Save PO</button>
+        <div class="pt-save">
+            <span class="pt-pill me-auto" id="poCheck" role="status"></span>
+            {{-- First in the page, because Enter presses the first button; shown last. --}}
+            <button class="btn btn-primary px-4 order-last"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Save PO</button>
             @if($file && ! $po->exists)<button name="next" value="another" class="btn btn-outline-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Save and add another PO from this PDF</button>@endif
         </div>
     </form>
@@ -176,6 +189,13 @@
         });
         foot.replaceChildren(el('td', { colSpan: fields.length + sizes.length, className: 'text-end fw-semibold', textContent: 'Total' }),
             el('td', { className: 'fw-semibold ps-3', id: 'poTotal', textContent: all.toLocaleString('en-US') }), el('td'));
+
+        // The same check as on save, shown while typing.
+        const stated = document.getElementById('stated_qty').value.trim();
+        const check = document.getElementById('poCheck');
+        const pcs = (n) => `${n.toLocaleString('en-US')} pcs`;
+        check.className = `pt-pill me-auto ${stated === '' ? '' : num(stated) === all ? 'success' : 'danger'}`;
+        check.textContent = stated === '' ? `Lines total ${pcs(all)}` : num(stated) === all ? `${pcs(all)}, matches the PDF total` : `Lines total ${pcs(all)}, PDF total ${pcs(num(stated))}`;
     };
 
     const input = (name, value, label, width, extra = {}) => {
@@ -242,6 +262,7 @@
         draw();
     });
     table.addEventListener('input', totals);
+    document.getElementById('stated_qty').addEventListener('input', totals);
 
     // 03.11.2026, 03-Nov-2026 and 2026-11-03 are read; 03/11/2026 could be two dates, so it is left empty.
     const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];

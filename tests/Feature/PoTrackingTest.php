@@ -413,3 +413,20 @@ it('downloads and prints a PDF for the same people who may open it', function ()
 
     $this->actingAs(User::factory()->create(['status' => 1]))->get($download)->assertForbidden();
 });
+
+it('counts POs per status, tells the days to the IHOD, and shows all PDFs when none is waiting', function () {
+    $file = upload($this, poPdf('Order 1.pdf', 'PO-No. 4500001234'));
+    $this->get(route('po_tracking.files.index'))->assertViewHas('show', 'todo');
+    $lines = array_map(fn ($line) => ['ihod' => '2027-01-01'] + $line, array_slice(poInput()['lines'], 0, 2));
+    $this->post(route('po_tracking.store'), poInput(['file_id' => $file->id, 'lines' => $lines]))->assertSessionHasNoErrors();
+    $this->post(route('po_tracking.store'), poInput(['po_no' => '4500005678', 'status' => 'booked', 'buyer_id' => $this->hb->id]))->assertSessionHasNoErrors();
+
+    $this->get(route('po_tracking.files.index'))->assertViewHas('show', 'all')->assertSee('Order 1.pdf');
+    $this->get(route('po_tracking.files.index', ['show' => 'todo']))->assertSee('Every PDF is entered');
+    $page = $this->get(route('po_tracking.index'))->assertSee('in 10 days')->assertSee('49 days late');
+    expect($page->viewData('byStatus')->all())->toEqual(['booked' => 1, 'placed' => 1]);
+
+    $po = ExportPo::where('po_no', '4500005678')->first();
+    $po->update(['status' => 'shipped']);
+    expect($po->fresh()->shipHint())->toBeNull();
+});

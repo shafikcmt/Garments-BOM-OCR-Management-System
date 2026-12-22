@@ -4,11 +4,13 @@
 
 @section('content')
 @php
-    $tone = ['placed' => 'secondary', 'booked' => 'info', 'shipped' => 'primary', 'documents_sent' => 'primary', 'delivered' => 'success', 'cancelled' => 'danger'];
     $active = collect($filters)->filter()->isNotEmpty();
+    // A tile or chip changes the status and keeps the other filters.
+    $link = fn (?string $status) => route('po_tracking.index', array_filter(['status' => $status] + $filters));
 @endphp
-<div class="container-fluid">
-    <x-page-header icon="list-check" eyebrow="PO Tracking" title="Buyer POs" copy="Search a PO, style, contract, colour or destination and open its PDF.">
+@include('po-tracking._ui')
+<div class="container-fluid pt">
+    <x-page-header icon="list-check" eyebrow="PO Tracking" title="Buyer POs">
         <x-slot:actions>
             @can('po_tracking.export')<a href="{{ route('po_tracking.export', request()->query()) }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Download Excel</a>@endcan
             @can('po_tracking.create')
@@ -19,84 +21,100 @@
     </x-page-header>
     <x-flash />
 
-    <div class="row g-3 mb-3">
-        <div class="col-6 col-md-3"><x-stat-card icon="list-check" tone="primary" label="All POs" :value="$counts['all']" href="{{ route('po_tracking.index') }}" /></div>
-        <div class="col-6 col-md-3"><x-stat-card icon="hourglass-split" tone="primary" label="Not shipped" :value="$counts['open']" href="{{ route('po_tracking.index', ['status' => 'open']) }}" /></div>
-        <div class="col-6 col-md-3"><x-stat-card icon="exclamation-triangle" tone="danger" label="IHOD passed" :value="$counts['late']" href="{{ route('po_tracking.index', ['status' => 'late']) }}" /></div>
-        <div class="col-6 col-md-3"><x-stat-card icon="file-earmark-pdf" tone="warning" label="PDFs to enter" :value="$counts['todo']" href="{{ route('po_tracking.files.index') }}" /></div>
+    <div class="pt-tiles">
+        @foreach([
+            [route('po_tracking.index'), 'list-check', '', 'All POs', $counts['all'], ! $active],
+            [route('po_tracking.index', ['status' => 'open']), 'hourglass-split', 'warning', 'Not shipped', $counts['open'], $filters['status'] === 'open'],
+            [route('po_tracking.index', ['status' => 'late']), 'exclamation-triangle', $counts['late'] ? 'danger' : 'success', 'IHOD passed', $counts['late'], $filters['status'] === 'late'],
+            [route('po_tracking.files.index'), 'file-earmark-pdf', $counts['todo'] ? 'warning' : 'success', 'PDFs to enter', $counts['todo'], false],
+        ] as [$href, $icon, $tone, $label, $value, $on])
+            <a href="{{ $href }}" class="pt-tile {{ $on ? 'active' : '' }}" @if($on) aria-current="true" @endif>
+                <span class="pt-ico {{ $tone }}"><i class="bi bi-{{ $icon }}" aria-hidden="true"></i></span>
+                <span><span class="l d-block">{{ $label }}</span><span class="n d-block">{{ number_format($value) }}</span></span>
+            </a>
+        @endforeach
     </div>
 
-    <x-card class="mb-3" body-class="p-3">
-        <form method="GET" class="row g-2 align-items-end">
-            <div class="col-12 col-lg-4"><label class="form-label mb-1" for="fQ">Search</label>
-                <input type="search" name="q" id="fQ" value="{{ $filters['q'] }}" class="form-control form-control-sm" placeholder="PO, contract, style, colour, destination, or text in the PDF"></div>
-            <div class="col-6 col-lg-2"><label class="form-label mb-1" for="fBuyer">Buyer</label>
-                <select name="buyer_id" id="fBuyer" class="form-select form-select-sm"><option value="">All</option>@foreach($buyers as $b)<option value="{{ $b->id }}" @selected($filters['buyer_id'] === $b->id)>{{ $b->buyer_name }}</option>@endforeach</select></div>
-            <div class="col-6 col-lg-1"><label class="form-label mb-1" for="fSeason">Season</label>
-                <select name="season" id="fSeason" class="form-select form-select-sm"><option value="">All</option>@foreach($seasons as $s)<option @selected($filters['season'] === $s)>{{ $s }}</option>@endforeach</select></div>
-            <div class="col-6 col-lg-2"><label class="form-label mb-1" for="fStatus">Status</label>
-                <select name="status" id="fStatus" class="form-select form-select-sm">
-                    <option value="">All</option><option value="open" @selected($filters['status'] === 'open')>Not shipped</option><option value="late" @selected($filters['status'] === 'late')>IHOD passed</option>
-                    @foreach(\App\Models\ExportPo::STATUSES as $k => $label)<option value="{{ $k }}" @selected($filters['status'] === $k)>{{ $label }}</option>@endforeach
-                </select></div>
-            <div class="col-6 col-lg-auto"><label class="form-label mb-1" for="fIhod">IHOD month</label>
-                <input type="month" name="ihod" id="fIhod" value="{{ $filters['ihod'] }}" class="form-control form-control-sm"></div>
-            <div class="col-auto"><button class="btn btn-primary btn-sm"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button>
-                @if($active)<a href="{{ route('po_tracking.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>@endif</div>
+    <div class="pt-card pt-pad">
+        <div class="pt-chips mb-3" role="group" aria-label="Filter by status">
+            <a href="{{ $link(null) }}" class="pt-chip {{ $filters['status'] === '' ? 'active' : '' }}" @if($filters['status'] === '') aria-current="true" @endif>All</a>
+            @foreach(\App\Models\ExportPo::STATUSES as $k => $label)
+                <a href="{{ $link($k) }}" class="pt-chip {{ $filters['status'] === $k ? 'active' : '' }}" @if($filters['status'] === $k) aria-current="true" @endif>{{ $label }} <b>{{ $byStatus[$k] ?? 0 }}</b></a>
+            @endforeach
+        </div>
+        <form method="GET" class="pt-filter" role="search">
+            @if($filters['status'] !== '')<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
+            <input type="search" name="q" value="{{ $filters['q'] }}" class="form-control grow" placeholder="PO, contract, style, colour, destination, or text in the PDF" aria-label="Search">
+            <select name="buyer_id" class="form-select" aria-label="Buyer" onchange="this.form.submit()"><option value="">All buyers</option>@foreach($buyers as $b)<option value="{{ $b->id }}" @selected($filters['buyer_id'] === $b->id)>{{ $b->buyer_name }}</option>@endforeach</select>
+            <select name="season" class="form-select" aria-label="Season" onchange="this.form.submit()"><option value="">All seasons</option>@foreach($seasons as $s)<option @selected($filters['season'] === $s)>{{ $s }}</option>@endforeach</select>
+            <label class="pt-sub mb-0" for="fIhod">IHOD month</label>
+            <input type="month" name="ihod" id="fIhod" value="{{ $filters['ihod'] }}" class="form-control" style="width:165px">
+            <button class="btn btn-primary"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button>
+            @if($active)<a href="{{ route('po_tracking.index') }}" class="btn btn-light border"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>@endif
         </form>
-    </x-card>
+    </div>
 
     @if($looseFiles->isNotEmpty())
-        <x-card class="mb-3" body-class="p-3" :title="'PDFs with \'' . $filters['q'] . '\' that are not entered yet'">
-            <ul class="list-unstyled mb-0">
+        <div class="pt-card">
+            <h2 class="pt-h">PDFs with '{{ $filters['q'] }}' that are not entered yet</h2>
+            <div class="px-3 pb-3 d-grid gap-2">
                 @foreach($looseFiles as $f)
-                    <li class="d-flex flex-wrap align-items-center gap-2 py-1">
-                        <span class="me-auto text-break">{{ $f->original_name }} <span class="text-muted small">{{ $f->buyer?->buyer_name }}</span></span>
-                        @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $filters['q']])
-                        @can('po_tracking.create')<a href="{{ route('po_tracking.create', ['file' => $f->id]) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Enter PO</a>@endcan
-                    </li>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="pt-file me-auto"><span class="pt-ico warning"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></span><div class="text-break"><span class="fw-semibold">{{ $f->original_name }}</span><div class="pt-sub">{{ $f->buyer?->buyer_name }}</div></div></div>
+                        <div class="pt-acts">
+                            @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $filters['q']])
+                            @can('po_tracking.create')<a href="{{ route('po_tracking.create', ['file' => $f->id]) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Enter PO</a>@endcan
+                        </div>
+                    </div>
                 @endforeach
-            </ul>
-        </x-card>
+            </div>
+        </div>
     @endif
 
-    <x-card body-class="p-0">
+    <div class="pt-card">
+        @if($pos->isEmpty())
+            <div class="pt-empty">
+                <span class="pt-ico muted"><i class="bi bi-{{ $active ? 'search' : 'file-earmark-pdf' }}" aria-hidden="true"></i></span>
+                <strong>{{ $active ? 'No PO found' : 'No POs yet' }}</strong>
+                @if($active)<a href="{{ route('po_tracking.index') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear filters</a>
+                @else @can('po_tracking.create')<a href="{{ route('po_tracking.files.index') }}" class="btn btn-primary btn-sm"><i class="bi bi-upload me-1" aria-hidden="true"></i>Upload PDFs</a>@endcan @endif
+            </div>
+        @else
         <div class="table-responsive">
-            <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
-                <thead><tr><th>PO no</th><th>Buyer</th><th>Season</th><th>Style</th><th>Destination</th><th class="text-end">Qty</th><th class="text-end">Value</th><th>IHOD</th><th>Status</th><th></th></tr></thead>
+            <table class="table gx-table align-middle mb-0" style="min-width:0">
+                <thead><tr><th>PO no</th><th>Buyer</th><th>Style</th><th>Destination</th><th class="text-end">Qty</th><th>IHOD</th><th>Status</th><th></th></tr></thead>
                 <tbody>
-                @forelse($pos as $po)
+                @foreach($pos as $po)
                     @php
-                        $styles = $po->lines->map(fn ($l) => $l->style_name ? $l->style_no . ' ' . $l->style_name : $l->style_no)->unique();
+                        $styles = $po->lines->unique('style_no')->values();
                         $places = $po->lines->pluck('destination')->filter()->unique();
                         $dates = $po->lines->pluck('ihod')->filter()->unique()->sort()->values();
+                        $days = $po->daysToShip();
                     @endphp
                     <tr>
-                        <td class="fw-semibold text-nowrap">{{ $po->po_no }}@if($po->contract_no)<div class="small text-muted fw-normal">{{ $po->contract_no }}</div>@endif</td>
-                        <td>{{ $po->buyer?->buyer_name }}</td>
-                        <td>{{ $po->season ?: '—' }}</td>
-                        <td>{{ $styles->take(2)->implode(', ') }}@if($styles->count() > 2) <span class="text-muted small">+{{ $styles->count() - 2 }} more</span>@endif</td>
-                        <td>{{ $places->take(3)->implode(', ') ?: '—' }}@if($places->count() > 3) <span class="text-muted small">+{{ $places->count() - 3 }} more</span>@endif</td>
-                        <td class="text-end">{{ number_format($po->totalQty()) }}</td>
-                        <td class="text-end text-nowrap">{{ $po->currency }} {{ number_format($po->totalValue(), 2) }}</td>
-                        <td class="text-nowrap">{{ $dates->first()?->dmy() ?? '—' }}@if($dates->count() > 1)<div class="small text-muted">to {{ $dates->last()->dmy() }}</div>@endif @if($po->isLate())<span class="badge bg-danger text-white">Late</span>@endif</td>
-                        <td><span class="badge bg-{{ $tone[$po->status] ?? 'secondary' }}">{{ $po->statusLabel() }}</span></td>
+                        <td class="text-nowrap"><a href="{{ route('po_tracking.show', $po) }}" class="fw-bold text-decoration-none">{{ $po->po_no }}</a>@if($po->contract_no)<div class="pt-sub">{{ $po->contract_no }}</div>@endif</td>
+                        <td>{{ $po->buyer?->buyer_name }}<div class="pt-sub">{{ $po->season ?: 'No season' }}</div></td>
+                        <td>{{ $styles->first()?->style_no }}@if($styles->count() > 1) <span class="pt-sub">+{{ $styles->count() - 1 }} more</span>@endif<div class="pt-sub">{{ $styles->first()?->style_name }}</div></td>
+                        <td>{{ $places->take(2)->implode(', ') ?: '—' }}@if($places->count() > 2)<div class="pt-sub">+{{ $places->count() - 2 }} more</div>@endif</td>
+                        <td class="text-end text-nowrap"><span class="fw-bold">{{ number_format($po->totalQty()) }}</span><div class="pt-sub">{{ $po->currency }} {{ number_format($po->totalValue(), 2) }}</div></td>
+                        <td class="text-nowrap">{{ $dates->first()?->dmy() ?? '—' }}@if($dates->count() > 1)<span class="pt-sub"> to {{ $dates->last()->dmy() }}</span>@endif
+                            @if($days !== null)<div class="pt-sub {{ $days < 0 ? 'late' : ($days <= 14 ? 'soon' : '') }}">{{ $po->shipHint() }}</div>@endif</td>
+                        <td><span class="pt-pill {{ \App\Models\ExportPo::TONES[$po->status] ?? '' }}">{{ $po->statusLabel() }}</span></td>
                         <td>
-                            <div class="d-flex flex-wrap justify-content-end gap-1 ms-auto" style="width:230px">
-                            @if($po->files->isNotEmpty())
-                                @include('po-tracking._pdf_buttons', ['file' => $po->files->first(), 'find' => $po->po_no])
-                            @endif
-                            <a href="{{ route('po_tracking.show', $po) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
+                            <div class="pt-acts">
+                                @if($po->files->isNotEmpty())
+                                    @include('po-tracking._pdf_buttons', ['file' => $po->files->first(), 'find' => $po->po_no])
+                                @endif
+                                <a href="{{ route('po_tracking.show', $po) }}" class="btn btn-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
                             </div>
                         </td>
                     </tr>
-                @empty
-                    <tr><td colspan="10" class="text-center text-muted py-4">{{ $active ? 'No PO found. Try fewer filters.' : 'No POs yet. Upload the buyer PDFs to start.' }}</td></tr>
-                @endforelse
+                @endforeach
                 </tbody>
             </table>
         </div>
+        @endif
         @if($pos->hasPages())<div class="p-3">{{ $pos->links() }}</div>@endif
-    </x-card>
+    </div>
 </div>
 @endsection
