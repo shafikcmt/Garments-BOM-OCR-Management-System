@@ -259,12 +259,13 @@ it('lets the uploader delete their own PDF while no PO uses it', function () {
 });
 
 /** An invented master contract: two POs side by side, the same colour and size in two prepacks. */
-function contractText(array $second = ['20', '10']): string
+function contractText(array $second = ['20', '10'], string $port = 'PORT A,       PORT A,      ', string $via = 'OCEAN'): string
 {
     return <<<TXT
           Master Contract No: 700001
-    FOB Point        Port          Destination        Ship Via
-    FOB        CHITTAGONG        UNITED STATES PORTS        OCEAN
+
+    FOB Point     Load Point    Destination            Commodity      Ship Via   Label
+    {$port} UNITED STATES PORTS    SAMPLE WEAR    {$via}      SAMPLE
     MMG MC Create Date       Other
     05-AUG-2026       X
     STY0001AB     SAMPLE PANT     1234567890     111     60     EA     5.25     315.00     USD
@@ -374,4 +375,9 @@ TXT);
         ->and($po['lines'])->toHaveCount(2)
         ->and($po['lines'][0])->toMatchArray(['color' => '001 Black', 'destination' => 'UK', 'ihod' => '2026-11-03', 'qty' => 1000, 'sizes' => ['46' => 1000]])
         ->and($po['lines'][1])->toMatchArray(['color' => '402 Dark Blue', 'ihod' => '2026-11-04', 'unit_price' => '5.10', 'qty' => 30, 'sizes' => ['44' => 10, '46' => 20]]);
+});
+
+it('reads the destination and ship mode under their headings, also when a long port name touches the next cell', function () {
+    [$po] = app(PoPdfReader::class)->readText(contractText(port: 'LONG, SAMPLE  LONG, SAMPLE ', via: 'AIR  '));
+    expect($po['lines'][0])->toMatchArray(['destination' => 'USA', 'ship_mode' => 'air']);
 });
