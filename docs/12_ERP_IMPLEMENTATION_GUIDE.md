@@ -533,9 +533,10 @@ Approved Final / Individual requisition (to_be_procured_qty > 0)
 
 ## 14. PO Tracking: buyer POs and their PDFs (Phase 1, built 2026-12-22)
 
-Replaces Supply Chain's manual export tracking Excel. Phase 1 has **no AI**: people type or paste the PO beside its PDF (owner's decision, 2026-12-22).
+Replaces Supply Chain's manual export tracking Excel. Phase 1 has **no AI**: people check the PO beside its PDF, and type or paste it when the PDF cannot be read (owner's decision, 2026-12-22).
 
 - **Own tables:** `export_pos`, `export_po_lines` (sizes as JSON), `export_po_files` (SHA-256 unique, text for search), `export_po_file` (a PDF can hold several POs, a PO several PDFs), `export_po_logs` (old and new values). Not linked to the order / BOM tables yet.
 - **Access:** permissions `po_tracking.{view,create,edit,delete,export}`; role `po_tracking` (shown as Export/Import Tracking) in the Supply Chain department, but a separate system, not connected to BOM / OCR (owner's decisions, 2026-12-22). `KeepToPoTracking` middleware closes every other screen to that role. Shared with the rest: users and the buyer name list.
 - **PDF text** comes from `pdftotext` (`poppler-utils`), which is optional: `config/po_tracking.php`, `php artisan po-tracking:read-text`. `deploy.sh` installs it and reads unread PDFs.
-- **Not built yet:** reading the PDF with AI and a review screen for it, import of the existing Excel, booking / shipment / document dates per PO, link to order lines and Inbound Shipments, reminders.
+- **Form filled from the PDF, no AI** (built 2026-12-22): `App\Services\PoPdf\PoPdfReader` reads the `pdftotext -layout` text with fixed rules and opens the form filled; a person checks and saves. Three layouts are known (`MasterContractLayout`, `ConsolidatorPoLayout`, `DeliveryAddressPoLayout`). A layout is recognised by the words printed on the document, never by the buyer record. **A new layout** = a class extending `PoLayout`, listed in `PoPdfReader::LAYOUTS`, with a test on invented text (never real buyer data). Leave a value null when unsure, and take `stated_qty` from the printed total, so that a wrong reading is caught on save.
+- **Not built yet:** other PDF layouts and scans (AI could read these later), import of the existing Excel, booking / shipment / document dates per PO, link to order lines and Inbound Shipments, reminders.
