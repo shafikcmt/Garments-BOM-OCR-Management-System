@@ -14,7 +14,8 @@ use Carbon\Carbon;
  * owe and management sees the gaps on the Overview.
  *
  * A "working day" is any day the Line Plan has pieces on, so Fridays and
- * holidays never raise an alert. Looked at: the last 30 days up to yesterday
+ * holidays never raise an alert. A day marked as an off day on the Line Plan
+ * screen (ProductionOffDay) is never a working day, even if it has a plan. Looked at: the last 30 days up to yesterday
  * (today's numbers usually arrive at the end of the day). Drafts do not count,
  * the same as on the dashboards.
  */
@@ -47,7 +48,8 @@ class ProductionDataGaps
         $workDays = function () use (&$planDays, $from, $yesterday) {
             return $planDays ??= ProductionLinePlan::whereDate('plan_date', '>=', $from->toDateString())
                 ->whereDate('plan_date', '<=', $yesterday->toDateString())->where('plan_qty', '>', 0)
-                ->pluck('plan_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()->sort()->values();
+                ->pluck('plan_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()
+                ->diff(\App\Models\ProductionOffDay::between($from->toDateString(), $yesterday->toDateString())->keys())->sort()->values();
         };
 
         if (in_array('line_plan', $types, true)) {

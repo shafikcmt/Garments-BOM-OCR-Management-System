@@ -346,3 +346,23 @@ it('shows the same headline cards on the overview page and in the mail', functio
     $html = (new \App\Mail\ProductionDailySummaryMail(app(\App\Services\ProductionDailySummary::class)->build('2026-12-01')))->render();
     expect($html)->toContain('This Month So Far')->toContain('Floor-wise Performance')->toContain('80%')->toContain('Behind');
 });
+
+it('skips a marked off day in the missing-data alert, and only a plan editor can mark one', function () {
+    $now = Carbon::parse('2026-12-20 10:00', 'Asia/Dhaka');
+    foreach (['2026-12-16', '2026-12-17'] as $d) {
+        ProductionLinePlan::create(['plan_date' => $d, 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'source' => 'entry']);
+    }
+
+    $viewer = prodUser(['production_reports.line_plan.view']);
+    $this->actingAs($viewer)->post(route('production_reports.off_days.store'), ['off_date' => '2026-12-17'])->assertForbidden();
+
+    $editor = prodUser(['production_reports.line_plan.view', 'production_reports.line_plan.create']);
+    $this->actingAs($editor)->post(route('production_reports.off_days.store'), ['off_date' => '2026-12-17', 'reason' => 'Holiday'])
+        ->assertRedirect(route('production_reports.plan', ['month' => '2026-12']));
+
+    expect(app(ProductionDataGaps::class)->for(['dpr'], $now)['dpr']['raw_days'])->toBe(['2026-12-16']);
+    $this->actingAs($editor)->get(route('production_reports.plan', ['month' => '2026-12']))->assertOk()->assertSee('17 Dec · Thu')->assertSee('Holiday');
+
+    $this->actingAs($editor)->delete(route('production_reports.off_days.destroy', \App\Models\ProductionOffDay::first()))->assertRedirect();
+    expect(app(ProductionDataGaps::class)->for(['dpr'], $now)['dpr']['raw_days'])->toBe(['2026-12-16', '2026-12-17']);
+});

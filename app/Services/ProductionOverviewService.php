@@ -125,6 +125,7 @@ class ProductionOverviewService
         $lastDpr = $this->latestDate();
         $missing = $lastDpr ? ProductionLinePlan::whereDate('plan_date', '>', $lastDpr)->whereDate('plan_date', '<=', Carbon::now('Asia/Dhaka')->toDateString())
             ->where('plan_qty', '>', 0)->orderBy('plan_date')->pluck('plan_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()->values()->all() : [];
+        $missing = array_values(array_diff($missing, \App\Models\ProductionOffDay::between($lastDpr ?? '1900-01-01', Carbon::now('Asia/Dhaka')->toDateString())->keys()->all()));
 
         $cut = $stages['cutting'] ?? null;
         $fin = $stages['finishing'] ?? null;

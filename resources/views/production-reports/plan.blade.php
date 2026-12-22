@@ -29,6 +29,36 @@
     </div></div>
     @endif
 
+    <div class="card mb-3" id="off-days"><div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h2 class="h6 mb-0">Off days · {{ $monthLabel }}</h2>
+            <span class="small text-muted">The missing-data alert skips these days.</span>
+        </div>
+        @if($canCreate)
+            <form method="POST" action="{{ route('production_reports.off_days.store') }}" class="row g-2 align-items-end mb-2">
+                @csrf
+                <div class="col-6 col-md-2"><label class="form-label small mb-1" for="oDate">Date</label><input id="oDate" type="date" name="off_date" class="form-control form-control-sm" value="{{ old('off_date', $offDate) }}" required></div>
+                <div class="col-6 col-md-4"><label class="form-label small mb-1" for="oReason">Reason</label><input id="oReason" name="reason" class="form-control form-control-sm" value="{{ old('reason') }}" maxlength="255" placeholder="For example: Holiday"></div>
+                <div class="col-12 col-md-2"><button class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-calendar-x me-1" aria-hidden="true"></i>Mark off day</button></div>
+            </form>
+        @endif
+        @if($offDays->isNotEmpty())
+            <div class="d-flex flex-wrap gap-2">
+                @foreach($offDays as $o)
+                    <div class="d-inline-flex align-items-center gap-2 border rounded-pill ps-3 pe-1 py-1 small bg-light">
+                        <span><b>{{ $o->off_date->format('d M · D') }}</b>@if($o->reason) <span class="text-muted">{{ $o->reason }}</span>@endif</span>
+                        @if($canCreate)
+                            <form method="POST" action="{{ route('production_reports.off_days.destroy', $o) }}" onsubmit="return confirm('Make {{ $o->off_date->format('d M Y') }} a working day again?')">@csrf @method('DELETE')
+                                <button class="btn btn-sm btn-link text-danger py-0 px-2"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Remove</button></form>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <div class="small text-muted">No off days marked for {{ $monthLabel }}.</div>
+        @endif
+    </div></div>
+
     <div class="card"><div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
         <thead><tr><th>Date</th><th>Line</th><th>Buyer</th><th>Style</th><th class="text-end">Plan qty</th><th>Source</th>@if($canCreate)<th>Action</th>@endif</tr></thead>
         <tbody>

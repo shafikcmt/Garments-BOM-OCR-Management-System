@@ -30,6 +30,9 @@
                     @unless(request()->url() === strtok($gapUrl, '?') && ! $g['raw_days'])
                         <a href="{{ $gapUrl }}" class="btn btn-sm prd-gap-btn"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>{{ $g['raw_days'] ? 'Enter '.$g['days'][0] : 'Open' }}</a>
                     @endunless
+                    @if(in_array($type, ['dpr', 'dhu'], true) && $g['raw_days'] && auth()->user()->can('production_reports.line_plan.create'))
+                        <a href="{{ route('production_reports.plan', ['month' => substr($g['raw_days'][0], 0, 7), 'off_date' => $g['raw_days'][0]]) }}#off-days" class="btn btn-sm prd-gap-btn"><i class="bi bi-calendar-x me-1" aria-hidden="true"></i>{{ $g['days'][0] }} was an off day</a>
+                    @endif
                 </div>
             @endforeach
         </div>

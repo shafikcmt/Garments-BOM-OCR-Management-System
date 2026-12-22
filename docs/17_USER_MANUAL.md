@@ -1454,6 +1454,14 @@ A person sees the box only for their own data on their own pages. The Overview, 
 - **Cutting and Finishing:** they come from the "Build up plan Vs. actual" sheets of the DPR workbook. Upload the DPR Excel again once to load them.
 - **Floors:** 8th Floor = lines 1 to 6, 9th Floor = lines 7 to 17, 6th Floor = lines 18 to 24.
 
+### Off days (holiday or closure)
+The missing-data alert asks for DPR and DHU on every day that has a Line Plan. If the factory did not work on a planned day, mark it as an off day so the alert stops asking for it.
+1. In the amber **Missing data** strip, press **17 Dec was an off day** (the date changes). Or open **Line Plan** and go to the **Off days** box.
+2. Check the date, type a short reason (for example: Holiday) and press **Mark off day**.
+3. The date shows as a tag in the **Off days** box. Press **Remove** on the tag to make it a working day again.
+- Only people who can add Line Plan rows can mark or remove off days.
+- Marking an off day does not change any production number. Plan, output, averages and day counts come from the DPR, so a day with no DPR is never counted anyway. If a DPR was entered for that day, it still counts.
+
 ### Option A: Upload your Excel file
 1. Open **Production Reports**, then **Upload Excel**.
 2. Choose the report and your .xlsx file, then press **Upload and preview**. The list shows only the reports you are allowed to upload.
