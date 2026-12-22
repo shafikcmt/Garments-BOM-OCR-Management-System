@@ -1054,7 +1054,8 @@ A PDF that is already in the system is not added twice, even if its file name is
 
 1. On **PO PDFs** press **Enter PO** on the file. The PDF opens on the left, the form on the right.
 2. If the system knows the layout of the PDF, the form is **already filled**: PO no, contract, dates, styles, colours, sizes, quantities and prices. A blue message says "Filled from the PDF".
-3. **Check every field against the PDF** and correct what is wrong. Fill what is empty: some buyers do not print everything, for example the season.
+3. **Check every field against the PDF** and correct what is wrong. Fill what is empty: some buyers do not print everything.
+   - **Season:** when the PDF does not print it, the system takes it from the newest PO of the same buyer and style, and a note under the field names that PO. Check it, because a style can come back in a later season. For a new style the field is empty: click it and pick from the list of this buyer's seasons, or type a new one.
 4. Press **Save PO**. Nothing is saved before that.
 5. If the PDF has more than one PO, they are shown as buttons under **POs on this PDF**, with their quantity. Press **Save and add another PO from this PDF** to save and open the next one filled, or press a button to choose one yourself. A green button is a PO already entered; press it to open that PO.
 

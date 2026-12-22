@@ -93,7 +93,8 @@
                         @foreach([['po_no', 'PO no', $po->po_no, 'text', true], ['contract_no', 'Contract no', $po->contract_no, 'text', false], ['season', 'Season', $po->season, 'text', false],
                             ['po_date', 'PO date', $po->po_date?->toDateString(), 'date', false], ['buyer_version', 'Buyer version', $po->buyer_version, 'text', false], ['currency', 'Currency', $po->currency, 'text', true]] as [$name, $label, $value, $type, $required])
                             <div class="col-6"><label class="form-label mb-1" for="{{ $name }}">{{ $label }}</label>
-                                <input type="{{ $type }}" name="{{ $name }}" id="{{ $name }}" value="{{ old($name, $value) }}" class="form-control form-control-sm @error($name) is-invalid @enderror" @required($required) @if($name === 'currency') maxlength="3" @endif></div>
+                                <input type="{{ $type }}" name="{{ $name }}" id="{{ $name }}" value="{{ old($name, $value) }}" class="form-control form-control-sm @error($name) is-invalid @enderror" @required($required) @if($name === 'currency') maxlength="3" @endif @if($name === 'season') list="poSeasons" placeholder="Pick or type" @endif>
+                                @if($name === 'season' && $seasonFrom && old('season', $value) === $value)<div class="form-text text-warning-emphasis" id="seasonFrom">Not on this PDF. Taken from PO {{ $seasonFrom->po_no }} (same style). Check it.</div>@endif</div>
                         @endforeach
                         <div class="col-6"><label class="form-label mb-1" for="status">Status</label>
                             <select name="status" id="status" class="form-select form-select-sm">@foreach($statuses as $k => $label)<option value="{{ $k }}" @selected(old('status', $po->status) === $k)>{{ $label }}</option>@endforeach</select></div>
@@ -120,6 +121,7 @@
                     <tfoot><tr></tr></tfoot>
                 </table>
             </div>
+            <datalist id="poSeasons">@foreach($seasons as $s)<option value="{{ $s }}"></option>@endforeach</datalist>
             <datalist id="poPlaces">@foreach($destinations as $d)<option value="{{ $d }}"></option>@endforeach</datalist>
         </x-card>
 
@@ -298,6 +300,9 @@
         note.textContent = wrong.join(' ');
         note.classList.toggle('d-none', !wrong.length);
     });
+
+    // The note is about the filled season, not one the person types.
+    document.getElementById('season').addEventListener('input', () => document.getElementById('seasonFrom')?.remove());
 
     draw();
 })();

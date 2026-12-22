@@ -381,3 +381,21 @@ it('reads the destination and ship mode under their headings, also when a long p
     [$po] = app(PoPdfReader::class)->readText(contractText(port: 'LONG, SAMPLE  LONG, SAMPLE ', via: 'AIR  '));
     expect($po['lines'][0])->toMatchArray(['destination' => 'USA', 'ship_mode' => 'air']);
 });
+
+it('takes a season that is not on the PDF from the newest PO of the same buyer and style, and says so', function () {
+    $line = ['style_no' => 'STY0001AB'] + poInput()['lines'][1];
+    $save = fn (string $no, string $season, Buyer $buyer, array $line) => $this->actingAs($this->user)->post(route('po_tracking.store'),
+        poInput(['po_no' => $no, 'season' => $season, 'buyer_id' => $buyer->id, 'stated_qty' => 100, 'lines' => [$line]]))->assertSessionHasNoErrors();
+    $file = upload($this, poPdf('contract.pdf', contractText()));
+    $open = fn () => $this->get(route('po_tracking.create', ['file' => $file->id]))->assertOk();
+
+    // Another buyer's PO, and another style: nothing to take, but the buyer's own seasons are offered.
+    $save('6100001', 'OTHER', $this->macys, $line);
+    $save('6100002', 'S98XX', $this->hb, ['style_no' => 'ELSE'] + $line);
+    $page = $open()->assertDontSee('same style')->assertSee('<option value="S98XX">', false)->assertDontSee('<option value="OTHER">', false);
+    expect($page->viewData('po')->season)->toBeNull();
+
+    $save('6100003', 'S97XX', $this->hb, $line);
+    $save('6100004', 'S99XX', $this->hb, $line);
+    expect($open()->assertSee('Taken from PO 6100004 (same style)')->viewData('po')->season)->toBe('S99XX');
+});
