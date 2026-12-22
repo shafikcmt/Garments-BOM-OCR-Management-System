@@ -15,6 +15,15 @@
 @section('content')
 <div class="container-fluid">
     <x-page-header icon="speedometer2" eyebrow="Production" title="Production Overview">
+        @if($d['has_data'])
+            <x-slot:copy>
+                <span class="mx-date"><i class="bi bi-calendar-check" aria-hidden="true"></i>{{ $d['up_to_label'] }}</span>
+                <span class="mx-meta">{{ $d['range_label'] }} · {{ $d['sewing']['days'] }} days · {{ $d['floor_label'] }}</span>
+                @unless($d['sources']['has_ship'])<span class="mx-flag">No shipment file</span>@endunless
+                @unless($d['sources']['has_buildup'])<span class="mx-flag">No cutting / finishing</span>@endunless
+                @unless($d['sources']['has_dhu'])<span class="mx-flag">No DHU file</span>@endunless
+            </x-slot:copy>
+        @endif
         <x-slot:actions>
             @can('production_reports.mail.send')
                 <form method="POST" action="{{ route('production_reports.mail.send') }}" class="d-inline" onsubmit="return confirm('Send the daily summary mail to all active recipients now?')">@csrf
@@ -43,25 +52,31 @@
             $maxE = max(1, (float) $d['daily']->max(fn ($r) => max($r['eff'] ?? 0, $r['eff_plan'] ?? 0)));
         @endphp
         <style>
-            .mx-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; margin-bottom:12px; }
-            .mx-head h2 { font-size:18px; font-weight:700; color:#0f1b4d; margin:0; }
-            .mx-head .m { font-size:13px; color:#5d6a89; }
-            .mx-flag { font-size:12px; padding:2px 9px; border-radius:999px; background:#fff4dd; color:#7a4d00; border:1px solid #f3d28c; }
-            .mx-tile { border:1px solid #e3e8f4; border-radius:12px; background:#fff; padding:14px 16px; height:100%; --c:#94a3b8; --t:#64748b; }
-            .mx-tone { --c:#94a3b8; --t:#64748b; } .mx-tile.success, .mx-tone.success { --c:#16a34a; --t:#0b6b4a; } .mx-tile.warning, .mx-tone.warning { --c:#f59e0b; --t:#8a5a00; } .mx-tile.danger, .mx-tone.danger { --c:#dc2626; --t:#b42318; }
-            .mx-tile .h { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:600; color:#5d6a89; text-transform:uppercase; letter-spacing:.04em; }
-            .mx-tile .v { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:26px; font-weight:800; color:#0f1b4d; line-height:1.15; margin-top:6px; font-variant-numeric:tabular-nums; }
-            .mx-tile .v small { font-size:13px; font-weight:500; color:#5d6a89; }
-            .mx-tile .bar { height:6px; border-radius:4px; background:#edf1f8; margin:10px 0 8px; overflow:hidden; } .mx-tile .bar i { display:block; height:100%; background:var(--c); }
+            .mx-date { display:inline-flex; align-items:center; gap:6px; font-weight:700; color:#0f1b4d; margin-right:10px; }
+            .mx-date i { color:#2563eb; }
+            .mx-meta { color:#5d6a89; margin-right:8px; }
+            .mx-flag { display:inline-block; font-size:11.5px; font-weight:600; padding:1px 9px; border-radius:999px; background:#fff4dd; color:#7a4d00; border:1px solid #f3d28c; margin-right:4px; }
+            .mx-tone { --c:#94a3b8; --t:#64748b; --s:#f1f4f9; }
+            .mx-tile.success, .mx-tone.success { --c:#16a34a; --t:#0b6b4a; --s:#e8f6ee; } .mx-tile.warning, .mx-tone.warning { --c:#f59e0b; --t:#8a5a00; --s:#fff4dd; } .mx-tile.danger, .mx-tone.danger { --c:#dc2626; --t:#b42318; --s:#fdecec; }
+            .mx-tile { position:relative; border:1px solid #e3e8f4; border-radius:14px; background:#fff; padding:14px 16px 13px; height:100%; --c:#94a3b8; --t:#64748b; --s:#f1f4f9; box-shadow:0 1px 2px rgba(15,23,42,.04); transition:box-shadow .15s, transform .15s; }
+            .mx-tile:hover { box-shadow:0 6px 18px rgba(15,23,42,.08); transform:translateY(-1px); }
+            .mx-tile .h { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+            .mx-tile .lb { display:flex; align-items:center; gap:9px; font-size:12.5px; font-weight:700; color:#334155; }
+            .mx-ico { width:32px; height:32px; border-radius:9px; display:inline-flex; align-items:center; justify-content:center; background:var(--s); color:var(--t); font-size:15px; flex:none; }
+            .mx-tile .v { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:27px; font-weight:800; color:#0f1b4d; line-height:1.1; margin-top:12px; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+            .mx-tile .v small { font-size:12.5px; font-weight:500; color:#64748b; letter-spacing:0; }
+            .mx-tile .bar { height:7px; border-radius:99px; background:#eef2f8; margin:10px 0 9px; overflow:hidden; } .mx-tile .bar i { display:block; height:100%; border-radius:99px; background:var(--c); }
             .mx-tile .f { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12.5px; white-space:nowrap; }
-            .mx-tile .pc { font-size:16px; font-weight:800; color:var(--t); }
-            .mx-tile.secondary .v { color:#94a3b8; font-size:20px; }
-            .mx-pill { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; color:var(--t); background:color-mix(in srgb, var(--c) 14%, #fff); }
+            .mx-tile .f .d { display:inline-flex; align-items:center; gap:3px; }
+            .mx-tile .pc { font-size:17px; font-weight:800; color:var(--t); font-variant-numeric:tabular-nums; }
+            .mx-tile.secondary .v { color:#94a3b8; font-size:18px; font-weight:700; margin-top:18px; }
+            .mx-pill { font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; color:var(--t); background:var(--s); white-space:nowrap; }
             .mx-neg { color:#b42318; font-weight:600; } .mx-pos { color:#0b6b4a; font-weight:600; }
-            .mx-strip { display:grid; grid-template-columns:repeat(4,1fr); border:1px solid #e3e8f4; border-radius:12px; background:#fff; }
-            .mx-strip > div { padding:12px 16px; border-left:1px solid #eef1f7; } .mx-strip > div:first-child { border-left:0; }
-            .mx-strip .l { font-size:12px; color:#5d6a89; } .mx-strip .n { font-size:20px; font-weight:700; color:#0f1b4d; font-variant-numeric:tabular-nums; } .mx-strip .s { font-size:12px; }
-            @media (max-width: 767px) { .mx-strip { grid-template-columns:repeat(2,1fr); } .mx-strip > div:nth-child(3) { border-left:0; } }
+            .mx-stat { display:flex; align-items:center; gap:12px; border:1px solid #e3e8f4; border-radius:14px; background:#fff; padding:12px 14px; height:100%; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+            .mx-stat .mx-ico { width:38px; height:38px; font-size:17px; background:#eef3ff; color:#1d4ed8; }
+            .mx-stat .l { font-size:12px; color:#64748b; font-weight:600; } .mx-stat .n { font-size:21px; font-weight:800; color:#0f1b4d; line-height:1.15; font-variant-numeric:tabular-nums; }
+            .mx-stat .s { font-size:11.5px; font-weight:600; padding:1px 8px; border-radius:999px; background:#f1f4f9; color:#475569; margin-left:6px; white-space:nowrap; }
+            .mx-stat .s.neg { background:#fdecec; color:#b42318; } .mx-stat .s.pos { background:#e8f6ee; color:#0b6b4a; }
             .mx-card { border:1px solid #e3e8f4; border-radius:12px; background:#fff; padding:14px 16px; height:100%; }
             .mx-card h3 { font-size:14px; font-weight:700; color:#1b2b4f; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
             .mx-card h3 span { font-size:12px; font-weight:500; color:#5d6a89; }
@@ -71,23 +86,15 @@
             .mx-leg { font-size:12px; color:#5d6a89; display:flex; gap:12px; } .mx-leg i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
         </style>
 
-        <div class="mx-head">
-            <h2>{{ $d['up_to_label'] }}</h2>
-            <span class="m">{{ $d['range_label'] }} · {{ $sew['days'] }} days · {{ $d['floor_label'] }}</span>
-            @unless($src['has_ship'])<span class="mx-flag">No shipment file</span>@endunless
-            @unless($src['has_buildup'])<span class="mx-flag">No cutting / finishing</span>@endunless
-            @unless($src['has_dhu'])<span class="mx-flag">No DHU file</span>@endunless
-        </div>
-
         {{-- Six headline numbers --}}
-        <div class="row row-cols-2 row-cols-md-3 row-cols-xxl-6 g-3 mb-3">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xxl-6 g-3 mb-3">
             @foreach($c['tiles'] as $t)
                 <div class="col"><div class="mx-tile {{ $t['tone'] }}">
-                    <div class="h"><span><i class="bi bi-{{ $t['icon'] }} me-1" aria-hidden="true"></i>{{ $t['label'] }}</span>@if($t['has'])<span class="mx-pill">{{ $t['status'] }}</span>@endif</div>
+                    <div class="h"><span class="lb"><span class="mx-ico"><i class="bi bi-{{ $t['icon'] }}" aria-hidden="true"></i></span>{{ $t['label'] }}</span>@if($t['has'])<span class="mx-pill">{{ $t['status'] }}</span>@endif</div>
                     @if($t['has'])
                         <div class="v">{{ $t['value'] }} <small>{{ $t['of'] }}</small></div>
                         <div class="bar"><i style="width:{{ $t['bar'] }}%"></i></div>
-                        <div class="f"><span class="{{ $t['delta_tone'] ? 'mx-'.$t['delta_tone'] : 'text-muted' }}">{{ $t['delta'] }}</span>@if($t['pct'])<span class="pc">{{ $t['pct'] }}</span>@endif</div>
+                        <div class="f"><span class="d {{ $t['delta_tone'] ? 'mx-'.$t['delta_tone'] : 'text-muted' }}">@if($t['delta_tone'])<i class="bi bi-arrow-{{ $t['delta_tone'] === 'neg' ? 'down' : 'up' }}-right" aria-hidden="true"></i>@endif{{ $t['delta'] }}</span>@if($t['pct'])<span class="pc">{{ $t['pct'] }}</span>@endif</div>
                     @else
                         <div class="v">No data</div>
                     @endif
@@ -96,9 +103,12 @@
         </div>
 
         {{-- Sewing quick stats --}}
-        <div class="mx-strip mb-3">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-3">
             @foreach($c['stats'] as $st)
-                <div><div class="l">{{ $st['label'] }}</div><div class="n">{{ $st['value'] }}</div><div class="s {{ $st['sub_tone'] ? 'mx-'.$st['sub_tone'] : 'text-muted' }}">{{ $st['sub'] }}</div></div>
+                <div class="col"><div class="mx-stat">
+                    <span class="mx-ico"><i class="bi bi-{{ $st['icon'] }}" aria-hidden="true"></i></span>
+                    <div><div class="l">{{ $st['label'] }}</div><div class="n">{{ $st['value'] }}<span class="s {{ $st['sub_tone'] }}">{{ $st['sub'] }}</span></div></div>
+                </div></div>
             @endforeach
         </div>
 
