@@ -14,6 +14,7 @@
         <x-slot:actions>
             @can('po_tracking.export')<a href="{{ route('po_tracking.export', request()->query()) }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Download Excel</a>@endcan
             @can('po_tracking.create')
+                <a href="{{ route('po_tracking.import.index') }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i>Upload old Excel</a>
                 <a href="{{ route('po_tracking.create') }}" class="btn btn-outline-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New PO without PDF</a>
                 <a href="{{ route('po_tracking.files.index') }}" class="btn btn-primary"><i class="bi bi-upload me-1" aria-hidden="true"></i>Upload PDFs</a>
             @endcan

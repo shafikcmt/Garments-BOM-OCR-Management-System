@@ -235,7 +235,7 @@ class ExportPoController extends Controller
                 $q->whereHas('lines', fn ($l) => $l->where('ihod', '>=', $from->toDateString())->where('ihod', '<', $from->copy()->addMonth()->toDateString()));
             })
             ->when($f['q'] !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->whereLike('po_no', $like)->orWhereLike('contract_no', $like)->orWhereLike('season', $like)
+                ->whereLike('po_no', $like)->orWhereLike('contract_no', $like)->orWhereLike('season', $like)->orWhereLike('remarks', $like)
                 ->orWhereHas('lines', fn ($l) => $l->where(fn ($x) => $x->whereLike('style_no', $like)->orWhereLike('style_name', $like)
                     ->orWhereLike('color', $like)->orWhereLike('destination', $like)))
                 ->orWhereHas('files', fn ($d) => $d->where(fn ($x) => $x->whereLike('original_name', $like)->orWhereLike('text', $like)))));

@@ -4,19 +4,10 @@
 
 @section('content')
 @include('po-tracking._ui')
-<style>
-    .pt-upload { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr) auto; gap: 12px; align-items: center; margin: 0; }
-    .pt-upload .form-select, .pt-upload .btn { height: 52px; border-radius: 11px; font-weight: 600; }
-    .pt-drop { position: relative; display: flex; align-items: center; gap: 10px; height: 52px; margin: 0; padding: 0 16px; border: 1.5px dashed #b9c8e6; border-radius: 11px; background: #f8faff; color: #475569; font-weight: 600; font-size: 14px; cursor: pointer; transition: background .15s, border-color .15s; }
-    .pt-drop i { font-size: 20px; color: #2563eb; } .pt-drop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pt-drop:hover, .pt-drop.over, .pt-drop:focus-within { border-color: #2563eb; background: #eef3ff; } .pt-drop.has { border-style: solid; border-color: #16a34a; background: #f0faf4; color: #0b6b4a; }
-    .pt-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-    @media (max-width: 767.98px) { .pt-upload { grid-template-columns: 1fr; } }
-</style>
 @php $link = fn (string $to) => route('po_tracking.files.index', array_filter(['show' => $to, 'q' => $term, 'buyer_id' => $buyerId])); @endphp
 <div class="container-fluid pt">
     <x-page-header icon="file-earmark-pdf" eyebrow="PO Tracking" title="PO PDFs">
-        <x-slot:actions><a href="{{ route('po_tracking.index') }}" class="btn btn-outline-secondary"><i class="bi bi-list-check me-1" aria-hidden="true"></i>Buyer POs</a></x-slot:actions>
+        <x-slot:actions>@can('po_tracking.create')<a href="{{ route('po_tracking.import.index') }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i>Upload old Excel</a>@endcan <a href="{{ route('po_tracking.index') }}" class="btn btn-outline-secondary"><i class="bi bi-list-check me-1" aria-hidden="true"></i>Buyer POs</a></x-slot:actions>
     </x-page-header>
     <x-flash />
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\PoTracking\ExportPoController;
 use App\Http\Controllers\PoTracking\ExportPoFileController;
+use App\Http\Controllers\PoTracking\ExportPoImportController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -25,6 +26,12 @@ Route::prefix('po-tracking')
         Route::middleware('can:po_tracking.create')->group(function () {
             Route::get('/create', [ExportPoController::class, 'create'])->name('create');
             Route::post('/', [ExportPoController::class, 'store'])->name('store');
+
+            Route::get('/import', [ExportPoImportController::class, 'index'])->name('import.index');
+            Route::post('/import', [ExportPoImportController::class, 'upload'])->name('import.upload');
+            Route::post('/import/save', [ExportPoImportController::class, 'save'])->name('import.save');
+            Route::delete('/import', [ExportPoImportController::class, 'cancel'])->name('import.cancel');
+            Route::delete('/import/{batch}', [ExportPoImportController::class, 'undo'])->name('import.undo');
         });
         Route::middleware('can:po_tracking.edit')->group(function () {
             Route::get('/{po}/edit', [ExportPoController::class, 'edit'])->whereNumber('po')->name('edit');

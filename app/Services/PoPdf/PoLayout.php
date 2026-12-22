@@ -2,6 +2,8 @@
 
 namespace App\Services\PoPdf;
 
+use App\Models\ExportPoLine;
+
 /**
  * One printed PO layout, recognised by the words on the document and never by
  * the buyer's record, so a renamed buyer or a second company using the same
@@ -57,15 +59,7 @@ abstract class PoLayout
 
     protected function shipMode(?string $value): ?string
     {
-        $value = strtolower((string) $value);
-
-        return match (true) {
-            (bool) preg_match('/sea.*air/', $value) => 'sea_air',
-            (bool) preg_match('/courier|dhl/', $value) => 'courier',
-            (bool) preg_match('/\bair\b/', $value) => 'air',
-            (bool) preg_match('/\bsea\b|ocean/', $value) => 'sea',
-            default => null,
-        };
+        return ExportPoLine::modeFrom($value);
     }
 
     protected function country(?string $value): ?string

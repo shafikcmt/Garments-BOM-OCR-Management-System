@@ -55,6 +55,11 @@ class ExportPo extends Model
         return $this->belongsTo(Buyer::class)->withTrashed();
     }
 
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function lines()
     {
         return $this->hasMany(ExportPoLine::class)->orderBy('position')->orderBy('id');
