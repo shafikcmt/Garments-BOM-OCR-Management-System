@@ -225,7 +225,10 @@ it('keeps a PO Tracking user out of the BOM / OCR system, even by address', func
 
 it('offers PO Tracking as its own department on the user form', function () {
     $admin = User::factory()->create(['status' => 1])->assignRole(Role::findOrCreate('admin', 'web'));
-    $this->actingAs($admin)->get(route('admin.users.create'))->assertOk()->assertSee('value="po_tracking"', false);
+    $this->actingAs($admin)->get(route('admin.users.create'))->assertOk()->assertSee('value="po_tracking"', false)->assertSee('Export/Import Tracking');
+    foreach ([route('admin.users.index'), route('admin.users.show', $this->user), route('admin.roles.index')] as $url) {
+        $this->get($url)->assertOk()->assertSee('Export/Import Tracking')->assertDontSee('Po Tracking')->assertDontSee('Po tracking');
+    }
     expect(\App\Support\DepartmentRoles::rolesFor('supply_chain'))->not->toContain('po_tracking')
         ->and($this->user->isBuyerScopedDepartment())->toBeTrue()->and($this->user->isBuyerConfined())->toBeFalse();
 });

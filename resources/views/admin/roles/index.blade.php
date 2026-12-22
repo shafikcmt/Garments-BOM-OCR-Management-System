@@ -40,7 +40,7 @@
                     @forelse($roles as $role)
                         <tr>
                             <td>{{ $loop->iteration }}</td>
-                            <td class="fw-semibold">{{ ucfirst(str_replace('_', ' ', $role->name)) }}</td>
+                            <td class="fw-semibold">{{ \App\Support\DepartmentRoles::roleLabel($role->name) }}</td>
                             <td>
                                 <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">{{ $role->guard_name }}</span>
                             </td>

@@ -5,7 +5,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * PO Tracking becomes a department of its own instead of a role inside Supply
+ * Export/Import Tracking (role po_tracking) becomes a department of its own instead of a role inside Supply
  * Chain. A user's department is read from their role, so users who already hold
  * the role move with it and lose nothing.
  */
@@ -15,7 +15,7 @@ return new class extends Migration
     {
         if (! DB::table('departments')->where('key', 'po_tracking')->exists()) {
             DB::table('departments')->insert([
-                'key' => 'po_tracking', 'label' => 'PO Tracking', 'is_active' => true,
+                'key' => 'po_tracking', 'label' => 'Export/Import Tracking', 'is_active' => true,
                 'sort_order' => (int) DB::table('departments')->max('sort_order') + 1,
                 'created_at' => now(), 'updated_at' => now(),
             ]);

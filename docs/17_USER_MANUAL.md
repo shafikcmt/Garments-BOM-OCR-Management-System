@@ -1084,7 +1084,7 @@ Use Buyer, Season, Status and IHOD month to shorten the list. The tiles show POs
 
 1. Open **Admin > Users** and press **Create User**.
 2. Fill the name, email and password.
-3. **Department:** PO Tracking. **Role:** PO Tracking.
+3. **Department:** Export/Import Tracking. **Role:** Export/Import Tracking.
 4. **Buyer Access:** leave **All buyers** for a person who works with every buyer. Choose **Specific buyers** only to limit them to the ones you tick.
 5. Set the user **Active** and press **Save User**.
 

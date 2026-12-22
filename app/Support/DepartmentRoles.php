@@ -47,7 +47,7 @@ class DepartmentRoles
         'store' => ['label' => 'Store', 'roles' => ['store', 'store_general_stock', 'store_material_stock']],
         'accounts' => ['label' => 'Accounts', 'roles' => ['account']],
         'production' => ['label' => 'Production', 'roles' => ['production']],
-        'po_tracking' => ['label' => 'PO Tracking', 'roles' => ['po_tracking']],
+        'po_tracking' => ['label' => 'Export/Import Tracking', 'roles' => ['po_tracking']],
         'management' => ['label' => 'Management / Admin', 'roles' => ['admin', 'management']],
     ];
 
@@ -173,7 +173,7 @@ class DepartmentRoles
             'store_general_stock' => 'Store — General Stock',
             'store_material_stock' => 'Store — Buyer / Style Stock',
             'harc' => 'HARC',
-            'po_tracking' => 'PO Tracking',
+            'po_tracking' => 'Export/Import Tracking',
             default => Str::headline($role),
         };
     }

@@ -29,7 +29,7 @@
                     <h3 class="app-hero-title mb-1">{{ $user->name }}</h3>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         @if($currentRole)
-                            <span class="badge bg-primary-subtle text-primary-emphasis">{{ ucfirst(str_replace('_', ' ', $currentRole)) }}</span>
+                            <span class="badge bg-primary-subtle text-primary-emphasis">{{ \App\Support\DepartmentRoles::roleLabel($currentRole) }}</span>
                         @endif
                         <span class="badge {{ $isActive ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis' }}">{{ $isActive ? 'Active' : 'Inactive' }}</span>
                     </div>
@@ -51,7 +51,7 @@
                 <dt class="col-sm-4 text-muted fw-semibold">Email Address</dt>
                 <dd class="col-sm-8">{{ $user->email }}</dd>
                 <dt class="col-sm-4 text-muted fw-semibold">Role</dt>
-                <dd class="col-sm-8">{{ $currentRole ? ucfirst(str_replace('_', ' ', $currentRole)) : '—' }}</dd>
+                <dd class="col-sm-8">{{ $currentRole ? \App\Support\DepartmentRoles::roleLabel($currentRole) : '—' }}</dd>
                 <dt class="col-sm-4 text-muted fw-semibold">Department</dt>
                 <dd class="col-sm-8">{{ $user->departmentLabel() ?: '—' }}</dd>
                 <dt class="col-sm-4 text-muted fw-semibold">Status</dt>
@@ -76,7 +76,7 @@
             <p class="text-muted small mb-4">
                 Everything this user can be granted, as it stands today —
                 {{ count($directPermissions) }} granted directly on top of the
-                {{ $currentRole ? ucfirst(str_replace('_', ' ', $currentRole)) : 'no' }} role.
+                {{ $currentRole ? \App\Support\DepartmentRoles::roleLabel($currentRole) : 'no' }} role.
             </p>
 
             @include('admin.users._permission-matrix', [
