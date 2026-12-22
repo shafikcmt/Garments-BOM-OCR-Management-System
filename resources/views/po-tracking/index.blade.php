@@ -42,6 +42,7 @@
             @foreach(\App\Models\ExportPo::STATUSES as $k => $label)
                 <a href="{{ $link($k) }}" class="pt-chip {{ $filters['status'] === $k ? 'active' : '' }}" @if($filters['status'] === $k) aria-current="true" @endif>{{ $label }} <b>{{ $byStatus[$k] ?? 0 }}</b></a>
             @endforeach
+            <a href="{{ $link('nopdf') }}" class="pt-chip {{ $filters['status'] === 'nopdf' ? 'active' : '' }}" @if($filters['status'] === 'nopdf') aria-current="true" @endif><i class="bi bi-file-earmark-x" aria-hidden="true"></i>Without PDF <b>{{ $counts['nopdf'] }}</b></a>
         </div>
         <form method="GET" class="pt-filter" role="search">
             @if($filters['status'] !== '')<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
@@ -105,6 +106,8 @@
                             <div class="pt-acts">
                                 @if($po->files->isNotEmpty())
                                     @include('po-tracking._pdf_buttons', ['file' => $po->files->first(), 'find' => $po->po_no])
+                                @elseif(auth()->user()->can('po_tracking.create') && auth()->user()->can('po_tracking.edit'))
+                                    <a href="{{ route('po_tracking.show', $po) }}#pdfs" class="btn btn-outline-primary btn-sm"><i class="bi bi-upload me-1" aria-hidden="true"></i>Add PDF</a>
                                 @endif
                                 <a href="{{ route('po_tracking.show', $po) }}" class="btn btn-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
                             </div>

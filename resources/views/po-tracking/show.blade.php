@@ -73,21 +73,35 @@
     </div>
 
     <div class="pt-two">
-        <div class="pt-card">
+        <div class="pt-card" id="pdfs">
             <h2 class="pt-h">PDFs</h2>
             <div class="px-3 pb-3 d-grid gap-3">
+                @if($differences)
+                    <div class="pt-note warning mb-0"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><div class="flex-grow-1"><b>The newest PDF says something else than this PO:</b>
+                        @include('po-tracking._differences', ['differences' => $differences])
+                        @can('po_tracking.edit')<a href="{{ route('po_tracking.edit', ['po' => $po, 'file' => $po->files->first()->id, 'fill' => 1]) }}" class="btn btn-outline-primary btn-sm mt-2"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Fill from PDF and check</a>@endcan</div></div>
+                @endif
                 @forelse($po->files as $f)
                     <div class="pt-file">
                         <span class="pt-ico"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></span>
                         <div class="flex-grow-1" style="min-width:0">
                             <div class="fw-semibold text-break">{{ $f->original_name }} @if($loop->first && ! $loop->last)<span class="pt-pill success">Newest</span>@endif</div>
                             <div class="pt-sub mb-2">{{ $f->created_at->local()->dmy() }}, {{ $f->uploader?->name }}</div>
-                            @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $po->po_no])
+                            <div class="d-flex flex-wrap gap-2">
+                                @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $po->po_no])
+                                @can('po_tracking.edit')<form method="POST" action="{{ route('po_tracking.files.detach', [$po, $f]) }}" onsubmit="return confirm('Take this PDF off the PO? The file is kept under PO PDFs.')">@csrf @method('DELETE')<button class="btn btn-outline-danger btn-sm"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Take off PO</button></form>@endcan
+                            </div>
                         </div>
                     </div>
                 @empty
                     <p class="text-muted mb-0">No PDF on this PO.</p>
                 @endforelse
+                @if(auth()->user()->can('po_tracking.create') && auth()->user()->can('po_tracking.edit'))
+                    <form method="POST" action="{{ route('po_tracking.files.attach', $po) }}" enctype="multipart/form-data" class="pt-filter">@csrf
+                        <input type="file" name="pdf" accept="application/pdf,.pdf" class="form-control grow" aria-label="PDF of this PO" required>
+                        <button class="btn btn-primary"><i class="bi bi-upload me-1" aria-hidden="true"></i>Add PDF</button>
+                    </form>
+                @endif
             </div>
         </div>
         <div class="pt-card">

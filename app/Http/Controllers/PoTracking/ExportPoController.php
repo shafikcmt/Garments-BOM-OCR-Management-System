@@ -7,6 +7,7 @@ use App\Models\ExportPo;
 use App\Models\ExportPoFile;
 use App\Models\ExportPoLine;
 use App\Services\ExportPos;
+use App\Services\PoPdfMatcher;
 use App\Services\PoPdf\PoPdfReader;
 use App\Support\LocalTime;
 use App\Support\TableXlsx;
@@ -43,6 +44,7 @@ class ExportPoController extends Controller
             'seasons' => $scoped()->whereNotNull('season')->distinct()->orderBy('season')->pluck('season'),
             'byStatus' => $scoped()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'counts' => [
+                'nopdf' => $scoped()->doesntHave('files')->count(),
                 'all' => $scoped()->count(),
                 'open' => $scoped()->whereIn('status', ExportPo::OPEN_STATUSES)->count(),
                 'late' => $this->late($scoped())->count(),
@@ -112,11 +114,13 @@ class ExportPoController extends Controller
         return redirect()->route('po_tracking.show', $po)->with('success', 'PO saved.');
     }
 
-    public function show(Request $request, ExportPo $po)
+    public function show(Request $request, ExportPo $po, PoPdfReader $reader, PoPdfMatcher $matcher)
     {
         $this->checkBuyer($request, (int) $po->buyer_id);
+        $po->load(['buyer', 'lines', 'files.uploader:id,name', 'logs.user:id,name']);
+        $newest = $po->files->first();
 
-        return view('po-tracking.show', ['po' => $po->load(['buyer', 'lines', 'files.uploader:id,name', 'logs.user:id,name'])]);
+        return view('po-tracking.show', ['po' => $po, 'differences' => $newest ? $matcher->differences($po, $reader->read($newest)) : []]);
     }
 
     public function edit(Request $request, ExportPo $po, PoPdfReader $reader)
@@ -229,6 +233,7 @@ class ExportPoController extends Controller
             ->when($f['season'] !== '', fn ($q) => $q->where('season', $f['season']))
             ->when(isset(ExportPo::STATUSES[$f['status']]), fn ($q) => $q->where('status', $f['status']))
             ->when($f['status'] === 'open', fn ($q) => $q->whereIn('status', ExportPo::OPEN_STATUSES))
+            ->when($f['status'] === 'nopdf', fn ($q) => $q->doesntHave('files'))
             ->when($f['status'] === 'late', fn ($q) => $this->late($q))
             ->when($f['ihod'] !== '', function ($q) use ($f) {
                 $from = Carbon::createFromFormat('!Y-m', $f['ihod']);

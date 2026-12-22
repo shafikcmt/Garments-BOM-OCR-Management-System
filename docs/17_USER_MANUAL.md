@@ -1118,6 +1118,25 @@ Brings the POs of your earlier tracking Excel (for example the Export Summary) i
 
 **Uploaded wrongly?** Press **Upload old Excel** again. Under **Earlier uploads** press **Delete these POs**. POs that were changed or got a PDF after the upload are kept. You can take back your own uploads; a person with the delete right can take back anyone's.
 
+### 3b.4b Add the PDFs later to POs from the old Excel
+
+POs from the old Excel have no PDF. You can upload their PDFs at any time.
+
+**Many PDFs at once**
+
+1. Open **PO PDFs**, choose the buyer, drop the PDFs and press **Upload** (section 3b.1).
+2. When the PDFs show the number of a PO that is already entered, **Match PDFs to POs** opens by itself. You can also open it with the button on **PO PDFs**, for example when the PDFs were uploaded before the Excel.
+3. Each line shows the PDF, the PO found in it, and the page. **Same** means that quantity, IHOD, value and season agree. Otherwise you see what the PO says and what the PDF says. **Not read** means the system cannot compare this PDF, so open it and check.
+4. Remove the tick of a wrong one and press **Link ... ticked**.
+
+A PO that already has another PDF is marked **Has another PDF. Revised?** and is not ticked. Tick it if the new PDF belongs to it as well.
+
+**One PO:** on **Buyer POs** press **Without PDF** to see the POs that still miss one, press **Add PDF** on the PO, choose the file and press **Add PDF**. If the PO number is not found in the PDF, a yellow message asks you to check it.
+
+**Linking never changes the PO.** If the newest PDF says something else, the PO shows it under **PDFs**. Press **Fill from PDF and check** to bring the PDF's details into the form, check them, and press **Save PO**; or press **Edit** and correct only what is wrong.
+
+**Wrong PDF on a PO?** Open the PO and press **Take off PO**. The file is kept under **PO PDFs**, and the change history shows it.
+
 ### 3b.5 Admin: create a user who only does PO Tracking
 
 1. Open **Admin > Users** and press **Create User**.

@@ -62,6 +62,14 @@ class ExportPos
         }
     }
 
+    /** Take a PDF off a PO. The PDF itself is kept under PO PDFs. */
+    public function detach(ExportPo $po, ExportPoFile $file, User $user): void
+    {
+        if ($po->files()->detach($file->id) > 0) {
+            $po->logs()->create(['user_id' => $user->id, 'action' => 'file_removed', 'changes' => [['field' => 'PDF', 'old' => $file->original_name, 'new' => null]]]);
+        }
+    }
+
     /** Every value under a label a person can read. @return array<string, ?string> */
     private function snapshot(ExportPo $po): array
     {
