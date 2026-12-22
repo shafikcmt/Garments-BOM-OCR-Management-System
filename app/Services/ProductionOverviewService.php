@@ -435,10 +435,10 @@ class ProductionOverviewService
             'delta' => $dv === null ? '' : 'RFT '.$this->pct($dk['rft']), 'delta_tone' => ''];
 
         $stats = [
-            ['label' => 'Output per day', 'value' => $n($sew['avg_day']), 'sub' => 'plan '.$n($sew['plan_day']), 'sub_tone' => $sew['avg_day'] < $sew['plan_day'] ? 'neg' : 'pos'],
-            ['label' => 'Per running line', 'value' => $n($sew['avg_line']), 'sub' => 'plan '.$n($sew['plan_line']), 'sub_tone' => $sew['avg_line_gap'] < 0 ? 'neg' : 'pos'],
-            ['label' => 'Zero-output days', 'value' => $n($sew['zero']), 'sub' => $sew['planned_zero'].' had a plan', 'sub_tone' => $sew['zero'] > 0 ? 'neg' : ''],
-            ['label' => 'Style changes', 'value' => $n($sew['changes']), 'sub' => $sew['changes_avg'].' per line', 'sub_tone' => ''],
+            ['label' => 'Output per day', 'icon' => 'graph-up', 'value' => $n($sew['avg_day']), 'sub' => 'plan '.$n($sew['plan_day']), 'sub_tone' => $sew['avg_day'] < $sew['plan_day'] ? 'neg' : 'pos'],
+            ['label' => 'Per running line', 'icon' => 'diagram-3', 'value' => $n($sew['avg_line']), 'sub' => 'plan '.$n($sew['plan_line']), 'sub_tone' => $sew['avg_line_gap'] < 0 ? 'neg' : 'pos'],
+            ['label' => 'Zero-output days', 'icon' => 'slash-circle', 'value' => $n($sew['zero']), 'sub' => $sew['planned_zero'].' had a plan', 'sub_tone' => $sew['zero'] > 0 ? 'neg' : ''],
+            ['label' => 'Style changes', 'icon' => 'arrow-repeat', 'value' => $n($sew['changes']), 'sub' => $sew['changes_avg'].' per line', 'sub_tone' => ''],
         ];
 
         $floors = [];

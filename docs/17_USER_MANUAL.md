@@ -1441,6 +1441,8 @@ A person sees the box only for their own data on their own pages. The Overview, 
 ### Overview, Sewing and Day Details
 
 - **Overview** is the first screen: the management summary of the whole of Humana, from the 1st of the month up to the chosen date. From top to bottom:
+  - The report date, the date range and the floor show under the page title. A small amber tag appears there if the shipment, cutting/finishing or DHU file is missing.
+  - If any data is missing, an amber strip above the filters lists the missing days, with a button to enter the first one.
   1. **Six cards:** Cutting, Sewing, Finishing, Shipped, Efficiency and DHU. Each shows the number, the plan, a bar, the gap and a status (green = On track 95% or more, amber = Watch 85 to 95%, red = Behind under 85%). A card shows **No data** when its Excel file is not uploaded.
   2. **Quick numbers:** output per day, output per running line, zero-output days and style changes, each against plan.
   3. **Floor-wise Performance:** the three floors side by side in one table (plan, actual, variance, achieved, efficiency, zero days, style changes, status).
