@@ -81,6 +81,8 @@ class ProductionReportController extends Controller
 
         return view('production-reports.plan', [
             'rows' => $rows, 'month' => $month, 'monthLabel' => $start->format('F Y'),
+            'offDays' => \App\Models\ProductionOffDay::whereDate('off_date', '>=', $start->toDateString())->whereDate('off_date', '<=', $start->copy()->endOfMonth()->toDateString())->orderBy('off_date')->get(),
+            'offDate' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('off_date')) ? $request->query('off_date') : null,
             'canCreate' => $request->user()->can('production_reports.line_plan.create'),
         ]);
     }
@@ -107,6 +109,25 @@ class ProductionReportController extends Controller
         $plan->delete();
 
         return back()->with('success', 'Plan row removed.');
+    }
+
+    /** Mark a day as an off day (holiday, closure): the missing-data alert stops asking for it. */
+    public function offDayStore(Request $request)
+    {
+        $data = $request->validate(['off_date' => ['required', 'date'], 'reason' => ['nullable', 'string', 'max:255']], ['off_date.required' => 'Choose the off day.']);
+        $date = Carbon::parse($data['off_date'])->toDateString();
+
+        \App\Models\ProductionOffDay::updateOrCreate(['off_date' => $date], ['reason' => $data['reason'] ?? null, 'created_by' => $request->user()->id]);
+
+        return redirect()->route('production_reports.plan', ['month' => substr($date, 0, 7)])->with('success', Carbon::parse($date)->format('d M Y').' is marked as an off day.');
+    }
+
+    public function offDayDestroy(\App\Models\ProductionOffDay $offDay)
+    {
+        $label = $offDay->off_date->format('d M Y');
+        $offDay->delete();
+
+        return back()->with('success', $label.' is a working day again.');
     }
 
     // -------------------------------------------------------------- Daily entry

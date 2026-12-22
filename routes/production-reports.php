@@ -25,6 +25,8 @@ Route::prefix('production-reports')
             Route::middleware('can:production_reports.line_plan.create')->group(function () {
                 Route::post('/line-plan', [ProductionReportController::class, 'planStore'])->name('plan.store');
                 Route::delete('/line-plan/{plan}', [ProductionReportController::class, 'planDestroy'])->name('plan.destroy');
+                Route::post('/line-plan/off-days', [ProductionReportController::class, 'offDayStore'])->name('off_days.store');
+                Route::delete('/line-plan/off-days/{offDay}', [ProductionReportController::class, 'offDayDestroy'])->name('off_days.destroy');
             });
         });
 
