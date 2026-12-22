@@ -42,12 +42,11 @@ class DepartmentRoles
      */
     private const MAP = [
         'merchandising' => ['label' => 'Merchandising', 'roles' => ['merchant']],
-        'supply_chain' => ['label' => 'Supply Chain', 'roles' => ['supply_chain']],
+        'supply_chain' => ['label' => 'Supply Chain', 'roles' => ['supply_chain', 'po_tracking']],
         'commercial' => ['label' => 'Commercial', 'roles' => ['commercial']],
         'store' => ['label' => 'Store', 'roles' => ['store', 'store_general_stock', 'store_material_stock']],
         'accounts' => ['label' => 'Accounts', 'roles' => ['account']],
         'production' => ['label' => 'Production', 'roles' => ['production']],
-        'po_tracking' => ['label' => 'Export/Import Tracking', 'roles' => ['po_tracking']],
         'management' => ['label' => 'Management / Admin', 'roles' => ['admin', 'management']],
     ];
 

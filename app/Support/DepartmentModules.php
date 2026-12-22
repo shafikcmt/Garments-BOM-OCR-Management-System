@@ -24,7 +24,6 @@ final class DepartmentModules
         'store' => ['store', 'material', 'materials', 'vendors', 'reports'],
         'accounts' => ['payments', 'reports', 'pra'],
         'production' => ['production_reports', 'orders'],
-        'po_tracking' => ['po_tracking'],
         'management' => '*',
     ];
 

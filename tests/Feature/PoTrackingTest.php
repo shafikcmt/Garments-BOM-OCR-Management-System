@@ -182,7 +182,7 @@ it('confines a user to their buyers', function () {
 });
 
 it('gives the PO Tracking role this module and no other department screen', function () {
-    expect(DB::table('department_roles')->where('role_name', 'po_tracking')->value('department_key'))->toBe('po_tracking');
+    expect(DB::table('department_roles')->where('role_name', 'po_tracking')->value('department_key'))->toBe('supply_chain');
     $this->actingAs($this->user)->get('/dashboard')->assertRedirect(route('po_tracking.index'));
     $this->get(route('po_tracking.index'))->assertSee('PO PDFs')->assertDontSee('Payment Request')->assertDontSee('My Bookings');
     foreach (['supply_chain.dashboard', 'supply_chain.workspace', 'supply_chain.bookings.index', 'supply_chain.payment_requests.index', 'commercial.shipments.index', 'store.dashboard', 'admin.users.index', 'merchant.dashboard'] as $name) {
@@ -223,12 +223,13 @@ it('keeps a PO Tracking user out of the BOM / OCR system, even by address', func
     expect($this->actingAs($chain)->get(route('uploaded-files.supplier_defaults'))->status())->not->toBe(403);
 });
 
-it('offers PO Tracking as its own department on the user form', function () {
+it('offers Export/Import Tracking under Supply Chain on the user form', function () {
     $admin = User::factory()->create(['status' => 1])->assignRole(Role::findOrCreate('admin', 'web'));
     $this->actingAs($admin)->get(route('admin.users.create'))->assertOk()->assertSee('value="po_tracking"', false)->assertSee('Export/Import Tracking');
     foreach ([route('admin.users.index'), route('admin.users.show', $this->user), route('admin.roles.index')] as $url) {
         $this->get($url)->assertOk()->assertSee('Export/Import Tracking')->assertDontSee('Po Tracking')->assertDontSee('Po tracking');
     }
-    expect(\App\Support\DepartmentRoles::rolesFor('supply_chain'))->not->toContain('po_tracking')
+    expect(\App\Support\DepartmentRoles::rolesFor('supply_chain'))->toBe(['supply_chain', 'po_tracking'])
+        ->and(\App\Support\DepartmentRoles::departments())->not->toHaveKey('po_tracking')
         ->and($this->user->isBuyerScopedDepartment())->toBeTrue()->and($this->user->isBuyerConfined())->toBeFalse();
 });
