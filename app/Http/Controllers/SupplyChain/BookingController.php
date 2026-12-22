@@ -3097,7 +3097,10 @@ class BookingController extends Controller
         // number is only the last resort. Taking whichever matching cell came
         // first in the row put the contract number (HAPLANN/SUM27/11) in the
         // booking's Style No whenever its column sat before Style Name.
-        if ($group === 'style') {
+        //
+        // COLOR: the same trap. The PO is for the material, so Material Color wins;
+        // GMTS Color, a column further left, is used only when there is no other.
+        if (in_array($group, ['style', 'color'], true)) {
             $rank = array_flip($aliases);
             $best = null;
             $bestRank = PHP_INT_MAX;
@@ -3625,10 +3628,84 @@ BIN: 005635381-0406 TIN: 780096271681",
             return $data;
         }
 
-        return $this->mergeLatestSourceIntoBookingData($data, $this->extractRowData($bookingPo->excelRow));
+        // The PO's own source row is not always on the first line: lines are sorted
+        // by item and colour. Refresh the line that row belongs to.
+        $lineIndex = 0;
+        foreach (array_values($data['items'] ?? []) as $index => $item) {
+            if (in_array((int) $bookingPo->excel_row_id, $this->sourceRowIdsOfLine($item), true)) {
+                $lineIndex = $index;
+                break;
+            }
+        }
+
+        $data = $this->mergeLatestSourceIntoBookingData($data, $this->extractRowData($bookingPo->excelRow), $lineIndex);
+
+        return $this->refreshLineColoursFromSource($data, $lineIndex);
     }
 
-    protected function mergeLatestSourceIntoBookingData(array $data, array $rowData): array
+    /** @return list<int> the sheet rows a PO line was built from */
+    protected function sourceRowIdsOfLine(array $item): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', (array) ($item['row_ids'] ?? [$item['row_id'] ?? null])))));
+    }
+
+    /**
+     * Take the colour of every PO line from its own sheet rows. A line that holds rows of
+     * different material colours (merged when the PO carried the GMTS colour) becomes one
+     * line per colour, each with its own quantity.
+     */
+    protected function refreshLineColoursFromSource(array $data, int $primaryIndex): array
+    {
+        $items = array_values($data['items'] ?? []);
+        $rows = ExcelRow::with(['cells.header', 'excelFile'])
+            ->whereIn('id', collect($items)->flatMap(fn ($item) => $this->sourceRowIdsOfLine($item))->unique()->all())
+            ->get()
+            ->keyBy('id');
+
+        $sum = fn ($lineRows, callable $read) => $lineRows->sum(fn (ExcelRow $row) => $this->numericValue($read($row)) ?? 0);
+        $refreshed = [];
+
+        foreach ($items as $index => $item) {
+            $lineRows = collect($this->sourceRowIdsOfLine($item))->map(fn (int $id) => $rows->get($id))->filter();
+            $byColour = $lineRows->groupBy(fn (ExcelRow $row) => mb_strtolower($this->normalizeSnapshotValue($this->valueFor($row, 'color'))));
+
+            foreach ($byColour as $colourRows) {
+                $line = $item;
+                $colour = $this->normalizeSnapshotValue($this->valueFor($colourRows->first(), 'color'));
+
+                if ($colour !== '') {
+                    $line['color'] = $colour;
+                }
+
+                // The primary line was just given one row's quantity; a line of several rows needs their total.
+                if ($byColour->count() > 1 || ($index === $primaryIndex && $lineRows->count() > 1)) {
+                    $lineQty = $sum($lineRows, fn (ExcelRow $row) => $this->bookingQtyValueFor($row));
+                    $qty = $sum($colourRows, fn (ExcelRow $row) => $this->bookingQtyValueFor($row));
+                    $ppQty = $sum($colourRows, fn (ExcelRow $row) => $this->valueFor($row, 'pp_qty'));
+
+                    $line['row_ids'] = $colourRows->pluck('id')->all();
+                    $line['row_id'] = $line['row_ids'][0];
+                    $line['booking_qty'] = round($qty, 4);
+                    $line['pp_qty'] = $ppQty > 0 ? round($ppQty, 4) : $this->normalizeSnapshotValue($this->valueFor($colourRows->first(), 'pp_qty'));
+                    if ($lineQty > 0 && $this->numericValue($item['tolerance_qty'] ?? null) !== null) {
+                        $line['tolerance_qty'] = round($this->numericValue($item['tolerance_qty']) * $qty / $lineQty, 2);
+                    }
+                }
+
+                $refreshed[] = $line;
+            }
+
+            if ($byColour->isEmpty()) {
+                $refreshed[] = $item;
+            }
+        }
+
+        $data['items'] = $refreshed;
+
+        return $data;
+    }
+
+    protected function mergeLatestSourceIntoBookingData(array $data, array $rowData, int $lineIndex = 0): array
     {
         $value = fn (string $key): string => $this->normalizeSnapshotValue($rowData[$key] ?? null);
         $setIfPresent = function (string $dataKey, string $sourceKey) use (&$data, $value) {
@@ -3650,7 +3727,7 @@ BIN: 005635381-0406 TIN: 780096271681",
         }
 
         $items = array_values($data['items'] ?? []);
-        $item = is_array($items[0] ?? null) ? $items[0] : [];
+        $item = is_array($items[$lineIndex] ?? null) ? $items[$lineIndex] : [];
         [$size, $width] = $this->sizeWidthPairForItem($rowData);
 
         foreach ([
@@ -3686,7 +3763,7 @@ BIN: 005635381-0406 TIN: 780096271681",
             $item['size_width'] = $sizeWidth;
         }
 
-        $items[0] = $item;
+        $items[$lineIndex] = $item;
         $data['items'] = $items;
 
         return $data;
