@@ -1048,6 +1048,8 @@ Keeps every buyer PO with its PDF in one place, instead of a separate Excel shee
 
 A PDF that is already in the system is not added twice, even if its file name is different. New PDFs wait under **To enter**.
 
+**Uploaded a wrong or test PDF?** Press **Delete** on it in **PO PDFs** and confirm. You can delete a PDF that you uploaded yourself while no PO is entered from it. A person with the delete right (Admin) can delete anyone's. If a PO was already entered from it, that PO must be deleted first: the Admin opens the PO and presses **Delete**. The PDF then comes back under **To enter** and can be deleted.
+
 ### 3b.2 Enter a PO
 
 1. On **PO PDFs** press **Enter PO** on the file. The PDF opens on the left, the form on the right.
@@ -1088,7 +1090,7 @@ Use Buyer, Season, Status and IHOD month to shorten the list. The tiles show POs
 4. **Buyer Access:** leave **All buyers** for a person who works with every buyer. Choose **Specific buyers** only to limit them to the ones you tick.
 5. Set the user **Active** and press **Save User**.
 
-After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, but not delete or cancel. Every BOM / OCR screen and file stays closed to them, even with its address. This is also true if you switch on another module for them in Portal Access: give a person who needs both the **Supply Chain** role instead. Supply Chain users have PO Tracking beside their usual menu. Management can read and download.
+After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, and delete a PDF they uploaded while no PO uses it, but not delete or cancel a PO. Every BOM / OCR screen and file stays closed to them, even with its address. This is also true if you switch on another module for them in Portal Access: give a person who needs both the **Supply Chain** role instead. Supply Chain users have PO Tracking beside their usual menu. Management can read and download.
 
 ---
 

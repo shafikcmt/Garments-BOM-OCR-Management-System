@@ -32,4 +32,11 @@ class ExportPoFile extends Model
 
         return $at === false ? null : substr_count(mb_substr((string) $this->text, 0, $at), "\f") + 1;
     }
+
+    /** The person who uploaded it can take it back; anyone else needs the delete right. */
+    public function mayBeDeletedBy(User $user): bool
+    {
+        return $user->can('po_tracking.delete')
+            || ($user->can('po_tracking.create') && (int) $this->uploaded_by === (int) $user->id);
+    }
 }

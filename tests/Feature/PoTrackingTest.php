@@ -233,3 +233,24 @@ it('offers Export/Import Tracking under Supply Chain on the user form', function
         ->and(\App\Support\DepartmentRoles::departments())->not->toHaveKey('po_tracking')
         ->and($this->user->isBuyerScopedDepartment())->toBeTrue()->and($this->user->isBuyerConfined())->toBeFalse();
 });
+
+it('lets the uploader delete their own PDF while no PO uses it', function () {
+    $file = upload($this, poPdf('test.pdf', 'just a test'));
+    $this->get(route('po_tracking.files.index'))->assertSee('Delete</button>', false);
+
+    // A colleague with the same role sees the PDF but cannot remove it.
+    $other = User::factory()->create(['status' => 1])->assignRole('po_tracking');
+    $this->actingAs($other)->get(route('po_tracking.files.index'))->assertSee('test.pdf')->assertDontSee('Delete</button>', false);
+    $this->delete(route('po_tracking.files.destroy', $file))->assertForbidden();
+
+    $this->actingAs($this->user)->delete(route('po_tracking.files.destroy', $file))->assertSessionHas('success');
+    expect(ExportPoFile::count())->toBe(0);
+    Storage::disk('local')->assertMissing($file->file_path);
+
+    // The same PDF can be uploaded again, and stays once a PO is entered from it.
+    $again = upload($this, poPdf('test.pdf', 'just a test'));
+    $this->post(route('po_tracking.store'), poInput(['file_id' => $again->id]))->assertSessionHasNoErrors();
+    $this->get(route('po_tracking.files.index', ['show' => 'all']))->assertDontSee('Delete</button>', false);
+    $this->delete(route('po_tracking.files.destroy', $again))->assertSessionHas('error');
+    expect(ExportPoFile::count())->toBe(1);
+});
