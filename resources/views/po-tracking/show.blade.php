@@ -54,7 +54,7 @@
                 @forelse($po->files as $f)
                     <div class="d-flex flex-wrap align-items-center gap-2 py-1">
                         <span class="me-auto text-break">{{ $f->original_name }}<span class="d-block small text-muted">{{ $f->created_at->local()->dmy() }} {{ $f->uploader?->name }}@if($loop->first && ! $loop->last), newest @endif</span></span>
-                        <a href="{{ route('po_tracking.files.open', ['file' => $f, 'find' => $po->po_no]) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Open PDF</a>
+                        @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $po->po_no])
                     </div>
                 @empty
                     <p class="text-muted mb-0">No PDF on this PO.</p>

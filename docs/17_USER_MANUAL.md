@@ -1088,6 +1088,13 @@ If the buyer changes something by email only, open the PO, press **Edit** and do
 
 On **Buyer POs** type a PO number, contract, style, colour or destination in **Search**. It also looks inside the PDFs, so a PO that nobody has entered yet is found too. **Open PDF** opens the file at the page of that PO. A scanned PDF has no text inside, so it is found by its file name only.
 
+**Download or print a PDF.** Beside **Open PDF**, in **Buyer POs**, **PO PDFs**, on the PO itself and on the entry form:
+
+- **Download** saves the PDF on your computer under its own name.
+- **Print** opens the print window for the whole PDF. Choose the printer and press Print. To print only some pages, type them under **Pages** in that window.
+
+A PO can have more than one PDF. In **Buyer POs** the buttons are for the newest one; open the PO with **View** for the older ones.
+
 Use Buyer, Season, Status and IHOD month to shorten the list. The tiles show POs **not shipped**, POs whose **IHOD has passed**, and **PDFs to enter**. **Download Excel** gives the list you see, one row per line.
 
 **Status** is chosen on the PO: Placed, Booked, Shipped, Documents sent, Delivered or Cancelled. Only a person with the delete right can cancel or delete a PO.

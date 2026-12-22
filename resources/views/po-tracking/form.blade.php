@@ -17,8 +17,10 @@
 <div class="container-fluid">
     <x-page-header icon="pencil-square" eyebrow="PO Tracking" title="{{ $po->exists ? 'Edit PO ' . $po->po_no : 'Enter PO' }}" copy="{{ $file?->original_name }}">
         <x-slot:actions>
-            @if($file)<a href="{{ route('po_tracking.files.open', $file) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Open PDF in a new tab</a>@endif
-            <a href="{{ $po->exists ? route('po_tracking.show', $po) : route('po_tracking.files.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</a>
+            @if($file)
+                @include('po-tracking._pdf_buttons', ['file' => $file, 'find' => $po->po_no ?? ''])
+            @endif
+            <a href="{{ $po->exists ? route('po_tracking.show', $po) : route('po_tracking.files.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</a>
         </x-slot:actions>
     </x-page-header>
     <x-flash />
