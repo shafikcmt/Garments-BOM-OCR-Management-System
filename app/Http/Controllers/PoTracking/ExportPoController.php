@@ -74,6 +74,14 @@ class ExportPoController extends Controller
             $reader->fill($po, $draft);
         }
 
+        // No season on the PDF: take it from the newest PO of this buyer with the same style, and say so on the form.
+        $seasonFrom = ! $draft || $draft['season'] !== null ? null : ExportPo::where('buyer_id', $file->buyer_id)->whereNotNull('season')
+            ->whereHas('lines', fn ($q) => $q->whereIn('style_no', array_values(array_filter(array_column($draft['lines'], 'style_no')))))
+            ->orderByDesc('id')->first(['id', 'po_no', 'season']);
+        if ($seasonFrom) {
+            $po->season = $seasonFrom->season;
+        }
+
         // POs of this buyer already entered whose number is in the PDF: probably a revision.
         $known = ! $file || $file->text === null ? collect() : ExportPo::where('buyer_id', $file->buyer_id)
             ->whereDoesntHave('files', fn ($q) => $q->whereKey($file->id))
@@ -81,7 +89,7 @@ class ExportPoController extends Controller
 
         return view('po-tracking.form', $this->formData($request, $po, $file) + [
             'known' => $known, 'sizes' => $draft ? $po->sizeNames() : ($like?->sizeNames() ?? []),
-            'draft' => $draft, 'drafts' => $drafts, 'entered' => $entered,
+            'draft' => $draft, 'drafts' => $drafts, 'entered' => $entered, 'seasonFrom' => $seasonFrom,
         ]);
     }
 
@@ -126,7 +134,7 @@ class ExportPoController extends Controller
         }
 
         return view('po-tracking.form', $this->formData($request, $po, $file) + [
-            'known' => collect(), 'sizes' => $po->sizeNames(), 'draft' => $draft, 'drafts' => collect(), 'entered' => collect(),
+            'known' => collect(), 'sizes' => $po->sizeNames(), 'draft' => $draft, 'drafts' => collect(), 'entered' => collect(), 'seasonFrom' => null,
         ]);
     }
 
@@ -178,12 +186,15 @@ class ExportPoController extends Controller
     private function formData(Request $request, ExportPo $po, ?ExportPoFile $file): array
     {
         $destinations = $this->onlyMyBuyers(ExportPo::query(), $request)->select('id');
+        $buyerId = $file?->buyer_id ?? $po->buyer_id;
 
         return [
             'po' => $po, 'file' => $file, 'buyers' => $this->buyers($request),
             'statuses' => $this->statuses($request, $po),
             'destinations' => ExportPoLine::whereIn('export_po_id', $destinations)->whereNotNull('destination')
                 ->distinct()->orderBy('destination')->limit(200)->pluck('destination'),
+            'seasons' => $this->onlyMyBuyers(ExportPo::query(), $request)->when($buyerId, fn ($q, $id) => $q->where('buyer_id', $id))
+                ->whereNotNull('season')->distinct()->orderBy('season')->pluck('season'),
         ];
     }
 
