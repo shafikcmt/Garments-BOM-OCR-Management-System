@@ -182,7 +182,7 @@ it('confines a user to their buyers', function () {
 });
 
 it('gives the PO Tracking role this module and no other department screen', function () {
-    expect(DB::table('department_roles')->where('role_name', 'po_tracking')->value('department_key'))->toBe('supply_chain');
+    expect(DB::table('department_roles')->where('role_name', 'po_tracking')->value('department_key'))->toBe('po_tracking');
     $this->actingAs($this->user)->get('/dashboard')->assertRedirect(route('po_tracking.index'));
     $this->get(route('po_tracking.index'))->assertSee('PO PDFs')->assertDontSee('Payment Request')->assertDontSee('My Bookings');
     foreach (['supply_chain.dashboard', 'supply_chain.workspace', 'supply_chain.bookings.index', 'supply_chain.payment_requests.index', 'commercial.shipments.index', 'store.dashboard', 'admin.users.index', 'merchant.dashboard'] as $name) {
@@ -207,4 +207,25 @@ it('lets management look but not enter, and only a delete right remove', functio
     $this->delete(route('po_tracking.destroy', $po))->assertRedirect(route('po_tracking.index'));
     $this->delete(route('po_tracking.files.destroy', $file))->assertSessionHas('success');
     Storage::disk('local')->assertMissing($file->file_path);
+});
+
+it('keeps a PO Tracking user out of the BOM / OCR system, even by address', function () {
+    $file = \App\Models\ExcelFile::query()->forceCreate(['file_name' => 'bom.xlsx', 'original_file_name' => 'bom.xlsx', 'file_path' => 'x', 'uploaded_by' => $this->user->id]);
+    $this->actingAs($this->user);
+    foreach ([route('uploaded-files.show', $file), route('uploaded-files.download', $file), route('uploaded-files.supplier_defaults')] as $url) {
+        $this->get($url)->assertForbidden();
+    }
+    $this->get(route('profile.edit'))->assertOk();
+    $this->post(route('logout'))->assertRedirect();
+
+    // Only that role is confined: others still open the file as before.
+    $chain = User::factory()->create(['status' => 1])->assignRole(Role::findOrCreate('supply_chain', 'web'));
+    expect($this->actingAs($chain)->get(route('uploaded-files.supplier_defaults'))->status())->not->toBe(403);
+});
+
+it('offers PO Tracking as its own department on the user form', function () {
+    $admin = User::factory()->create(['status' => 1])->assignRole(Role::findOrCreate('admin', 'web'));
+    $this->actingAs($admin)->get(route('admin.users.create'))->assertOk()->assertSee('value="po_tracking"', false);
+    expect(\App\Support\DepartmentRoles::rolesFor('supply_chain'))->not->toContain('po_tracking')
+        ->and($this->user->isBuyerScopedDepartment())->toBeTrue()->and($this->user->isBuyerConfined())->toBeFalse();
 });

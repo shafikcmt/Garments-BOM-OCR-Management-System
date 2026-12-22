@@ -65,6 +65,7 @@ final class BuyerScope
         'commercial',
         'accounts',
         'store',
+        'po_tracking',
     ];
 
     /**
@@ -158,6 +159,7 @@ final class BuyerScope
     public const BUYER_ACCESS_FORM_DEPARTMENTS = [
         'merchandising',
         'supply_chain',
+        'po_tracking',
     ];
 
     /** Every buyer — the unrestricted mode, and the default for a new user. */

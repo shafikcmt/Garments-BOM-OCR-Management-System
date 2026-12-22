@@ -1037,7 +1037,7 @@ PP Qty can be typed with a unit (for example *25 yds*); only the number is used.
 
 ## 3b. PO Tracking (buyer POs and their PDFs)
 
-Keeps every buyer PO with its PDF in one place, instead of a separate Excel sheet and a folder of PDFs. **Open it:** left menu, **PO Tracking**, then **Buyer POs** or **PO PDFs**.
+Keeps every buyer PO with its PDF in one place, instead of a separate Excel sheet and a folder of PDFs. It is a separate tracking system: nothing entered here changes a BOM, a Workspace file or an order, and nothing there changes a PO here. Only the buyer names come from the same list (**Admin > Buyers**). **Open it:** left menu, **PO Tracking**, then **Buyer POs** or **PO PDFs**.
 
 ### 3b.1 Upload the PO PDFs
 
@@ -1084,11 +1084,11 @@ Use Buyer, Season, Status and IHOD month to shorten the list. The tiles show POs
 
 1. Open **Admin > Users** and press **Create User**.
 2. Fill the name, email and password.
-3. **Department:** Supply Chain. **Role:** PO Tracking.
-4. **Buyer Access:** All buyers, or Specific buyers and tick them. The person then sees only those buyers' POs and PDFs.
+3. **Department:** PO Tracking. **Role:** PO Tracking.
+4. **Buyer Access:** leave **All buyers** for a person who works with every buyer. Choose **Specific buyers** only to limit them to the ones you tick.
 5. Set the user **Active** and press **Save User**.
 
-After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, but not delete or cancel. Supply Chain users have PO Tracking beside their usual menu. Management can read and download.
+After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, but not delete or cancel. Every BOM / OCR screen and file stays closed to them, even with its address. This is also true if you switch on another module for them in Portal Access: give a person who needs both the **Supply Chain** role instead. Supply Chain users have PO Tracking beside their usual menu. Management can read and download.
 
 ---
 
@@ -1668,7 +1668,7 @@ Both run with the 08:30 morning reminder (Dhaka time). Press **Save Alert Settin
 | Switch off automatic refresh of Workspace columns from PO / PRA | `.env`: `SUPPLY_CHAIN_SYNC_WORKSPACE=false` |
 | Switch off automatic filling of the standard order tables | `.env`: `BOM_SYNC_TABLES=false` |
 | Make TnA tasks from the auto-apply templates by hand | `php artisan tna:apply` (the scheduler runs it every morning at 08:15, Dhaka time) |
-| Let PO Tracking search inside PDFs | Install `poppler-utils` in the app container (add it to the Dockerfile so a rebuild keeps it), then run `php artisan po-tracking:read-text` once for PDFs uploaded before. Without it the search uses PDF file names only. |
+| Let PO Tracking search inside PDFs | Nothing to do. Every deploy checks for `poppler-utils`, installs it in the app container if it is missing, and reads the PDFs that have no text yet. If the deploy log says "poppler-utils could not be installed", the search uses PDF file names only until the next deploy. |
 | A large PO PDF does not upload | Set `upload_max_filesize` and `post_max_size` in the PHP container (and the web server's body limit) to at least 32 MB. |
 | Send the daily follow-up reminders by hand | `php artisan followups:remind` (the scheduler runs it every morning at 08:30, Dhaka time; the server's scheduler must be running) |
 

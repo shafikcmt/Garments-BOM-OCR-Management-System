@@ -190,6 +190,19 @@ sleep 5
 echo "Bringing site back up..."
 docker compose exec -T app php artisan up
 
+# ---------------------------------------------------------------- PO Tracking PDF search
+# The site is already up. This step is optional: if it fails the deploy still
+# succeeds, and the PO search finds PDFs by file name only.
+# Checked on every deploy, because a rebuilt container starts without the package.
+echo "Checking the PDF text reader (poppler-utils)..."
+if docker compose exec -T app sh -c 'command -v pdftotext' >/dev/null 2>&1 \
+  || timeout 300 docker compose exec -T -u root app sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends poppler-utils' </dev/null; then
+  timeout 600 docker compose exec -T app php artisan po-tracking:read-text </dev/null \
+    || echo "WARNING: PO PDFs were not all read. The next deploy tries again."
+else
+  echo "WARNING: poppler-utils could not be installed. PO search uses PDF file names only."
+fi
+
 # ---------------------------------------------------------------- health check
 STAGE="health-check"
 echo "Checking live site..."
