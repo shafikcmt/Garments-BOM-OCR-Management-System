@@ -498,3 +498,20 @@ it('adds a PDF on the PO itself and takes it off again', function () {
     $this->post(route('po_tracking.files.attach', $po), [])->assertForbidden();
     $this->delete(route('po_tracking.files.detach', [$po, $wrong]))->assertForbidden();
 });
+
+it('is closed to other Supply Chain users, unless one person is given it', function () {
+    $role = Role::findOrCreate('supply_chain', 'web')->givePermissionTo(['po_tracking.view', 'po_tracking.create', 'po_tracking.edit', 'po_tracking.export']);
+    $kept = $role->permissions()->where('name', 'not like', 'po_tracking.%')->count();
+    (require database_path('migrations/2026_12_24_000001_keep_po_tracking_to_its_own_role.php'))->up();
+    expect($role->fresh()->permissions()->count())->toBe($kept);
+
+    $chain = User::factory()->create(['status' => 1])->assignRole('supply_chain');
+    foreach (['po_tracking.index', 'po_tracking.files.index', 'po_tracking.import.index', 'po_tracking.export'] as $name) {
+        $this->actingAs($chain)->get(route($name))->assertForbidden();
+    }
+    $this->get(route('supply_chain.dashboard'))->assertOk()->assertDontSee('PO PDFs');
+
+    $this->actingAs($this->user->fresh())->get(route('po_tracking.index'))->assertOk()->assertSee('PO PDFs');
+    $chain->givePermissionTo('po_tracking.view');
+    $this->actingAs($chain->fresh())->get(route('po_tracking.index'))->assertOk();
+});
