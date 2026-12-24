@@ -258,3 +258,17 @@
 .gx-activity-scroll,
 .table-responsive,
 .modal-body { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+
+/* --- Forms inside scrollable dialogs ---------------------------------------
+ * Bootstrap scrolls .modal-body only when it is a direct flex child of
+ * .modal-content. A <form> wrapped around header, body and footer breaks that:
+ * nothing scrolls and the footer (Save) is cut off on short screens. Passing
+ * the flex column through the form keeps the footer visible.
+ */
+.modal-dialog-scrollable .modal-content > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
