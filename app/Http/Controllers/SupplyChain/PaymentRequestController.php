@@ -189,7 +189,12 @@ class PaymentRequestController extends Controller
             ->paginate(20, ['*'], 'requests_page')
             ->withQueryString();
 
-        return view('supply-chain.payment-requests.index', compact('pendingRows', 'filterOptions', 'kpis', 'activeFilters', 'paymentRequests'));
+        // Both lists are on the page, one tab each. Paging one must come back to that one.
+        $pendingRows->appends(['tab' => 'pending']);
+        $paymentRequests->appends(['tab' => 'requests']);
+        $activeTab = $request->query('tab') === 'requests' ? 'requests' : 'pending';
+
+        return view('supply-chain.payment-requests.index', compact('pendingRows', 'filterOptions', 'kpis', 'activeFilters', 'paymentRequests', 'activeTab'));
     }
 
     public function create(Request $request)

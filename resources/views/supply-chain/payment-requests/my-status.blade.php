@@ -39,21 +39,7 @@
 </style>
 
 <div class="container-fluid">
-    <x-breadcrumb :items="[
-        ['label' => 'Supply Chain', 'url' => route('supply_chain.dashboard')],
-        ['label' => 'Payment Request'],
-        ['label' => 'My PRA Status'],
-    ]" />
-
-    <div class="app-hero-card p-4 mb-4">
-        <div class="d-flex align-items-center gap-3">
-            <span class="app-stat-icon" style="width:46px;height:46px;border-radius:15px;font-size:20px;"><i class="bi bi-list-check" aria-hidden="true"></i></span>
-            <div>
-                <div class="app-hero-eyebrow">Payment Request</div>
-                <h3 class="app-hero-title mb-0">My PRA Status</h3>
-            </div>
-        </div>
-    </div>
+    @include('pra._head', ['active' => 'my_status'])
 
     @foreach (['success' => 'success', 'warning' => 'warning', 'error' => 'danger'] as $key => $variant)
         @if(session($key))

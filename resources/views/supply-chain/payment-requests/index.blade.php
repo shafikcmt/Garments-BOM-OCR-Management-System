@@ -104,15 +104,7 @@
 @endphp
 
 <div class="container-fluid py-2">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-            <div class="text-uppercase text-primary fw-bold" style="font-size:11px;letter-spacing:.1em;">Supply Chain</div>
-            <h5 class="fw-bold mb-0" style="letter-spacing:-.02em;">Payment Request Approval</h5>
-        </div>
-        <a href="#payment-request-list" class="btn btn-outline-primary btn-sm" style="min-height:32px;">
-            <i class="bi bi-list-check me-1" aria-hidden="true"></i>Request List
-        </a>
-    </div>
+    @include('pra._head', ['active' => $activeTab])
 
     @if(session('success'))
         <div class="alert alert-success rounded-4 border-0 shadow-sm">{{ session('success') }}</div>
@@ -121,6 +113,7 @@
         <div class="alert alert-warning rounded-4 border-0 shadow-sm">{{ session('warning') }}</div>
     @endif
 
+    <div class="mt-3" data-pra-pane="pending" @if($activeTab !== 'pending') hidden @endif>
     <div class="d-flex flex-wrap gap-2 mb-3">
         <div class="card border-0 shadow-sm flex-fill" style="border-radius:12px;min-width:160px;">
             <div class="card-body p-3 d-flex align-items-center gap-3">
@@ -153,7 +146,9 @@
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm mb-3" style="border-radius:var(--gx-radius);overflow:hidden;">
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3" style="border-radius:var(--gx-radius);overflow:hidden;" data-pra-pane="pending" @if($activeTab !== 'pending') hidden @endif>
         <form method="GET" action="{{ route('supply_chain.payment_requests.index') }}">
             <div class="d-flex flex-wrap align-items-center gap-2 p-3 border-bottom" style="background:#f8fafc;">
                 <span class="fw-bold text-slate-900 me-1" style="font-size:13px;white-space:nowrap;">Filters</span>
@@ -206,17 +201,23 @@
                         @foreach($filterOptions['payment_statuses'] ?? [] as $option)<option value="{{ $option }}"></option>@endforeach
                     </datalist>
                 </div>
-                <div style="min-width:200px;flex:1 1 200px;">
+                <div style="min-width:270px;flex:1 1 270px;">
                     <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Payment Required Date</label>
-                    <div class="input-group input-group-sm" style="min-height:34px;">
-                        <input type="date" name="payment_required_date_from" value="{{ request('payment_required_date_from') }}" class="form-control" style="min-height:34px;">
-                        <input type="date" name="payment_required_date_to" value="{{ request('payment_required_date_to') }}" class="form-control" style="min-height:34px;">
+                    <div class="d-flex gap-1">
+                        <input type="date" name="payment_required_date_from" aria-label="From" value="{{ request('payment_required_date_from') }}" class="form-control form-control-sm" style="min-height:34px;">
+                        <input type="date" name="payment_required_date_to" aria-label="To" value="{{ request('payment_required_date_to') }}" class="form-control form-control-sm" style="min-height:34px;">
                     </div>
                 </div>
             </div>
 
             {{-- Advanced filters (collapsed) --}}
-            <div class="collapse" id="advancedFilters">
+            @php
+                // Open when one of its filters is in use, so an active filter is never out of sight.
+                $moreFilters = collect(['shipment_month', 'vendor_type', 'final_status', 'payment_term', 'material_type', 'po_no', 'pi_number'])
+                    ->merge(collect($dateFilters)->pluck('name')->reject(fn ($name) => $name === 'payment_required_date')->flatMap(fn ($name) => [$name . '_from', $name . '_to']))
+                    ->contains(fn ($name) => filled(request($name)));
+            @endphp
+            <div class="collapse {{ $moreFilters ? 'show' : '' }}" id="advancedFilters">
                 <div class="d-flex flex-wrap gap-2 align-items-end p-3 pt-0" style="background:#fff;border-top:1px solid #f1f5f9;">
                     <div style="min-width:140px;flex:1 1 140px;">
                         <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">Shipment Month</label>
@@ -270,11 +271,11 @@
                     {{-- Remaining date filters except payment_required_date (already shown above) --}}
                     @foreach($dateFilters as $field)
                         @if($field['name'] !== 'payment_required_date')
-                        <div style="min-width:200px;flex:1 1 200px;">
+                        <div style="min-width:270px;flex:1 1 270px;">
                             <label class="form-label mb-1" style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;">{{ $field['label'] }}</label>
-                            <div class="input-group input-group-sm" style="min-height:34px;">
-                                <input type="date" name="{{ $field['name'] }}_from" value="{{ request($field['name'] . '_from') }}" class="form-control" style="min-height:34px;">
-                                <input type="date" name="{{ $field['name'] }}_to" value="{{ request($field['name'] . '_to') }}" class="form-control" style="min-height:34px;">
+                            <div class="d-flex gap-1">
+                                <input type="date" name="{{ $field['name'] }}_from" aria-label="From" value="{{ request($field['name'] . '_from') }}" class="form-control form-control-sm" style="min-height:34px;">
+                                <input type="date" name="{{ $field['name'] }}_to" aria-label="To" value="{{ request($field['name'] . '_to') }}" class="form-control form-control-sm" style="min-height:34px;">
                             </div>
                         </div>
                         @endif
@@ -292,7 +293,7 @@
         </form>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4" id="pending-pi-payment">
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4" id="pending-pi-payment" data-pra-pane="pending" @if($activeTab !== 'pending') hidden @endif>
         <div class="card-header bg-white border-0 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
                 <h6 class="fw-bold mb-0">Pending PI Payment <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle ms-1">{{ $pendingRows->total() }}</span></h6>
@@ -426,7 +427,7 @@
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-4 overflow-hidden" id="payment-request-list">
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden" id="payment-request-list" data-pra-pane="requests" @if($activeTab !== 'requests') hidden @endif>
         <div class="card-header bg-white border-0 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h6 class="fw-bold mb-0">Payment Request List <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle ms-1">{{ $paymentRequests->total() }}</span></h6>
 
@@ -535,6 +536,31 @@
 @section('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        // --- Tabs whose list is already on this page switch without a reload ------
+        const panes = Array.from(document.querySelectorAll('[data-pra-pane]'));
+        const tabs = Array.from(document.querySelectorAll('[data-pra-tab]'));
+        const showPane = function (name) {
+            panes.forEach(function (pane) { pane.hidden = pane.dataset.praPane !== name; });
+            tabs.forEach(function (tab) {
+                if (tab.dataset.praTab === name) { tab.setAttribute('aria-current', 'page'); } else { tab.removeAttribute('aria-current'); }
+            });
+        };
+        tabs.forEach(function (tab) {
+            if (!panes.some(function (pane) { return pane.dataset.praPane === tab.dataset.praTab; })) return;
+            tab.addEventListener('click', function (event) {
+                if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                showPane(tab.dataset.praTab);
+                // Keep the filters in the address, so a refresh shows the same thing.
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', tab.dataset.praTab);
+                url.hash = '';
+                history.replaceState(null, '', url);
+            });
+        });
+        // Bookmarks from before the tabs.
+        if (window.location.hash === '#payment-request-list') showPane('requests');
+
         // --- Preview / print several existing PRAs as one sheet -----------------
         const combineForm = document.getElementById('praCombineForm');
         if (combineForm) {

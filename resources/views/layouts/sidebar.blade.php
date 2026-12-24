@@ -10,7 +10,7 @@
     $isAdminWorkspace = request()->routeIs('admin.workspace') || request()->routeIs('uploaded-files.*') || request()->routeIs('admin.headers.*') || request()->routeIs('admin.unmapped.*');
     $isAdminUserRole = request()->routeIs('admin.users.*') || request()->routeIs('admin.roles.*') || request()->routeIs('admin.module-access.*');
     $isAdminBookingSettings = request()->routeIs('admin.suppliers.*') || request()->routeIs('admin.supplier-options.*') || request()->routeIs('admin.buyers.*') || request()->routeIs('admin.booking-delivery-destinations.*') || request()->routeIs('admin.booking-instructions.*') || request()->routeIs('admin.po-generate-control.*');
-    $isAdminSettings = request()->routeIs('admin.alert-settings.*') || request()->routeIs('admin.mail-settings.*') || request()->routeIs('admin.payment-settings.*') || request()->routeIs('admin.email-templates.*') || request()->routeIs('admin.pra-approvers.*') || request()->routeIs('admin.pra-approvals.*') || request()->routeIs('admin.pra-routing.*') || request()->routeIs('admin.pra-extra-columns.*') || request()->routeIs('admin.pra-steps.*') || request()->routeIs('admin.payment_requests.*');
+    $isAdminSettings = request()->routeIs('admin.alert-settings.*') || request()->routeIs('admin.mail-settings.*') || request()->routeIs('admin.email-templates.*');
     // Store screens Admin shares with the store role: Bulk Issuing corrections,
     // reports, and the General Stock purchase / setup screens Admin owns the
     // edit and delete rights for. Store's own sidebar block lists these
@@ -20,10 +20,10 @@
         || request()->routeIs('store.reports.*')
         || request()->routeIs('store.stock.*');
     $isSupplyBooking = request()->routeIs('supply_chain.bookings.*') || request()->routeIs('supply_chain.destinations.*') || request()->routeIs('supply_chain.format_profiles.*');
-    $isSupplyPayment = request()->routeIs('supply_chain.payment_requests.*');
+    // Every PRA screen is a tab of one page, so every role gets one menu entry for them.
+    $praEntry = \App\Support\PraTabs::menuEntry(auth()->user());
     $isSupplyEmails = request()->routeIs('supply_chain.sent_emails.*');
     $supplyBookingUrl = route('supply_chain.bookings.index');
-    $supplyPaymentUrl = route('supply_chain.payment_requests.index');
 
     /*
      * Store menu visibility.
@@ -362,6 +362,8 @@
                         </div>
                     </li>
 
+                    @include('layouts._pra-nav-item')
+
                     <li class="sidebar-group {{ $isAdminSettings ? 'is-open' : '' }}">
                         <button type="button" class="sidebar-group-button {{ $isAdminSettings ? 'is-active' : '' }}" data-sidebar-group-toggle aria-expanded="{{ $isAdminSettings ? 'true' : 'false' }}">
                             <span class="sidebar-link-main">
@@ -374,29 +376,6 @@
                             <span class="sidebar-submenu-rail"></span>
                             <a href="{{ route('admin.alert-settings.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.alert-settings.*') ? 'is-active' : '' }}">Alert Settings</a>
                             <a href="{{ route('admin.mail-settings.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.mail-settings.*') ? 'is-active' : '' }}">Mail (SMTP)</a>
-                            <a href="{{ route('admin.payment-settings.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.payment-settings.*') ? 'is-active' : '' }}">PI / PRA Settings</a>
-                            @php
-                                // The approver pool belongs to the OLD check-and-approve process. It is
-                                // listed only while it can matter: somebody is in the pool, new PRAs
-                                // are set to use the old process, or an old-process PRA is still open.
-                                try {
-                                    $showPraPool = \App\Models\PraApprover::where('is_active', true)->exists()
-                                        || ! \App\Support\PaymentRequestSettings::departmentalFlowEnabled()
-                                        || \App\Models\PaymentRequest::where('flow_version', \App\Models\PaymentRequest::FLOW_LEGACY)
-                                            ->whereIn('status', ['pending_check', 'pending_approval', 'rejected'])->exists()
-                                        || request()->routeIs('admin.pra-approvers.*');
-                                } catch (\Throwable $e) {
-                                    $showPraPool = true;
-                                }
-                            @endphp
-                            @if($showPraPool)
-                                <a href="{{ route('admin.pra-approvers.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-approvers.*') ? 'is-active' : '' }}">PRA Approvers</a>
-                            @endif
-                            <a href="{{ route('admin.payment_requests.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.payment_requests.*') ? 'is-active' : '' }}">Payment Requests</a>
-                            <a href="{{ route('admin.pra-steps.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-steps.*') || request()->routeIs('admin.pra-approvals.*') ? 'is-active' : '' }}">PRA Approval Steps</a>
-                            {{-- Who approves each step, for all buyers or one buyer: its own menu entry. --}}
-                            <a href="{{ route('admin.pra-routing.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-routing.*') ? 'is-active' : '' }}">PRA Approval Routing</a>
-                            <a href="{{ route('admin.pra-extra-columns.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-extra-columns.*') ? 'is-active' : '' }}">PRA Extra Columns</a>
                             <a href="{{ route('admin.email-templates.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.email-templates.*') ? 'is-active' : '' }}">Email Templates</a>
                         </div>
                     </li>
@@ -795,22 +774,7 @@
                             <a href="{{ route('supply_chain.format_profiles.index') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.format_profiles.*') ? 'is-active' : '' }}">PO Format</a>
                         </div>
                     </li>
-                    <li class="sidebar-group {{ $isSupplyPayment ? 'is-open' : '' }}">
-                        <button type="button" class="sidebar-group-button {{ $isSupplyPayment ? 'is-active' : '' }}" data-sidebar-group-toggle aria-expanded="{{ $isSupplyPayment ? 'true' : 'false' }}">
-                            <span class="sidebar-link-main">
-                                <span class="sidebar-icon"><i class="bi bi-cash-coin" aria-hidden="true"></i></span>
-                                <span class="sidebar-link-text">Payment Request</span>
-                            </span>
-                            <span class="sidebar-chevron"><i class="bi bi-chevron-down" aria-hidden="true"></i></span>
-                        </button>
-                        <div class="sidebar-submenu {{ $isSupplyPayment ? 'is-open' : '' }}">
-                            <span class="sidebar-submenu-rail"></span>
-                            <a href="{{ $supplyPaymentUrl }}#pending-pi-payment" data-hash="pending-pi-payment" class="sidebar-sub-link {{ request()->routeIs('supply_chain.payment_requests.index') || request()->routeIs('supply_chain.payment_requests.create') ? 'is-active' : '' }}">Pending PI Payment</a>
-                            <a href="{{ $supplyPaymentUrl }}#payment-request-list" data-hash="payment-request-list" class="sidebar-sub-link {{ request()->routeIs('supply_chain.payment_requests.show') ? 'is-active' : '' }}">Payment Request List</a>
-                            <a href="{{ route('supply_chain.payment_requests.my_status') }}" class="sidebar-sub-link {{ request()->routeIs('supply_chain.payment_requests.my_status') ? 'is-active' : '' }}>My PRA Status</a>
-                            <a href="{{ route('admin.pra-extra-columns.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.pra-extra-columns.*') ? 'is-active' : '' }}">PRA Extra Columns</a>
-                        </div>
-                    </li>
+                    @include('layouts._pra-nav-item')
                     <li class="sidebar-item">
                         <a href="{{ route('supply_chain.sent_emails.index') }}" class="sidebar-nav-link {{ $isSupplyEmails ? 'is-active' : '' }}">
                             <span class="sidebar-link-main">
@@ -965,105 +929,14 @@
                 </div>
             @endif
 
-            @can('approve-pra')
-                @php
-                    $praUid = auth()->id();
-                    $praPendingCount = \App\Models\PaymentRequest::where(function ($q) use ($praUid) {
-                            $q->where(function ($qq) use ($praUid) {
-                                $qq->where('status', 'pending_check')
-                                   ->whereHas('approvals', fn ($a) => $a->where('approver_id', $praUid)->where('stage', 'check')->where('status', 'pending'));
-                            })->orWhere(function ($qq) use ($praUid) {
-                                $qq->where('status', 'pending_approval')
-                                   ->whereHas('approvals', fn ($a) => $a->where('approver_id', $praUid)->where('stage', 'approve')->where('status', 'pending'));
-                            });
-                        })->count();
-                    // The OLD check-and-approve queue is shown only to someone who has (or ever
-                    // had) a PRA on that flow. Everybody else would see two entries both
-                    // called "Payment Approvals" - this one and the departmental queue below -
-                    // for a flow that no new PRA uses.
-                    $showLegacyPraQueue = $praPendingCount > 0
-                        || \App\Models\PraApproval::where('approver_id', $praUid)->where('sequence', \App\Models\PraApproval::SEQUENCE_LEGACY)->exists();
-                @endphp
-                @if($showLegacyPraQueue || auth()->user()->hasRole('admin'))
+            {{-- Approvers in every other department: Merchandising, Accounts,
+                 Commercial, Management. Supply Chain and Admin have the same
+                 entry in their own menus above. --}}
+            @if($praEntry && ! auth()->user()->hasAnyRole(['supply_chain', 'admin']))
                 <div class="sidebar-section">
                     <div class="sidebar-section-label">Approvals</div>
                     <ul class="sidebar-list">
-                        @if($showLegacyPraQueue)
-                        <li class="sidebar-item">
-                            <a href="{{ route('pra_approvals.index') }}" class="sidebar-nav-link {{ request()->routeIs('pra_approvals.*') ? 'is-active' : '' }}">
-                                <span class="sidebar-link-main">
-                                    <span class="sidebar-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
-                                    <span class="sidebar-link-text">Payment Approvals</span>
-                                </span>
-                                @if($praPendingCount > 0)
-                                    <span class="badge rounded-pill bg-danger">{{ $praPendingCount > 99 ? '99+' : $praPendingCount }}</span>
-                                @endif
-                            </a>
-                        </li>
-                        @endif
-                        {{-- The admin's oversight of the departmental chain: every
-                             flow-2 PRA, read-only. Admin has no step of its own,
-                             so it gets this list and not the My Step queue. --}}
-                        @role('admin')
-                            <li class="sidebar-item">
-                                <a href="{{ route('pra_departmental.all') }}" class="sidebar-nav-link {{ request()->routeIs('pra_departmental.*') ? 'is-active' : '' }}">
-                                    <span class="sidebar-link-main">
-                                        <span class="sidebar-icon"><i class="bi bi-collection" aria-hidden="true"></i></span>
-                                        <span class="sidebar-link-text">All Departmental PRAs</span>
-                                    </span>
-                                </a>
-                            </li>
-                        @endrole
-                    </ul>
-                </div>
-                @endif
-            @endcan
-
-            {{-- The same oversight link for an admin who does not hold approve-pra
-                 (and so has no Approvals section above to carry it). --}}
-            @if(auth()->user()?->hasRole('admin') && ! auth()->user()->can('approve-pra'))
-                <div class="sidebar-section">
-                    <div class="sidebar-section-label">Approvals</div>
-                    <ul class="sidebar-list">
-                        <li class="sidebar-item">
-                            <a href="{{ route('pra_departmental.all') }}" class="sidebar-nav-link {{ request()->routeIs('pra_departmental.*') ? 'is-active' : '' }}">
-                                <span class="sidebar-link-main">
-                                    <span class="sidebar-icon"><i class="bi bi-collection" aria-hidden="true"></i></span>
-                                    <span class="sidebar-link-text">All Departmental PRAs</span>
-                                </span>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-            @endif
-
-            {{-- The departmental chain's own queue. A SEPARATE ENTRY from the
-                 legacy one above, matching the separate permission: the two
-                 flows have different access rules and merging the links would
-                 imply they are one list. Admin is excluded because it holds both
-                 permissions and would otherwise see two inboxes.
-
-                 The badge is PraQueueCount: exactly the PRAs waiting on this user
-                 (the same test as the queue), cached for 30 seconds per user so
-                 it is cheap on every page. --}}
-            @if(auth()->user() && ! auth()->user()->hasRole('admin') && auth()->user()->can('pra.departmental.act'))
-                <div class="sidebar-section">
-                    <div class="sidebar-section-label">Approvals</div>
-                    <ul class="sidebar-list">
-                        <li class="sidebar-item">
-                            @php $praQueueCount = \App\Support\PraQueueCount::forUser(auth()->user()); @endphp
-                            <a href="{{ route('pra_departmental.index') }}" class="sidebar-nav-link {{ request()->routeIs('pra_departmental.*') ? 'is-active' : '' }}">
-                                <span class="sidebar-link-main">
-                                    <span class="sidebar-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
-                                    <span class="sidebar-link-text">Payment Approvals</span>
-                                </span>
-                                {{-- Same badge as the other approval queues: how many PRAs are
-                                     waiting on this person at their step. --}}
-                                @if($praQueueCount > 0)
-                                    <span class="badge rounded-pill bg-danger">{{ $praQueueCount > 99 ? '99+' : $praQueueCount }}</span>
-                                @endif
-                            </a>
-                        </li>
+                        @include('layouts._pra-nav-item')
                     </ul>
                 </div>
             @endif

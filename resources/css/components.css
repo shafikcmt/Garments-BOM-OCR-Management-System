@@ -706,6 +706,24 @@ a { text-decoration: none; }
 .nav-tabs.gx-segmented .nav-link i { font-size: 14px; opacity: .75; }
 .nav-tabs.gx-segmented .nav-link.active i { opacity: 1; color: var(--gx-secondary-600); }
 
+/* --- Payment Requests workspace: one title and tab bar on every PRA screen --- */
+.pra-head { background: var(--gx-card); border: 1px solid var(--gx-border); border-radius: var(--gx-radius); padding: 14px 18px 0; margin-bottom: 14px; }
+.pra-head-title { margin: 0 0 8px; font-size: 18px; font-weight: 800; letter-spacing: -.02em; color: var(--gx-text); }
+.pra-head-title:last-child { margin-bottom: 14px; }
+.pra-tabs { display: flex; gap: 4px; margin: 0 -8px; overflow-x: auto; scrollbar-width: thin; }
+.pra-tab {
+    display: inline-flex; align-items: center; gap: 7px; flex: none;
+    padding: 9px 10px 10px; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0;
+    font-size: 13px; font-weight: 650; color: var(--gx-text-muted); text-decoration: none; white-space: nowrap;
+}
+.pra-tab:hover { color: var(--gx-text); background: var(--gx-bg); }
+.pra-tab:focus-visible { outline: 2px solid var(--gx-secondary); outline-offset: -2px; }
+.pra-tab[aria-current="page"] { color: var(--gx-secondary-700); border-bottom-color: var(--gx-secondary); }
+.pra-tab-badge {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 999px; background: var(--gx-danger); color: #fff; font-size: 11px; font-weight: 700;
+}
+
 /* Two tabs, one long label each: on a narrow phone they share the row evenly
    rather than overflowing the track. */
 @media (max-width: 575.98px) {
@@ -1633,7 +1651,7 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
        split by a hairline instead of a gap. Headings, breadcrumbs and
        alerts outside a card keep a small inset so they never touch the
        sidebar. */
-    .content > .container-fluid > :is(.card, .app-page-card, .app-hero-card, .hero-card, .excel-work-card, .order-summary-card, .table-card, .filters-card, .gx-stock-card, .booking-card, .bi-surface, .po-panel, .upload-card, .supplier-hero),
+    .content > .container-fluid > :is(.pra-head, .card, .app-page-card, .app-hero-card, .hero-card, .excel-work-card, .order-summary-card, .table-card, .filters-card, .gx-stock-card, .booking-card, .bi-surface, .po-panel, .upload-card, .supplier-hero),
     .content > .container-fluid > form > :is(.card, .excel-work-card, .app-page-card) {
         margin-left: calc(var(--app-edge-gap) - 12px);
         margin-right: calc(var(--app-edge-gap) - 12px);
