@@ -27,25 +27,7 @@
 
 @section('content')
 <div class="container-fluid po-scope pra-queue">
-    <x-breadcrumb :items="[
-        ['label' => 'Payment Approvals'],
-        ['label' => 'My Step'],
-    ]" />
-
-    <div class="po-head mb-3">
-        <div class="d-flex align-items-center gap-3">
-            <span class="po-head-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
-            <div>
-                <div class="po-micro">Approvals</div>
-                <h4 class="po-head-title">Waiting for You</h4>
-            </div>
-        </div>
-        <div class="d-flex gap-2 flex-wrap align-items-center">
-            <span class="po-pill po-pill-blue"><i class="bi bi-clipboard-check" aria-hidden="true"></i>{{ $pendingRequests->count() }} waiting</span>
-        </div>
-    </div>
-
-    @include('pra-departmental._tabs')
+    @include('pra._head', ['active' => 'approvals'])
 
     @foreach (['success' => 'success', 'warning' => 'warning', 'error' => 'danger'] as $key => $variant)
         @if(session($key))

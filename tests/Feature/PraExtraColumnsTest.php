@@ -77,6 +77,6 @@ it('lets a Supply Chain user set up a PRA extra column, but not other department
     $other->assignRole('store');
     $this->actingAs($other)->get(route('admin.pra-extra-columns.index'))->assertForbidden();
 
-    // The Supply Chain menu links to it.
-    $this->withoutVite()->actingAs($sc)->get(route('supply_chain.dashboard'))->assertOk()->assertSee(route('admin.pra-extra-columns.index'), false);
+    // It is a tab of Payment Requests.
+    $this->withoutVite()->actingAs($sc)->get(route('supply_chain.payment_requests.index'))->assertOk()->assertSee(route('admin.pra-extra-columns.index'), false);
 });

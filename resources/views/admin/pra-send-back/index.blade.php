@@ -4,11 +4,7 @@
 
 @section('content')
 <div class="container-fluid">
-    <x-breadcrumb :items="[
-        ['label' => 'Admin', 'url' => route('admin.dashboard')],
-        ['label' => 'PRA Approval', 'url' => route('admin.pra-steps.index')],
-        ['label' => 'Send PRAs back'],
-    ]" />
+    @include('pra._head', ['active' => 'steps'])
 
     <div class="app-hero-card p-4 mb-4">
         <div class="d-flex align-items-center gap-3">

@@ -219,7 +219,7 @@
         <div class="pra-toolbar mb-3">
             <div class="pra-toolbar-card d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <a href="{{ route('supply_chain.payment_requests.index') }}" class="pra-back-btn">← Back</a>
+                    <a href="{{ route('supply_chain.payment_requests.index', $isPreview && ! $isCombined ? [] : ['tab' => 'requests']) }}" class="pra-back-btn">← Back</a>
                     @if($isCombined)
                         <span class="pra-preview-badge"><i class="bi bi-eye" aria-hidden="true"></i> Combined View</span>
                         <span class="pra-preview-help">Several PRAs on one sheet for printing. Nothing is created or changed.</span>

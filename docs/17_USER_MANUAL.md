@@ -64,7 +64,7 @@ The Admin menu is grouped so every entry stays reachable:
 
 - **Main menu**: Dashboard, Requisition Approvals, Follow-ups, BOM Approvals.
 - **Departments**: Merchandising, Supply Chain (including To Purchase, Comparative Statement, Internal PO and CS Signatures), Commercial and Store, each a folder of that department's screens.
-- **Administration**: Workspace, Users & Roles, Booking Setup, **Requisition Setup** (Departments, Requisition Signatures, Monthly Requisition Window, Item SKU) and **Settings** (Alert Settings, PI / PRA Settings, PRA Approvers, **PRA Approval Steps**, **PRA Approval Routing**, **PRA Extra Columns**, Email Templates).
+- **Administration**: Workspace, Users & Roles, Booking Setup, **Requisition Setup** (Departments, Requisition Signatures, Monthly Requisition Window, Item SKU) and **Settings** (Alert Settings, Mail, Email Templates), and **Payment Requests**, which holds every PRA screen and setting as tabs.
 - Press a folder to open it. Only one folder is open at a time, and the folder holding the page you are on opens by itself and scrolls into view.
 
 ## 2. Merchandising
@@ -727,7 +727,7 @@ It shows every material line of your buyers' orders, from booking to arrival. Th
 - **Arrival Overdue**: not arrived and *Committed ETA* has passed.
 - **PRA Pending**: payment requests waiting for check or approval.
 
-**Extra column on the PRA sheet (Admin).** Some buyers need one more column, for example **Consolidator PI**. Go to **Admin > Settings > PRA Extra Columns**, type the column name, choose **All buyers** or one buyer, pick the **Workspace column** that holds the value, and press **Save column**. The column appears right after **PI No.** in the PRA preview, the PDF and the Excel download for that buyer's PRAs. The value is read from the Workspace row of each line (the same value is shown once if several lines merge). Untick **Active** or press **Delete** to stop showing it. **Who can do this:** Admin and Supply Chain users. Supply Chain finds it in the side menu under **Payment Request > PRA Extra Columns**, and on every PRA preview page there is a small **Add column** link above the totals. **To add Consolidator PI:** (1) open the page; (2) type *Consolidator PI* as the column name; (3) choose **All buyers**, or one buyer; (4) in **Workspace column**, pick the Workspace column that holds the consolidator's PI number (if that column does not exist yet, ask Admin to add it in the Workspace first); (5) press **Save column**; (6) open the PRA preview again. The new column shows right after **PI No.**
+**Extra column on the PRA sheet (Admin).** Some buyers need one more column, for example **Consolidator PI**. Go to **Admin > Payment Requests > PRA Extra Columns**, type the column name, choose **All buyers** or one buyer, pick the **Workspace column** that holds the value, and press **Save column**. The column appears right after **PI No.** in the PRA preview, the PDF and the Excel download for that buyer's PRAs. The value is read from the Workspace row of each line (the same value is shown once if several lines merge). Untick **Active** or press **Delete** to stop showing it. **Who can do this:** Admin and Supply Chain users. Both find it as the **PRA Extra Columns** tab of **Payment Requests**, and on every PRA preview page there is a small **Add column** link above the totals. **To add Consolidator PI:** (1) open the page; (2) type *Consolidator PI* as the column name; (3) choose **All buyers**, or one buyer; (4) in **Workspace column**, pick the Workspace column that holds the consolidator's PI number (if that column does not exist yet, ask Admin to add it in the Workspace first); (5) press **Save column**; (6) open the PRA preview again. The new column shows right after **PI No.**
 
 **Chips (second row)**: late bookings, bookings due in 14 days, arrivals due in 7 days, order lines, booking POs generated, emails sent.
 
@@ -862,9 +862,28 @@ Commercial and Admin record shipments for the buyers they hold; Management can r
 
 The **QTY** column of the pending list is the **Booking Qty** (the *Materials Ordered* column) of every order the row combines, the same figure the booking preview prints in **Booking Qty**. When the orders carry a **PP Qty**, a small line under the quantity shows it, for example *+ 40 PP = 3000*, which equals the **Total Qty** at the bottom of the preview.
 
+### 3.x2a Payment Requests: one page with tabs
+
+Everything about payment requests (PRA) is on one page. The left menu has **one** entry for it, and the sections are **tabs** at the top. You see only the tabs you are allowed to use.
+
+| Tab | Who sees it | What it is for |
+|---|---|---|
+| **Pending PI Payment** | Supply Chain | POs with a PI that still need a PRA. Totals and filters are here |
+| **Payment Request List** | Supply Chain | Every PRA already made: view, PDF, Excel, print several together |
+| **My PRA Status** | Supply Chain | Where the PRAs you made are now, and **Resubmit** for a rejected one |
+| **Waiting for You** | Approvers | PRAs you can check or approve now. The red number is how many |
+| **Old Process Approvals** | Approvers of older PRAs | PRAs from the old check-and-approve process |
+| **PRA History** | Approvers and Admin | PRAs that passed through your step (Admin sees all) |
+| **PRA Extra Columns** | Supply Chain and Admin | Add a column to the PRA sheet |
+| **Manage Requests**, **Approval Steps**, **Approval Routing**, **PRA Approvers**, **PI / PRA Settings** | Admin | Setup and clean-up |
+
+- **Supply Chain and Admin:** left menu, **Payment Requests**.
+- **Merchandising, Accounts, Commercial and Management approvers:** left menu, **Payment Approvals**. The pages that make a PRA are not shown to you.
+- In the filters, press **Advanced** for more choices. It stays open while one of them is in use.
+
 ### 3.x2b One PRA for several rows (any vendors)
 
-On the **Payment Request Approval** screen, the **Pending PI Payment** list has a tick box on every row. The **Preview** button on a row makes a PRA for that one PO.
+On the **Payment Requests** page, the **Pending PI Payment** tab has a tick box on every row. The **Preview** button on a row makes a PRA for that one PO.
 
 1. To put several rows in one PRA, tick them (the box in the heading ticks every row on the page). Ticks are per page. The vendors can be different.
 2. A bar appears at the bottom of the screen with the number of rows, the number of vendors and the total. Press **Clear** to untick everything.
@@ -922,7 +941,7 @@ Export contains the columns you are allowed to see on the screen (the columns yo
 
 ### 3.x8 The Payment Approvals badge
 
-If you approve payment requests, the **Payment Approvals** item in the left menu (under **Approvals**) shows a red number: the PRAs waiting for **you** at your step right now. It matches the list you see when you open it. The number refreshes within about half a minute, and straight away after you approve or reject one.
+If you approve payment requests, the **Payment Approvals** item in the left menu (**Payment Requests** for Supply Chain) shows a red number, and so does the **Waiting for You** tab: the PRAs waiting for **you** at your step right now. It matches the list you see when you open it. The number refreshes within about half a minute, and straight away after you approve or reject one.
 
 ### 3.x6 Workspace dropdown columns and vendor defaults
 
@@ -936,7 +955,7 @@ If you approve payment requests, the **Payment Approvals** item in the left menu
 
 ### 3.x4b Admin: the steps and signature boxes of a PRA (PRA Approval Steps)
 
-The steps a PRA goes through, and the signature boxes printed on it, are set by Admin in **Admin > Settings > PRA Approval Steps**. Nothing is fixed in the program: you can have, for example, seven steps and seven signature boxes.
+The steps a PRA goes through, and the signature boxes printed on it, are set by Admin in **Admin > Payment Requests > Approval Steps**. Nothing is fixed in the program: you can have, for example, seven steps and seven signature boxes.
 
 - Each step is one card: its name, who does it (a department's **Team** or **Head**, or **Only the people you choose**), the kind (Check, Approve or Payment / completion), whether the person needs access to the PRA's buyer, and its **signature box title** (or "No signature box").
 - **Add step** adds a step at the end. **Up** and **Down** change the order. **Edit** changes a step. **Switch off** takes a step out of the chain (it is never deleted, so old PRAs still show it); a step cannot be switched off while a PRA is waiting on it.
@@ -948,15 +967,15 @@ Changes apply to PRAs from now on, including ones already waiting. A PRA that is
 
 ### 3.x4c Admin: PRA email switch and the old approver pool
 
-The **Send approval emails** switch (approval requests and results are also emailed; in-app notifications are always on) is on **Admin > Settings > PI / PRA Settings**, next to the choice of approval process.
+The **Send approval emails** switch (approval requests and results are also emailed; in-app notifications are always on) is on **Admin > Payment Requests > PI / PRA Settings**, next to the choice of approval process.
 
-**Admin > Settings > PRA Approvers** (the approver pool) belongs to the **old** check-and-approve process. It appears in the menu only while it can matter: someone is in the pool, new PRAs are set to use the old process, or an old-process PRA is still open. Otherwise it is hidden (the page still opens from its address). The **Approval history** of all decisions is a button on **PRA Approval Steps**.
+**Admin > Payment Requests > PRA Approvers** (the approver pool) belongs to the **old** check-and-approve process. It appears in the menu only while it can matter: someone is in the pool, new PRAs are set to use the old process, or an old-process PRA is still open. Otherwise it is hidden (the page still opens from its address). The **Approval history** of all decisions is a button on **PRA Approval Steps**.
 
 ### 3.x5 Admin: who approves each PRA step (PRA Approval Routing)
 
 A PRA moves through five steps: 2 Merchant Team Check, 3 Merchant Head Approval, 4 Accounts Team Check, 5 Accounts Head Approval and 6 Commercial Head Completion. By default each step goes to the right department **automatically** (Merchandising only to people who have access to the PRA's buyer). If nobody qualifies, the PRA shows *"This PRA cannot proceed..."*.
 
-**To choose the approvers yourself:** open **Admin > Settings > PRA Approval Routing** (it can also be opened with the **Who approves each step** button on PRA Approval Steps). Each step is one card that shows who handles it now: the names of the people you chose (blue tags) or the automatic rule.
+**To choose the approvers yourself:** open **Admin > Payment Requests > Approval Routing** (it can also be opened with the **Who approves each step** button on PRA Approval Steps). Each step is one card that shows who handles it now: the names of the people you chose (blue tags) or the automatic rule.
 
 1. Press **Change approvers** on the step. A window opens with the people list (the ones already chosen are ticked and shown first).
 2. Type in the search box to find a person by name or email. Switch on **Selected only** to see just the ticked ones. The counter shows how many are selected.

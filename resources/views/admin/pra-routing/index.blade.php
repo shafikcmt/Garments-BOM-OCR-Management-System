@@ -38,11 +38,7 @@
 </style>
 
 <div class="container-fluid">
-    <x-breadcrumb :items="[
-        ['label' => 'Admin', 'url' => route('admin.dashboard')],
-        ['label' => 'PRA Approval'],
-        ['label' => 'PRA Approval Routing'],
-    ]" />
+    @include('pra._head', ['active' => 'routing'])
 
     <div class="app-hero-card p-4 mb-4">
         <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap">

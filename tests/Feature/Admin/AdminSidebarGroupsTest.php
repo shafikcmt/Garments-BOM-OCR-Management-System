@@ -21,12 +21,15 @@ it('keeps every admin menu entry, grouped under department and administration he
     foreach ([
         'Style Status', 'OCR Summary', 'Samples', 'Inquiries', 'Meetings', 'Analytics', 'Consumption Master', 'Costing Templates', 'Merchandising Reports',
         'Supplier Delivery', 'Supply Chain Reports', 'Inbound Shipments', 'Commercial Reports',
-        'Alert Settings', 'PI / PRA Settings', 'PRA Approvers', 'Email Templates',
+        'Alert Settings', 'Email Templates',
         'Departments', 'Requisition Signatures', 'Monthly Requisition Window', 'Item SKU',
         'Excel Headers', 'Unmapped Columns', 'TnA Templates', 'Users', 'Roles', 'Vendors', 'Buyers',
     ] as $entry) {
         expect($html)->toContain('>'.$entry.'</a>');
     }
+
+    // The PRA screens are tabs of one page, behind one entry.
+    expect($html)->toContain('>Payment Requests<');
 });
 
 it('opens the group that holds the current page', function () {
