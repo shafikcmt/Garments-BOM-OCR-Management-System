@@ -2709,6 +2709,63 @@ class ExcelFileController extends Controller
         return strtolower(trim((string) $value));
     }
 
+    /**
+     * Set the PP Qty Free cell of these rows (Yes = free, No = billed), logged like
+     * any Workspace edit. A cell that already means the same is left as typed. Uses
+     * the header lookup of recalculateFile(), which reads the cell back; the caller
+     * is responsible for the file being recalculated.
+     *
+     * @param  array<int, bool>  $freeByRowId
+     */
+    public function savePpQtyFree(array $freeByRowId, int $userId): void
+    {
+        $headers = ExcelHeader::where('is_active', true)->orderBy('position')->get();
+        $lookup = $this->buildHeaderIdLookup($headers);
+        $keys = ['pp_qty_free', 'pp_free', 'free_pp_qty'];
+        $headerId = collect($keys)->map(fn ($key) => $lookup[$key] ?? null)->filter()->first();
+
+        if (! $headerId) {
+            return;
+        }
+
+        $batchId = (string) Str::uuid();
+
+        foreach (ExcelRow::with('cells')->whereIn('id', array_keys($freeByRowId))->get() as $row) {
+            $free = $freeByRowId[$row->id];
+            $cells = $row->cells->keyBy('header_id')->all();
+
+            if (\App\Support\PpQty::isFree($this->valAny($cells, $lookup, $keys)) === $free) {
+                continue;
+            }
+
+            $cell = $cells[$headerId] ?? new ExcelCell(['row_id' => $row->id, 'header_id' => $headerId]);
+            $oldValue = $cell->value;
+            $newValue = $free ? 'Yes' : 'No';
+            $cell->fill(['value' => $newValue, 'updated_by' => $userId])->save();
+
+            ActivityLog::create([
+                'excel_file_id' => $row->excel_file_id,
+                'row_id' => $row->id,
+                'header_id' => $headerId,
+                'old_value' => $oldValue,
+                'new_value' => $newValue,
+                'action' => $oldValue === null ? 'created' : 'updated',
+                'user_id' => $userId,
+            ]);
+            ExcelFileChangeLog::create([
+                'excel_file_id' => $row->excel_file_id,
+                'excel_row_id' => $row->id,
+                'excel_header_id' => $headerId,
+                'row_number' => $row->row_number,
+                'header_name' => $headers->firstWhere('id', $headerId)?->header_name,
+                'old_value' => $oldValue,
+                'new_value' => $newValue,
+                'changed_by' => $userId,
+                'batch_id' => $batchId,
+            ]);
+        }
+    }
+
     public function recalculateFile(ExcelFile $excelFile, ?int $userId = null, array $exceptRowIds = []): void
     {
         $userId = $userId ?: auth()->id();

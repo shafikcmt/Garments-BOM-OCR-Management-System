@@ -521,6 +521,8 @@ class PaymentRequestController extends Controller
                 ]);
             }
 
+            $this->savePpChoicesToWorkspace($snapshots, (array) ($validated['pp_free'] ?? []));
+
             // NEW PRAs GO ON THE DEPARTMENTAL CHAIN. The creator no longer picks
             // reviewers — routing is by department, resolved per step. The
             // legacy row-creation below is left in place and unreachable from
@@ -1422,6 +1424,28 @@ class PaymentRequestController extends Controller
 
             return $this->sourceService->applyPpChoice($snapshot, $free);
         })->values();
+    }
+
+    /**
+     * Write the creator's Free / Billed choices into the Workspace's PP Qty Free
+     * column, so its PI Amount becomes the amount this PRA was created with. The
+     * new PRA lines already queue their files for recalculation.
+     *
+     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $snapshots
+     * @param  array<string, mixed>  $choices
+     */
+    protected function savePpChoicesToWorkspace(\Illuminate\Support\Collection $snapshots, array $choices): void
+    {
+        $freeByRowId = $snapshots
+            ->filter(fn (array $row) => ! empty($row['excel_row_id'])
+                && (float) ($row['pp_qty_number'] ?? 0) > 0
+                && array_key_exists($this->ppLineKey($row), $choices))
+            ->mapWithKeys(fn (array $row) => [(int) $row['excel_row_id'] => (bool) $row['pp_free']])
+            ->all();
+
+        if ($freeByRowId !== []) {
+            app(\App\Http\Controllers\Shared\ExcelFileController::class)->savePpQtyFree($freeByRowId, (int) auth()->id());
+        }
     }
 
     /**
