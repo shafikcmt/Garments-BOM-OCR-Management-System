@@ -1165,7 +1165,9 @@ A PO that already has another PDF is marked **Has another PDF. Revised?** and is
 4. **Buyer Access:** leave **All buyers** for a person who works with every buyer. Choose **Specific buyers** only to limit them to the ones you tick.
 5. Set the user **Active** and press **Save User**.
 
-After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, and delete a PDF they uploaded while no PO uses it, but not delete or cancel a PO. Every BOM / OCR screen and file stays closed to them, even with its address. This is also true if you switch on another module for them in Portal Access: give a person who needs both the **Supply Chain** role instead. Supply Chain users have PO Tracking beside their usual menu. Management can read and download.
+After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, and delete a PDF they uploaded while no PO uses it, but not delete or cancel a PO. Every BOM / OCR screen and file stays closed to them, even with its address. This is also true if you switch on another module for them in Portal Access: see the next lines for a person who needs both.
+
+**Who sees PO Tracking:** only users with the role **Export/Import Tracking**, and Admin. Management and other Supply Chain users do not see it in their menu and cannot open it. If one Supply Chain user needs both, keep their **Supply Chain** role and tick **PO Tracking** for that person in Portal Access.
 
 ---
 
