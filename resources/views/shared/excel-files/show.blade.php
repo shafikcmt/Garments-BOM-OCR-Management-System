@@ -2505,7 +2505,7 @@
                                  cell also carries the duplicate badge, the lock
                                  badges and now the Delete button, so the number
                                  is not the only text in it. --}}
-                            <tr data-row-id="{{ $row->id }}" data-row-number="{{ $row->row_number }}" @if($row->pi_decimals !== null) data-pi-decimals="{{ $row->pi_decimals }}" @endif class=""{{ trim(($isFileLockedForUser ?? false ? 'file-row-locked ' : '') . ($isPoRowLocked ? 'po-row-locked ' : '') . ($isFlaggedDuplicate ? 'row-is-duplicate ' : '') . ($isRunContinuation ? 'row-duplicate-run' : '')) }}">
+                            <tr data-row-id="{{ $row->id }}" data-row-number="{{ $row->row_number }}" data-pp-qty="{{ $rowPpInfo[$row->id]['qty'] ?? '' }}" data-pp-free="{{ $rowPpInfo[$row->id]['free'] ?? '' }}" data-pp-pra="{{ $rowPpInfo[$row->id]['pra'] ?? '' }}" @if($row->pi_decimals !== null) data-pi-decimals="{{ $row->pi_decimals }}" @endif class=""{{ trim(($isFileLockedForUser ?? false ? 'file-row-locked ' : '') . ($isPoRowLocked ? 'po-row-locked ' : '') . ($isFlaggedDuplicate ? 'row-is-duplicate ' : '') . ($isRunContinuation ? 'row-duplicate-run' : '')) }}">
                                 <td>
                                     @if(($canAddRow ?? false) || ($canSetPiDecimals ?? false))
                                         <label class="row-pick" title="Select row {{ $row->row_number }} to set PI Amount decimals or duplicate it">
@@ -3767,6 +3767,12 @@ document.addEventListener('DOMContentLoaded', function () {
         return Number.isFinite(parsed) ? parsed : 0;
     }
 
+    // The cell on screen, or the saved value when its column is hidden in this view.
+    function shownOrSaved(rowData, keys, saved) {
+        const shown = keys.some(key => headerIndexByKey[normalizeHeaderKey(key)] !== undefined);
+        return shown ? valAny(rowData, keys) : saved;
+    }
+
     // PP Qty is free text ("25 yds"): only its leading number counts.
     function ppQtyNumber(value) {
         if (blank(value)) return 0;
@@ -3995,14 +4001,19 @@ document.addEventListener('DOMContentLoaded', function () {
             // PP Qty Free column says No / Billed. This is the same figure the server
             // stores on save and the PRA prints, so the sheet, the saved cell and the
             // PRA always agree.
-            const ppQtyBilled = ppQtyIsFree(valAny(rowData, ['pp_qty_free', 'pp_free', 'free_pp_qty']))
-                ? 0
-                : ppQtyNumber(valAny(rowData, ['pp_qty', 'p_p_qty', 'pp_quantity']));
+            // A row on a live PRA uses the PP Qty that PRA billed.
+            const praBilledPp = row.dataset.ppPra;
+            const onPra = praBilledPp !== undefined && praBilledPp !== '';
+            const ppQtyBilled = onPra
+                ? Number(praBilledPp)
+                : (ppQtyIsFree(shownOrSaved(rowData, ['pp_qty_free', 'pp_free', 'free_pp_qty'], row.dataset.ppFree))
+                    ? 0
+                    : ppQtyNumber(shownOrSaved(rowData, ['pp_qty', 'p_p_qty', 'pp_quantity'], row.dataset.ppQty)));
             const rowDecimals = rowPiDecimals(row);
             const piAmount = floorCents(piRate * (materialsOrdered + ppQtyBilled), rowDecimals);
             const piWorking = ppQtyBilled > 0
                 ? 'PI Rate ' + piRate + ' x (Materials Ordered ' + materialsOrdered + ' + PP Qty ' + ppQtyBilled + ' billed) = ' + fmtNum(piAmount)
-                    + '. PP Qty is billed because PP Qty Free says No.'
+                    + (onPra ? '. PP Qty is billed on the PRA.' : '. PP Qty is billed because PP Qty Free says No.')
                 : 'PI Rate ' + piRate + ' x Materials Ordered ' + materialsOrdered + ' = ' + fmtNum(piAmount);
             let paymentReqdDate = committedExMill ? addDays(committedExMill, -7) : null;
 

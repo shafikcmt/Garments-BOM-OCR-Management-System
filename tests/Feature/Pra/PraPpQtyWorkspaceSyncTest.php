@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\BookingPoSourceService;
 use App\Services\SupplyChainWorkspaceSync;
 use App\Support\BuyerScope;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -127,4 +128,64 @@ it('cuts a re-priced line to the row decimals like the Workspace', function () {
     // 268 x 0.33333 = 89.33244 cut to 89.332; the second line stays at two decimals.
     expect(array_map('floatval', ($this->cells)('pi_amount')))->toBe([89.332, 22.44])
         ->and((float) $pra->total_pi_amount)->toEqualWithDelta(111.772, 0.0001);
+});
+
+/** A PRA from before the choice was saved: billed on the PRA, untouched in the Workspace. */
+function olderBilledPra($test, string $status = 'approved'): PaymentRequest
+{
+    $pra = PaymentRequest::create(['request_no' => 'PRA-OLD', 'status' => $status, 'created_by' => $test->user->id, 'total_pi_amount' => 140.36]);
+
+    foreach ([[258, 117.92], [41, 22.44]] as $i => [$qty, $amount]) {
+        $pra->items()->create([
+            'excel_file_id' => $test->rows[$i]->excel_file_id, 'excel_row_id' => $test->rows[$i]->id,
+            'po_no' => 'MXSU270012', 'pi_number' => 'KBIL/1089', 'pi_rate' => 0.44, 'pi_amount' => $amount, 'qty' => $qty,
+            // The flag older PRAs could store wrongly; the amount decides.
+            'data' => ['pp_qty_number' => 10, 'pi_rate' => 0.44, 'qty' => $qty, 'pp_free' => true],
+        ]);
+    }
+
+    return $pra;
+}
+
+it('brings the Workspace in line with PRAs that already exist, approved ones included', function () {
+    olderBilledPra($this);
+
+    (require database_path('migrations/2026_12_24_000002_match_workspace_pi_amount_to_existing_pras.php'))->up();
+
+    expect(($this->cells)('pp_qty_free'))->toBe(['No', 'No'])
+        ->and(array_map('floatval', ($this->cells)('pi_amount')))->toBe([117.92, 22.44])
+        ->and((float) PaymentRequest::sole()->total_pi_amount)->toBe(140.36);
+});
+
+it('follows a live PRA even when PP Qty Free is switched off, and not a rejected one', function () {
+    ExcelHeader::whereKey($this->ids['pp_qty_free'])->update(['is_active' => false]);
+    $pra = olderBilledPra($this);
+    $file = ExcelFile::find($this->rows[0]->excel_file_id);
+    $sheet = app(App\Http\Controllers\Shared\ExcelFileController::class);
+
+    $sheet->recalculateFile($file, $this->user->id);
+    expect(array_map('floatval', ($this->cells)('pi_amount')))->toBe([117.92, 22.44]);
+
+    $pra->update(['status' => 'rejected']);
+    $sheet->recalculateFile($file, $this->user->id);
+    expect(array_map('floatval', ($this->cells)('pi_amount')))->toBe([113.52, 18.04]);
+});
+
+it('gives the screen the PP facts even when the buyer view hides the PP columns', function () {
+    $file = ExcelFile::find($this->rows[0]->excel_file_id);
+    foreach (['pp_qty', 'pp_qty_free'] as $key) {
+        DB::table('buyer_hidden_headers')->insert(['buyer_id' => $file->buyer_id, 'excel_header_id' => $this->ids[$key]]);
+    }
+    ExcelCell::create(['row_id' => $this->rows[0]->id, 'header_id' => $this->ids['pp_qty_free'], 'value' => 'No']);
+
+    $html = $this->actingAs($this->user)->get(route('uploaded-files.show', $file))->assertOk()->getContent();
+    expect($html)->toContain('data-pp-qty="10 yds" data-pp-free="No" data-pp-pra=""')
+        ->not->toContain('data-header-key="pp_qty_free"');
+
+    olderBilledPra($this);
+    $this->get(route('uploaded-files.show', $file))->assertOk()->assertSee('data-pp-pra="10"', false);
+    if (getenv('DUMP_HTML')) {
+        file_put_contents(getenv('DUMP_HTML') . '-hidden.html', $html);
+        file_put_contents(getenv('DUMP_HTML') . '-pra.html', $this->get(route('uploaded-files.show', $file))->getContent());
+    }
 });
