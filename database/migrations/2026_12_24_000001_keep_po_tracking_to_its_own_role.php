@@ -7,33 +7,33 @@ use Spatie\Permission\PermissionRegistrar;
 
 /**
  * PO Tracking is only for the Export/Import Tracking role (owner's decision,
- * 2026-12-24): the supply_chain role loses it, so it leaves the menu and the
- * addresses of every other Supply Chain user. Management keeps its read access.
+ * 2026-12-24): the supply_chain and management roles lose it, so it leaves
+ * their menu and its addresses are closed to them. Admin passes every check.
  * A permission ticked for one person in Portal Access stays.
  */
 return new class extends Migration
 {
-    private const NAMES = ['po_tracking.view', 'po_tracking.create', 'po_tracking.edit', 'po_tracking.delete', 'po_tracking.export'];
+    /** What the first PO Tracking migration gave these roles. */
+    private const GRANTED = [
+        'supply_chain' => ['po_tracking.view', 'po_tracking.create', 'po_tracking.edit', 'po_tracking.export'],
+        'management' => ['po_tracking.view', 'po_tracking.export'],
+    ];
 
     public function up(): void
     {
-        $this->change(fn (Role $role) => $role->permissions()->detach(
-            DB::table('permissions')->whereIn('name', self::NAMES)->where('guard_name', 'web')->pluck('id')->all()
-        ));
+        $ids = DB::table('permissions')->where('name', 'like', 'po_tracking.%')->where('guard_name', 'web')->pluck('id')->all();
+        $this->change(fn (Role $role) => $role->permissions()->detach($ids));
     }
 
     public function down(): void
     {
-        $this->change(fn (Role $role) => $role->givePermissionTo(['po_tracking.view', 'po_tracking.create', 'po_tracking.edit', 'po_tracking.export']));
+        $this->change(fn (Role $role) => $role->givePermissionTo(self::GRANTED[$role->name]));
     }
 
     private function change(callable $do): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $role = Role::where('name', 'supply_chain')->where('guard_name', 'web')->first();
-        if ($role) {
-            $do($role);
-        }
+        Role::whereIn('name', array_keys(self::GRANTED))->where('guard_name', 'web')->get()->each($do);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 };

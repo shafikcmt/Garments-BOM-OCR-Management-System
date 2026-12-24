@@ -1167,7 +1167,7 @@ A PO that already has another PDF is marked **Has another PDF. Revised?** and is
 
 After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, and delete a PDF they uploaded while no PO uses it, but not delete or cancel a PO. Every BOM / OCR screen and file stays closed to them, even with its address. This is also true if you switch on another module for them in Portal Access: see the next lines for a person who needs both.
 
-**Who sees PO Tracking:** only users with the role **Export/Import Tracking**, and Admin. Management can read and download. Other Supply Chain users do not see it in their menu and cannot open it. If one Supply Chain user needs both, keep their **Supply Chain** role and tick **PO Tracking** for that person in Portal Access.
+**Who sees PO Tracking:** only users with the role **Export/Import Tracking**, and Admin. Management and other Supply Chain users do not see it in their menu and cannot open it. If one Supply Chain user needs both, keep their **Supply Chain** role and tick **PO Tracking** for that person in Portal Access.
 
 ---
 
