@@ -1051,7 +1051,7 @@ PP Qty can be typed with a unit (for example *25 yds*); only the number is used.
 
 *Admin:* open **PRA Approval Steps** and use **Protect Workspace data once a PRA is created** to switch the two rules (after submit, after approval) on or off.
 
-**On the PRA preview:** if a line has a PP Qty, a **PP Qty billing** box appears above the sheet. Each line starts as **Free** (matching the Workspace). Choose **Billed** for a line and press **Update amount** to add its PP Qty for this PRA only; the Workspace is not changed. Every time a PRA is previewed or created, the Workspace amounts are recalculated first, so the PRA always shows the current figure.
+**On the PRA preview:** if a line has a PP Qty, a **PP Qty billing** box appears above the sheet. Each line starts with what the Workspace says (**Free** unless **PP Qty Free** is No). Choose **Billed** for a line and press **Update amount** to see the new amount. When you press **Create PRA**, your choice is also saved in the **PP Qty Free** column of the Workspace (**Billed** = No, **Free** = Yes), so the Workspace **PI Amount** and its total become the same as the PRA. A preview alone does not change the Workspace. Every time a PRA is previewed or created, the Workspace amounts are recalculated first, so the PRA always shows the current figure.
 
 **PRA screen look.** The PRA preview and the PRA page show the sheet with square, aligned boxes: buyer, season and the note in one box, the OCR box beside it at the same height, the Total PI Amount in a full-width bar that lines up with the table, and rows that light up when you point at them. This is only how it looks on screen; the printed PRA and the PDF keep their fixed format.
 

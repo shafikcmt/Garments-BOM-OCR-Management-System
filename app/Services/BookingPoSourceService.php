@@ -74,7 +74,7 @@ class BookingPoSourceService
         if ($bookingPo->excelRow) {
             $value = $this->sourceValueForRow($bookingPo->excelRow, $group);
 
-            if (! $this->isBlankValue($value)) {
+            if (! $this->isBlankForGroup($group, $value)) {
                 return $value;
             }
         }
@@ -112,7 +112,7 @@ class BookingPoSourceService
                     }
 
                     $value = trim((string) $cell->value);
-                    if ($this->isBlankValue($value)) {
+                    if ($this->isBlankForGroup($group, $value)) {
                         continue;
                     }
 
@@ -131,7 +131,7 @@ class BookingPoSourceService
             }
 
             $value = trim((string) $cell->value);
-            if ($this->isBlankValue($value)) {
+            if ($this->isBlankForGroup($group, $value)) {
                 continue;
             }
 
@@ -150,7 +150,7 @@ class BookingPoSourceService
             }
 
             $value = trim((string) $cell->value);
-            if ($this->isBlankValue($value)) {
+            if ($this->isBlankForGroup($group, $value)) {
                 continue;
             }
 
@@ -245,6 +245,17 @@ class BookingPoSourceService
         return \App\Support\Money::floorPi($rate * (($qty ?? 0) + $chargeablePp));
     }
 
+    /** Admin's default, read once: the pending list asks for it on every PO. */
+    private ?int $defaultPiDecimals = null;
+
+    /** Decimal places the Workspace keeps for this row's PI Amount. */
+    protected function piDecimalsFor(?ExcelRow $row): int
+    {
+        return $row?->pi_decimals !== null
+            ? (int) $row->pi_decimals
+            : ($this->defaultPiDecimals ??= \App\Support\PaymentRequestSettings::piDecimals());
+    }
+
     /**
      * Re-price one snapshot line for the PP Qty choice made on the PRA screen.
      *
@@ -263,7 +274,11 @@ class BookingPoSourceService
             return $line;
         }
 
-        $amount = $rate * ((float) ($line['qty'] ?? 0) + ($free ? 0.0 : $pp));
+        // Cut to the row's own decimals, exactly as the Workspace stores it.
+        $amount = \App\Support\Money::floorTo(
+            $rate * ((float) ($line['qty'] ?? 0) + ($free ? 0.0 : $pp)),
+            (int) ($line['pi_decimals'] ?? 2),
+        );
         $line['pp_free'] = $free;
         $line['pi_amount'] = $amount;
 
@@ -384,6 +399,7 @@ class BookingPoSourceService
             'pi_amount' => $piAmount,
             'pp_qty_number' => PpQty::number($this->sourceValueForBookingPo($bookingPo, 'pp_qty')),
             'pp_free' => PpQty::isFree($this->sourceValueForBookingPo($bookingPo, 'pp_free')),
+            'pi_decimals' => $this->piDecimalsFor($bookingPo->excelRow),
             'budget' => $budget,
             'savings' => $savings,
             'delivery_term' => $this->sourceValueForBookingPo($bookingPo, 'delivery_term'),
@@ -501,6 +517,7 @@ class BookingPoSourceService
             'pi_amount' => $amount,
             'pp_qty_number' => PpQty::number($read('pp_qty')),
             'pp_free' => PpQty::isFree($read('pp_free')),
+            'pi_decimals' => $isPrimary ? $base['pi_decimals'] : $this->piDecimalsFor($row),
             'budget' => $budget,
             'savings' => $savings,
             'pi_number' => $read('pi_number') ?: $primaryPiNumber,
@@ -1406,6 +1423,16 @@ class BookingPoSourceService
             'na', 'n_a', 'none', 'nil', 'no', 'not_available', 'pending', 'po_pending',
             'waiting_for_po', 'wait_for_po', 'blank', 'empty', '0', '-', '--', '.',
         ], true);
+    }
+
+    /**
+     * "No" and "0" mean "nothing entered" in most columns, but in PP Qty Free they
+     * are the answer that bills the PP Qty. Reading them as blank showed a billed
+     * line as Free on the PRA.
+     */
+    protected function isBlankForGroup(string $group, $value): bool
+    {
+        return $group === 'pp_free' ? trim((string) $value) === '' : $this->isBlankValue($value);
     }
 
     protected function isBlankValue($value): bool

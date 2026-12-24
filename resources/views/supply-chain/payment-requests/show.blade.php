@@ -289,9 +289,9 @@
         </div>
 
         @if($isPreview && ($ppLines ?? collect())->isNotEmpty())
-            {{-- PP QTY BILLING. PP Qty is normally billed with the booking qty;
-                 a supplier/buyer may provide it free. The creator decides per
-                 line here, the preview re-prices, and Create PRA saves it. --}}
+            {{-- PP QTY BILLING. PP Qty is free unless billed. The creator decides
+                 per line here, the preview re-prices, and Create PRA saves the
+                 choice on the PRA and in the Workspace's PP Qty Free column. --}}
             <div class="mx-auto mb-3 pra-no-print" style="max-width:1120px;">
                 <form method="GET" action="{{ route('supply_chain.payment_requests.preview') }}" id="ppChoiceForm" class="card border-0 shadow-sm rounded-3">
                     @foreach($bookingPoIds as $bookingPoId)
@@ -304,7 +304,7 @@
                             <div class="fw-bold"><i class="bi bi-calculator me-1" aria-hidden="true"></i> PP Qty billing</div>
                             <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Update amount</button>
                         </div>
-                        <div class="small text-muted mb-2">PI Amount is PI Rate &times; Materials Ordered, the same as the Workspace. PP Qty is <strong>Free</strong> (not added) unless you choose <strong>Billed</strong> for a line.</div>
+                        <div class="small text-muted mb-2">PI Amount is PI Rate &times; Materials Ordered, the same as the Workspace. PP Qty is <strong>Free</strong> (not added) unless you choose <strong>Billed</strong> for a line. When you create the PRA, your choice is saved to the Workspace and its PI Amount updates to match.</div>
                         <div class="table-responsive">
                             <table class="table table-sm align-middle mb-0">
                                 <thead>
