@@ -245,6 +245,7 @@ class ExcelFileController extends Controller
         $lockedRowInfo = $this->poLockedRowInfoForUser($rows->getCollection(), $user);
         $lockedRowIds = $lockedRowInfo->keys()->flip();
         $praCellLocks = $this->praCellLocksForUser($rows->getCollection()->pluck('id')->all(), $user);
+        $rowPpInfo = $this->rowPpInfo($rows->getCollection()->pluck('id')->all());
 
         if (request('notification')) {
             AppNotification::where('id', request('notification'))
@@ -372,6 +373,7 @@ class ExcelFileController extends Controller
             'lockedRowIds',
             'lockedRowInfo',
             'praCellLocks',
+            'rowPpInfo',
             'isFileLockedForUser',
             'isBuyerLockedForUser',
             'fileLockInfo',
@@ -2710,6 +2712,33 @@ class ExcelFileController extends Controller
     }
 
     /**
+     * PP Qty facts of these rows for the on-screen PI Amount. The screen can only
+     * read the columns it shows, and a buyer's column view may hide PP Qty or PP Qty
+     * Free; without this it would recalculate a billed line as free.
+     *
+     * @param  array<int, int>  $rowIds
+     * @return array<int, array{qty: ?string, free: ?string, pra: ?float}>
+     */
+    private function rowPpInfo(array $rowIds): array
+    {
+        $lookup = $this->buildHeaderIdLookup(ExcelHeader::where('is_active', true)->orderBy('position')->get());
+        $groups = ['qty' => ['pp_qty', 'p_p_qty', 'pp_quantity'], 'free' => ['pp_qty_free', 'pp_free', 'free_pp_qty']];
+        $headerIds = collect($groups)->flatten()->map(fn ($key) => $lookup[$key] ?? null)->filter()->unique()->all();
+        $cells = ExcelCell::whereIn('row_id', $rowIds)->whereIn('header_id', $headerIds)->get()->groupBy('row_id');
+        $pra = \App\Support\PraPpBilling::forRows($rowIds);
+
+        return collect($rowIds)->mapWithKeys(function ($id) use ($cells, $lookup, $groups, $pra) {
+            $map = ($cells[$id] ?? collect())->keyBy('header_id')->all();
+
+            return [$id => [
+                'qty' => $this->valAny($map, $lookup, $groups['qty']),
+                'free' => $this->valAny($map, $lookup, $groups['free']),
+                'pra' => $pra[$id] ?? null,
+            ]];
+        })->all();
+    }
+
+    /**
      * Set the PP Qty Free cell of these rows (Yes = free, No = billed), logged like
      * any Workspace edit. A cell that already means the same is left as typed. Uses
      * the header lookup of recalculateFile(), which reads the cell back; the caller
@@ -2792,6 +2821,7 @@ class ExcelFileController extends Controller
             : collect();
 
         $praByPi = $this->praDatesByPiNumber($excelFile);
+        $praBilledPp = \App\Support\PraPpBilling::forFile((int) $excelFile->id);
         $previousFormulaKey = null;
 
         foreach ($this->rowsWithCells($excelFile) as $row) {
@@ -2964,8 +2994,9 @@ class ExcelFileController extends Controller
 
             // PP Qty is NOT billed by default (PI Amount = rate x Materials Ordered);
             // it is added only when the PP Qty Free column says No / Billed. Same rule
-            // as App\Support\PpQty and the Workspace screen.
-            $chargeablePpQty = \App\Support\PpQty::chargeable(
+            // as App\Support\PpQty and the Workspace screen. A row on a live PRA uses
+            // what that PRA billed, so both always show the same amount.
+            $chargeablePpQty = $praBilledPp[(int) $row->id] ?? \App\Support\PpQty::chargeable(
                 $this->valAny($cellMap, $headerIdByKey, ['pp_qty', 'p_p_qty', 'pp_quantity']),
                 $this->valAny($cellMap, $headerIdByKey, ['pp_qty_free', 'pp_free', 'free_pp_qty']),
             );
