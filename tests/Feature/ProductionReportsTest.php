@@ -434,7 +434,10 @@ it('replaces the month\'s shipment plan so a style that moved date is not counte
     $import([['2026-12-10', 'S1', 100, 100], ['2026-12-28', 'S2', 200, 0], ['2027-01-02', 'S3', 5, 0]], [['2026-12-10', 1000], ['2026-12-28', 2000]]);
 
     ProductionDprEntry::create(['report_date' => '2026-12-23', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 90, 'source' => 'upload', 'status' => 'approved']);
-    $ship = app(\App\Services\ProductionDailySummary::class)->build('2026-12-23')['overview']['ship'] ?? null;
+    $built = app(\App\Services\ProductionDailySummary::class)->build('2026-12-23');
+    $ship = $built['overview']['ship'];
+    // The card shows the sheet's Grand Total (whole month, here plus the row typed by hand).
+    expect(collect($built['cards']['tiles'])->firstWhere('key', 'shipped'))->toMatchArray(['value' => '100', 'of' => 'of 310', 'delta' => '−210 not shipped', 'status' => 'Watch']);
 
     expect(\App\Models\ProductionShipmentRow::orderBy('ex_factory_date')->pluck('style')->all())->toBe(['HAND', 'S1', 'S2', 'S3', 'JAN'])
         ->and((float) \App\Models\ProductionShipmentFob::sum('plan_fob'))->toBe(3000.0)
