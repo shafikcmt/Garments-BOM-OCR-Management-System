@@ -295,6 +295,36 @@ class ProductionReportController extends Controller
         return redirect()->route('production_reports.upload', ['upload' => $upload->id]);
     }
 
+    /**
+     * The shipment workbook is the whole plan of its month, so a new file replaces the old one.
+     * Saving row by row is not enough: when a style moves to another ex-factory date, its row on
+     * the old date would stay and its order quantity would be counted twice.
+     *
+     * The month with the most rows is cleared fully. For any other month only the dates in the
+     * file are cleared, so one stray date cannot wipe a month that came from another file. Rows
+     * typed by hand are kept.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function clearOldShipmentPlan(array $rows): void
+    {
+        foreach (['style' => ProductionShipmentRow::where('source', 'upload'), 'fob' => ProductionShipmentFob::query()] as $kind => $query) {
+            $dates = collect($rows)->where('kind', $kind)->pluck('ex_factory_date');
+            if ($dates->isEmpty()) {
+                continue; // that sheet was not in the file, keep what we have
+            }
+
+            $month = Carbon::parse($dates->countBy(fn ($d) => substr($d, 0, 7))->sortDesc()->keys()->first().'-01');
+
+            $query->where(function ($q) use ($month, $dates) {
+                $q->where(fn ($m) => $m->whereDate('ex_factory_date', '>=', $month->toDateString())->whereDate('ex_factory_date', '<=', $month->copy()->endOfMonth()->toDateString()));
+                foreach ($dates->unique()->reject(fn ($d) => str_starts_with($d, $month->format('Y-m'))) as $d) {
+                    $q->orWhereDate('ex_factory_date', $d);
+                }
+            })->delete();
+        }
+    }
+
     public function uploadConfirm(Request $request, ProductionReportUpload $upload)
     {
         abort_unless(ProductionReportUpload::mayUpload($request->user(), $upload->type), 403);
@@ -307,6 +337,10 @@ class ProductionReportController extends Controller
             $parsed = $this->import->parse($upload->type, Storage::disk('local')->path($upload->path));
 
             DB::transaction(function () use ($parsed, $upload, $request) {
+                if ($upload->type === 'shipment') {
+                    $this->clearOldShipmentPlan($parsed['rows']);
+                }
+
                 foreach ($parsed['rows'] as $row) {
                     if ($upload->type === 'dhu') {
                         ProductionDhuEntry::updateOrCreate(

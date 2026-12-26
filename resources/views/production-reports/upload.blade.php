@@ -29,7 +29,7 @@
                 <thead><tr>@foreach(array_keys($preview['rows'][0] ?? []) as $h)<th>{{ str_replace('_', ' ', ucfirst($h)) }}</th>@endforeach</tr></thead>
                 <tbody>@foreach($preview['rows'] as $row)<tr>@foreach($row as $v)<td>{{ is_array($v) ? implode(", ", array_map(fn ($n, $c) => "$n $c", array_keys($v), $v)) : $v }}</td>@endforeach</tr>@endforeach</tbody>
             </table></div>
-            <p class="small text-muted">Showing the first {{ count($preview['rows']) }} rows. Rows for the same date, line and style are replaced; nothing else is deleted.</p>
+            <p class="small text-muted">Showing the first {{ count($preview['rows']) }} rows. {{ $pending->type === 'shipment' ? 'This file replaces the shipment plan uploaded before for the same month. Rows added by hand stay.' : 'Rows for the same date, line and style are replaced; nothing else is deleted.' }}</p>
         </div></div>
     @else
         <div class="card mb-3"><div class="card-body">

@@ -404,7 +404,7 @@ class ProductionOverviewService
         }
 
         $sew = $d['sewing'];
-        $su = $d['ship']['upto'];
+        $sm = $d['ship']['month'];
         $dhu = $d['dhu'];
         $n = fn ($v) => number_format((float) $v);
         $qty = function (string $key, string $label, string $icon, bool $has, int $act, int $plan, ?float $pct, int $var, string $varText) use ($n) {
@@ -420,7 +420,13 @@ class ProductionOverviewService
             $st = $k === 'sewing' ? ['has' => true, 'actual' => $sew['output'], 'plan' => $sew['plan'], 'pct' => $sew['pct'], 'var' => $sew['var']] : ($d['stages'][$k] ?? ['has' => false, 'actual' => 0, 'plan' => 0, 'pct' => null, 'var' => 0]);
             $tiles[] = $qty($k, $label, $icon, (bool) $st['has'], (int) $st['actual'], (int) $st['plan'], $st['pct'], (int) $st['var'], 'vs plan');
         }
-        $tiles[] = $qty('shipped', 'Shipped', 'truck', $su['order'] > 0, $su['ship'], $su['order'], $su['pct'], $su['var'], 'not shipped');
+        // The figures are the Grand Total of the shipment sheet (whole month). The status looks only at
+        // the ex-factory dates already due, or the card would read Behind until the last day of the month.
+        $shipped = $qty('shipped', 'Shipped', 'truck', $sm['order'] > 0, $sm['ship'], $sm['order'], $sm['pct'], $sm['ship'] - $sm['order'], 'not shipped');
+        if ($shipped['has']) {
+            [$shipped['status'], $shipped['tone']] = $d['ship']['upto']['order'] > 0 ? self::status($d['ship']['upto']['pct']) : ['Not due yet', 'secondary'];
+        }
+        $tiles[] = $shipped;
 
         $gap = $sew['eff_gap'];
         $effTone = $gap === null ? 'secondary' : ($gap >= -0.5 ? 'success' : ($gap >= -3 ? 'warning' : 'danger'));
