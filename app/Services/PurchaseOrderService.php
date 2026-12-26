@@ -498,10 +498,12 @@ class PurchaseOrderService
      *
      * @param  array<string, mixed>  $data   header fields
      * @param  array<int|string, array<string, mixed>>  $lines  item id => [qty, rate, due_on, remarks]
-     * @param  bool  $allowOver  the user ticked "Allow more than the requisition": a quantity above
-     *                           what the requisition still needs is accepted (e.g. a full pack or box)
+     *
+     * A quantity above what the requisition still needs is accepted (a full pack or box, a
+     * supplier's minimum); the edit screen only warns. The To Purchase list and the requisition
+     * status already treat an over-ordered line as fully covered.
      */
-    public function update(GsPurchaseOrder $po, array $data, ?User $user = null, array $lines = [], ?string $reason = null, bool $allowOver = false): GsPurchaseOrder
+    public function update(GsPurchaseOrder $po, array $data, ?User $user = null, array $lines = [], ?string $reason = null): GsPurchaseOrder
     {
         $amending = ! $po->isDraft();
 
@@ -540,10 +542,6 @@ class PurchaseOrderService
             $got = (float) ($received[$item->id] ?? 0);
             if ($qty + 0.00005 < $got) {
                 throw ValidationException::withMessages(['lines' => $label.': Store has already received '.rtrim(rtrim(number_format($got, 4, '.', ''), '0'), '.').', so the quantity cannot go below that.']);
-            }
-            $max = $this->maxQtyFor($item);
-            if (! $allowOver && $max !== null && $qty > $max + 0.00005) {
-                throw ValidationException::withMessages(['lines' => $label.': the requisition needs only '.rtrim(rtrim(number_format($max, 4, '.', ''), '0'), '.').'. To order more, tick "Allow more than the requisition".']);
             }
 
             foreach (['qty' => [(float) $item->qty, $qty], 'rate' => [(float) $item->rate, $rate]] as $field => [$was, $now]) {

@@ -1427,22 +1427,20 @@ it('saves PO wordings once, offers them as a dropdown, and starts new POs from t
 });
 
 
-it('orders more than the requisition on a PO edit only when Allow more than the requisition is ticked', function () {
+it('lets a PO edit order more than the requisition needs, with a warning on screen only', function () {
     $cs = gpApprovedCs();
     $maker = gpUser();
     $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs));
     $po = GsPurchaseOrder::with('items')->firstOrFail();
     $line = $po->items->first();
-    $over = (string) ((float) $line->qty + 1);
-    $payload = ['po_date' => '2026-10-25', 'lines' => [$line->id => ['qty' => $over, 'rate' => (string) $line->rate]]];
+    $over = (float) $line->qty + 1;
 
-    $this->actingAs($maker)->get(route('store.purchasing.po.edit', $po))->assertOk()->assertSee('Allow more than the requisition');
+    $this->actingAs($maker)->get(route('store.purchasing.po.edit', $po))->assertOk()->assertSee('More than requisition');
 
-    $this->actingAs($maker)->put(route('store.purchasing.po.update', $po), $payload)
-        ->assertSessionHasErrors(['lines']);
-    expect((float) $line->fresh()->qty)->toBe((float) $line->qty);
+    $this->actingAs($maker)->put(route('store.purchasing.po.update', $po), [
+        'po_date' => '2026-10-25',
+        'lines' => [$line->id => ['qty' => (string) $over, 'rate' => (string) $line->rate]],
+    ])->assertSessionHasNoErrors();
 
-    $this->actingAs($maker)->put(route('store.purchasing.po.update', $po), $payload + ['allow_over' => '1'])
-        ->assertSessionHasNoErrors();
-    expect((float) $line->fresh()->qty)->toBe((float) $over);
+    expect((float) $line->fresh()->qty)->toBe($over);
 });

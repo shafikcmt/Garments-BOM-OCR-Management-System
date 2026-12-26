@@ -258,7 +258,6 @@ class InternalPurchaseOrderController extends Controller
             'lines.*.due_on' => ['nullable', 'string', 'max:60'],
             'lines.*.remarks' => ['nullable', 'string', 'max:500'],
             'amend_reason' => ['nullable', 'string', 'max:500'],
-            'allow_over' => ['nullable', 'boolean'],
         ]);
 
         // Terms of Delivery print in a fixed box: five lines at most.
@@ -267,7 +266,7 @@ class InternalPurchaseOrderController extends Controller
             return back()->withInput()->withErrors(['delivery_terms' => 'Terms of delivery can have up to 5 lines.']);
         }
 
-        $this->service->update($order, \Illuminate\Support\Arr::except($data, ['lines', 'amend_reason', 'allow_over']), $request->user(), $data['lines'] ?? [], $data['amend_reason'] ?? null, (bool) ($data['allow_over'] ?? false));
+        $this->service->update($order, \Illuminate\Support\Arr::except($data, ['lines', 'amend_reason']), $request->user(), $data['lines'] ?? [], $data['amend_reason'] ?? null);
 
         return redirect()->route('store.purchasing.po.show', $order)->with('success', $order->po_no.' saved.');
     }
