@@ -26,6 +26,9 @@ use Maatwebsite\Excel\Facades\Excel;
  */
 class ProductionReportController extends Controller
 {
+    /** Largest Excel file accepted. The upload screen shows the same limit. */
+    private const UPLOAD_MAX_KB = 20480;
+
     public function __construct(private ProductionReportService $reports, private ProductionReportImport $import)
     {
     }
@@ -249,7 +252,7 @@ class ProductionReportController extends Controller
         }
 
         $bytes = fn (string $v) => (int) $v * match (strtoupper(substr(trim($v), -1))) { 'G' => 1073741824, 'M' => 1048576, 'K' => 1024, default => 1 };
-        $limit = min($bytes((string) ini_get('upload_max_filesize')) ?: PHP_INT_MAX, $bytes((string) ini_get('post_max_size')) ?: PHP_INT_MAX);
+        $limit = min($bytes((string) ini_get('upload_max_filesize')) ?: PHP_INT_MAX, $bytes((string) ini_get('post_max_size')) ?: PHP_INT_MAX, self::UPLOAD_MAX_KB * 1024);
 
         return view('production-reports.upload', [
             'limitBytes' => $limit, 'limitMb' => round($limit / 1048576, 1),
@@ -263,7 +266,7 @@ class ProductionReportController extends Controller
     {
         $data = $request->validate([
             'type' => ['required', 'in:'.implode(',', ProductionReportUpload::allowedTypes($request->user()))],
-            'file' => ['required', 'file', 'mimes:xlsx,xlsm', 'max:20480'],
+            'file' => ['required', 'file', 'mimes:xlsx,xlsm', 'max:'.self::UPLOAD_MAX_KB],
         ], ['file.mimes' => 'Upload an Excel file (.xlsx).']);
 
         $file = $request->file('file');

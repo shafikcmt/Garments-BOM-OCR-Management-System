@@ -1600,7 +1600,7 @@ The missing-data alert asks for DPR and DHU on every day that has a Line Plan. I
 
 ### Option A: Upload your Excel file
 1. Open **Production Reports**, then **Upload Excel**.
-2. Choose the report and your .xlsx file, then press **Upload and preview**. The list shows only the reports you are allowed to upload.
+2. Choose the report. Drag your Excel file into the box, or click the box and choose it (.xlsx or .xlsm, up to 20 MB). The box shows the file name and size; press **Remove** to pick another file. Then press **Upload and preview**. The list shows only the reports you are allowed to upload.
 3. Check the preview and any yellow warnings.
 4. Press **Import** to save, or **Cancel** to throw the upload away. Nothing is saved until you press Import.
 5. Uploading the same dates again replaces the rows for the same date, line and style. Nothing else is deleted.

@@ -33,13 +33,25 @@
         </div></div>
     @else
         <div class="card mb-3"><div class="card-body">
-            <form method="POST" action="{{ route('production_reports.upload.store') }}" enctype="multipart/form-data" class="row g-3 align-items-start">
+            <form method="POST" action="{{ route('production_reports.upload.store') }}" enctype="multipart/form-data" class="gx-upload-row" id="uForm">
                 @csrf
-                <div class="col-md-3"><label class="form-label small mb-1" for="uType">Report</label>
-                    <select id="uType" name="type" class="form-select form-select-sm">@foreach($types as $k => $label)<option value="{{ $k }}" @selected(old('type', $selectedType) === $k)>{{ $label }}</option>@endforeach</select></div>
-                <div class="col-md-6"><label class="form-label small mb-1" for="uFile">Excel file (.xlsx)</label><input id="uFile" type="file" name="file" accept=".xlsx,.xlsm" class="form-control form-control-sm" required data-limit="{{ $limitBytes }}"><div id="uFileMsg" class="small text-danger mt-1" role="alert"></div><div class="form-text">Largest file this server accepts: {{ $limitMb }} MB.</div></div>
-                <div class="col-md-3 pt-md-4 mt-md-1"><button class="btn btn-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>Upload and preview</button></div>
-                @error('file')<div class="col-12 text-danger small">{{ $message }}</div>@enderror
+                <div>
+                    <label class="form-label" for="uType">Report</label>
+                    <select id="uType" name="type" class="form-select">@foreach($types as $k => $label)<option value="{{ $k }}" @selected(old('type', $selectedType) === $k)>{{ $label }}</option>@endforeach</select>
+                </div>
+                <div>
+                    <label class="form-label" for="uFile">Excel file</label>
+                    {{-- The real input lies invisibly over the box, so a click opens the picker and a dropped file lands on it. --}}
+                    <div class="gx-dropzone" id="uDrop">
+                        <input type="file" name="file" id="uFile" accept=".xlsx,.xlsm" required aria-describedby="uFileMsg" data-limit="{{ $limitBytes }}">
+                        <i class="bi bi-cloud-arrow-up" id="uIcon" aria-hidden="true"></i>
+                        <span class="gx-upload-row-name" id="uName">Drag your Excel file here, or <span class="gx-upload-row-link">choose a file</span></span>
+                        <span class="gx-dropzone-hint" id="uHint">.xlsx or .xlsm, up to {{ $limitMb }} MB</span>
+                        <button type="button" class="btn btn-sm btn-outline-danger" id="uRemove" hidden><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Remove</button>
+                    </div>
+                </div>
+                <button class="btn btn-primary" id="uSubmit"><i class="bi bi-eye me-2" aria-hidden="true"></i>Upload and preview</button>
+                <div id="uFileMsg" class="gx-upload-row-msg" role="alert">{{ $errors->first('file') ?: $errors->first('type') }}</div>
             </form>
         </div></div>
     @endif
@@ -49,7 +61,7 @@
         <div class="table-responsive"><table class="table table-sm mb-0">
             <thead><tr><th>When</th><th>Report</th><th>File</th><th class="text-end">Rows</th><th>Status</th><th>By</th></tr></thead>
             <tbody>@forelse($recent as $u)
-                <tr><td>{{ $u->created_at->format('d M Y H:i') }}</td><td>{{ $u->typeLabel() }}</td><td>{{ $u->original_name }}</td><td class="text-end">{{ $u->row_count }}</td>
+                <tr><td>{{ $u->created_at->local()->dmyTime() }}</td><td>{{ $u->typeLabel() }}</td><td>{{ $u->original_name }}</td><td class="text-end">{{ $u->row_count }}</td>
                     <td><span class="badge text-bg-{{ ['imported' => 'success', 'pending' => 'warning', 'cancelled' => 'secondary'][$u->status] ?? 'secondary' }}">{{ ucfirst($u->status) }}</span></td><td>{{ $u->uploader?->name ?? '—' }}</td></tr>
             @empty<tr><td colspan="6" class="text-center text-muted py-3">No uploads yet.</td></tr>@endforelse
             </tbody></table></div>
@@ -59,12 +71,41 @@
 
 @section('scripts')
 <script>
-    document.getElementById('uFile')?.addEventListener('change', function () {
-        var f = this.files[0], msg = document.getElementById('uFileMsg');
-        if (f && f.size > Number(this.dataset.limit)) {
-            msg.textContent = 'This file is ' + (f.size / 1048576).toFixed(1) + ' MB, but the server accepts only ' + (this.dataset.limit / 1048576).toFixed(1) + ' MB. Ask IT to raise upload_max_filesize and post_max_size, or remove old sheets from the workbook.';
-            this.value = '';
-        } else { msg.textContent = ''; }
-    });
+    (function () {
+        const form = document.getElementById('uForm');
+        if (!form) return;
+        const [input, drop, icon, name, hint, remove, submit, msg] = ['uFile', 'uDrop', 'uIcon', 'uName', 'uHint', 'uRemove', 'uSubmit', 'uFileMsg'].map(id => document.getElementById(id));
+        const emptyName = name.innerHTML, emptyHint = hint.textContent, submitLabel = submit.innerHTML;
+        const mb = bytes => (bytes / 1048576).toFixed(1) + ' MB';
+
+        function show() {
+            const f = input.files[0];
+            drop.classList.toggle('has-file', !!f);
+            icon.className = 'bi ' + (f ? 'bi-file-earmark-excel' : 'bi-cloud-arrow-up');
+            if (f) { name.textContent = f.name; } else { name.innerHTML = emptyName; }
+            hint.textContent = !f ? emptyHint : (f.size >= 1048576 ? mb(f.size) : Math.max(1, Math.round(f.size / 1024)) + ' KB');
+            remove.hidden = !f;
+        }
+        input.addEventListener('change', function () {
+            const f = input.files[0], limit = Number(input.dataset.limit);
+            msg.textContent = '';
+            if (f && !/\.(xlsx|xlsm)$/i.test(f.name)) {
+                msg.textContent = 'Choose an Excel file (.xlsx or .xlsm).';
+            } else if (f && f.size > limit) {
+                msg.textContent = 'This file is ' + mb(f.size) + '. The largest file accepted is ' + mb(limit) + '. Remove old sheets from the workbook and try again.';
+            }
+            if (msg.textContent) input.value = '';
+            show();
+        });
+        remove.addEventListener('click', function () { input.value = ''; msg.textContent = ''; show(); input.focus(); });
+        ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, () => drop.classList.add('is-dragging')));
+        ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, () => drop.classList.remove('is-dragging')));
+        form.addEventListener('submit', function () {
+            submit.disabled = true;
+            submit.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Reading file…';
+        });
+        // Back button: the browser may bring the page back with the file still chosen.
+        window.addEventListener('pageshow', function () { submit.disabled = false; submit.innerHTML = submitLabel; show(); });
+    })();
 </script>
 @endsection
