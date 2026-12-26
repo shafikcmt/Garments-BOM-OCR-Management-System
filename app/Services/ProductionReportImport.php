@@ -27,6 +27,8 @@ class ProductionReportImport
             return $this->dhu(new XlsxLite($path));
         }
 
+        $this->allowLargeWorkbook();
+
         $reader = IOFactory::createReaderForFile($path);
         $reader->setReadDataOnly(false); // date formats are needed to tell a date from a number
 
@@ -67,6 +69,23 @@ class ProductionReportImport
                 : ($type === 'dpr' ? $this->merged($result, ['report_date', 'line_no', 'style'], ['plan_qty', 'output_qty']) : $result);
         } finally {
             $book->disconnectWorksheets();
+        }
+    }
+
+    /**
+     * The DPR workbook gains a sheet every day and is read whole, so late in the month it
+     * can need more than the 128 MB PHP gives a web request by default. Running out is a
+     * fatal error (a 500 page), not an exception the upload could report. Raised for this
+     * request only, and never lowered.
+     */
+    private function allowLargeWorkbook(): void
+    {
+        @set_time_limit(180);
+
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+
+        if ($limit > 0 && $limit < 768 * 1024 ** 2) {
+            @ini_set('memory_limit', '768M');
         }
     }
 

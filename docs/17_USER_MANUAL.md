@@ -1613,6 +1613,8 @@ The missing-data alert asks for DPR and DHU on every day that has a Line Plan. I
 
 **File too big?** The Upload page shows the largest file the server accepts. If your Excel is bigger, the page tells you before uploading. Ask IT to raise `upload_max_filesize` and `post_max_size` (the monthly DHU workbook is about 9 MB), or remove old sheets from the workbook.
 
+**The DPR workbook grows every day.** Upload the whole month file as usual; the system gives a large workbook extra memory while it reads it. If the upload still shows an error page, remove the sheets of days already imported from a copy of the file, keep the "Build up" sheet, and upload the copy. Days imported before stay as they are.
+
 ### Line Plan
 Open **Line Plan**, pick the month and add a row (date, line, buyer, style, plan quantity). Rows that came from an Excel upload can only be replaced by uploading again.
 
