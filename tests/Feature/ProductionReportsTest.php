@@ -391,3 +391,13 @@ it('raises a low memory limit before reading a DPR workbook, and never lowers a 
         @unlink($path);
     }
 });
+
+it('shows the real upload size limit and the upload time in local time', function () {
+    $u = prodUser(['production_reports.upload.create']);
+    $up = ProductionReportUpload::create(['type' => 'dpr', 'original_name' => 'x.xlsx', 'path' => 'production-reports/none.xlsx', 'status' => 'imported', 'row_count' => 1, 'uploaded_by' => $u->id]);
+    $up->forceFill(['created_at' => '2026-12-22 08:32:00'])->save();
+
+    preg_match('/data-limit="(\d+)"/', $this->actingAs($u)->get(route('production_reports.upload'))->assertOk()->assertSee('22-DEC-2026, 02:32 PM')->getContent(), $m);
+
+    expect((int) $m[1])->toBeGreaterThan(0)->toBeLessThanOrEqual(20480 * 1024);
+});
