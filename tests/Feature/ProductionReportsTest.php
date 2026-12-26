@@ -366,3 +366,28 @@ it('skips a marked off day in the missing-data alert, and only a plan editor can
     $this->actingAs($editor)->delete(route('production_reports.off_days.destroy', \App\Models\ProductionOffDay::first()))->assertRedirect();
     expect(app(ProductionDataGaps::class)->for(['dpr'], $now)['dpr']['raw_days'])->toBe(['2026-12-16', '2026-12-17']);
 });
+
+it('raises a low memory limit before reading a DPR workbook, and never lowers a higher one', function () {
+    $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet;
+    $sheet = $book->getActiveSheet()->setTitle('1-Dec');
+    $sheet->setCellValue('A1', '2026-12-01');
+    $sheet->fromArray([['Line no.', 'Buyer', 'Style', 'Build up', 'Production'], [1, 'X', 'S1', 100, 90]], null, 'A3');
+    $path = tempnam(sys_get_temp_dir(), 'dpr').'.xlsx';
+    \PhpOffice\PhpSpreadsheet\IOFactory::createWriter($book, 'Xlsx')->save($path);
+
+    $before = ini_get('memory_limit');
+
+    try {
+        ini_set('memory_limit', '512M');
+        $parsed = app(\App\Services\ProductionReportImport::class)->parse('dpr', $path);
+        expect($parsed['rows'])->toHaveCount(1)->and($parsed['rows'][0]['output_qty'])->toBe(90)
+            ->and(ini_get('memory_limit'))->toBe('768M');
+
+        ini_set('memory_limit', '1G');
+        app(\App\Services\ProductionReportImport::class)->parse('dpr', $path);
+        expect(ini_get('memory_limit'))->toBe('1G');
+    } finally {
+        ini_set('memory_limit', $before);
+        @unlink($path);
+    }
+});
