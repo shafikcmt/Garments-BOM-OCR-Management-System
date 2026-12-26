@@ -401,3 +401,43 @@ it('shows the real upload size limit and the upload time in local time', functio
 
     expect((int) $m[1])->toBeGreaterThan(0)->toBeLessThanOrEqual(20480 * 1024);
 });
+
+it('replaces the month\'s shipment plan so a style that moved date is not counted twice', function () {
+    \Illuminate\Support\Facades\Storage::fake('local');
+    $u = prodUser(['production_reports.upload.create']);
+
+    $import = function (array $styles, array $fob) use ($u) {
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet;
+        $xl = fn (string $d) => \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel(new DateTime($d));
+        $month = $book->getActiveSheet()->setTitle('Month wise');
+        $month->fromArray([['Ex-Factory Date', 'IHOD', 'Buyer', 'Style', 'Shipment', 'Order QTY', 'Cutting', 'Input', 'Output', 'Pack', 'Ship QTY']]);
+        foreach ($styles as $i => [$date, $style, $order, $ship]) {
+            $month->fromArray([[$xl($date), null, 'Macys', $style, 'Ship', $order, 0, 0, 0, 0, $ship]], null, 'A'.($i + 2), true);
+            $month->getStyle('A'.($i + 2))->getNumberFormat()->setFormatCode('m/d/yyyy');
+        }
+        $summary = $book->createSheet()->setTitle('Summary');
+        foreach ($fob as $i => [$date, $plan]) {
+            $summary->fromArray([[$xl($date), 'CONFIRMED', 'Ship', $plan, 0]], null, 'A'.($i + 2), true);
+            $summary->getStyle('A'.($i + 2))->getNumberFormat()->setFormatCode('m/d/yyyy');
+        }
+        $path = \Illuminate\Support\Facades\Storage::disk('local')->path('plan.xlsx');
+        \PhpOffice\PhpSpreadsheet\IOFactory::createWriter($book, 'Xlsx')->save($path);
+        $up = ProductionReportUpload::create(['type' => 'shipment', 'original_name' => 'plan.xlsx', 'path' => 'plan.xlsx', 'status' => 'pending', 'row_count' => count($styles), 'uploaded_by' => $u->id]);
+        $this->actingAs($u)->post(route('production_reports.upload.confirm', $up))->assertRedirect();
+    };
+
+    \App\Models\ProductionShipmentRow::create(['ex_factory_date' => '2026-12-05', 'buyer' => 'X', 'style' => 'HAND', 'order_qty' => 10, 'source' => 'entry']);
+    \App\Models\ProductionShipmentRow::create(['ex_factory_date' => '2027-01-20', 'buyer' => 'X', 'style' => 'JAN', 'order_qty' => 70, 'source' => 'upload']);
+
+    $import([['2026-12-10', 'S1', 100, 0], ['2026-12-12', 'S2', 200, 0]], [['2026-12-10', 1000], ['2026-12-12', 2000]]);
+    // S2 moves to 28 Dec, and one row carries a January date.
+    $import([['2026-12-10', 'S1', 100, 100], ['2026-12-28', 'S2', 200, 0], ['2027-01-02', 'S3', 5, 0]], [['2026-12-10', 1000], ['2026-12-28', 2000]]);
+
+    ProductionDprEntry::create(['report_date' => '2026-12-23', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 90, 'source' => 'upload', 'status' => 'approved']);
+    $ship = app(\App\Services\ProductionDailySummary::class)->build('2026-12-23')['overview']['ship'] ?? null;
+
+    expect(\App\Models\ProductionShipmentRow::orderBy('ex_factory_date')->pluck('style')->all())->toBe(['HAND', 'S1', 'S2', 'S3', 'JAN'])
+        ->and((float) \App\Models\ProductionShipmentFob::sum('plan_fob'))->toBe(3000.0)
+        ->and($ship['upto']['order'])->toBe(110)
+        ->and($ship['upto']['ship'])->toBe(100);
+});

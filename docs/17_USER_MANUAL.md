@@ -1635,6 +1635,8 @@ DHU means defects found per 100 pieces checked. The factory goal is below 5%.
 ### Shipment Plan
 1. Upload Excel, choose "Style Wise Shipment Plan". The "Month wise" sheet gives the style rows; the "Summary" sheet gives the planned and shipped FOB for each date.
 2. Open **Shipment** to see shipped against ordered, what is still to ship, FOB shipped against FOB planned, each ex-factory date, and each buyer. A date whose ex-factory day has passed but is not fully shipped shows as **Open**.
+   - **A new file replaces the old plan of that month.** If a style moved to another ex-factory date or was taken out of the sheet, its old row goes away, so the order quantity is the same as the sheet's **Order QTY**. Rows added by hand stay.
+   - On the Overview and in the daily mail, the **Shipped** card compares **Ship QTY** with the **Order QTY** of the ex-factory dates up to the report date, not of the whole month.
 3. To add or correct a row by hand, use "Add or update a shipment row". Rows from an Excel upload can only be replaced by uploading again.
 
 ### Daily summary mail to management
