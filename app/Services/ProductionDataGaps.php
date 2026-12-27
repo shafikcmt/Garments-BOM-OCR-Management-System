@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ProductionDhuEntry;
 use App\Models\ProductionDprEntry;
 use App\Models\ProductionLinePlan;
+use App\Models\ProductionMachineEntry;
 use App\Models\ProductionShipmentRow;
 use App\Models\User;
 use Carbon\Carbon;
@@ -29,6 +30,7 @@ class ProductionDataGaps
         'dpr' => 'production_reports.dpr.view',
         'dhu' => 'production_reports.dhu.view',
         'shipment' => 'production_reports.shipment.view',
+        'machine' => 'production_reports.machine.view',
     ];
 
     /**
@@ -55,7 +57,7 @@ class ProductionDataGaps
         if (in_array('line_plan', $types, true)) {
             $last = ProductionLinePlan::where('plan_qty', '>', 0)->max('plan_date');
             if (! $last) {
-                $out['line_plan'] = $this->row('Line Plan', 'No Line Plan has been entered yet.', [], 'production_reports.plan');
+                $out['line_plan'] = $this->row('Line Plan', 'No Line Plan has been added yet.', [], 'production_reports.plan');
             } elseif (Carbon::parse($last)->lt($today)) {
                 $out['line_plan'] = $this->row('Line Plan', 'The Line Plan ends on '.Carbon::parse($last)->format('j M').'. Add the plan for today onwards.', [], 'production_reports.plan');
             }
@@ -70,7 +72,17 @@ class ProductionDataGaps
                 ->pluck('report_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()->flip();
             $missing = $workDays()->reject(fn ($d) => $have->has($d))->values()->all();
             if ($missing) {
-                $out[$type] = $this->row($label, count($missing).' working day(s) have no submitted data.', $missing, $route);
+                $out[$type] = $this->row($label, count($missing).' working day(s) have no '.(config('production.manual_entry') ? 'submitted' : 'uploaded').' data.', $missing, $route);
+            }
+        }
+
+        // Asked for only once the report is in use, so a factory that never uploads it is not nagged.
+        if (in_array('machine', $types, true) && $workDays()->isNotEmpty() && ($first = ProductionMachineEntry::min('report_date'))) {
+            $have = ProductionMachineEntry::whereDate('report_date', '>=', $from->toDateString())->whereDate('report_date', '<=', $yesterday->toDateString())
+                ->pluck('report_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()->flip();
+            $missing = $workDays()->reject(fn ($d) => $have->has($d) || $d < Carbon::parse($first)->toDateString())->values()->all();
+            if ($missing) {
+                $out['machine'] = $this->row('Machine Efficiency', count($missing).' working day(s) are not in the uploaded Excel.', $missing, 'production_reports.upload');
             }
         }
 

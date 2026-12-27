@@ -26,11 +26,7 @@
     .ov-neg { color:#b42318; font-weight:700; } .ov-pos { color:#0b6b4a; font-weight:700; }
     .ov-tag { font-size:10.5px; font-weight:600; color:#5d6a89; background:#eef2f9; border-radius:999px; padding:1px 8px; }
     .ov-kv { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:10px 0 8px; } .ov-kv div { background:#f6f8fc; border-radius:8px; padding:6px 9px; } .ov-kv span { display:block; font-size:11px; color:#5d6a89; text-transform:uppercase; letter-spacing:.03em; } .ov-kv b { font-size:15px; color:#0f1b4d; font-variant-numeric:tabular-nums; }
-    .ov-row { display:flex; align-items:center; gap:10px; font-size:12.5px; margin:6px 0; } .ov-row .l { width:104px; color:#34456b; flex:none; } .ov-row .bar { flex:1; height:9px; background:#e8edf7; border-radius:5px; overflow:hidden; } .ov-row .bar i { display:block; height:100%; background:#1f4e79; border-radius:5px; } .ov-row .v { width:118px; text-align:right; font-variant-numeric:tabular-nums; color:#1b2b4f; flex:none; }
-    .ov-list { list-style:none; margin:0; padding:0; font-size:13px; } .ov-list li { display:flex; gap:8px; padding:6px 0; border-bottom:1px solid #eef1f7; } .ov-list li:last-child { border:0; }
-    .ov-dot { width:9px; height:9px; border-radius:50%; margin-top:5px; flex:none; background:#94a3b8; } .ov-dot.danger { background:#dc2626; } .ov-dot.warning { background:#f59e0b; }
     .ov-pill { display:inline-block; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; color:#fff; background:var(--c,#64748b); }
     .ov-pill.success { --c:#16a34a; } .ov-pill.warning { --c:#d97706; } .ov-pill.danger { --c:#dc2626; } .ov-pill.dark { --c:#475569; } .ov-pill.secondary { --c:#94a3b8; }
-    .ov-chart { display:flex; align-items:flex-end; gap:7px; height:150px; overflow-x:auto; padding-bottom:2px; } .ov-chart .c { flex:1 0 34px; display:flex; flex-direction:column; align-items:center; gap:3px; } .ov-chart .p { display:flex; align-items:flex-end; gap:2px; height:118px; } .ov-chart .p i { display:block; width:11px; border-radius:2px 2px 0 0; } .ov-chart .d { font-size:10.5px; color:#5d6a89; } .ov-chart .pl { background:#c3cfe3; } .ov-chart .ac { background:#1f4e79; } .ov-chart .ac.low { background:#dc2626; } .ov-chart .ac.mid { background:#f59e0b; }
     .prd-sticky th { position:sticky; top:0; background:#f4f7fc; z-index:1; }
 </style>

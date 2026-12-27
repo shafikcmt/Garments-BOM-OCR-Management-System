@@ -2,12 +2,16 @@
 
 use App\Http\Controllers\Production\ProductionQualityShipmentController as Q;
 use App\Http\Controllers\Production\ProductionReportController;
+use App\Http\Middleware\EnsureProductionManualEntry as ManualEntry;
 use Illuminate\Support\Facades\Route;
 
 /*
  * Production Reports (Line Plan, DPR). Every screen has its own permission so
  * Admin can give a person only what they need from Admin > Users > Permissions
  * (module "Production Reports"). Admin passes every check through Gate::before.
+ *
+ * The hand-entry routes carry the ManualEntry middleware: they are closed while
+ * config production.manual_entry is off (Excel upload only).
  */
 Route::prefix('production-reports')
     ->middleware(['auth'])
@@ -23,14 +27,14 @@ Route::prefix('production-reports')
         Route::middleware('can:production_reports.line_plan.view')->group(function () {
             Route::get('/line-plan', [ProductionReportController::class, 'plan'])->name('plan');
             Route::middleware('can:production_reports.line_plan.create')->group(function () {
-                Route::post('/line-plan', [ProductionReportController::class, 'planStore'])->name('plan.store');
+                Route::post('/line-plan', [ProductionReportController::class, 'planStore'])->middleware(ManualEntry::class.':line_plan')->name('plan.store');
                 Route::delete('/line-plan/{plan}', [ProductionReportController::class, 'planDestroy'])->name('plan.destroy');
                 Route::post('/line-plan/off-days', [ProductionReportController::class, 'offDayStore'])->name('off_days.store');
                 Route::delete('/line-plan/off-days/{offDay}', [ProductionReportController::class, 'offDayDestroy'])->name('off_days.destroy');
             });
         });
 
-        Route::middleware('can:production_reports.dpr.view')->group(function () {
+        Route::middleware(['can:production_reports.dpr.view', ManualEntry::class.':dpr'])->group(function () {
             Route::get('/entry', [ProductionReportController::class, 'entry'])->name('entry');
             Route::post('/entry', [ProductionReportController::class, 'entryStore'])->middleware('can:production_reports.dpr.create')->name('entry.store');
             Route::post('/entry/approve', [ProductionReportController::class, 'entryApprove'])->middleware('can:production_reports.dpr.approve')->name('entry.approve');
@@ -38,18 +42,20 @@ Route::prefix('production-reports')
 
         Route::middleware('can:production_reports.dhu.view')->group(function () {
             Route::get('/dhu', [Q::class, 'dhu'])->name('dhu');
-            Route::get('/dhu/entry', [Q::class, 'dhuEntry'])->name('dhu.entry');
-            Route::post('/dhu/entry', [Q::class, 'dhuEntryStore'])->middleware('can:production_reports.dhu.create')->name('dhu.entry.store');
-            Route::post('/dhu/entry/approve', [Q::class, 'dhuEntryApprove'])->middleware('can:production_reports.dhu.approve')->name('dhu.entry.approve');
+            Route::get('/dhu/entry', [Q::class, 'dhuEntry'])->middleware(ManualEntry::class.':dhu')->name('dhu.entry');
+            Route::post('/dhu/entry', [Q::class, 'dhuEntryStore'])->middleware(['can:production_reports.dhu.create', ManualEntry::class.':dhu'])->name('dhu.entry.store');
+            Route::post('/dhu/entry/approve', [Q::class, 'dhuEntryApprove'])->middleware(['can:production_reports.dhu.approve', ManualEntry::class.':dhu'])->name('dhu.entry.approve');
         });
 
         Route::middleware('can:production_reports.shipment.view')->group(function () {
             Route::get('/shipment', [Q::class, 'shipment'])->name('shipment');
             Route::middleware('can:production_reports.shipment.create')->group(function () {
-                Route::post('/shipment', [Q::class, 'shipmentStore'])->name('shipment.store');
+                Route::post('/shipment', [Q::class, 'shipmentStore'])->middleware(ManualEntry::class.':shipment')->name('shipment.store');
                 Route::delete('/shipment/{row}', [Q::class, 'shipmentDestroy'])->name('shipment.destroy');
             });
         });
+
+        Route::get('/machine-efficiency', [\App\Http\Controllers\Production\ProductionOverviewController::class, 'machine'])->middleware('can:production_reports.machine.view')->name('machine');
 
         Route::middleware('can:production_reports.mail.manage')->prefix('mail')->name('mail.')->group(function () {
             Route::get('/', [\App\Http\Controllers\Production\ProductionMailController::class, 'index'])->name('index');

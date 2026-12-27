@@ -4,7 +4,9 @@
 
 @section('content')
 <div class="container-fluid">
-    <x-page-header icon="calendar3" eyebrow="Production" title="Line Plan" copy="Which style each sewing line is planned to run, and how many pieces, day by day." />
+    <x-page-header icon="calendar3" eyebrow="Production" title="Line Plan" copy="Which style each sewing line is planned to run, and how many pieces, day by day.">
+        <x-slot:actions>@if($canUpload)<a href="{{ route('production_reports.upload', ['type' => 'line_plan']) }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-upload" aria-hidden="true"></i>Upload Excel</a>@endif</x-slot:actions>
+    </x-page-header>
     <x-flash />
     @include('production-reports._nav')
 
@@ -13,7 +15,7 @@
         <button class="btn btn-primary btn-sm"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Apply</button>
     </form>
 
-    @if($canCreate)
+    @if($canCreate && config('production.manual_entry'))
     <div class="card mb-3"><div class="card-body">
         <h2 class="h6 mb-3">Add a plan row</h2>
         <form method="POST" action="{{ route('production_reports.plan.store') }}" class="row g-2 align-items-end">

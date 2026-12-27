@@ -31,6 +31,13 @@ Screens (sidebar group "Production Reports"): Overview, Sewing, DHU Quality, Shi
 - No approval step needed: submitted DPR/DHU rows count at once (scope `counted()` in `Models\Concerns\CountsInProductionReports`). Approve stays as an optional admin lock.
 - Missing data alert: `App\Services\ProductionDataGaps` + `production-reports/_gaps.blade.php` (included from `_nav`). Working day = Line Plan day with pieces; last 30 days up to yesterday.
 
+## Machine Efficiency (added 27 Dec 2026)
+- Fifth Excel type `machine` (Machine shift Efficiency report, month sheet like "Dec-26"), table `production_machine_entries`, permissions `production_reports.machine.view` / `.create`, user switch `production_machine`. A new upload replaces every date in the file.
+- `ProductionMachineService` holds the numbers. One operator = one machine, so the formula is the same as the DPR; the figure differs because it leaves out zero-output lines. Target 35% is `ProductionMachineService::TARGET`. The Remarks cell is the zero-output reason, whatever text the factory uses.
+- `ProductionHeadlines` writes the at-a-glance boxes and the sentence above each chart. `App\Support\ProductionCharts` draws every chart as SVG for the pages and the PDF. The mail body uses table-cell charts, because mail programs block pictures.
+- The owner chose: the DPR efficiency is the big number, running-lines efficiency is under it; the report starts with whole-factory month figures, not the single day.
+- The PDF has its own view `emails/production-report-pdf.blade.php` (A4 landscape, 4 pages, tables only because DomPDF has no flex).
+
 ## Mail
 - Mail Recipients screen: To / Cc / Bcc, bulk add, active toggle, send time. Permission `production_reports.mail.manage`. Table `production_mail_recipients`.
 - Scheduler: `production:send-daily-summary --scheduled` runs every minute from `routes/console.php`; the server must run `php artisan schedule:run` every minute.

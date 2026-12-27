@@ -19,7 +19,7 @@
     <form method="GET" class="d-flex align-items-end gap-3 mb-3"><x-month-picker :value="$d['month']" :all="false" /><button class="btn btn-primary btn-sm"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Apply</button></form>
 
     @if(! $d['has_data'])
-        <div class="card"><div class="card-body text-center py-5"><div class="fs-5 fw-semibold mb-1">No shipment data for {{ $d['month_label'] }}</div><p class="text-muted mb-0">Upload the Style Wise Shipment Plan Excel{{ $canCreate ? ' or add a row below' : '' }}.</p></div></div>
+        <div class="card"><div class="card-body text-center py-5"><div class="fs-5 fw-semibold mb-1">No shipment data for {{ $d['month_label'] }}</div><p class="text-muted mb-0">Upload the Style Wise Shipment Plan Excel{{ $canCreate && config('production.manual_entry') ? ' or add a row below' : '' }}.</p></div></div>
     @else
         <div class="row g-3 mb-3">
             <div class="col-6 col-xl-3"><div class="prd-card"><div class="l">Shipped</div><div class="n">{{ number_format($k['ship']) }}</div><div class="s">of {{ number_format($k['order']) }} ordered · <b>{{ $k['pct'] ?? '—' }}%</b></div></div></div>
@@ -44,7 +44,7 @@
         </div></div>
     @endif
 
-    @if($canCreate)
+    @if($canCreate && config('production.manual_entry'))
     <div class="card mb-3"><div class="card-body">
         <h2 class="h6 mb-3">Add or update a shipment row</h2>
         <form method="POST" action="{{ route('production_reports.shipment.store') }}" class="row g-2 align-items-end">@csrf

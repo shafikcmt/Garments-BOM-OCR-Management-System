@@ -19,7 +19,7 @@ use Illuminate\Support\Collection;
  */
 class ProductionOverviewService
 {
-    public function __construct(private ProductionReportService $reports, private ProductionQualityShipmentService $quality)
+    public function __construct(private ProductionReportService $reports, private ProductionQualityShipmentService $quality, private ProductionMachineService $machines, private ProductionHeadlines $headlines)
     {
     }
 
@@ -122,6 +122,8 @@ class ProductionOverviewService
         $ship = $this->shipment($start, $end, $to);
         $dhu = $this->quality->dhu($month, ProductionFloors::lines($floor), $upTo);
 
+        $machine = $this->machines->build($month, ProductionFloors::lines($floor), $upTo);
+
         $lastDpr = $this->latestDate();
         $missing = $lastDpr ? ProductionLinePlan::whereDate('plan_date', '>', $lastDpr)->whereDate('plan_date', '<=', Carbon::now('Asia/Dhaka')->toDateString())
             ->where('plan_qty', '>', 0)->orderBy('plan_date')->pluck('plan_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()->values()->all() : [];
@@ -137,16 +139,26 @@ class ProductionOverviewService
             $ship['upto']['order'] > 0 ? ' Shipped '.$this->pct($ship['upto']['pct']).' of orders up to '.$to->format('j M').'.' : ''
         );
 
-        return array_merge($base, [
+        // The lines of the last day, each with its reason when it made nothing.
+        $covered = $machine['has_data'] && $machine['daily']->has($upTo);
+        $lastDay = $ld->where('date', $upTo)->sortBy('line')->map(fn ($r) => [
+            'line' => $r['line'], 'style' => $r['style'], 'plan' => $r['plan'], 'output' => $r['output'], 'pct' => $r['plan'] > 0 ? round($r['output'] / $r['plan'] * 100, 1) : null,
+            'reason' => $r['output'] > 0 ? null : (ProductionMachineService::reasonFor($machine, $r['line'], $upTo) ?? ($covered || ! $machine['has_data'] ? null : 'Waiting for Excel')),
+        ])->values();
+
+        $d = array_merge($base, [
             'has_data' => true, 'range_label' => $this->range($start, $to), 'up_to_label' => $to->format('D, j M Y'), 'sentence' => $sentence,
             'sewing' => $sew, 'floors' => $floors, 'stages' => $stages, 'ship' => $ship, 'dhu' => $dhu, 'daily' => $rep['daily'], 'lines' => $rep['lines'],
-            'attention' => $this->attention($rep, $ship, $dhu, $to),
+            'machine' => $machine, 'last_day' => $lastDay,
+            'attention' => $this->attention($rep, $ship, $dhu, $machine, $to),
             'sources' => [
                 'dpr_to' => $to->format('j M'), 'ship_asof' => $to->format('j M'), 'has_ship' => $ship['has'],
                 'has_buildup' => $bu->isNotEmpty(), 'has_dhu' => $dhu['has_data'], 'missing' => array_map(fn ($d) => Carbon::parse($d)->format('j M'), array_slice($missing, 0, 4)),
             ],
-            'checks' => $this->checks($rep, $bu, $ld),
+            'checks' => array_merge($this->checks($rep, $bu, $ld), $this->machines->compare($machine, $ld)),
         ]);
+
+        return $d + $this->headlines->for($d);
     }
 
     /**
@@ -352,12 +364,16 @@ class ProductionOverviewService
     }
 
     /** What a manager should look at first, most urgent first. @return list<array{level: string, text: string}> */
-    private function attention(array $rep, array $ship, array $dhu, Carbon $to): array
+    private function attention(array $rep, array $ship, array $dhu, array $machine, Carbon $to): array
     {
         $out = [];
 
         foreach ($ship['by_date']->filter(fn ($d) => Carbon::parse($d['date'])->lte($to->copy()->addDays(3)) && ($d['pack_pct'] ?? 100) < 95)->take(3) as $d) {
             $out[] = ['level' => 'danger', 'text' => sprintf('Ex-factory %s: %s pcs not packed yet (%s%% packed).', $d['label'], number_format($d['left']), $d['pack_pct'] ?? 0)];
+        }
+
+        if ($machine['has_data'] && $top = collect($machine['reasons'])->first()) {
+            $out[] = ['level' => 'danger', 'text' => sprintf('%s stopped %d line(s) for %d line-days, about %s pcs lost (to %s).', $top['name'], $top['lines'], $top['count'], number_format($top['loss']), $machine['last_label'])];
         }
 
         foreach ($rep['lines']->filter(fn ($l) => $l['pct'] !== null && $l['pct'] < 85 && $l['plan'] >= 500)->sortBy('pct')->take(3) as $l) {
@@ -370,7 +386,7 @@ class ProductionOverviewService
             }
         }
 
-        return array_slice($out, 0, 6);
+        return array_slice($out, 0, 7);
     }
 
     /** Data checks, in plain words. @return list<string> */
@@ -432,7 +448,9 @@ class ProductionOverviewService
         $effTone = $gap === null ? 'secondary' : ($gap >= -0.5 ? 'success' : ($gap >= -3 ? 'warning' : 'danger'));
         $tiles[] = ['key' => 'efficiency', 'label' => 'Efficiency', 'icon' => 'speedometer', 'has' => $sew['eff'] !== null, 'value' => $this->pct($sew['eff']), 'of' => 'plan '.$this->pct($sew['eff_plan']),
             'pct' => null, 'bar' => $sew['eff_plan'] ? min(100, $sew['eff'] / $sew['eff_plan'] * 100) : 0, 'status' => ['success' => 'On plan', 'warning' => 'Watch', 'danger' => 'Below plan', 'secondary' => 'No data'][$effTone], 'tone' => $effTone,
-            'delta' => $gap === null ? '' : ($gap < 0 ? '−' : '+').rtrim(rtrim(number_format(abs($gap), 1), '0'), '.').' pp vs plan', 'delta_tone' => ($gap ?? 0) < 0 ? 'neg' : 'pos'];
+            'delta' => $gap === null ? '' : ($gap < 0 ? '−' : '+').rtrim(rtrim(number_format(abs($gap), 1), '0'), '.').' pp vs plan', 'delta_tone' => ($gap ?? 0) < 0 ? 'neg' : 'pos',
+            // Second line of the card: the lines that ran, from the Machine Efficiency Excel.
+            'running' => $d['machine']['has_data'] && $d['machine']['kpi']['eff'] !== null ? ['value' => $this->pct($d['machine']['kpi']['eff']), 'target' => $this->pct($d['machine']['target']), 'bar' => min(100, $d['machine']['kpi']['eff'] / $d['machine']['target'] * 100), 'to' => $d['machine']['last_label']] : null];
 
         $dk = $dhu['kpi'] ?? null;
         $dv = $dk['dhu'] ?? null;
@@ -450,11 +468,13 @@ class ProductionOverviewService
 
         $floors = [];
         foreach ($d['floors'] as $f) {
+            $mf = $d['machine']['has_data'] ? ($d['machine']['floors'][$f['key']] ?? null) : null;
             [$status, $tone] = self::status($f['pct']);
             $floors[] = ['label' => $f['label'], 'range' => $f['range'], 'plan' => $n($f['plan']), 'output' => $n($f['output']), 'var' => $this->signed($f['var']), 'var_tone' => $f['var'] < 0 ? 'neg' : 'pos',
                 'pct' => $this->pct($f['pct']), 'bar' => min(100, (float) ($f['pct'] ?? 0)), 'status' => $status, 'tone' => $tone,
                 'eff' => $this->pct($f['eff']), 'eff_plan' => $this->pct($f['eff_plan']), 'eff_tone' => ($f['eff_gap'] ?? 0) < 0 ? 'neg' : 'pos',
-                'per_line' => $n($f['avg_line']), 'zero' => $f['zero'], 'changes' => $f['changes']];
+                'per_line' => $n($f['avg_line']), 'zero' => $f['zero'], 'changes' => $f['changes'],
+                'run_eff' => $mf ? $this->pct($mf['eff']) : null, 'reason' => $mf && $mf['reason'] ? $mf['reason']['name'].' ('.$mf['reason']['count'].')' : null];
         }
 
         return ['tiles' => $tiles, 'stats' => $stats, 'floors' => $floors];

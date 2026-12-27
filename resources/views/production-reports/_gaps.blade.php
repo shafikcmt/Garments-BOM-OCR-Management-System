@@ -9,6 +9,7 @@
         request()->routeIs('production_reports.dhu', 'production_reports.dhu.*') => ['dhu'],
         request()->routeIs('production_reports.plan') => ['line_plan'],
         request()->routeIs('production_reports.shipment') => ['shipment'],
+        request()->routeIs('production_reports.machine') => ['machine'],
         request()->routeIs('production_reports.upload') => \App\Models\ProductionReportUpload::allowedTypes(auth()->user()),
         request()->routeIs('production_reports.index', 'production_reports.production', 'production_reports.days') => null,
         default => [],
@@ -27,9 +28,13 @@
                         <span class="prd-gap-days">@foreach(array_slice($g['days'], 0, 6) as $day)<span>{{ $day }}</span>@endforeach @if(count($g['days']) > 6)<span>+{{ count($g['days']) - 6 }} more</span>@endif</span>
                     @endif
                     @php $gapUrl = in_array($type, ['dpr', 'dhu'], true) && $g['raw_days'] ? route($g['route'], ['date' => $g['raw_days'][0]]) : route($g['route']); @endphp
-                    @unless(request()->url() === strtok($gapUrl, '?') && ! $g['raw_days'])
+                    @if($type === 'machine' || ! config('production.manual_entry'))
+                        @if(\App\Models\ProductionReportUpload::mayUpload(auth()->user(), $type) && ! request()->routeIs('production_reports.upload'))
+                            <a href="{{ route('production_reports.upload', ['type' => $type]) }}" class="btn btn-sm prd-gap-btn"><i class="bi bi-upload me-1" aria-hidden="true"></i>Upload Excel</a>
+                        @endif
+                    @elseif(! (request()->url() === strtok($gapUrl, '?') && ! $g['raw_days']))
                         <a href="{{ $gapUrl }}" class="btn btn-sm prd-gap-btn"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>{{ $g['raw_days'] ? 'Enter '.$g['days'][0] : 'Open' }}</a>
-                    @endunless
+                    @endif
                     @if(in_array($type, ['dpr', 'dhu'], true) && $g['raw_days'] && auth()->user()->can('production_reports.line_plan.create'))
                         <a href="{{ route('production_reports.plan', ['month' => substr($g['raw_days'][0], 0, 7), 'off_date' => $g['raw_days'][0]]) }}#off-days" class="btn btn-sm prd-gap-btn"><i class="bi bi-calendar-x me-1" aria-hidden="true"></i>{{ $g['days'][0] }} was an off day</a>
                     @endif

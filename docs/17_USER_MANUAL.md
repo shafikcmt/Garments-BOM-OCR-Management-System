@@ -1563,29 +1563,33 @@ It is information only: nothing is blocked. To change a choice, **Send Back** th
 
 Before, the Line Plan and the Daily Production Report (DPR) lived in separate Excel files. Now both are in one place, and the dashboard compares plan with actual output for you.
 
-In the left menu, **Production Reports** opens a group with Overview, Sewing, DHU Quality, Shipment Plan, Day Details, Line Plan, Daily Entry (DPR), DHU Quality, Shipment Plan and Upload Excel. You see only the ones Admin gave you.
+In the left menu, **Production Reports** opens a group with Overview, Sewing, DHU Quality, Shipment Plan, Machine Efficiency, Day Details, Line Plan and Upload Excel. You see only the ones Admin gave you.
+
+**All production data comes from Excel uploads.** Typing data in by hand (Daily Entry, Daily DHU Entry, and adding Line Plan or Shipment rows) is switched off for now. Data typed in before is kept and still counts. An old link to an entry page opens **Upload Excel** instead.
 
 Who sees what: Admin chooses it for each person. A person sees only the screens they were given.
 
 ### Admin: give each person their own production data
-Different people can enter or upload different data, for example one person the DHU, another the Line Plan, another the Shipment Plan.
+Different people can upload different data, for example one person the DHU, another the Line Plan, another the Shipment Plan.
 
 1. Open **Admin, Users** and press **Create User** (or open a person and press **Edit**).
-2. Find the box **Production Data Entry**. Switch on what this person enters or uploads:
-   - **Line Plan Entry**: add the Line Plan by hand or upload the Line Plan Excel.
-   - **Daily Production Entry (DPR)**: enter each line's daily output or upload the DPR Excel.
-   - **DHU Quality Entry**: enter daily DHU or upload the DHU Excel, and see the DHU Quality page.
-   - **Shipment Plan Entry**: add shipment rows or upload the Shipment Plan Excel, and see the Shipment page.
-   - **View Production Dashboards**: see the Overview, Sewing and Day Details pages that compare all the data. Leave this off for people who only enter data.
+2. Find the box **Production Data Entry**. Switch on what this person uploads:
+   - **Line Plan Upload**: upload the Line Plan Excel and mark off days.
+   - **Daily Production Upload (DPR)**: upload the DPR Excel.
+   - **DHU Quality Upload**: upload the DHU Excel, and see the DHU Quality page.
+   - **Shipment Plan Upload**: upload the Shipment Plan Excel, and see the Shipment page.
+   - **Machine Efficiency Upload**: upload the Machine Efficiency Excel, and see the Machine Efficiency page.
+   - **View Production Dashboards**: see the Overview, Sewing and Day Details pages that compare all the data. Leave this off for people who only upload data.
 3. Press **Save**.
 
 What the person gets: only the pages of their data, and **Upload Excel** with only their report types in the list. A person who may upload DHU cannot upload a Shipment Plan file. The **Upload Excel** permission in the full permission list still means every report type.
 
 ### Missing data alert
-A yellow **Missing data** box tells people what has not been entered yet:
-- **DPR** and **DHU**: each working day (a day the Line Plan has pieces) in the last 30 days, up to yesterday, with no submitted data. Drafts do not count. Press **Enter** next to the date to open that day.
+A yellow **Missing data** box tells people what has not been uploaded yet. Press **Upload Excel** next to a line to open the upload page with that report already chosen:
+- **DPR** and **DHU**: each working day (a day the Line Plan has pieces) in the last 30 days, up to yesterday, with no uploaded data.
 - **Line Plan**: when the plan ends before today.
 - **Shipment Plan**: when the current month has no shipment rows.
+- **Machine Efficiency**: working days that are not in the uploaded Excel. This starts after the first Machine Efficiency Excel is uploaded.
 
 A person sees the box only for their own data on their own pages. The Overview, Sewing and Day Details pages show it for every kind of data the person can see.
 
@@ -1593,12 +1597,15 @@ A person sees the box only for their own data on their own pages. The Overview, 
 
 - **Overview** is the first screen: the management summary of the whole of Humana, from the 1st of the month up to the chosen date. From top to bottom:
   - The report date, the date range and the floor show under the page title. A small amber tag appears there if the shipment, cutting/finishing or DHU file is missing.
-  - If any data is missing, an amber strip above the filters lists the missing days, with a button to enter the first one.
-  1. **Six cards:** Cutting, Sewing, Finishing, Shipped, Efficiency and DHU. Each shows the number, the plan, a bar, the gap and a status (green = On track 95% or more, amber = Watch 85 to 95%, red = Behind under 85%). A card shows **No data** when its Excel file is not uploaded.
-  2. **Quick numbers:** output per day, output per running line, zero-output days and style changes, each against plan.
-  3. **Floor-wise Performance:** the three floors side by side in one table (plan, actual, variance, achieved, efficiency, zero days, style changes, status).
-  4. **Daily Sewing Output** and **Daily Efficiency** charts.
-  5. **Upcoming Shipments** (cutting, sewing, packing progress and the next ex-factory dates) and **Needs Attention**. Open **Data checks** under it to see where two files do not agree.
+  - If any data is missing, an amber strip above the filters lists the missing days, with a button to upload the Excel.
+  1. **At a glance:** four boxes that say the main points in words: sewing against plan, the biggest delay, the main reason lines stop, and the shipment at risk.
+  2. **Six cards:** Cutting, Sewing, Finishing, Shipped, Efficiency and DHU. Each shows the number, the plan, a ring or bar, the gap and a status (green = On track 95% or more, amber = Watch 85 to 95%, red = Behind under 85%). A card shows **No data** when its Excel file is not uploaded. The **Efficiency** card has two figures: the big one is all lines from the DPR against plan; the one below is only the lines that ran, from the Machine Efficiency Excel, against the 35% target.
+  3. **Quick numbers:** output per day, output per running line, zero-output days and style changes, each with a small trend.
+  4. **Daily Sewing Output** and **Daily Efficiency** charts. The sentence above each chart says what it shows. Move the mouse over a chart to see the exact numbers.
+  5. **Zero-output Reasons** and **Zero-output Lines per Day:** why lines made nothing, and on which days. You see these after the Machine Efficiency Excel is uploaded.
+  6. **Floor-wise Performance** and **Line Achievement:** each floor and each line against its plan.
+  7. **Line-wise Production** of the last day. Open **View line table** for the numbers and the reason of each zero-output line. **Waiting for Excel** means the Machine Efficiency Excel for that day is not uploaded yet.
+  8. **Upcoming Shipments** and **Needs Attention**. Open **Data checks** to see where two files do not agree, and **View daily numbers** for the table behind the charts.
 - **Sewing** shows the detailed sewing dashboard (lines, zero days, style changes).
 - **Day Details** lists every day of the month in one table. Click a date to see each floor and line for that day: line plan, DPR plan, output, status and efficiency.
 - **One filter everywhere:** Month, Up to date and Floor. Choose them and press **Apply**. Press **Latest** to go back to the newest date. Cutting, Finishing and Shipped always show all floors.
@@ -1610,54 +1617,72 @@ The missing-data alert asks for DPR and DHU on every day that has a Line Plan. I
 1. In the amber **Missing data** strip, press **17 Dec was an off day** (the date changes). Or open **Line Plan** and go to the **Off days** box.
 2. Check the date, type a short reason (for example: Holiday) and press **Mark off day**.
 3. The date shows as a tag in the **Off days** box. Press **Remove** on the tag to make it a working day again.
-- Only people who can add Line Plan rows can mark or remove off days.
-- Marking an off day does not change any production number. Plan, output, averages and day counts come from the DPR, so a day with no DPR is never counted anyway. If a DPR was entered for that day, it still counts.
+- Only people who can upload the Line Plan (the **Line Plan Upload** switch) can mark or remove off days.
+- Marking an off day does not change any production number. Plan, output, averages and day counts come from the DPR, so a day with no DPR is never counted anyway. If a DPR was uploaded for that day, it still counts.
 
-### Option A: Upload your Excel file
+### Upload your Excel file
 1. Open **Production Reports**, then **Upload Excel**.
 2. Choose the report. Drag your Excel file into the box, or click the box and choose it (.xlsx or .xlsm, up to 20 MB). The box shows the file name and size; press **Remove** to pick another file. Then press **Upload and preview**. The list shows only the reports you are allowed to upload.
 3. Check the preview and any yellow warnings.
 4. Press **Import** to save, or **Cancel** to throw the upload away. Nothing is saved until you press Import.
-5. Uploading the same dates again replaces the rows for the same date, line and style. Nothing else is deleted.
-
-### Option B: Enter output every day
-1. Open **Daily Entry** and pick the date. The lines planned for that day appear, with the last known operators, hours and SMV filled in.
-2. Type each line's **Output**. Leave it blank if not ready. Type **0** if the line made nothing.
-3. Press **Save draft**, or **Submit** when the day is ready. Submitted lines are counted on the dashboards straight away; no approval is needed. Drafts are not counted.
-4. Admin can still press **Approve** to lock a day so it can no longer be changed. This is optional.
+5. Uploading the same dates again replaces the rows for the same date, line and style. Nothing else is deleted. For **Machine Efficiency**, every date in the file is replaced in full.
 
 **File too big?** The Upload page shows the largest file the server accepts. If your Excel is bigger, the page tells you before uploading. Ask IT to raise `upload_max_filesize` and `post_max_size` (the monthly DHU workbook is about 9 MB), or remove old sheets from the workbook.
 
 **The DPR workbook grows every day.** Upload the whole month file as usual; the system gives a large workbook extra memory while it reads it. If the upload still shows an error page, remove the sheets of days already imported from a copy of the file, keep the "Build up" sheet, and upload the copy. Days imported before stay as they are.
 
 ### Line Plan
-Open **Line Plan**, pick the month and add a row (date, line, buyer, style, plan quantity). Rows that came from an Excel upload can only be replaced by uploading again.
+Open **Line Plan**, and pick the month to see the plan day by day. To add or correct the plan, press **Upload Excel** and upload the Line Plan file again. Old rows marked **Entered** were typed by hand and can still be deleted.
 
 ### Dashboard
 - **Summary:** output against plan, pieces short, zero-output line days, style changes, average output per running line, efficiency, and a daily plan-versus-actual chart.
 - **Daily details / Line details:** the same numbers day by day and line by line. Use **Daily Excel** or **Lines Excel** to download them.
-- **Data source:** use upload, entry, or both. **Compare both** shows the days where the upload and the daily entry disagree.
+- **Data source:** shows only for a month that still has rows typed in by hand. Use upload, entry, or both. On a day that has both, the typed rows are used unless you choose **Excel upload**. **Compare both** shows the days where the upload and the daily entry disagree.
 - Status: On track is 95% of plan or more, Watch is 85% to 95%, Behind is under 85%.
 - Zero-output day: the line has a DPR row with output 0. Style change: a line runs a different style from its previous day.
 
 ### DHU Quality
 DHU means defects found per 100 pieces checked. The factory goal is below 5%.
 1. **Upload:** Upload Excel, choose "Daily Sewing DHU Report". Every daily sheet (named like 13-Dec) is read; the weekly summary sheets are skipped. The year is taken from today's date.
-2. **Daily entry:** open **DHU Quality**, then **Daily DHU Entry**, pick the date. Lines that sewed that day (from the DPR) are listed. Type Checked, Passed, Defects and the Main defect, then Save draft or Submit. Submitted lines count on the DHU page straight away; no approval is needed.
-3. The DHU page shows DHU and Right-First-Time for the month, each day against the goal, the top defects, the lines to follow up, and line-wise DHU.
-4. If two rows for the same day, line, style and colour are in the Excel, they are added together.
+2. The DHU page shows DHU and Right-First-Time for the month, each day against the goal, the top defects, the lines to follow up, and line-wise DHU.
+3. If two rows for the same day, line, style and colour are in the Excel, they are added together.
 
 ### Shipment Plan
 1. Upload Excel, choose "Style Wise Shipment Plan". The "Month wise" sheet gives the style rows; the "Summary" sheet gives the planned and shipped FOB for each date.
 2. Open **Shipment** to see shipped against ordered, what is still to ship, FOB shipped against FOB planned, each ex-factory date, and each buyer. A date whose ex-factory day has passed but is not fully shipped shows as **Open**.
    - **A new file replaces the old plan of that month.** If a style moved to another ex-factory date or was taken out of the sheet, its old row goes away, so the order quantity is the same as the sheet's **Order QTY**. Rows added by hand stay.
    - On the Overview and in the daily mail, the **Shipped** card shows the **Grand Total** of the "Month wise" sheet: Ship QTY of Order QTY for the whole month. Its status (On track, Watch, Behind) looks only at the ex-factory dates up to the report date, so orders that are not due yet do not turn it red.
-3. To add or correct a row by hand, use "Add or update a shipment row". Rows from an Excel upload can only be replaced by uploading again.
+3. To correct a row, correct the Excel and upload it again. Old rows marked **Entered** were typed by hand and can still be deleted.
+
+### Machine Efficiency
+This page shows how well the lines used their machine time, and why a line made nothing.
+
+**Upload the Excel**
+1. Open **Production Reports**, then **Upload Excel**, and choose **Machine Efficiency Report**.
+2. Choose your monthly Excel (Machine shift Efficiency report). The month sheet must be named like **Dec-26**. The other sheets are not used.
+3. Check the preview and press **Import**. Upload the same file again when new days are added.
+
+Write the reason in the **Remarks** column when a line has no output, for example "Input not available". The preview warns you if a reason is missing.
+
+**Read the page**
+- **Running lines efficiency:** earned minutes against available minutes, only for the lines that had output that day. The target is 35%.
+- **Including zero-output lines:** the same output, with the time of the stopped lines added.
+- **Zero-output line-days:** one line with no output on one day counts as one.
+- **Estimated loss:** zero-output line-days multiplied by the average output of a running line in a day. It is an estimate, not a counted figure.
+- **Efficiency % by line and day:** dark blue is better. A red letter is a day with zero output; the letters are explained above the table.
+- Below it: efficiency by line and by buyer, the reasons, the top 10 styles and the zero-output lines of the latest day.
+
+Use the Month, Up to date and Floor filters as on the other pages.
+
+**Why this efficiency differs from the DPR:** the DPR figure includes lines with no output. **Data checks** on the Overview lists the days where the two files have different output, machines, hours or SMV, so you can correct the wrong file.
 
 ### Daily summary mail to management
 - Every day the system emails the full production report for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).
-- **The mail looks like the Overview page.** It starts with **Today's Production** (output, running lines, zero-output lines, DHU), then **This Month So Far** (the same six cards and quick numbers as the Overview), **Floor-wise Performance**, **Upcoming Shipments** and **Needs Attention**. Below that come three tables: **Line-wise Production Today**, **Daily Production This Month** and **Line-wise Production This Month**.
-- **The same report is attached** as a PDF (to print or forward) and an Excel file (sheets: Summary, Lines Today, Daily, Lines Month, Floors, Ex-factory).
+- **The whole factory comes first.** The mail starts with the month so far for all of Humana: the four at-a-glance boxes, the six cards, the daily output chart, the efficiency of running lines, the zero-output reasons, **Floor-wise Performance**, **Upcoming Shipments** and **Needs Attention**. After that comes **Production of the Day** with **Line-wise Production Today**, then the tables **Daily Production This Month** and **Line-wise Production This Month**.
+- **The same report is attached** as a PDF and an Excel file.
+  - The **PDF** is A4 landscape, 4 pages: page 1 the whole factory this month, page 2 stoppages, floors and shipments, page 3 the lines and the production of the day, page 4 the full daily and line tables.
+  - The **Excel** has the sheets Summary, Lines Today, Daily, Lines Month, Floors, Ex-factory and Machine Efficiency.
+- Parts that come from the Machine Efficiency Excel show the date they run to. If that Excel was never uploaded, those parts are left out.
 - The mail has no link into the system, because many people on the list have no login. Everything they need is in the mail and the two files.
 - **Who gets it and when:** open **Production Reports**, then **Mail Recipients**. This screen is for people who hold the permission "Daily Summary Mail (send now / manage recipients)". Admin always has it.
 - **If the screen shows "Mail is not connected":** the server is not set up to send real mail, so nobody receives anything and **Send now** shows a red message instead of success. Admin opens **Settings, Mail (SMTP)** and fills the mail server details (see the Mail (SMTP) section).

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ProductionDhuEntry;
 use App\Models\ProductionDprEntry;
 use App\Models\ProductionLinePlan;
+use App\Models\ProductionMachineEntry;
 use App\Models\ProductionReportUpload;
 use App\Models\ProductionShipmentFob;
 use App\Models\ProductionShipmentRow;
@@ -53,7 +54,9 @@ class ProductionReportController extends Controller
             'd' => $data, 'view' => $view, 'sources' => ProductionReportService::SOURCES, 'filters' => ['month' => $month, 'up_to' => $upTo, 'floor' => $floor, 'source' => $source],
             'canExport' => $request->user()->can('production_reports.dashboard.export'),
             'canUpload' => $request->user()->can('production_reports.upload.any'),
-            'canEntry' => $request->user()->can('production_reports.dpr.view'),
+            'canEntry' => config('production.manual_entry') && $request->user()->can('production_reports.dpr.view'),
+            // With uploads only, the choice matters just for months that still hold typed rows.
+            'showSource' => config('production.manual_entry') || $data['counts']['entry'] > 0 || $source !== 'any',
             'canPlan' => $request->user()->can('production_reports.line_plan.view'),
         ]);
     }
@@ -87,6 +90,7 @@ class ProductionReportController extends Controller
             'offDays' => \App\Models\ProductionOffDay::whereDate('off_date', '>=', $start->toDateString())->whereDate('off_date', '<=', $start->copy()->endOfMonth()->toDateString())->orderBy('off_date')->get(),
             'offDate' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('off_date')) ? $request->query('off_date') : null,
             'canCreate' => $request->user()->can('production_reports.line_plan.create'),
+            'canUpload' => ProductionReportUpload::mayUpload($request->user(), 'line_plan'),
         ]);
     }
 
@@ -339,6 +343,11 @@ class ProductionReportController extends Controller
             DB::transaction(function () use ($parsed, $upload, $request) {
                 if ($upload->type === 'shipment') {
                     $this->clearOldShipmentPlan($parsed['rows']);
+                } elseif ($upload->type === 'machine') {
+                    // The file holds each of its days in full, so a corrected style must not leave its old row behind.
+                    foreach (collect($parsed['rows'])->pluck('report_date')->unique() as $d) {
+                        ProductionMachineEntry::whereDate('report_date', $d)->delete();
+                    }
                 }
 
                 foreach ($parsed['rows'] as $row) {
@@ -365,6 +374,8 @@ class ProductionReportController extends Controller
                                 ]
                             );
                         }
+                    } elseif ($upload->type === 'machine') {
+                        ProductionMachineEntry::create($row + ['upload_id' => $upload->id]);
                     } elseif ($upload->type === 'line_plan') {
                         ProductionLinePlan::updateOrCreate(
                             ['plan_date' => $row['plan_date'], 'line_no' => $row['line_no'], 'style' => $row['style'], 'source' => 'upload'],
@@ -409,8 +420,9 @@ class ProductionReportController extends Controller
         $target = match ($upload->type) {
             'dhu' => 'production_reports.dhu',
             'shipment' => 'production_reports.shipment',
+            'machine' => $user->can('production_reports.machine.view') ? 'production_reports.machine' : 'production_reports.upload',
             'line_plan' => $user->can('production_reports.view') ? 'production_reports.index' : 'production_reports.plan',
-            default => $user->can('production_reports.view') ? 'production_reports.index' : 'production_reports.entry',
+            default => $user->can('production_reports.view') ? 'production_reports.index' : (config('production.manual_entry') ? 'production_reports.entry' : 'production_reports.upload'),
         };
 
         return redirect()->route($target, array_filter(['month' => $month]))

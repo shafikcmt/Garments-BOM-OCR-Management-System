@@ -47,12 +47,12 @@
     <x-flash />
     @include('production-reports._nav')
 
-    @include('production-reports._filters', ['route' => 'production_reports.production', 'showSource' => true, 'sources' => $sources, 'note' => $d['month_label'].' · '.$d['counts']['upload'].' upload row(s), '.$d['counts']['entry'].' entry row(s)'])
+    @include('production-reports._filters', ['route' => 'production_reports.production', 'showSource' => $showSource, 'sources' => $sources, 'note' => $d['month_label'].' · '.$d['counts']['upload'].' upload row(s), '.$d['counts']['entry'].' entry row(s)'])
 
     @if(! $d['has_data'])
         <div class="card"><div class="card-body text-center py-5">
             <div class="fs-5 fw-semibold mb-1">No production data for {{ $d['month_label'] }}</div>
-            <p class="text-muted mb-3">Upload your Line Plan and DPR Excel files, or start the daily entry. Then this page fills in by itself.</p>
+            <p class="text-muted mb-3">Upload your Line Plan and DPR Excel files{{ $canEntry ? ', or start the daily entry' : '' }}. Then this page fills in by itself.</p>
             @if($canUpload)<a href="{{ route('production_reports.upload') }}" class="btn btn-primary me-2"><i class="bi bi-upload me-1" aria-hidden="true"></i>Upload Excel</a>@endif
             @if($canEntry)<a href="{{ route('production_reports.entry') }}" class="btn btn-outline-secondary"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Open Daily Entry</a>@endif
         </div></div>

@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Production;
 
 use App\Http\Controllers\Controller;
+use App\Models\ProductionMachineEntry;
+use App\Services\ProductionMachineService;
 use App\Services\ProductionOverviewService;
 use App\Support\ProductionFloors;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 /** Management overview (Humana total, all reports together) and the day-by-day details behind it. */
@@ -20,6 +23,19 @@ class ProductionOverviewController extends Controller
         $d = $this->overview->build($month, $upTo, $floor);
 
         return view('production-reports.overview', ['d' => $d, 'filters' => $this->filterBag($month, $d['up_to'] ?? $upTo, $floor)]);
+    }
+
+    public function machine(Request $request, ProductionMachineService $machines)
+    {
+        [$month, $upTo, $floor] = $this->filters($request);
+        // With no month chosen, open the newest month of this Excel: it can be behind the DPR.
+        if (! $request->query('month') && $last = ProductionMachineEntry::max('report_date')) {
+            $month = Carbon::parse($last)->format('Y-m');
+        }
+        $upTo = $upTo && str_starts_with($upTo, $month) ? $upTo : null;
+        $m = $machines->build($month, ProductionFloors::lines($floor), $upTo);
+
+        return view('production-reports.machine', ['m' => $m, 'filters' => $this->filterBag($month, $upTo ?? $m['last'] ?? null, $floor)]);
     }
 
     public function days(Request $request)

@@ -64,36 +64,43 @@ final class PortalAccess
                 'permissions' => ['store.purchase_po.view', 'store.purchase_po.edit_approved'],
             ],
 
-            // Production Reports entry points: each person enters or uploads one
+            // Production Reports entry points: each person uploads one
             // kind of data and sees that data's own page. The Overview, which
             // compares them all, is a separate switch for management.
             'production_line_plan' => [
                 'group' => 'Production Data Entry',
-                'label' => 'Line Plan Entry',
-                'description' => 'Enter the Line Plan or upload the Line Plan Excel, and see the Line Plan page.',
+                'label' => 'Line Plan Upload',
+                'description' => 'Upload the Line Plan Excel, mark off days, and see the Line Plan page.',
                 'icon' => 'bi-calendar3',
                 'permissions' => ['production_reports.line_plan.view', 'production_reports.line_plan.create'],
             ],
             'production_dpr' => [
                 'group' => 'Production Data Entry',
-                'label' => 'Daily Production Entry (DPR)',
-                'description' => 'Enter each line\'s daily output or upload the DPR Excel.',
+                'label' => 'Daily Production Upload (DPR)',
+                'description' => 'Upload the Daily Production Report (DPR) Excel.',
                 'icon' => 'bi-pencil-square',
                 'permissions' => ['production_reports.dpr.view', 'production_reports.dpr.create'],
             ],
             'production_dhu' => [
                 'group' => 'Production Data Entry',
-                'label' => 'DHU Quality Entry',
-                'description' => 'Enter daily DHU or upload the DHU Excel, and see the DHU Quality page.',
+                'label' => 'DHU Quality Upload',
+                'description' => 'Upload the DHU Excel, and see the DHU Quality page.',
                 'icon' => 'bi-shield-check',
                 'permissions' => ['production_reports.dhu.view', 'production_reports.dhu.create'],
             ],
             'production_shipment' => [
                 'group' => 'Production Data Entry',
-                'label' => 'Shipment Plan Entry',
-                'description' => 'Add shipment rows or upload the Shipment Plan Excel, and see the Shipment page.',
+                'label' => 'Shipment Plan Upload',
+                'description' => 'Upload the Shipment Plan Excel, and see the Shipment page.',
                 'icon' => 'bi-truck',
                 'permissions' => ['production_reports.shipment.view', 'production_reports.shipment.create'],
+            ],
+            'production_machine' => [
+                'group' => 'Production Data Entry',
+                'label' => 'Machine Efficiency Upload',
+                'description' => 'Upload the Machine Efficiency Excel, and see the Machine Efficiency page.',
+                'icon' => 'bi-grid-3x3-gap',
+                'permissions' => ['production_reports.machine.view', 'production_reports.machine.create'],
             ],
             'production_dashboard' => [
                 'group' => 'Production Data Entry',

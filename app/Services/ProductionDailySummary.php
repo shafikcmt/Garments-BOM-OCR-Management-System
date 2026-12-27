@@ -34,17 +34,8 @@ class ProductionDailySummary
             return null;
         }
 
-        $rows = ProductionDprEntry::whereDate('report_date', $day->toDateString())->counted()->get();
-        if ($rows->where('source', 'entry')->isNotEmpty()) {
-            $rows = $rows->where('source', 'entry'); // a day typed in by the floor replaces the Excel
-        }
-
-        $lines = $rows->groupBy('line_no')->map(function ($g, $line) {
-            $plan = (int) $g->sum('plan_qty');
-            $out = (int) $g->sum('output_qty');
-
-            return ['line' => (int) $line, 'style' => $g->sortByDesc('output_qty')->first()->style, 'plan' => $plan, 'output' => $out, 'pct' => $plan > 0 ? round($out / $plan * 100, 1) : null];
-        })->sortBy('line')->values();
+        $overview = $this->overview->build($month, $day->toDateString());
+        $lines = $overview['last_day'];
 
         $follow = $lines->where('plan', '>', 0)->sortBy(fn ($l) => $l['pct'])->take(5)->values();
 
@@ -61,8 +52,8 @@ class ProductionDailySummary
             'top_defects' => $dhu['top_defects']->take(3)->values()->all(), 'ship' => $ship['kpi'], 'next_ship' => $ship['next_dates']->all(), 'checks' => $checks,
             // The full report, so people with no login still see everything the dashboard shows.
             'all_lines' => $lines->all(),
-            'overview' => $ov = $this->overview->build($month, $day->toDateString()),
-            'cards' => $this->overview->cards($ov),
+            'overview' => $overview,
+            'cards' => $this->overview->cards($overview),
         ];
     }
 }
