@@ -6,6 +6,7 @@
         ['production_reports.production', 'Sewing', 'scissors', 'production_reports.view'],
         ['production_reports.dhu', 'DHU Quality', 'shield-check', 'production_reports.dhu.view'],
         ['production_reports.shipment', 'Shipment', 'truck', 'production_reports.shipment.view'],
+        ['production_reports.machine', 'Machine Efficiency', 'grid-3x3-gap', 'production_reports.machine.view'],
         ['production_reports.days', 'Day Details', 'calendar-day', 'production_reports.view'],
         ['production_reports.plan', 'Line Plan', 'calendar3', 'production_reports.line_plan.view'],
         ['production_reports.entry', 'Daily Entry', 'pencil-square', 'production_reports.dpr.view'],

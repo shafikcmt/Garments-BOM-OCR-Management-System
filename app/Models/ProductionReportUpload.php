@@ -14,7 +14,7 @@ class ProductionReportUpload extends Model
 
     protected $casts = ['warnings' => 'array', 'date_from' => 'date', 'date_to' => 'date', 'imported_at' => 'datetime'];
 
-    public const TYPES = ['line_plan' => 'Line Plan', 'dpr' => 'Daily Production Report (DPR)', 'dhu' => 'Daily Sewing DHU Report', 'shipment' => 'Style Wise Shipment Plan'];
+    public const TYPES = ['line_plan' => 'Line Plan', 'dpr' => 'Daily Production Report (DPR)', 'dhu' => 'Daily Sewing DHU Report', 'shipment' => 'Style Wise Shipment Plan', 'machine' => 'Machine Efficiency Report'];
 
     /**
      * The permission that lets a person upload one file type without the
@@ -27,6 +27,7 @@ class ProductionReportUpload extends Model
         'dpr' => 'production_reports.dpr.create',
         'dhu' => 'production_reports.dhu.create',
         'shipment' => 'production_reports.shipment.create',
+        'machine' => 'production_reports.machine.create',
     ];
 
     /**

@@ -51,6 +51,8 @@ Route::prefix('production-reports')
             });
         });
 
+        Route::get('/machine-efficiency', [\App\Http\Controllers\Production\ProductionOverviewController::class, 'machine'])->middleware('can:production_reports.machine.view')->name('machine');
+
         Route::middleware('can:production_reports.mail.manage')->prefix('mail')->name('mail.')->group(function () {
             Route::get('/', [\App\Http\Controllers\Production\ProductionMailController::class, 'index'])->name('index');
             Route::post('/recipients', [\App\Http\Controllers\Production\ProductionMailController::class, 'store'])->name('store');

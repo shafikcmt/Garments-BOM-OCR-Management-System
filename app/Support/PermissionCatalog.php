@@ -92,6 +92,7 @@ class PermissionCatalog
         'upload' => 'Excel Upload',
         'dhu' => 'DHU Quality',
         'shipment' => 'Shipment Plan',
+        'machine' => 'Machine Efficiency',
         'mail' => 'Daily Summary Mail (send now / manage recipients)',
     ];
 
@@ -99,7 +100,7 @@ class PermissionCatalog
     private const SECTION_ORDER = [
         'store' => ['stock_report', 'items', 'receiving', 'issues', 'requisition', 'purchase_cs', 'purchase_po', 'bill_tracker', 'requirement_issue', 'category_summary', 'setup'],
         'material' => ['closing_stock', 'receiving', 'bulk_issue', 'requisitions'],
-        'production_reports' => ['dashboard', 'line_plan', 'dpr', 'dhu', 'shipment', 'upload', 'mail'],
+        'production_reports' => ['dashboard', 'line_plan', 'dpr', 'dhu', 'shipment', 'machine', 'upload', 'mail'],
     ];
 
     /**

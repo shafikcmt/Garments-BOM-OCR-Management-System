@@ -27,6 +27,10 @@ class ProductionReportImport
             return $this->dhu(new XlsxLite($path));
         }
 
+        if ($type === 'machine') {
+            return $this->merged($this->machine(new XlsxLite($path)), ['report_date', 'line_no', 'style'], ['output_qty', 'available_min']);
+        }
+
         $this->allowLargeWorkbook();
 
         $reader = IOFactory::createReaderForFile($path);
@@ -505,6 +509,97 @@ class ProductionReportImport
         }
 
         return $this->result(array_values($merged), array_slice(array_unique($warnings), 0, 30), 'report_date');
+    }
+
+    /**
+     * Machine shift Efficiency report: the month sheet (named like "Dec-26") has one row per
+     * line and day. The other sheets are pivots and dashboards built from it, so they are skipped.
+     *
+     * @return Result
+     */
+    private function machine(XlsxLite $book): array
+    {
+        $rows = [];
+        $warnings = [];
+        $found = false;
+        $number = fn ($v) => is_numeric($v) ? (float) $v : 0.0;
+
+        foreach ($book->sheets() as $title => $sheetPath) {
+            if (! preg_match("/^\s*[A-Za-z]{3,9}[-' ]*\d{2,4}\s*$/", $title)) {
+                continue;
+            }
+
+            $grid = $book->grid($sheetPath, 40, 1500);
+            $head = null;
+            foreach (array_slice($grid, 0, 15, true) as $i => $r) {
+                $labels = array_map(fn ($v) => $this->norm($v), $r);
+                if (in_array('line', $labels, true) && in_array('machines used', $labels, true)) {
+                    $head = $i;
+                    break;
+                }
+            }
+
+            if ($head === null) {
+                continue;
+            }
+
+            $col = [];
+            foreach ($grid[$head] as $c => $label) {
+                $col[$this->norm($label)] ??= $c;
+            }
+
+            foreach (['date', 'style no', 'sewing smv', 'actual output qty', 'normal hours worked', 'remarks'] as $needed) {
+                if (! isset($col[$needed])) {
+                    $warnings[] = "Sheet \"{$title}\" has no \"{$needed}\" column and was skipped.";
+
+                    continue 2;
+                }
+            }
+
+            $found = true;
+            foreach (array_slice($grid, $head + 1, null, true) as $r) {
+                $get = fn (string $name) => isset($col[$name]) ? ($r[$col[$name]] ?? null) : null;
+                $line = $this->lineNo($get('line'));
+                $serial = $get('date');
+                if ($line === null || $line > 99 || ! is_numeric($serial) || $serial < 36526) {
+                    continue; // blank rows kept ready for the coming days, and totals (36526 = 1 Jan 2000)
+                }
+
+                $date = Date::excelToDateTimeObject($serial)->format('Y-m-d');
+                $machines = (int) round($number($get('machines used')));
+                $output = (int) round($number($get('actual output qty')));
+                if ($machines === 0 && $output === 0) {
+                    continue;
+                }
+
+                $style = trim((string) $get('style no'));
+                if ($style === '') {
+                    $style = '(style not entered)';
+                    $warnings[] = Carbon::parse($date)->format('j M').' line '.$line.': style is blank in the Excel.';
+                }
+
+                // "Total work Min." is the sheet's own figure; the sum behind it is used if that cell is empty or an error.
+                $minutes = $number($get('total work min.'))
+                    ?: $machines * $number($get('normal hours worked')) * 60 + $number($get('ttl ot hour as per hr data')) * 60 - $number($get('deduct electricity unavality min.'));
+                $remarks = $this->text($get('remarks'));
+                if ($output === 0 && $remarks === null) {
+                    $warnings[] = Carbon::parse($date)->format('j M').' line '.$line.': no output and no reason in Remarks.';
+                }
+
+                $rows[] = [
+                    'report_date' => $date, 'line_no' => $line, 'buyer' => $this->text($get('buyer')), 'style' => mb_substr($style, 0, 255),
+                    'season' => $this->text($get('season')), 'production_type' => mb_substr((string) $this->text($get('production type')), 0, 50) ?: null,
+                    'machines' => $machines, 'smv' => round($number($get('sewing smv')) + $number($get('quilting smv')), 2),
+                    'output_qty' => $output, 'available_min' => round(max(0, $minutes), 2), 'remarks' => $remarks,
+                ];
+            }
+        }
+
+        if (! $found) {
+            $warnings[] = 'No month sheet was found. It must be named like "Dec-26" and have the headings Date, Line and Machines Used.';
+        }
+
+        return $this->result($rows, array_slice($warnings, 0, 30), 'report_date');
     }
 
     /**
