@@ -179,6 +179,35 @@ it('shows the overview, sewing and day pages with the common filters', function 
     $this->actingAs($u)->get(route('production_reports.index', ['floor' => 'nope']))->assertSessionHasErrors('floor');
 });
 
+it('totals the day table the same way as the overview', function () {
+    $dpr = fn (string $date, int $line, int $plan, int $out) => ProductionDprEntry::create(['report_date' => $date, 'line_no' => $line, 'style' => 'A', 'plan_qty' => $plan, 'output_qty' => $out, 'source' => 'upload', 'status' => 'approved']);
+    $dpr('2026-12-01', 1, 1000, 960);
+    $dpr('2026-12-01', 8, 500, 500);
+    $dpr('2026-12-02', 1, 1000, 700);
+    foreach (['2026-12-01' => [0.30, 0.20, 100], '2026-12-02' => [0.30, 0.30, 300]] as $date => [$plan, $actual, $allocated]) {
+        \App\Models\ProductionDprDayTotal::create(['report_date' => $date, 'plan_eff' => $plan, 'actual_eff' => $actual, 'allocated' => $allocated]);
+    }
+    \App\Models\ProductionBuildupDay::create(['report_date' => '2026-12-01', 'stage' => 'cutting', 'plan_qty' => 1000, 'actual_qty' => 900]);
+
+    $service = app(\App\Services\ProductionOverviewService::class);
+    $days = $service->days('2026-12');
+    $overview = $service->build('2026-12');
+
+    expect($days['total'])->toMatchArray(['dpr_plan' => 2500, 'output' => 2160, 'pct' => 86.4, 'eff_a' => 27.5, 'eff_p' => 30.0, 'finishing' => null, 'ship_order' => null])
+        ->and($days['total']['floors'])->toBe(['8th' => 83.0, '9th' => 100.0, '6th' => null])
+        ->and($days['total']['cutting']['pct'])->toBe($overview['stages']['cutting']['pct'])
+        ->and($days['total']['eff_a'])->toBe($overview['sewing']['eff'])
+        ->and($days['total']['pct'])->toBe($overview['sewing']['pct']);
+
+    $page = $this->actingAs(prodUser(['production_reports.view']));
+    $page->get(route('production_reports.days', ['month' => '2026-12', 'date' => '2026-12-01']))->assertOk()
+        ->assertSee('Month to date')->assertSee('Best day')->assertSee('Tuesday, 1 December 2026')
+        ->assertSeeInOrder(['data-tone="success"', 'data-tone="danger"'], false);
+    // One floor: the floor comparison columns are left out.
+    $page->get(route('production_reports.days', ['month' => '2026-12', 'floor' => '8th']))->assertOk()->assertDontSee('Floors, % of plan');
+    $page->get(route('production_reports.days', ['month' => '2026-11']))->assertOk()->assertSee('No production data for November 2026');
+});
+
 it('blocks the day and sewing pages without permission', function () {
     $this->actingAs(User::factory()->create())->get(route('production_reports.days'))->assertForbidden();
     $this->actingAs(User::factory()->create())->get(route('production_reports.production'))->assertForbidden();
