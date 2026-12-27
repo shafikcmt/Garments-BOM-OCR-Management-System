@@ -35,7 +35,7 @@
                         <td class="text-end text-nowrap">
                             @if($editable)
                                 <a href="{{ route('merchant.costing_templates.edit', $t) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
-                                <form method="POST" action="{{ route('merchant.costing_templates.destroy', $t) }}" class="d-inline" onsubmit="return confirm('Delete the template {{ $t->name }}? Costings already made from it are not changed.')">
+                                <form method="POST" action="{{ route('merchant.costing_templates.destroy', $t) }}" class="d-inline" data-confirm-message="Delete the template {{ $t->name }}? Costings already made from it are not changed.">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                 </form>

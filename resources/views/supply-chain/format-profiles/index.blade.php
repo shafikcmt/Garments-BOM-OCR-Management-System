@@ -50,7 +50,7 @@
                         </div>
                         <div class="d-flex gap-2">
                             <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#fp{{ $profile->id }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
-                            <form method="POST" action="{{ route('supply_chain.format_profiles.destroy', $profile) }}" onsubmit="return confirm('Delete this PO format?');">
+                            <form method="POST" action="{{ route('supply_chain.format_profiles.destroy', $profile) }}" data-confirm-message="Delete this PO format?">
                                 @csrf @method('DELETE')
                                 <button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                             </form>

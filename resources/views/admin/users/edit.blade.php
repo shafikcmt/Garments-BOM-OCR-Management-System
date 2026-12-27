@@ -58,7 +58,7 @@
                     <p class="text-muted small mb-4">Update name, email, role, status and photo.</p>
 
                     <form method="POST" action="{{ route('admin.users.update', $user) }}" enctype="multipart/form-data"
-                          onsubmit="return (document.getElementById('statusSwitch') && !document.getElementById('statusSwitch').checked) ? confirm('Set this user as INACTIVE? They will not be able to log in.') : true;">
+                          data-confirm-message="Set this user as INACTIVE? They will not be able to log in." data-confirm-label="Set inactive" data-confirm-tone="danger" data-confirm-unless="#statusSwitch">
                         @include('admin.users._form-errors')
                         @csrf
                         @method('PUT')
@@ -524,7 +524,7 @@
                     <hr>
 
                     <form method="POST" action="{{ route('admin.users.send-reset-link', $user) }}"
-                          onsubmit="return confirm('Send a password reset email to {{ $user->email }}?');">
+                          data-confirm-message="Send a password reset email to {{ $user->email }}?">
                         @csrf
                         <p class="small text-muted mb-2">Send a self-service reset link to the user's email.</p>
                         <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-envelope me-1" aria-hidden="true"></i>Send Password Reset Email</button>

@@ -94,7 +94,7 @@
                                 <td>
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="collapse" data-bs-target="#dest-edit-{{ $d->id }}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit</button>
-                                        <form method="POST" action="{{ route('supply_chain.destinations.destroy', $d) }}" onsubmit="return confirm('Delete this destination?');">
+                                        <form method="POST" action="{{ route('supply_chain.destinations.destroy', $d) }}" data-confirm-message="Delete this destination?">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                         </form>

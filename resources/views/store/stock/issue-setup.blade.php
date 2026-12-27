@@ -120,7 +120,7 @@
                                 @if($canDelete)
                                     <form method="POST" id="bulk-{{ $type }}"
                                           action="{{ route('store.stock.issue-setup.bulk-delete', $type) }}"
-                                          onsubmit="return confirm('Delete the selected ' + this.querySelectorAll('input[name=\'ids[]\']:checked').length + ' entr' + (this.querySelectorAll('input[name=\'ids[]\']:checked').length === 1 ? 'y' : 'ies') + '? This cannot be undone from the screen.');">
+                                          data-confirm-message="Delete the selected entries ({count})? This cannot be undone from the screen." data-confirm-count="ids[]">
                                         @csrf @method('DELETE')
                                     </form>
                                 @endif
@@ -176,7 +176,7 @@
                                                         @endif
                                                         @if($canDelete)
                                                             <form method="POST" action="{{ route('store.stock.issue-setup.destroy', [$type, $row->id]) }}" class="d-inline"
-                                                                  onsubmit="return confirm('Remove &quot;{{ $row->name }}&quot; from the list?');">
+                                                                  data-confirm-message="Remove &quot;{{ $row->name }}&quot; from the list?">
                                                                 @csrf @method('DELETE')
                                                                 <button class="btn btn-sm btn-outline-danger rounded-pill px-3"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                                             </form>

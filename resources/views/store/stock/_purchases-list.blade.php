@@ -189,7 +189,7 @@
                                                         .'. Removing it deletes the whole receiving, including its GRN and challan record. Continue?';
                                             @endphp
                                             <form method="POST" action="{{ route('store.stock.purchases.destroy', $line) }}" class="d-inline"
-                                                  onsubmit="return confirm(@js($confirmText));">
+                                                  data-confirm-message="{{ $confirmText }}">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Remove</button>
                                             </form>

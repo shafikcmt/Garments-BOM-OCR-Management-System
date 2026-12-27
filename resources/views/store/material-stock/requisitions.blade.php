@@ -142,7 +142,7 @@
                                          (store.delete). Approve is left alone: it is a
                                          workflow step Store owns, not a correction. --}}
                                     @if($canDelete && $req->status !== 'issued')
-                                        <form method="POST" action="{{ route('store.material.requisitions.destroy', $req) }}" class="d-inline" onsubmit="return confirm('Remove this requisition?');">
+                                        <form method="POST" action="{{ route('store.material.requisitions.destroy', $req) }}" class="d-inline" data-confirm-message="Remove this requisition?">
                                             @csrf @method('DELETE')
                                             <button class="btn btn-sm btn-outline-danger rounded-pill px-3"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                         </form>

@@ -46,7 +46,7 @@
                         <input type="text" class="form-control" name="note" id="sbNote" maxlength="500" required placeholder="e.g. SCM Head check was not done">
                     </div>
                     <div class="col-md-3 d-grid">
-                        <button type="submit" class="btn btn-warning fw-semibold" id="sbSubmit" onclick="return confirm('Send the selected PRAs back? Approvers from that step onward will have to act again.');"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Send back selected</button>
+                        <button type="submit" class="btn btn-warning fw-semibold" id="sbSubmit" data-confirm-message="Send the selected PRAs back? Approvers from that step onward will have to act again." data-confirm-label="Send back" data-confirm-tone="warning"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Send back selected</button>
                     </div>
                 </div>
             </div>

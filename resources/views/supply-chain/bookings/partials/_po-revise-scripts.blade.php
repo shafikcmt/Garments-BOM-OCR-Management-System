@@ -4,19 +4,14 @@
     destination) and sends the confirmed edit. Shared by Admin's PO Control page and the
     Supply Chain PO page (for the users Admin authorized to re-generate that PO).
 
-    Expects on the page: #bookingShowAlert, #bookingShowPreviewContent, a button
+    Expects on the page: #bookingShowPreviewContent, a button
     .booking-show-regenerate-start (and .booking-show-edit-start on Admin's) with data-url.
 --}}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const previewContent = document.getElementById('bookingShowPreviewContent');
-    const alertBox = document.getElementById('bookingShowAlert');
-
-    function showAlert(message, type = 'success') {
-        if (!alertBox) return;
-        alertBox.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show rounded-4" role="alert">${message}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>`;
-    }
+    const showAlert = (message, type = 'success') => appToast(message, type);
 
     async function postJson(url, payload = {}) {
         const response = await fetch(url, {
@@ -191,7 +186,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const confirmText = isEdit
             ? 'Save this PO edit? The PO number will stay the same.'
             : (isRegenerate ? 'Re-generate this PO? The PO number will stay the same and the revision count will increase.' : 'Generate this PO?');
-        if (!window.confirm(confirmText)) return;
+        if (!await appConfirm(confirmText)) return;
 
         setGenerateLoading(generateBtn, true);
         try {

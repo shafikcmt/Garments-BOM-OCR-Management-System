@@ -586,7 +586,7 @@
                                         <form action="{{ route('admin.headers.destroy', $header->id) }}" method="POST" class="d-inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="btn btn-sm btn-outline-danger header-action-btn" title="Delete header" aria-label="Delete header" onclick="return confirm('Delete this header?')">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger header-action-btn" title="Delete header" aria-label="Delete header" data-confirm-message="Delete this header?">
                                                 <i class="bi bi-trash3" aria-hidden="true"></i><span class="ms-1">Delete</span>
                                             </button>
                                         </form>

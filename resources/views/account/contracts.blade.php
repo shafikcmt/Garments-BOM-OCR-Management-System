@@ -78,7 +78,7 @@
                         @if($canEdit)
                             <td class="text-end text-nowrap">
                                 <a href="{{ route('account.contracts.index', ['edit' => $c->id]) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
-                                <form method="POST" action="{{ route('account.contracts.destroy', $c) }}" class="d-inline" onsubmit="return confirm('Remove {{ $c->sc_no }} from the list? Payment requests are not changed.');">@csrf @method('DELETE')
+                                <form method="POST" action="{{ route('account.contracts.destroy', $c) }}" class="d-inline" data-confirm-message="Remove {{ $c->sc_no }} from the list? Payment requests are not changed.">@csrf @method('DELETE')
                                     <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                 </form>
                             </td>

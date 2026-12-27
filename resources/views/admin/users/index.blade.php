@@ -164,7 +164,7 @@
                                 @if($user->id !== auth()->id())
                                     <form action="{{ route('admin.users.destroy', $user) }}" method="POST" class="d-inline"
                                           data-delete-user="{{ $user->id }}"
-                                          onsubmit="return confirm('Delete {{ $user->name }}? This cannot be undone.');">
+                                          data-confirm-message="Delete {{ $user->name }}? This cannot be undone.">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                     </form>

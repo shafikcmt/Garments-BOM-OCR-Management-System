@@ -797,7 +797,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                         <button class="btn btn-outline-primary btn-sm po-icon-btn" type="button" data-bs-toggle="modal" data-bs-target="#poAccessModal{{ $bookingPo->id }}" title="Control, permission and history">
                                             <i class="bi bi-sliders2" aria-hidden="true"></i><span>Control</span>
                                         </button>
-                                        <form method="POST" action="{{ route('admin.po-generate-control.destroy', $bookingPo) }}" class="d-inline" onsubmit="return confirm('Delete PO {{ $bookingPo->po_no }}? This will remove only the generated PO number and move source rows back to Pending PO.');">
+                                        <form method="POST" action="{{ route('admin.po-generate-control.destroy', $bookingPo) }}" class="d-inline" data-confirm-message="Delete PO {{ $bookingPo->po_no }}? This will remove only the generated PO number and move source rows back to Pending PO.">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-outline-danger btn-sm po-icon-btn" title="Delete PO">
@@ -1040,12 +1040,12 @@ document.addEventListener('DOMContentLoaded', function () {
                                 </form>
                             </div>
                             <div class="modal-footer justify-content-between">
-                                <form method="POST" action="{{ route('admin.po-generate-control.change_po_no', $modalPo) }}" class="d-flex gap-2 align-items-center" onsubmit="return confirm('Change PO number {{ $modalPo->po_no }} to the new number?');">
+                                <form method="POST" action="{{ route('admin.po-generate-control.change_po_no', $modalPo) }}" class="d-flex gap-2 align-items-center" data-confirm-message="Change PO number {{ $modalPo->po_no }} to the new number?" data-confirm-label="Change number" data-confirm-tone="warning">
                                     @csrf
                                     <input type="text" name="new_po_no" class="form-control form-control-sm" maxlength="60" placeholder="New PO number" required style="width:190px">
                                     <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill fw-bold text-nowrap"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Change PO No.</button>
                                 </form>
-                                <form method="POST" action="{{ route('admin.po-generate-control.destroy', $modalPo) }}" onsubmit="return confirm('Delete PO {{ $modalPo->po_no }}? This will remove only the generated PO number and move source rows back to Pending PO.');">
+                                <form method="POST" action="{{ route('admin.po-generate-control.destroy', $modalPo) }}" data-confirm-message="Delete PO {{ $modalPo->po_no }}? This will remove only the generated PO number and move source rows back to Pending PO.">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-outline-danger rounded-pill fw-bold"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete PO</button>

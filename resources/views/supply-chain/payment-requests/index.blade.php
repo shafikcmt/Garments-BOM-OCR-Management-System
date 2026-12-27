@@ -486,7 +486,7 @@
                                         <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel
                                     </a>
                                     @if(auth()->user()->hasRole('admin') && $paymentRequest->canBeDeleted())
-                                        <form method="POST" action="{{ route('admin.payment_requests.destroy', $paymentRequest) }}" onsubmit="return confirm('Delete {{ $paymentRequest->request_no }} permanently? This cannot be undone.');">
+                                        <form method="POST" action="{{ route('admin.payment_requests.destroy', $paymentRequest) }}" data-confirm-message="Delete {{ $paymentRequest->request_no }} permanently? This cannot be undone.">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>

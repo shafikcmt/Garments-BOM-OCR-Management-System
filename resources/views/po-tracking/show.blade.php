@@ -16,7 +16,7 @@
         <x-slot:actions>
             <a href="{{ route('po_tracking.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Buyer POs</a>
             @can('po_tracking.delete')
-                <form method="POST" action="{{ route('po_tracking.destroy', $po) }}" onsubmit="return confirm('Delete this PO and its change history?')">@csrf @method('DELETE')<button class="btn btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button></form>
+                <form method="POST" action="{{ route('po_tracking.destroy', $po) }}" data-confirm-message="Delete this PO and its change history?">@csrf @method('DELETE')<button class="btn btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button></form>
             @endcan
             @can('po_tracking.edit')<a href="{{ route('po_tracking.edit', $po) }}" class="btn btn-primary"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit</a>@endcan
         </x-slot:actions>
@@ -89,7 +89,7 @@
                             <div class="pt-sub mb-2">{{ $f->created_at->local()->dmy() }}, {{ $f->uploader?->name }}</div>
                             <div class="d-flex flex-wrap gap-2">
                                 @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $po->po_no])
-                                @can('po_tracking.edit')<form method="POST" action="{{ route('po_tracking.files.detach', [$po, $f]) }}" onsubmit="return confirm('Take this PDF off the PO? The file is kept under PO PDFs.')">@csrf @method('DELETE')<button class="btn btn-outline-danger btn-sm"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Take off PO</button></form>@endcan
+                                @can('po_tracking.edit')<form method="POST" action="{{ route('po_tracking.files.detach', [$po, $f]) }}" data-confirm-message="Take this PDF off the PO? The file is kept under PO PDFs." data-confirm-label="Take off PO" data-confirm-tone="danger">@csrf @method('DELETE')<button class="btn btn-outline-danger btn-sm"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Take off PO</button></form>@endcan
                             </div>
                         </div>
                     </div>

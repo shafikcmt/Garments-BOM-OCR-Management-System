@@ -71,7 +71,7 @@
 
             <div class="d-flex gap-2 flex-wrap">
                 <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Save Signature Boxes</button>
-                <button type="submit" name="reset" value="1" class="btn btn-outline-secondary" onclick="return confirm('Go back to the standard three boxes?')"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Use Standard Three</button>
+                <button type="submit" name="reset" value="1" class="btn btn-outline-secondary" data-confirm-message="Go back to the standard three boxes?" data-confirm-label="Use standard three" data-confirm-tone="primary"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Use Standard Three</button>
             </div>
         </div>
     </form>

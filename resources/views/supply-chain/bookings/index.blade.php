@@ -421,50 +421,6 @@
     }
     .booking-preview-steps .bp-step.is-active { color: #fff; background: var(--po-blue); border-color: transparent; }
     .booking-preview-steps .bp-step-arrow { color: #94a3b8; font-size: 13px; }
-    .booking-confirm-overlay {
-        position: absolute;
-        inset: 0;
-        z-index: 30;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        background: rgba(15, 23, 42, .42);
-        backdrop-filter: blur(3px);
-        border-radius: 20px;
-    }
-    .booking-confirm-overlay[hidden] { display: none; }
-    .booking-confirm-card {
-        width: 100%;
-        max-width: 420px;
-        background: #fff;
-        border-radius: 18px;
-        padding: 24px 22px 20px;
-        text-align: center;
-        box-shadow: 0 30px 70px rgba(15, 23, 42, .3);
-        animation: bookingConfirmPop .18s ease-out;
-    }
-    @keyframes bookingConfirmPop { from { transform: translateY(8px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
-    .booking-confirm-icon {
-        width: 54px;
-        height: 54px;
-        margin: 0 auto 12px;
-        border-radius: 16px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        background: var(--po-tint);
-        color: var(--po-blue-deep);
-        font-size: 26px;
-    }
-    .booking-confirm-title { font-weight: 900; color: #0f172a; margin-bottom: 8px; font-size: 1.15rem; }
-    .booking-confirm-message { color: #475569; font-size: 13.5px; line-height: 1.5; margin-bottom: 18px; }
-    .booking-confirm-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-    .booking-confirm-actions .btn { min-width: 120px; }
-    @media (max-width: 575px) {
-        .booking-confirm-actions { flex-direction: column-reverse; }
-        .booking-confirm-actions .btn { width: 100%; }
-    }
     .text-slate-900 { color:#0f172a !important; }
     .text-slate-700 { color:#334155 !important; }
     .text-slate-300 { color:#cbd5e1 !important; }
@@ -656,20 +612,6 @@
 
 
     .booking-preview-modal.bf-web-mode .booking-preview-header-tools { display:none; }
-    /* Floating messages (see showAlert): top-right, above the preview window. */
-    .booking-toast-stack { position:fixed; top:calc(var(--app-header, 60px) + 16px); right:20px; z-index:2100; display:flex; flex-direction:column; gap:10px; width:min(380px, calc(100vw - 32px)); pointer-events:none; }
-    .booking-toast { pointer-events:auto; display:flex; align-items:flex-start; gap:10px; padding:12px 12px 12px 14px; background:#fff; border:1px solid #dbe3ef; border-left-width:4px; box-shadow:0 10px 30px rgba(15,23,42,.18); opacity:0; transform:translateX(16px); transition:opacity .18s ease, transform .18s ease; }
-    .booking-toast.is-in { opacity:1; transform:none; }
-    .booking-toast-icon { font-size:18px; line-height:1.2; margin-top:1px; }
-    .booking-toast-body { flex:1; min-width:0; }
-    .booking-toast-title { font-size:12px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; margin-bottom:2px; }
-    .booking-toast-text { font-size:13px; color:#1e293b; line-height:1.4; overflow-wrap:anywhere; }
-    .booking-toast-close { border:0; background:transparent; font-size:20px; line-height:1; color:#64748b; padding:0 4px; cursor:pointer; }
-    .booking-toast-close:hover { color:#0f172a; }
-    .booking-toast-success { border-left-color:#16a34a; } .booking-toast-success .booking-toast-icon, .booking-toast-success .booking-toast-title { color:#15803d; }
-    .booking-toast-danger { border-left-color:#dc2626; } .booking-toast-danger .booking-toast-icon, .booking-toast-danger .booking-toast-title { color:#b91c1c; }
-    .booking-toast-warning { border-left-color:#d97706; } .booking-toast-warning .booking-toast-icon, .booking-toast-warning .booking-toast-title { color:#b45309; }
-    .booking-toast-info { border-left-color:#0284c7; } .booking-toast-info .booking-toast-icon, .booking-toast-info .booking-toast-title { color:#0369a1; }
 </style>
 @endsection
 
@@ -972,17 +914,6 @@
                 </div>
                 <div class="modal-body booking-preview-inner p-2" id="bookingPreviewContent"></div>
 
-                <div class="booking-confirm-overlay" id="bookingGenerateConfirm" hidden>
-                    <div class="booking-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="bookingConfirmTitle" aria-describedby="bookingConfirmMessage">
-                        <div class="booking-confirm-icon"><i class="bi bi-patch-question" aria-hidden="true"></i></div>
-                        <h5 class="booking-confirm-title" id="bookingConfirmTitle">Generate PO?</h5>
-                        <p class="booking-confirm-message" id="bookingConfirmMessage">After generating PO, the order will be completed automatically. Please confirm that all booking details are correct.</p>
-                        <div class="booking-confirm-actions">
-                            <button type="button" class="btn btn-soft-reset" id="bookingConfirmCancel">Cancel</button>
-                            <button type="button" class="btn booking-primary-btn px-4" id="bookingConfirmAccept">Yes, Generate PO</button>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
     </div>
@@ -1202,11 +1133,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const zoomInBtn = document.getElementById('bookingPreviewZoomIn');
     const zoomResetBtn = document.getElementById('bookingPreviewZoomReset');
     const zoomValue = document.getElementById('bookingPreviewZoomValue');
-    const confirmOverlay = document.getElementById('bookingGenerateConfirm');
-    const confirmTitle = document.getElementById('bookingConfirmTitle');
-    const confirmMessage = document.getElementById('bookingConfirmMessage');
-    const confirmAccept = document.getElementById('bookingConfirmAccept');
-    const confirmCancel = document.getElementById('bookingConfirmCancel');
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
     const dataUrl = @json(route('supply_chain.bookings.data'));
@@ -1250,54 +1176,8 @@ document.addEventListener('DOMContentLoaded', function () {
         loading?.classList.toggle('show', !!show);
     }
 
-    // Messages float in the top-right corner, above everything (also above the preview window),
-    // so they are seen wherever the page is scrolled. They close by themselves; errors stay longer.
-    function showAlert(message, type = 'success') {
-        let stack = document.getElementById('bookingToastStack');
-        if (!stack) {
-            stack = document.createElement('div');
-            stack.id = 'bookingToastStack';
-            stack.className = 'booking-toast-stack';
-            stack.setAttribute('aria-live', 'polite');
-            document.body.appendChild(stack);
-        }
-        const kind = ['success', 'danger', 'warning', 'info'].indexOf(type) !== -1 ? type : 'info';
-        const icons = { success: 'bi-check-circle-fill', danger: 'bi-exclamation-octagon-fill', warning: 'bi-exclamation-triangle-fill', info: 'bi-info-circle-fill' };
-        const titles = { success: 'Done', danger: 'Cannot continue', warning: 'Please check', info: 'Note' };
-        const toast = document.createElement('div');
-        toast.className = 'booking-toast booking-toast-' + kind;
-        toast.setAttribute('role', kind === 'danger' ? 'alert' : 'status');
-        const icon = document.createElement('i');
-        icon.className = 'bi ' + icons[kind] + ' booking-toast-icon';
-        icon.setAttribute('aria-hidden', 'true');
-        const body = document.createElement('div');
-        body.className = 'booking-toast-body';
-        const title = document.createElement('div');
-        title.className = 'booking-toast-title';
-        title.textContent = titles[kind];
-        const text = document.createElement('div');
-        text.className = 'booking-toast-text';
-        text.textContent = message;
-        body.append(title, text);
-        const close = document.createElement('button');
-        close.type = 'button';
-        close.className = 'booking-toast-close';
-        close.setAttribute('aria-label', 'Close message');
-        close.innerHTML = '&times;';
-        toast.append(icon, body, close);
-        stack.appendChild(toast);
-        requestAnimationFrame(function () { toast.classList.add('is-in'); });
-
-        const dismiss = function () {
-            toast.classList.remove('is-in');
-            setTimeout(function () { toast.remove(); }, 200);
-        };
-        close.addEventListener('click', dismiss);
-        let timer = setTimeout(dismiss, kind === 'success' ? 4500 : 9000);
-        toast.addEventListener('mouseenter', function () { clearTimeout(timer); });
-        toast.addEventListener('mouseleave', function () { timer = setTimeout(dismiss, 3000); });
-        while (stack.children.length > 4) stack.firstElementChild.remove();
-    }
+    // The app's own pop-up notes: they sit above the preview window as well.
+    const showAlert = (message, type = 'success') => appToast(message, type);
 
     function showPreview(html) {
         if (!html || !previewPanel || !previewContent) return;
@@ -1314,37 +1194,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         previewPanel.classList.remove('d-none');
         previewPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    function askGenerateConfirm(options) {
-        const settings = options || {};
-        if (!confirmOverlay) {
-            return Promise.resolve(window.confirm(settings.message || 'Generate this PO?'));
-        }
-
-        if (confirmTitle) confirmTitle.textContent = settings.title || 'Generate PO?';
-        if (confirmMessage) confirmMessage.textContent = settings.message || '';
-        if (confirmAccept) confirmAccept.textContent = settings.confirmLabel || 'Yes, Generate PO';
-
-        confirmOverlay.hidden = false;
-
-        return new Promise(function (resolve) {
-            function cleanup(result) {
-                confirmOverlay.hidden = true;
-                confirmAccept?.removeEventListener('click', onAccept);
-                confirmCancel?.removeEventListener('click', onCancel);
-                confirmOverlay.removeEventListener('click', onBackdrop);
-                resolve(result);
-            }
-            function onAccept() { cleanup(true); }
-            function onCancel() { cleanup(false); }
-            function onBackdrop(event) { if (event.target === confirmOverlay) cleanup(false); }
-
-            confirmAccept?.addEventListener('click', onAccept);
-            confirmCancel?.addEventListener('click', onCancel);
-            confirmOverlay.addEventListener('click', onBackdrop);
-            confirmAccept?.focus();
-        });
     }
 
     function setGenerateLoading(btn, loading) {
@@ -1958,7 +1807,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const draftDeleteBtn = event.target.closest('.bf-draft-delete');
         if (draftDeleteBtn) {
-            if (!confirm('Delete this saved draft?')) return;
+            if (!await appConfirm('Delete this saved draft?')) return;
             const rows = (draftDeleteBtn.dataset.rows || '').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return !Number.isNaN(v); });
             try {
                 if (rows.length) await postJson(draftDeleteBtn.dataset.url, { rows: rows });
@@ -2320,7 +2169,7 @@ document.addEventListener('DOMContentLoaded', function () {
             };
         }
 
-        const confirmed = await askGenerateConfirm(confirmOptions);
+        const confirmed = await appConfirm(confirmOptions);
         if (!confirmed) return;
 
         setGenerateLoading(generateBtn, true);

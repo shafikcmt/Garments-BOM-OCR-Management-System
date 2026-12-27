@@ -395,10 +395,6 @@
     @keyframes biShake { 0%,100% { transform: none; } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
     .bi-shake { animation: biShake .25s ease-in-out; }
 
-    /* Toasts sit above the offcanvas (z 1045) and its backdrop. */
-    .bi-toasts { position: fixed; top: 1rem; right: 1rem; z-index: 1090; display: flex; flex-direction: column; gap: .5rem; max-width: min(360px, calc(100vw - 2rem)); }
-    .bi-toast { display: flex; align-items: center; gap: .6rem; background: #fff; border: 1px solid; border-left-width: 4px; border-radius: 10px; padding: .6rem .75rem; font-size: .8125rem; }
-
     @media (prefers-reduced-motion: reduce) {
         .bi-step, .bi-step-dot, .bi-step + .bi-step::before,
         .bi-pick tbody tr.bi-row, .bi-item-card, .bi-qty-input { transition: none; }

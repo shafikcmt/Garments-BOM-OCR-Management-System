@@ -133,7 +133,7 @@
                                             @endif
                                             @if($canDelete)
                                                 <form method="POST" action="{{ route('store.stock.purchase-setup.destroy', $supplier) }}" class="d-inline"
-                                                      onsubmit="return confirm('Remove this supplier? Existing purchase records keep the name.');">
+                                                      data-confirm-message="Remove this supplier? Existing purchase records keep the name.">
                                                     @csrf @method('DELETE')
                                                     <button class="btn btn-sm btn-outline-danger rounded-pill px-3">
                                                         <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete

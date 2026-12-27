@@ -144,7 +144,7 @@
                         data-ocr="{{ $step->prints_ocr_check ? 1 : 0 }}" data-completion="{{ $step->prints_completion ? 1 : 0 }}">
                     <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                 </button>
-                <form method="POST" action="{{ route('admin.pra-steps.toggle', $step) }}" onsubmit="return confirm('{{ $step->is_active ? 'Take this step out of the chain?' : 'Put this step back in the chain?' }}');">
+                <form method="POST" action="{{ route('admin.pra-steps.toggle', $step) }}" data-confirm-message="{{ $step->is_active ? 'Take this step out of the chain?' : 'Put this step back in the chain?' }}" data-confirm-label="{{ $step->is_active ? 'Take out' : 'Put back' }}" data-confirm-tone="warning">
                     @csrf
                     <button type="submit" class="btn btn-sm {{ $step->is_active ? 'btn-outline-danger' : 'btn-outline-success' }}">
                         <i class="bi {{ $step->is_active ? 'bi-toggle-on' : 'bi-toggle-off' }} me-1" aria-hidden="true"></i>{{ $step->is_active ? 'Switch off' : 'Switch on' }}

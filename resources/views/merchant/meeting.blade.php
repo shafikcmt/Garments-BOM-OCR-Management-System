@@ -65,7 +65,7 @@
     </x-card>
 
     @if($canEdit)
-        <form method="POST" action="{{ route('merchant.meetings.destroy', $meeting) }}" onsubmit="return confirm('Delete this meeting? Its actions stay on people\'s to-do lists.')">
+        <form method="POST" action="{{ route('merchant.meetings.destroy', $meeting) }}" data-confirm-message="Delete this meeting? Its actions stay on people's to-do lists.">
             @csrf @method('DELETE')
             <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Meeting</button>
         </form>

@@ -448,7 +448,7 @@
                                             </button>
                                         </form>
                                         <form method="POST" action="{{ route('store.stock.purchases.drafts.destroy', $draft) }}" class="d-inline"
-                                              onsubmit="return confirm(@js('Delete this draft? '.($draft->label ?: 'Untitled draft').' has not been received, so nothing recorded is affected — but what was typed into it is gone.'));">
+                                              data-confirm-message="{{ 'Delete this draft? '.($draft->label ?: 'Untitled draft').' has not been received, so nothing recorded is affected — but what was typed into it is gone.' }}">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger">
                                                 <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete

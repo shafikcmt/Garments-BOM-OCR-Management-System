@@ -48,7 +48,7 @@
                         <td>{{ $t->auto_apply ? 'Automatically every morning' : 'By hand from the style page' }}</td>
                         <td class="text-end text-nowrap">
                             <a href="{{ route('admin.tna.edit', $t) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
-                            <form method="POST" action="{{ route('admin.tna.destroy', $t) }}" class="d-inline" onsubmit="return confirm('Delete the TnA template {{ $t->name }}? Tasks already made from it are kept.')">
+                            <form method="POST" action="{{ route('admin.tna.destroy', $t) }}" class="d-inline" data-confirm-message="Delete the TnA template {{ $t->name }}? Tasks already made from it are kept.">
                                 @csrf @method('DELETE')
                                 <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                             </form>

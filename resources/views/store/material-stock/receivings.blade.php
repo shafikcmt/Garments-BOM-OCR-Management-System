@@ -1609,11 +1609,11 @@
             if (option) selectPo(option);
         });
 
-        function selectPo(btn) {
+        async function selectPo(btn) {
             const newId = btn.dataset.id;
 
             if (rowsWrap.children.length && String(newId) !== String(poIdEl.value)) {
-                if (!confirm('Changing the PO will clear the items already added. Continue?')) return;
+                if (!await appConfirm('Change the PO? The items already added will be cleared.')) return;
                 rowsWrap.innerHTML = '';
             }
 
@@ -1629,9 +1629,9 @@
 
         // Removing the chip clears the selection and reopens the browse list,
         // rather than leaving an empty box to type into again.
-        document.getElementById('rcvClearPo').addEventListener('click', function () {
+        document.getElementById('rcvClearPo').addEventListener('click', async function () {
             if (rowsWrap.children.length &&
-                !confirm('Clearing the PO will remove the items already added. Continue?')) return;
+                !await appConfirm('Clear the PO? The items already added will be removed.')) return;
 
             rowsWrap.innerHTML = '';
             poIdEl.value = '';

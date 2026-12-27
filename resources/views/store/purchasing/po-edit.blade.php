@@ -378,9 +378,9 @@
                 presets[kind] = r.data.presets; render(r.data.selected); say(r.data.message);
             });
         });
-        btnDelete.addEventListener('click', function () {
+        btnDelete.addEventListener('click', async function () {
             var p = selected(); if (! p) return;
-            if (! confirm('Remove this saved wording from the list? POs already made keep their text.')) return;
+            if (! await appConfirm('Remove this saved wording from the list? POs already made keep their text.')) return;
             call(routes.del.replace(':id', p.id), 'DELETE').then(function (r) {
                 if (! r.ok) { say(r.data.message || 'Could not remove.', true); return; }
                 presets[kind] = r.data.presets; render(null); say(r.data.message);

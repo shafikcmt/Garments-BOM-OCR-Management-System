@@ -75,7 +75,7 @@
                     </form>
                 @endif
                 @if(in_array($st, ['new', 'costing', 'quoted'], true))
-                    <form method="POST" action="{{ route('merchant.inquiries.cancel', $inquiry) }}" onsubmit="return confirm('Cancel this inquiry?')">@csrf
+                    <form method="POST" action="{{ route('merchant.inquiries.cancel', $inquiry) }}" data-confirm-message="Cancel this inquiry?" data-confirm-label="Yes, cancel inquiry" data-confirm-tone="danger">@csrf
                         <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Cancel Inquiry</button></form>
                 @endif
                 @if(in_array($st, ['lost', 'cancelled'], true))

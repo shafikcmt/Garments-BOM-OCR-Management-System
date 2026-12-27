@@ -140,7 +140,7 @@
                                     @else
                                         <div class="d-flex gap-2">
                                             <a href="{{ route('admin.booking-instructions.edit', $instruction) }}" class="btn btn-sm btn-outline-warning"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit</a>
-                                            <form action="{{ route('admin.booking-instructions.destroy', $instruction) }}" method="POST" onsubmit="return confirm('Delete this instruction?');">
+                                            <form action="{{ route('admin.booking-instructions.destroy', $instruction) }}" method="POST" data-confirm-message="Delete this instruction?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>

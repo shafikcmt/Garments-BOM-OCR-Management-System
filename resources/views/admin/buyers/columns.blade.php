@@ -33,7 +33,7 @@
                 @endif
             </div>
             @if($profile)
-                <form method="POST" action="{{ route('admin.buyers.columns.from_profile', $buyer) }}" onsubmit="return confirm('Set the columns from {{ $buyer->buyer_name }}\'s saved matching?')">@csrf
+                <form method="POST" action="{{ route('admin.buyers.columns.from_profile', $buyer) }}" data-confirm-message="Set the columns from {{ $buyer->buyer_name }}'s saved matching?" data-confirm-label="Set columns" data-confirm-tone="primary">@csrf
                     <button class="btn btn-outline-primary"><i class="bi bi-magic me-1" aria-hidden="true"></i>Use Saved Matching</button>
                 </form>
             @endif

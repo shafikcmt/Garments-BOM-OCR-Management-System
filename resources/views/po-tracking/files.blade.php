@@ -67,7 +67,7 @@
                             @include('po-tracking._pdf_buttons', ['file' => $f, 'find' => $term])
                             @can('po_tracking.create')<a href="{{ route('po_tracking.create', ['file' => $f->id]) }}" class="btn btn-{{ $f->pos->isEmpty() ? 'primary' : 'outline-primary' }} btn-sm"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>{{ $f->pos->isEmpty() ? 'Enter PO' : 'Add another PO' }}</a>@endcan
                             @if($f->pos->isEmpty() && $f->mayBeDeletedBy(auth()->user()))
-                                <form method="POST" action="{{ route('po_tracking.files.destroy', $f) }}" onsubmit="return confirm('Delete this PDF? This cannot be undone.')">@csrf @method('DELETE')<button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button></form>
+                                <form method="POST" action="{{ route('po_tracking.files.destroy', $f) }}" data-confirm-message="Delete this PDF? This cannot be undone.">@csrf @method('DELETE')<button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button></form>
                             @endif
                         </div></td>
                     </tr>

@@ -36,7 +36,7 @@
                         </div>
                         <div class="d-flex gap-2">
                             <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#pc{{ $column->id }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
-                            <form method="POST" action="{{ route('admin.pra-extra-columns.destroy', $column) }}" onsubmit="return confirm('Delete this PRA column?');">
+                            <form method="POST" action="{{ route('admin.pra-extra-columns.destroy', $column) }}" data-confirm-message="Delete this PRA column?">
                                 @csrf @method('DELETE')
                                 <button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                             </form>

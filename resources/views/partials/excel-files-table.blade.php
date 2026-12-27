@@ -472,12 +472,8 @@
             return;
         }
 
-        // The confirmation is the shared dialog (data-confirm-* on the form);
-        // this runs again once it is confirmed, and only then clears the draft.
-        if (form.dataset.confirmed !== '1') {
-            return;
-        }
-
+        // The shared dialog (data-confirm-* on the form) has already been
+        // answered here: an unconfirmed submit never reaches this listener.
         try {
             localStorage.removeItem(`excel_draft_user_{{ auth()->id() }}_file_${form.dataset.fileId}`);
         } catch (e) {

@@ -97,7 +97,6 @@
             'attachmentName' => $bookingPo->po_no . '_booking_format.pdf',
         ])
 
-        <div id="bookingShowAlert"></div>
         <div id="bookingShowPreviewContent">
             @include('supply-chain.bookings.partials.preview', [
                 'bookingPo' => $bookingPo,

@@ -191,7 +191,7 @@
                                                                 <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                                                             </button>
                                                             <button type="submit" form="detach-section-{{ $section->id }}" class="btn btn-sm btn-outline-danger ms-1"
-                                                                    onclick="return confirm('Remove {{ addslashes($section->name) }} from {{ addslashes($department->label) }}? It stays on the issue register.');">
+                                                                    data-confirm-message="Remove {{ $section->name }} from {{ $department->label }}? It stays on the issue register.">
                                                                 <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Remove
                                                             </button>
                                                         </td>

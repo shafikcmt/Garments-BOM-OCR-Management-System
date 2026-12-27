@@ -47,7 +47,7 @@
                             @forelse($options->get($type, collect()) as $option)
                                 <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                                     <span>{{ $option->name }}</span>
-                                    <form action="{{ route('admin.supplier-options.destroy', $option) }}" method="POST" onsubmit="return confirm('Delete {{ e($option->name) }}? Vendors using it keep their value.');">
+                                    <form action="{{ route('admin.supplier-options.destroy', $option) }}" method="POST" data-confirm-message="Delete {{ $option->name }}? Vendors using it keep their value.">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>

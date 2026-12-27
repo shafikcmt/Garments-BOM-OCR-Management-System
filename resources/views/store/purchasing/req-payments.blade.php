@@ -40,7 +40,7 @@
                             <td>{{ $p->remarks }}</td>
                             @if($canEdit)
                             <td class="text-end">
-                                <form method="POST" action="{{ route('store.purchasing.tracker.payments.destroy', $p) }}" onsubmit="return confirm('Remove this payment?');">
+                                <form method="POST" action="{{ route('store.purchasing.tracker.payments.destroy', $p) }}" data-confirm-message="Remove this payment?">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-outline-danger btn-sm py-0"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                 </form>

@@ -228,7 +228,7 @@
                                          style="max-height:100px;max-width:100%;object-fit:contain;">
                                 </div>
                                 <form method="POST" action="{{ route('profile.signature.destroy') }}" class="mt-2"
-                                      onsubmit="return confirm('Remove your saved signature?');">
+                                      data-confirm-message="Remove your saved signature?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">

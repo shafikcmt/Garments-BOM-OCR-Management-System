@@ -153,7 +153,7 @@
                                 <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Approve</button>
                             </form>
                             @if($item->approval_status === 'pending')
-                                <form method="POST" action="{{ route('store.stock.items.reject', $item) }}" class="d-inline" onsubmit="return confirm('Reject this item?');">
+                                <form method="POST" action="{{ route('store.stock.items.reject', $item) }}" class="d-inline" data-confirm-message="Reject this item?">
                                     @csrf
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Reject</button>
                                 </form>
@@ -163,7 +163,7 @@
                             <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editItem{{ $item->id }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
                         @endif
                         @if($canDelete)
-                            <form method="POST" action="{{ route('store.stock.items.destroy', $item) }}" class="d-inline" onsubmit="return confirm('Remove this item?');">
+                            <form method="POST" action="{{ route('store.stock.items.destroy', $item) }}" class="d-inline" data-confirm-message="Remove this item?">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                             </form>

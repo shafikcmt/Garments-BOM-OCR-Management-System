@@ -54,9 +54,24 @@ You only see the screens your role needs.
 
 Everyday items stay on top: Dashboard, Requisition Approvals, Follow-ups, BOM Approvals, Style Library and Workspace. The rest sit in three folders you open with a click: **Buyer Desk** (Inquiries, Samples, Meetings), **Costing & Materials** (Consumption Master, Costing Templates, Vendors) and **Reports & Status** (Style Status, Reports, Analytics, OCR Summary, Store Reports). The folder holding the page you are on opens by itself. Nothing was removed; the less-used screens are just tucked into folders.
 
-### Confirmation windows
+### Confirmation windows and messages
 
-Risky actions such as **Delete file** ask first in a centred window with **Cancel** and a red confirm button, instead of the browser's plain alert box. Press **Cancel** and nothing changes.
+Every question and message now looks the same on every screen. The browser's own plain box ("192.168... says") is no longer used.
+
+**When the system asks you first.** Actions such as Delete, Remove, Send mail, Finalize or Change PO number open a window in the middle of the screen.
+
+1. Read the question in bold and the note under it.
+2. Press the coloured button to go on. Its text says what will happen, for example **Delete**, **Send** or **Finalize**. A red button means something is removed or stopped; blue is any other step. An amber sign beside the question means read it carefully.
+3. Press **Cancel**, press Esc, or click outside the window to stop. Nothing changes.
+
+On a red window the Enter key does not delete anything by accident, because **Cancel** is the selected button.
+
+**Unsaved changes in the Workspace.** If you start another action before saving, you get three choices: **Save first**, **Go on without saving**, or **Stay here**.
+
+**Messages at the top right.** After an action a small note appears.
+
+- Green (Success) and blue (Note) close by themselves. Keep the mouse on the note to hold it open.
+- Amber (Please check) and red (Error) messages that come after a page loads stay until you close them, or are shown in the page itself.
 
 ### The Admin menu (left side)
 

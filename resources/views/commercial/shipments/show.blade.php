@@ -47,7 +47,7 @@
                                 </form>
                             @else {{ $q($l->qty) }} @endif
                         </td>
-                        <td class="text-end">@if($canEdit)<form method="POST" action="{{ route('commercial.shipments.pos.remove', [$shipment, $l]) }}" onsubmit="return confirm('Remove this PO from the shipment?')">@csrf @method('DELETE')
+                        <td class="text-end">@if($canEdit)<form method="POST" action="{{ route('commercial.shipments.pos.remove', [$shipment, $l]) }}" data-confirm-message="Remove this PO from the shipment?">@csrf @method('DELETE')
                             <button class="btn btn-outline-danger btn-sm"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Remove</button></form>@endif</td>
                     </tr>
                 @empty
@@ -89,7 +89,7 @@
     </x-card>
 
     @if($canEdit)
-        <form method="POST" action="{{ route('commercial.shipments.destroy', $shipment) }}" onsubmit="return confirm('Delete this shipment? The POs are not changed.')">@csrf @method('DELETE')
+        <form method="POST" action="{{ route('commercial.shipments.destroy', $shipment) }}" data-confirm-message="Delete this shipment? The POs are not changed.">@csrf @method('DELETE')
             <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Shipment</button></form>
     @endif
 </div>
