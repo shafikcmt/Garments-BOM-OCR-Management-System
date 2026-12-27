@@ -219,8 +219,10 @@ a { text-decoration: none; }
 
 
 
-.content { padding: 16px; width: auto; max-width: 100%; overflow-x: hidden; }
-.content > .container-fluid,
+/* --app-edge-gap: the one side gap between the screen edge and the page, on
+   every page and every screen size. .content applies it; a page's own outer
+   wrapper adds nothing, so all blocks line up. Change it here only. */
+.content { --app-edge-gap: 12px; padding: 16px var(--app-edge-gap); width: auto; max-width: 100%; overflow-x: hidden; }
 .content .container-fluid {
     width: 100%;
     max-width: none !important;
@@ -229,6 +231,11 @@ a { text-decoration: none; }
     padding-left: clamp(.5rem, 1vw, 1rem);
     padding-right: clamp(.5rem, 1vw, 1rem);
 }
+.content > .container-fluid,
+.content > .pra-wrap > .container-fluid { padding-left: 0; padding-right: 0; }
+/* These wrappers paint their own ground; inside the side gap it would show as a
+   strip of a different colour, so the page colour shows through instead. */
+.content > :is(.booking-page, .booking-format-wrap, .po-control-show-wrap, .pra-wrap) { background: transparent; }
 
 .card:not(.booking-card) {
     border: 1px solid var(--gx-surface-border) !important;
@@ -580,12 +587,8 @@ a { text-decoration: none; }
  * accessible names it sets are still correct.
  */
 
-@media (max-width: 991.98px) {
-    .content { padding: 16px; }
-}
 @media (max-width: 575.98px) {
-    .content { padding: 12px; }
-    .content > .container-fluid,
+    .content { padding-top: 12px; padding-bottom: 12px; }
     .content .container-fluid { padding-left: 0; padding-right: 0; }
     .app-hero-card { border-radius: 18px; }
     .app-hero-main { align-items: flex-start !important; flex-basis: 100%; }
@@ -997,9 +1000,9 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
 
 .sidebar-account-version { margin-top: 8px; padding: 8px 10px 0; border-top: 1px solid #eef2f7; color: #94a3b8; font-size: 11px; line-height: 1.4; }
 
-/* --- Edge-to-edge shell (desktop) -------------------------------------------
-   No outer gap between the screen edges and the page: the page runs from the
-   left edge to the right edge and to the bottom.
+/* --- Flat shell (desktop) ----------------------------------------------------
+   The page fills the screen between the two side gaps (--app-edge-gap) and
+   runs flush to the top bar and the bottom.
    Sections are told apart by background colour and hairlines, not by space.
    The browser's page scroll bar is hidden (mouse wheel, keys and touch still
    scroll); tables keep their own scroll bars. */
@@ -1008,13 +1011,11 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
     html::-webkit-scrollbar,
     body::-webkit-scrollbar { width: 0; height: 0; }
 
-    /* --app-edge-gap: the thin strip of page colour left between the
-       page's blocks and the screen edges. Top and bottom stay flush. */
-    .content { padding: 0; --app-edge-gap: 4px; }
+    /* Top and bottom stay flush; the side gap stays. */
+    .content { padding-top: 0; padding-bottom: 0; }
     /* Copyright and version live in the account menu instead, so page content
        (tables, pagers) runs to the bottom of the screen. */
     .content > .gx-footer { display: none; }
-    .content > .container-fluid { padding-left: 12px; padding-right: 12px; }
     /* A plain top-level row must not pull itself up into the block above it
        (Bootstrap's negative gutter margin): blocks above now have no bottom
        margin, so that pull would cover their last line. */
@@ -1033,21 +1034,17 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
     }
 
     /* The page's own top-level blocks (page header, cards, tile rows) run
-       from one screen edge to the other and sit one under another,
-       split by a hairline instead of a gap. Headings, breadcrumbs and
-       alerts outside a card keep a small inset so they never touch the
-       screen edge. */
+       from one side gap to the other and sit one under another,
+       split by a hairline instead of a gap. */
     .content > .container-fluid > :is(.pra-head, .card, .app-page-card, .app-hero-card, .hero-card, .excel-work-card, .order-summary-card, .table-card, .filters-card, .gx-stock-card, .booking-card, .bi-surface, .po-panel, .upload-card, .supplier-hero),
     .content > .container-fluid > form > :is(.card, .excel-work-card, .app-page-card) {
-        margin-left: calc(var(--app-edge-gap) - 12px);
-        margin-right: calc(var(--app-edge-gap) - 12px);
+        margin-left: 0;
+        margin-right: 0;
         margin-top: 0;
         margin-bottom: 0 !important;
         border-radius: 0 !important;
+        border: 1px solid #e2e8f0;
         border-top: 0;
-        border-left: 0;
-        border-right: 0;
-        border-bottom: 1px solid #e2e8f0;
         box-shadow: none;
     }
     .content > .container-fluid > .app-hero-card { padding: 12px !important; }
@@ -1057,8 +1054,8 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
     .content > .container-fluid > .row:has(> * > :is(.card, .app-stat-card, .gx-stat, .app-page-card, .app-hero-card, .pim-stat, .gx-stock-card)) {
         --bs-gutter-x: 1px;
         --bs-gutter-y: 1px;
-        margin-left: calc(var(--app-edge-gap) - 12px);
-        margin-right: calc(var(--app-edge-gap) - 12px);
+        margin-left: 0;
+        margin-right: 0;
         margin-top: 0;
         margin-bottom: 0 !important;
     }
@@ -1105,5 +1102,5 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
     .content .table:not(.gx-table):not(.booking-table):not(.bf-top-table):not(.bf-info-table):not(.bf-consignee-table):not(.bf-sign-table):not(.po-change-table):not(.booking-change-table):not(.gx-line-table):not(.gx-stock-table):not(.gx-file-table--modern) tbody tr:hover { transform: none; }
 
     .content > .card,
-    .content > .app-page-card { border-radius: 0; border-left: 0; border-right: 0; box-shadow: none; }
+    .content > .app-page-card { border-radius: 0; box-shadow: none; }
 }

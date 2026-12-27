@@ -44,7 +44,7 @@
 @endsection
 
 @section('content')
-<div class="booking-format-wrap po-scope p-2 p-md-3">
+<div class="booking-format-wrap po-scope py-2 py-md-3">
     <div class="booking-format-shell">
         <div class="po-head po-rail po-rail-ok mb-3">
             <div class="d-flex align-items-center gap-3">

@@ -12,21 +12,21 @@
     <div class="row g-3 mb-3">
         <div class="col-12 col-lg-4">
             <x-card title="Not yet in-house, by port" body-class="p-0">
-                <table class="table table-sm mb-0"><tbody>
+                <table class="table table-sm mb-0" style="min-width:0"><tbody>
                 @forelse($summary['ports'] as $port => $n)<tr><td>{{ $port }}</td><td class="text-end fw-semibold">{{ $n }}</td></tr>@empty<tr><td class="text-muted text-center py-3">Nothing on the way.</td></tr>@endforelse
                 </tbody></table>
             </x-card>
         </div>
         <div class="col-12 col-lg-4">
             <x-card title="Arriving, by expected week (ETA)" body-class="p-0">
-                <table class="table table-sm mb-0"><tbody>
+                <table class="table table-sm mb-0" style="min-width:0"><tbody>
                 @forelse($summary['weeks'] as $week => $n)<tr><td>{{ $week }}</td><td class="text-end fw-semibold">{{ $n }}</td></tr>@empty<tr><td class="text-muted text-center py-3">No expected arrivals.</td></tr>@endforelse
                 </tbody></table>
             </x-card>
         </div>
         <div class="col-12 col-lg-4">
             <x-card title="By status" body-class="p-0">
-                <table class="table table-sm mb-0"><tbody>
+                <table class="table table-sm mb-0" style="min-width:0"><tbody>
                 @foreach(\App\Models\InboundShipment::STATUSES as $k => $label)<tr><td>{{ $label }}</td><td class="text-end fw-semibold">{{ $summary['counts'][$k] }}</td></tr>@endforeach
                 </tbody></table>
             </x-card>

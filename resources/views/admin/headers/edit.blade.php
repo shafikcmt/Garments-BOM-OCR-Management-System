@@ -168,7 +168,7 @@
     }
 </style>
 
-<div class="container-fluid py-2 px-2 px-md-3 header-form-page">
+<div class="container-fluid py-2 header-form-page">
     <div class="hero-card mb-3">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
             <div>
