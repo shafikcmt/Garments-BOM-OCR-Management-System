@@ -385,7 +385,7 @@
     }
 </style>
 
-<div class="container-fluid py-2 px-2 px-md-3 header-page">
+<div class="container-fluid py-2 header-page">
     <x-breadcrumb :items="[
         ['label' => 'Admin', 'url' => route('admin.dashboard')],
         ['label' => 'Excel Headers'],

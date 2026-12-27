@@ -429,7 +429,7 @@
         .booking-stat { flex: 1 1 170px; }
     }
     @media (max-width: 767px) {
-        .booking-page { padding: 8px !important; }
+        .booking-page { padding: 8px 0 !important; }
         .booking-hero { border-radius: 18px; padding: 20px; }
         .booking-hero-icon { width: 52px; height: 52px; flex-basis: 52px; border-radius: 18px; }
         .booking-table-wrap .table-responsive { overflow-x: auto; }
@@ -633,7 +633,7 @@
     $generatedPoCount = $generatedPos->count();
 @endphp
 
-<div class="booking-page po-scope p-2 p-md-3"><div class="booking-shell">
+<div class="booking-page po-scope py-2 py-md-3"><div class="booking-shell">
     <div class="po-head mb-3">
         <div class="d-flex align-items-center gap-3 booking-hero-copy">
             <span class="po-head-icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span>

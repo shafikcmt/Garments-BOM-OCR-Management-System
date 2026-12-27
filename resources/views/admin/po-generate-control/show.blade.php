@@ -87,7 +87,7 @@
 @endsection
 
 @section('content')
-<div class="po-control-show-wrap po-scope p-2 p-md-3">
+<div class="po-control-show-wrap po-scope py-2 py-md-3">
     <div class="po-control-show-shell">
         <div class="po-head po-rail {{ $poLocked ? 'po-rail-warn' : '' }} mb-3">
             <div>
