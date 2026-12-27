@@ -1584,6 +1584,18 @@ Different people can upload different data, for example one person the DHU, anot
 
 What the person gets: only the pages of their data, and **Upload Excel** with only their report types in the list. A person who may upload DHU cannot upload a Shipment Plan file. The **Upload Excel** permission in the full permission list still means every report type.
 
+Good to know:
+- One person can have more than one switch, for example DHU and Machine Efficiency.
+- Two people can share the same report. Switch it on for both.
+- To take a report away from someone, open the person, switch it off and press **Save**. Only that report is removed.
+- To see who uploads what, open **Users & Roles**, then **Module Access**, and pick **Production Reports**.
+
+How the person uploads their report:
+1. Sign in and open **Production Reports**, then **Upload Excel**.
+2. In **Report**, choose the report. Only the reports given to you are listed.
+3. Choose the .xlsx file and press **Upload and preview**.
+4. Check the preview and press **Import**.
+
 ### Missing data alert
 A yellow **Missing data** box tells people what has not been uploaded yet. Press **Upload Excel** next to a line to open the upload page with that report already chosen:
 - **DPR** and **DHU**: each working day (a day the Line Plan has pieces) in the last 30 days, up to yesterday, with no uploaded data.

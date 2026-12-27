@@ -272,7 +272,7 @@ it('lets only admin save SMTP settings, keeps the password encrypted and applies
 
 function seedProductionPermissions(): void
 {
-    foreach (['view', 'line_plan.view', 'line_plan.create', 'dpr.view', 'dpr.create', 'dhu.view', 'dhu.create', 'shipment.view', 'shipment.create', 'upload.create'] as $p) {
+    foreach (['view', 'line_plan.view', 'line_plan.create', 'dpr.view', 'dpr.create', 'dhu.view', 'dhu.create', 'shipment.view', 'shipment.create', 'machine.view', 'machine.create', 'upload.create'] as $p) {
         Permission::findOrCreate('production_reports.'.$p, 'web');
     }
 }
@@ -528,4 +528,46 @@ it('takes production data from uploads only while manual entry is off', function
     config(['production.manual_entry' => true]);
     $this->actingAs($all)->get(route('production_reports.entry'))->assertOk()->assertSee('Daily Entry');
     $this->actingAs($all)->get(route('production_reports.plan'))->assertOk()->assertSee('Add a plan row');
+});
+
+it('gives each report upload to its own person from one user switch', function (string $switch, string $type) {
+    seedProductionPermissions();
+    Role::findOrCreate('admin', 'web');
+    Role::findOrCreate('merchant', 'web');
+    $admin = User::factory()->create(['status' => 1])->assignRole('admin');
+    $user = User::factory()->create(['status' => 1])->assignRole('merchant');
+
+    $this->actingAs($admin)->put(route('admin.users.update', $user), [
+        'name' => $user->name, 'email' => $user->email, 'status' => 1, 'department' => 'merchandising', 'role' => 'merchant',
+        'portal_access_control' => 1, 'portal_access' => [$switch => 1],
+    ])->assertSessionHasNoErrors();
+
+    $user = $user->fresh();
+    expect(ProductionReportUpload::allowedTypes($user))->toBe([$type])
+        ->and($user->can('production_reports.view'))->toBeFalse();
+
+    // The upload page opens and lists only this report.
+    $page = $this->actingAs($user)->get(route('production_reports.upload'))->assertOk();
+    foreach (ProductionReportUpload::TYPES as $key => $label) {
+        $key === $type ? $page->assertSee('<option value="'.$key.'"', false) : $page->assertDontSee('<option value="'.$key.'"', false);
+    }
+
+    // Any other report type is refused by the server.
+    $other = collect(array_keys(ProductionReportUpload::TYPES))->first(fn ($t) => $t !== $type);
+    $this->actingAs($user)->post(route('production_reports.upload.store'), ['type' => $other])->assertSessionHasErrors('type');
+    $up = ProductionReportUpload::create(['type' => $other, 'original_name' => 'x.xlsx', 'path' => 'production-reports/none.xlsx', 'status' => 'pending', 'row_count' => 1, 'uploaded_by' => $admin->id]);
+    $this->actingAs($user)->post(route('production_reports.upload.confirm', $up))->assertForbidden();
+})->with([
+    'Line Plan' => ['production_line_plan', 'line_plan'],
+    'DPR' => ['production_dpr', 'dpr'],
+    'DHU' => ['production_dhu', 'dhu'],
+    'Shipment Plan' => ['production_shipment', 'shipment'],
+    'Machine Efficiency' => ['production_machine', 'machine'],
+]);
+
+it('has one user switch for every report that can be uploaded', function () {
+    $switchTypes = collect(\App\Support\PortalAccess::toggles())->pluck('permissions')->flatten()
+        ->map(fn ($p) => array_search($p, ProductionReportUpload::TYPE_PERMISSIONS, true))->filter()->unique()->sort()->values()->all();
+
+    expect($switchTypes)->toBe(collect(array_keys(ProductionReportUpload::TYPES))->sort()->values()->all());
 });
