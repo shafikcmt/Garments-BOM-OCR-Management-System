@@ -22,7 +22,7 @@
     @include('production-reports._filters', ['route' => 'production_reports.dhu'])
 
     @if(! $d['has_data'])
-        <div class="card"><div class="card-body text-center py-5"><div class="fs-5 fw-semibold mb-1">No DHU data for {{ $d['month_label'] }}</div><p class="text-muted mb-0">Upload the Daily Sewing DHU report or use Daily DHU Entry.</p></div></div>
+        <div class="card"><div class="card-body text-center py-5"><div class="fs-5 fw-semibold mb-1">No DHU data for {{ $d['month_label'] }}</div><p class="text-muted mb-0">Upload the Daily Sewing DHU report{{ $canEntry ? ' or use Daily DHU Entry' : '' }}.</p></div></div>
     @else
         <div class="row g-3 mb-3">
             <div class="col-6 col-xl-3"><div class="prd-card"><div class="l">DHU</div><div class="n">{{ $k['dhu'] }}%</div><div class="s">Goal below {{ $d['target'] }}% <span class="badge text-bg-{{ $tone($k['dhu']) }}">{{ $k['dhu'] <= $d['target'] ? 'Within goal' : 'Above goal' }}</span></div></div></div>

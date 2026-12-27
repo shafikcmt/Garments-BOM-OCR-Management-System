@@ -28,9 +28,9 @@
                         <span class="prd-gap-days">@foreach(array_slice($g['days'], 0, 6) as $day)<span>{{ $day }}</span>@endforeach @if(count($g['days']) > 6)<span>+{{ count($g['days']) - 6 }} more</span>@endif</span>
                     @endif
                     @php $gapUrl = in_array($type, ['dpr', 'dhu'], true) && $g['raw_days'] ? route($g['route'], ['date' => $g['raw_days'][0]]) : route($g['route']); @endphp
-                    @if($type === 'machine')
-                        @if(\App\Models\ProductionReportUpload::mayUpload(auth()->user(), 'machine') && ! request()->routeIs('production_reports.upload'))
-                            <a href="{{ route($g['route'], ['type' => 'machine']) }}" class="btn btn-sm prd-gap-btn"><i class="bi bi-upload me-1" aria-hidden="true"></i>Upload Excel</a>
+                    @if($type === 'machine' || ! config('production.manual_entry'))
+                        @if(\App\Models\ProductionReportUpload::mayUpload(auth()->user(), $type) && ! request()->routeIs('production_reports.upload'))
+                            <a href="{{ route('production_reports.upload', ['type' => $type]) }}" class="btn btn-sm prd-gap-btn"><i class="bi bi-upload me-1" aria-hidden="true"></i>Upload Excel</a>
                         @endif
                     @elseif(! (request()->url() === strtok($gapUrl, '?') && ! $g['raw_days']))
                         <a href="{{ $gapUrl }}" class="btn btn-sm prd-gap-btn"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>{{ $g['raw_days'] ? 'Enter '.$g['days'][0] : 'Open' }}</a>
