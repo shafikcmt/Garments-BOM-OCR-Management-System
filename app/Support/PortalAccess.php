@@ -95,6 +95,13 @@ final class PortalAccess
                 'icon' => 'bi-truck',
                 'permissions' => ['production_reports.shipment.view', 'production_reports.shipment.create'],
             ],
+            'production_machine' => [
+                'group' => 'Production Data Entry',
+                'label' => 'Machine Efficiency Upload',
+                'description' => 'Upload the Machine Efficiency Excel, and see the Machine Efficiency page.',
+                'icon' => 'bi-grid-3x3-gap',
+                'permissions' => ['production_reports.machine.view', 'production_reports.machine.create'],
+            ],
             'production_dashboard' => [
                 'group' => 'Production Data Entry',
                 'label' => 'View Production Dashboards',

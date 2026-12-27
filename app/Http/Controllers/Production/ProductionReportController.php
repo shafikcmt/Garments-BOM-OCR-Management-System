@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ProductionDhuEntry;
 use App\Models\ProductionDprEntry;
 use App\Models\ProductionLinePlan;
+use App\Models\ProductionMachineEntry;
 use App\Models\ProductionReportUpload;
 use App\Models\ProductionShipmentFob;
 use App\Models\ProductionShipmentRow;
@@ -339,6 +340,11 @@ class ProductionReportController extends Controller
             DB::transaction(function () use ($parsed, $upload, $request) {
                 if ($upload->type === 'shipment') {
                     $this->clearOldShipmentPlan($parsed['rows']);
+                } elseif ($upload->type === 'machine') {
+                    // The file holds each of its days in full, so a corrected style must not leave its old row behind.
+                    foreach (collect($parsed['rows'])->pluck('report_date')->unique() as $d) {
+                        ProductionMachineEntry::whereDate('report_date', $d)->delete();
+                    }
                 }
 
                 foreach ($parsed['rows'] as $row) {
@@ -365,6 +371,8 @@ class ProductionReportController extends Controller
                                 ]
                             );
                         }
+                    } elseif ($upload->type === 'machine') {
+                        ProductionMachineEntry::create($row + ['upload_id' => $upload->id]);
                     } elseif ($upload->type === 'line_plan') {
                         ProductionLinePlan::updateOrCreate(
                             ['plan_date' => $row['plan_date'], 'line_no' => $row['line_no'], 'style' => $row['style'], 'source' => 'upload'],
@@ -409,6 +417,7 @@ class ProductionReportController extends Controller
         $target = match ($upload->type) {
             'dhu' => 'production_reports.dhu',
             'shipment' => 'production_reports.shipment',
+            'machine' => $user->can('production_reports.machine.view') ? 'production_reports.machine' : 'production_reports.upload',
             'line_plan' => $user->can('production_reports.view') ? 'production_reports.index' : 'production_reports.plan',
             default => $user->can('production_reports.view') ? 'production_reports.index' : 'production_reports.entry',
         };

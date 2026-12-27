@@ -995,7 +995,7 @@
                 </div>
             @endcan
 
-            @canany(['production_reports.view', 'production_reports.line_plan.view', 'production_reports.dpr.view', 'production_reports.dhu.view', 'production_reports.shipment.view', 'production_reports.upload.any', 'production_reports.mail.manage'])
+            @canany(['production_reports.view', 'production_reports.line_plan.view', 'production_reports.dpr.view', 'production_reports.dhu.view', 'production_reports.shipment.view', 'production_reports.machine.view', 'production_reports.upload.any', 'production_reports.mail.manage'])
                 @php $isProduction = request()->routeIs('production_reports.*'); @endphp
                 <div class="sidebar-section">
                     <div class="sidebar-section-label">Production</div>
@@ -1015,6 +1015,7 @@
                                     ['production_reports.production', 'Sewing', 'production_reports.view'],
                                     ['production_reports.dhu', 'DHU Quality', 'production_reports.dhu.view'],
                                     ['production_reports.shipment', 'Shipment Plan', 'production_reports.shipment.view'],
+                                    ['production_reports.machine', 'Machine Efficiency', 'production_reports.machine.view'],
                                     ['production_reports.days', 'Day Details', 'production_reports.view'],
                                     ['production_reports.plan', 'Line Plan', 'production_reports.line_plan.view'],
                                     ['production_reports.entry', 'Daily Entry (DPR)', 'production_reports.dpr.view'],

@@ -31,7 +31,7 @@ class ProductionDailySummaryMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(view: 'emails.production-daily-summary', with: ['s' => $this->s, 'pdf' => false]);
+        return new Content(view: 'emails.production-daily-summary', with: ['s' => $this->s]);
     }
 
     /** "production-report-2026-12-13" */
@@ -43,9 +43,9 @@ class ProductionDailySummaryMail extends Mailable
     public function pdf(): string
     {
         // The built-in PDF font has no true minus sign or round dot, so swap them for ones it has.
-        $html = str_replace(['−', '●'], ['-', '•'], view('emails.production-daily-summary', ['s' => $this->s, 'pdf' => true])->render());
+        $html = str_replace(['−', '●'], ['-', '•'], view('emails.production-report-pdf', ['s' => $this->s])->render());
 
-        return \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4', 'portrait')->output();
+        return \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4', 'landscape')->output();
     }
 
     public function excel(): string

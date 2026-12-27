@@ -3,10 +3,12 @@
 namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 
 /**
  * The full production report as one Excel file, attached to the daily summary mail:
- * Summary, Lines (that day), Daily (month to date), Lines (month to date), Floors and Ex-factory.
+ * Summary, Lines (that day), Daily (month to date), Lines (month to date), Floors, Ex-factory and,
+ * when the Machine Efficiency Excel is uploaded, one row per line per day from it.
  * The Daily and Lines sheets use the same columns as the Sewing page download.
  */
 class ProductionReportWorkbook implements WithMultipleSheets
@@ -59,6 +61,13 @@ class ProductionReportWorkbook implements WithMultipleSheets
                 $summary[] = [$st['label'].' plan (pcs)', $st['plan']];
             }
         }
+        $machine = $has ? $o['machine'] : ['has_data' => false];
+        if ($machine['has_data']) {
+            array_push($summary, ['Running lines efficiency % (to '.$machine['last_label'].')', $machine['kpi']['eff']], ['Running lines target %', $machine['target']], ['Zero-output line-days', $machine['kpi']['zero']], ['Estimated loss (pcs)', $machine['kpi']['loss']]);
+            foreach ($machine['reasons'] as $r) {
+                $summary[] = ['Zero-output reason: '.$r['name'].' (line-days)', $r['count']];
+            }
+        }
         foreach ($has ? $o['attention'] : [] as $a) {
             $summary[] = ['Needs attention', $a['text']];
         }
@@ -66,19 +75,27 @@ class ProductionReportWorkbook implements WithMultipleSheets
             $summary[] = ['Data check', $c];
         }
 
-        $today = collect($s['all_lines'])->map(fn ($l) => [self::line($l['line']), $l['style'], $l['plan'], $l['output'], $l['pct']])->all();
+        $today = collect($s['all_lines'])->map(fn ($l) => [self::line($l['line']), $l['style'], $l['plan'], $l['output'], $l['pct'], $l['reason']])->all();
 
         $floors = collect($has ? $o['floors'] : [])->map(fn ($f) => [$f['label'], $f['range'], $f['plan'], $f['output'], $f['var'], $f['pct'], $f['eff'], $f['eff_plan'], $f['zero'], $f['changes']])->values()->all();
 
         $ship = collect($has ? $o['ship']['by_date'] : [])->map(fn ($d) => [$d['date'], $d['order'], $d['cutting'], $d['input'], $d['output'], $d['pack'], $d['pack_pct'], $d['left']])->values()->all();
 
-        return [
+        $sheets = [
             new VendorSheetExport('Summary', ['Item', 'Value'], $summary),
-            new VendorSheetExport('Lines Today', ['Line', 'Style', 'Plan', 'Output', 'Achieved %'], $today),
+            new VendorSheetExport('Lines Today', ['Line', 'Style', 'Plan', 'Output', 'Achieved %', 'Zero-output Reason'], $today),
             new VendorSheetExport('Daily', self::DAILY_HEADINGS, self::dailyRows($has ? $o['daily'] : [])),
             new VendorSheetExport('Lines Month', self::LINE_HEADINGS, self::lineRows($has ? $o['lines'] : [])),
             new VendorSheetExport('Floors', ['Floor', 'Lines', 'Plan', 'Output', 'Variance', 'Achieved %', 'Efficiency %', 'Plan Efficiency %', 'Zero-output Days', 'Style Changes'], $floors),
             new VendorSheetExport('Ex-factory', ['Ex-factory Date', 'Order', 'Cutting', 'Sewing Input', 'Sewing Output', 'Packed', 'Packed %', 'Left to Pack'], $ship),
         ];
+
+        if ($machine['has_data']) {
+            $rows = $machine['line_days']->map(fn ($d) => [$d['date'], self::line($d['line']), $d['buyer'], $d['style'], $d['machines'], $d['output'], round($d['available']), round($d['earned']),
+                $d['output'] > 0 && $d['available'] > 0 ? round($d['earned'] / $d['available'] * 100, 1) : null, $d['output'] > 0 ? null : $machine['reasons'][$d['reason']]['name']])->all();
+            $sheets[] = new class('Machine Efficiency', ['Date', 'Line', 'Buyer', 'Style', 'Machines', 'Output', 'Available Min', 'Earned Min', 'Efficiency %', 'Zero-output Reason'], $rows) extends VendorSheetExport implements WithStrictNullComparison {}; // an output of 0 must show as 0, not blank
+        }
+
+        return $sheets;
     }
 }
