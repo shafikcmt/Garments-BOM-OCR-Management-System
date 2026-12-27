@@ -601,8 +601,8 @@
     /* Order details hidden: the grid takes the height the summary card gave up.
        Remembered per browser (see the toggle in the work-sheet toolbar). */
     .ws-details-hidden .order-summary-card { display: none; }
-    .ws-details-hidden .excel-table-wrap { max-height: calc(100vh - 150px); min-height: 360px; }
-    .excel-work-card { scroll-margin-top: calc(var(--app-header, 60px) + 12px); }
+    .ws-details-hidden .excel-table-wrap { max-height: calc(100vh - 150px - var(--app-header)); min-height: 360px; }
+    .excel-work-card { scroll-margin-top: 4px; }
     .ws-toolbar-back { display: none; }
     .ws-details-hidden .ws-toolbar-back { display: inline-flex; }
 
@@ -1878,8 +1878,8 @@
     .content #excelDataTable thead tr.filter-row th { padding: 2px 4px !important; }
 
     /* Grid fills the screen below the toolbar instead of a fixed 78%. */
-    .excel-table-wrap { max-height: max(360px, calc(100vh - 140px)); }
-    .ws-details-hidden .excel-table-wrap { max-height: calc(100vh - 150px); }
+    .excel-table-wrap { max-height: max(360px, calc(100vh - 140px - var(--app-header))); }
+    .ws-details-hidden .excel-table-wrap { max-height: calc(100vh - 150px - var(--app-header)); }
     @media (max-width: 575px) { .excel-table-wrap { max-height: 72vh; } }
     .content #excelDataTable thead tr.filter-row .filter-input { height: 24px !important; min-height: 24px !important; font-size: 11.5px; }
 </style>

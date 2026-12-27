@@ -157,8 +157,8 @@
                     <span class="sidebar-brand-subtitle">Humana Apparels Pvt. Ltd</span>
                 </span>
             </a>
-            <button type="button" class="btn btn-sm d-lg-none sidebar-close-btn" id="sidebarClose" aria-label="Close sidebar" >
-                <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Close
+            <button type="button" class="sidebar-close-btn" id="sidebarClose" aria-label="Close menu">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>Close
             </button>
         </div>
 
@@ -1049,45 +1049,6 @@
                 </div>
             @endcan
 
-        </div>
-
-        {{-- Collapse control. Desktop only: below lg the sidebar is already a
-             slide-over with its own close button, and two competing hide
-             mechanisms would fight each other.
-
-             Carries a visible "Collapse Menu" label while expanded. Once
-             collapsed it shows a short "Expand" label under the icon, so the
-             control is never icon-only. --}}
-        <div class="sidebar-footer d-none d-lg-block">
-            {{-- Alerts and the signed-in account, moved here from the top bar
-                 (which desktop no longer shows) so pages get the full height. --}}
-            @include('layouts._alerts-menu', ['variant' => 'sidebar'])
-            @php $sidebarAvatarUrl = auth()->user()->avatarUrl(); @endphp
-            <div class="dropend sidebar-account-item">
-                <button type="button" class="sidebar-account-btn sidebar-user-btn" data-bs-toggle="dropdown" aria-expanded="false"
-                        data-bs-popper-config='{"strategy":"fixed"}' data-tip="{{ auth()->user()->name }}"
-                        aria-label="Account menu for {{ auth()->user()->name }}">
-                    @if($sidebarAvatarUrl)
-                        <img src="{{ $sidebarAvatarUrl }}" class="sidebar-user-avatar" alt="">
-                    @else
-                        <span class="sidebar-user-avatar">{{ auth()->user()->initials() }}</span>
-                    @endif
-                    <span class="sidebar-link-text sidebar-user-text">
-                        <span class="sidebar-user-name">{{ auth()->user()->name }}</span>
-                        <span class="sidebar-user-email">{{ auth()->user()->email }}</span>
-                    </span>
-                    <i class="bi bi-chevron-expand sidebar-user-chevron sidebar-link-text" aria-hidden="true"></i>
-                </button>
-                <div class="dropdown-menu sidebar-account-menu border-0 shadow-lg">
-                    @include('layouts._account-card')
-                </div>
-            </div>
-
-            <button type="button" class="sidebar-collapse-btn" id="sidebarCollapseToggle"
-                    aria-expanded="true" aria-controls="appSidebar">
-                <span class="sidebar-icon"><i class="bi bi-chevron-double-left" aria-hidden="true"></i></span>
-                <span class="sidebar-link-text">Collapse Menu</span>
-            </button>
         </div>
     </div>
 </nav>

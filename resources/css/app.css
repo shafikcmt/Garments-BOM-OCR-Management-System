@@ -12,6 +12,7 @@
 @import 'bootstrap-icons/font/bootstrap-icons.css';
 @import './tokens.css';
 @import './components.css';
+@import './shell.css';
 @import './dashboard.css';
 @import './upload.css';
 @import './forms.css';

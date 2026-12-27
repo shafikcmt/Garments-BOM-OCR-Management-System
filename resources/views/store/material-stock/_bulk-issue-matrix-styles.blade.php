@@ -66,7 +66,7 @@
        is the same one.) max() keeps a usable grid on a short laptop. */
     .bi-mx-card {
         border: 1px solid #E5E7EB; border-radius: 6px; background: #fff;
-        overflow: auto; max-height: max(220px, calc(100vh - 320px));
+        overflow: auto; max-height: max(220px, calc(100vh - 320px - var(--app-header)));
         box-shadow: 0 1px 2px rgba(0, 0, 0, .01);
         scrollbar-width: thin; scrollbar-color: #CBD5E1 #F1F1F1;
     }

@@ -198,7 +198,7 @@
 .gx-upload-row-msg { grid-column: 2 / -1; font-size: 13px; color: #b91c1c; }
 .gx-upload-row-msg:empty { display: none; }
 
-/* With the sidebar open, the file box is too narrow beside the other two. */
+/* On smaller laptops the file box is too narrow beside the other two. */
 @media (max-width: 1279.98px) {
     .gx-upload-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .gx-upload-row-msg { grid-column: 1; }

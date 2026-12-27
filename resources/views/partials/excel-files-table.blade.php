@@ -409,7 +409,7 @@
     .content .table.gx-file-table--modern tbody td:first-child { color: inherit !important; font-weight: 400; }
     .content .table.gx-file-table--modern .btn-sm { min-height: 26px; height: 26px; padding: 2px 10px; font-size: 12px; line-height: 1.6; border-radius: 6px !important; }
     [data-file-table] .card-body { padding: 10px 12px; }
-    [data-file-table] .gx-table-scroll { max-height: calc(100vh - 210px); }
+    [data-file-table] .gx-table-scroll { max-height: calc(100vh - 210px - var(--app-header)); }
 </style>
 
 @if($canDeleteFilesByRole)

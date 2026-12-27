@@ -1,66 +1,16 @@
-{{--
-    Two label fixes live here rather than in components.css because this file is
-    the only one in scope for them.
-
-    .app-icon-btn is a fixed 42x42 square, which fits an icon and nothing else.
-    The labelled variant relaxes it into a pill. Scoped to the modifier class so
-    the sidebar toggle, which is not part of this change, keeps its current look.
---}}
-<style>
-    .app-icon-btn.app-icon-btn-labelled {
-        width: auto;
-        min-width: 42px;
-        padding: 0 12px;
-        gap: 8px;
-        font-size: 12.5px;
-        font-weight: 650;
-        white-space: nowrap;
-    }
-    .app-icon-btn-text { line-height: 1; }
-
-    /* The account name and email stay on screen at every width. Where the
-       header runs out of room they narrow and ellipsis rather than vanish —
-       clamp() does that without a breakpoint that could hide them outright. */
-    .app-account-text > span { max-width: clamp(78px, 17vw, 150px); }
-
-    /* One of these two is always rendered, so the account is never unlabelled.
-       Below 390px the full name is swapped for its first token to give the
-       company name back the room it needs. */
-    .app-account-name-short { display: none; }
-    @media (max-width: 390px) {
-        .app-account-name-full { display: none; }
-        .app-account-name-short { display: inline; }
-    }
-</style>
-
-{{-- Desktop (lg and up) hides this bar: Alerts and the account menu live at
-     the bottom of the sidebar instead, so pages get the full screen height.
-     Small screens keep it, because it holds the Menu button. --}}
+{{-- Top bar, on every screen size: Menu opens the slide-out sidebar, the
+     product name sits in the middle, Alerts and the account on the right.
+     Styles: resources/css/shell.css. --}}
 <header class="header">
-    <div class="d-flex align-items-center gap-3 min-w-0">
-        {{-- Carries a visible label, so it needs the pill variant — the plain
-             42px square is sized for an icon alone and the text spilled past
-             its border. aria-label starts with the visible word for the same
-             reason as the Alerts button below; the title repeated it, so it is
-             gone. --}}
-        <button class="app-icon-btn app-icon-btn-labelled d-lg-none" id="sidebarToggle" type="button"
-                aria-label="Menu, open sidebar">
-            <i class="bi bi-list fs-5" aria-hidden="true"></i><span class="app-icon-btn-text">Menu</span>
-        </button>
+    <button class="app-icon-btn app-icon-btn-labelled" id="sidebarToggle" type="button"
+            aria-label="Menu, open main menu" aria-controls="appSidebar" aria-expanded="false">
+        <i class="bi bi-list fs-5" aria-hidden="true"></i><span class="app-icon-btn-text">Menu</span>
+    </button>
 
-        <div class="min-w-0">
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[.14em] text-blue-700 border border-blue-100">Threadloop</span>
-                <span class="text-muted small d-none d-sm-inline">Operations Workspace</span>
-            </div>
-            <h5 class="mb-0 fw-bold text-slate-900 text-truncate" style="font-size:1rem;letter-spacing:-.025em;">
-                Humana Apparels Pvt. Ltd
-            </h5>
-        </div>
-    </div>
+    <a href="{{ url('/dashboard') }}" class="header-title-link text-truncate">HAPL Threadloop</a>
 
-    <div class="d-flex align-items-center gap-2 gap-sm-3">
-        @include('layouts._alerts-menu', ['variant' => 'header'])
+    <div class="header-actions">
+        @include('layouts._alerts-menu')
 
         @php
             $navAvatarUrl = auth()->user()->avatarUrl();
@@ -80,7 +30,7 @@
                      truncates instead of disappearing — a narrow label is still
                      a label, an avatar on its own is not. --}}
                 <span class="d-block text-start min-w-0 app-account-text">
-                    {{-- Below 390px the full name would squeeze the company name
+                    {{-- On a narrow phone the full name would squeeze the title
                          out of the header, so the first token stands in. Still a
                          readable label at every width — one of the two is always
                          on screen, never neither. --}}
