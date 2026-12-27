@@ -57,7 +57,7 @@ class ProductionDataGaps
         if (in_array('line_plan', $types, true)) {
             $last = ProductionLinePlan::where('plan_qty', '>', 0)->max('plan_date');
             if (! $last) {
-                $out['line_plan'] = $this->row('Line Plan', 'No Line Plan has been entered yet.', [], 'production_reports.plan');
+                $out['line_plan'] = $this->row('Line Plan', 'No Line Plan has been added yet.', [], 'production_reports.plan');
             } elseif (Carbon::parse($last)->lt($today)) {
                 $out['line_plan'] = $this->row('Line Plan', 'The Line Plan ends on '.Carbon::parse($last)->format('j M').'. Add the plan for today onwards.', [], 'production_reports.plan');
             }
@@ -72,7 +72,7 @@ class ProductionDataGaps
                 ->pluck('report_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()->flip();
             $missing = $workDays()->reject(fn ($d) => $have->has($d))->values()->all();
             if ($missing) {
-                $out[$type] = $this->row($label, count($missing).' working day(s) have no submitted data.', $missing, $route);
+                $out[$type] = $this->row($label, count($missing).' working day(s) have no '.(config('production.manual_entry') ? 'submitted' : 'uploaded').' data.', $missing, $route);
             }
         }
 

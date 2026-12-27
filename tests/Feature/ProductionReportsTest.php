@@ -47,6 +47,7 @@ it('summarises output against plan', function () {
 });
 
 it('saves a daily entry and keeps blank output out', function () {
+    config(['production.manual_entry' => true]);
     $u = prodUser(['production_reports.view', 'production_reports.dpr.view', 'production_reports.dpr.create']);
 
     $this->actingAs($u)->post(route('production_reports.entry.store'), [
@@ -268,7 +269,7 @@ it('gives production entry points from the user form switches', function () {
     $user = User::factory()->create(['status' => 1])->assignRole('merchant');
 
     $this->actingAs($admin)->get(route('admin.users.edit', $user))->assertOk()
-        ->assertSee('Production Data Entry')->assertSee('DHU Quality Entry');
+        ->assertSee('Production Data Entry')->assertSee('DHU Quality Upload');
 
     $base = ['name' => $user->name, 'email' => $user->email, 'status' => 1, 'department' => 'merchandising', 'role' => 'merchant', 'portal_access_control' => 1];
 
@@ -326,7 +327,7 @@ it('shows a person only the missing data they work with', function () {
     ProductionLinePlan::create(['plan_date' => Carbon::now('Asia/Dhaka')->subDays(2)->toDateString(), 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'source' => 'entry']);
     $u = prodUser(['production_reports.dhu.view', 'production_reports.dhu.create']);
 
-    $this->actingAs($u)->get(route('production_reports.dhu.entry'))->assertOk()
+    $this->actingAs($u)->get(route('production_reports.dhu'))->assertOk()
         ->assertSee('Missing data')->assertSee('DHU Quality')->assertDontSee('Daily Production (DPR):');
 });
 
@@ -443,4 +444,38 @@ it('replaces the month\'s shipment plan so a style that moved date is not counte
         ->and((float) \App\Models\ProductionShipmentFob::sum('plan_fob'))->toBe(3000.0)
         ->and($ship['upto']['order'])->toBe(110)
         ->and($ship['upto']['ship'])->toBe(100);
+});
+
+it('takes production data from uploads only while manual entry is off', function () {
+    seedProductionPermissions();
+    Permission::findOrCreate('production_reports.machine.view', 'web');
+    $day = Carbon::now('Asia/Dhaka')->subDays(2)->toDateString();
+    $plan = ProductionLinePlan::create(['plan_date' => $day, 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'source' => 'entry']);
+    $all = prodUser(['production_reports.view', 'production_reports.line_plan.view', 'production_reports.line_plan.create', 'production_reports.dpr.view', 'production_reports.dpr.create',
+        'production_reports.dhu.view', 'production_reports.dhu.create', 'production_reports.shipment.view', 'production_reports.shipment.create']);
+
+    // Old links and open tabs land on Upload Excel, and nothing is saved.
+    $this->actingAs($all)->get(route('production_reports.entry'))->assertRedirect(route('production_reports.upload', ['type' => 'dpr']));
+    $this->actingAs($all)->get(route('production_reports.dhu.entry'))->assertRedirect(route('production_reports.upload', ['type' => 'dhu']));
+    $this->actingAs($all)->post(route('production_reports.entry.store'), ['report_date' => $day, 'action' => 'submit', 'rows' => [['line_no' => 1, 'style' => 'A', 'output_qty' => 5]]])->assertSessionHas('error');
+    $this->actingAs($all)->post(route('production_reports.dhu.entry.store'), ['report_date' => $day, 'action' => 'submit', 'rows' => [['line_no' => 1, 'style' => 'A', 'check_qty' => 5]]])->assertSessionHas('error');
+    $this->actingAs($all)->post(route('production_reports.plan.store'), ['plan_date' => $day, 'line_no' => 2, 'style' => 'B', 'plan_qty' => 5])->assertSessionHas('error');
+    $this->actingAs($all)->post(route('production_reports.shipment.store'), ['ex_factory_date' => $day, 'style' => 'B', 'order_qty' => 5])->assertSessionHas('error');
+    expect(ProductionDprEntry::count())->toBe(0)->and(ProductionDhuEntry::count())->toBe(0)
+        ->and(ProductionLinePlan::count())->toBe(1)->and(\App\Models\ProductionShipmentRow::count())->toBe(0);
+
+    // The screens offer upload, not entry. Off days and deleting an old typed row stay.
+    $this->actingAs($all)->get(route('production_reports.production'))->assertOk()
+        ->assertDontSee('Daily Entry')->assertSee(route('production_reports.upload', ['type' => 'dpr']), false)->assertSee('was an off day');
+    $this->actingAs($all)->get(route('production_reports.dhu'))->assertOk()->assertDontSee('Daily DHU Entry');
+    $this->actingAs($all)->get(route('production_reports.shipment'))->assertOk()->assertDontSee('Add or update a shipment row');
+    $this->actingAs($all)->get(route('production_reports.plan', ['month' => substr($day, 0, 7)]))->assertOk()
+        ->assertDontSee('Add a plan row')->assertSee('Mark off day')->assertSee(route('production_reports.plan.destroy', $plan), false);
+
+    // A person who may only view the DPR has no upload right to be sent to.
+    $this->actingAs(prodUser(['production_reports.dpr.view']))->get(route('production_reports.entry'))->assertForbidden();
+
+    config(['production.manual_entry' => true]);
+    $this->actingAs($all)->get(route('production_reports.entry'))->assertOk()->assertSee('Daily Entry');
+    $this->actingAs($all)->get(route('production_reports.plan'))->assertOk()->assertSee('Add a plan row');
 });

@@ -54,7 +54,9 @@ class ProductionReportController extends Controller
             'd' => $data, 'view' => $view, 'sources' => ProductionReportService::SOURCES, 'filters' => ['month' => $month, 'up_to' => $upTo, 'floor' => $floor, 'source' => $source],
             'canExport' => $request->user()->can('production_reports.dashboard.export'),
             'canUpload' => $request->user()->can('production_reports.upload.any'),
-            'canEntry' => $request->user()->can('production_reports.dpr.view'),
+            'canEntry' => config('production.manual_entry') && $request->user()->can('production_reports.dpr.view'),
+            // With uploads only, the choice matters just for months that still hold typed rows.
+            'showSource' => config('production.manual_entry') || $data['counts']['entry'] > 0 || $source !== 'any',
             'canPlan' => $request->user()->can('production_reports.line_plan.view'),
         ]);
     }
@@ -88,6 +90,7 @@ class ProductionReportController extends Controller
             'offDays' => \App\Models\ProductionOffDay::whereDate('off_date', '>=', $start->toDateString())->whereDate('off_date', '<=', $start->copy()->endOfMonth()->toDateString())->orderBy('off_date')->get(),
             'offDate' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('off_date')) ? $request->query('off_date') : null,
             'canCreate' => $request->user()->can('production_reports.line_plan.create'),
+            'canUpload' => ProductionReportUpload::mayUpload($request->user(), 'line_plan'),
         ]);
     }
 
@@ -419,7 +422,7 @@ class ProductionReportController extends Controller
             'shipment' => 'production_reports.shipment',
             'machine' => $user->can('production_reports.machine.view') ? 'production_reports.machine' : 'production_reports.upload',
             'line_plan' => $user->can('production_reports.view') ? 'production_reports.index' : 'production_reports.plan',
-            default => $user->can('production_reports.view') ? 'production_reports.index' : 'production_reports.entry',
+            default => $user->can('production_reports.view') ? 'production_reports.index' : (config('production.manual_entry') ? 'production_reports.entry' : 'production_reports.upload'),
         };
 
         return redirect()->route($target, array_filter(['month' => $month]))

@@ -28,7 +28,7 @@ class ProductionQualityShipmentController extends Controller
         $floor = $request->query('floor') ?: null;
         $upTo = $request->query('up_to') ?: null;
 
-        return view('production-reports.dhu', ['filters' => ['month' => $month, 'up_to' => $upTo, 'floor' => $floor], 'd' => $this->service->dhu($month, \App\Support\ProductionFloors::lines($floor), $upTo), 'canUpload' => \App\Models\ProductionReportUpload::mayUpload($request->user(), 'dhu'), 'canEntry' => $request->user()->can('production_reports.dhu.create')]);
+        return view('production-reports.dhu', ['filters' => ['month' => $month, 'up_to' => $upTo, 'floor' => $floor], 'd' => $this->service->dhu($month, \App\Support\ProductionFloors::lines($floor), $upTo), 'canUpload' => \App\Models\ProductionReportUpload::mayUpload($request->user(), 'dhu'), 'canEntry' => config('production.manual_entry') && $request->user()->can('production_reports.dhu.create')]);
     }
 
     public function dhuEntry(Request $request)
