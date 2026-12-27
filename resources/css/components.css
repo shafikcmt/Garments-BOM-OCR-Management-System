@@ -273,10 +273,12 @@ a { text-decoration: none; }
     max-height: 0;
     opacity: 0;
     overflow: hidden;
-    transition: max-height .26s ease, opacity .18s ease;
+    transition: opacity .18s ease;
 }
+/* No fixed height here: groups keep gaining links, and any limit cuts off the
+   last ones with no scrollbar. The menu itself scrolls instead. */
 .sidebar-submenu.is-open {
-    max-height: 280px;
+    max-height: none;
     opacity: 1;
 }
 .sidebar-submenu-rail {

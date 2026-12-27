@@ -197,8 +197,9 @@
                 });
             });
 
-            // On load, bring the current page's menu entry into view.
-            (document.querySelector('.sidebar-menu .sidebar-submenu.is-open') || document.querySelector('.sidebar-menu .is-active'))?.scrollIntoView({ block: 'nearest' });
+            // On load, bring the current page's own link to the middle of the
+            // menu, so the links before and after it show as well.
+            (document.querySelector('.sidebar-menu .sidebar-sub-link.is-active') || document.querySelector('.sidebar-menu .is-active'))?.scrollIntoView({ block: 'center' });
 
             function syncSidebarHashActive() {
                 const currentHash = window.location.hash.replace('#', '');
