@@ -28,7 +28,7 @@
     <x-flash />
     @include('production-reports._nav')
     @include('production-reports._dashboard')
-    @include('production-reports._days_styles')
+    @include('production-reports._tables')
     @include('production-reports._filters', ['route' => 'production_reports.days', 'upLabel' => 'Up to date'])
 
     @if(! $days['has_data'])
@@ -65,15 +65,12 @@
             @endforeach
         </div>
 
-        <div class="mx-card h-auto dy-panel mb-3">
+        <div class="mx-card h-auto dy-panel mb-3" data-dy-panel>
             <div class="mx-hd dy-pad">
                 <h2>Day-wise summary <span class="mx-sub fw-normal">· {{ $days['range_label'] }} · {{ \App\Support\ProductionFloors::label($days['floor']) }}</span></h2>
-                <div class="dy-seg" role="group" aria-label="Show days by status">
-                    <button type="button" data-dy-show="" aria-pressed="true">All days <b>{{ $rows->count() }}</b></button>
-                    @foreach($groups as $k => $label)<button type="button" data-dy-show="{{ $k }}" aria-pressed="false" class="mx-tone {{ $k }}"><i></i>{{ $label }} <b>{{ $counts[$k] ?? 0 }}</b></button>@endforeach
-                </div>
+                @include('production-reports._seg', ['all' => 'All days', 'total' => $rows->count()])
             </div>
-            <div class="dy-scroll" id="dyScroll" tabindex="0" role="region" aria-label="Day-wise summary table">
+            <div class="dy-scroll" tabindex="0" role="region" aria-label="Day-wise summary table">
                 <table class="dy-t dy-days">
                     <thead>
                         <tr class="dy-g">
@@ -96,7 +93,7 @@
                             <th scope="row" class="dy-first"><a href="{{ $dayUrl($r['date']) }}" @if($r['date'] === $selected) aria-current="date" @endif>{{ $r['label'] }}</a></th>
                             <td class="dy-s dy-m">{{ $n($r['line_plan']) }}</td><td>{{ $n($r['dpr_plan']) }}</td><td class="dy-b">{{ $n($r['output']) }}</td>
                             <td class="{{ $sign($r['variance']) }}">{{ $sg($r['variance']) }}</td>
-                            <td class="dy-l">@include('production-reports._days_bar', ['v' => $r['pct']])</td>
+                            <td class="dy-l">@include('production-reports._bar', ['v' => $r['pct']])</td>
                             @if($allFloors)@foreach($r['floors'] as $fp)<td @class(['dy-c', 'dy-s' => $loop->first])>@if($fp === null)—@else<span class="dy-chip mx-tone {{ $tone($fp) }}">{{ $p($fp) }}</span>@endif</td>@endforeach @endif
                             <td class="dy-s dy-m">{{ $p($r['eff_p']) }}</td><td class="dy-ink {{ $effTone($r['eff_a'], $r['eff_p']) }}">{{ $p($r['eff_a']) }}</td>
                             <td class="dy-s dy-ink {{ $tone($r['cutting']['pct'] ?? null) }}" data-tip="{{ $of($r['cutting']) }}">{{ $p($r['cutting']['pct'] ?? null) }}</td>
@@ -105,12 +102,12 @@
                             <td>@if($r['ship_order']){{ $n($r['ship_qty']) }} <span class="dy-m">/ {{ $n($r['ship_order']) }}</span>@else<span class="dy-m">—</span>@endif</td>
                         </tr>
                     @endforeach
-                    <tr id="dyNone" hidden><td colspan="15" class="dy-empty">No day with this status.</td></tr>
+                    <tr class="dy-none" hidden><td colspan="15" class="dy-empty">No day with this status.</td></tr>
                     </tbody>
                     <tfoot><tr>
                         <th scope="row" class="dy-first">Month to date</th>
                         <td class="dy-s">{{ $n($tt['line_plan']) }}</td><td>{{ $n($tt['dpr_plan']) }}</td><td>{{ $n($tt['output']) }}</td><td class="{{ $sign($gap) }}">{{ $sg($gap) }}</td>
-                        <td class="dy-l">@include('production-reports._days_bar', ['v' => $tt['pct']])</td>
+                        <td class="dy-l">@include('production-reports._bar', ['v' => $tt['pct']])</td>
                         @if($allFloors)@foreach($tt['floors'] as $fp)<td @class(['dy-c', 'dy-s' => $loop->first])>{{ $p($fp) }}</td>@endforeach @endif
                         <td class="dy-s">{{ $p($tt['eff_p']) }}</td><td>{{ $p($tt['eff_a']) }}</td>
                         <td class="dy-s" data-tip="{{ $of($tt['cutting']) }}">{{ $p($tt['cutting']['pct'] ?? null) }}</td><td data-tip="{{ $of($tt['finishing']) }}">{{ $p($tt['finishing']['pct'] ?? null) }}</td>
@@ -168,7 +165,7 @@
                                     <th scope="row" class="dy-first">Line {{ str_pad($l['line'], 2, '0', STR_PAD_LEFT) }}</th>
                                     <td class="dy-m">{{ $n($l['line_plan']) }}</td><td>{{ $n($l['plan']) }}</td><td class="dy-b">{{ $n($l['output']) }}</td>
                                     <td class="{{ $sign($l['var']) }}">{{ $sg($l['var']) }}</td>
-                                    <td class="dy-l">@include('production-reports._days_bar', ['v' => $l['pct']])</td>
+                                    <td class="dy-l">@include('production-reports._bar', ['v' => $l['pct']])</td>
                                     <td class="dy-l"><span class="mx-pill mx-tone {{ $l['status'][1] }}">{{ $l['status'][0] }}</span></td><td class="dy-l dy-m">{{ $l['note'] }}</td>
                                     <td class="dy-s dy-ink {{ $tone($l['cum_pct']) }}">{{ $p($l['cum_pct']) }}</td><td>{{ $l['zero_days'] }}</td>
                                     <td class="dy-s dy-m">{{ $p($l['eff_p']) }}</td><td class="dy-ink {{ $effTone($l['eff_a'], $l['eff_p']) }}">{{ $p($l['eff_a']) }}</td>
@@ -177,7 +174,7 @@
                             </tbody>
                             <tfoot><tr>
                                 <th scope="row" class="dy-first">Floor total</th><td>{{ $n($t['line_plan']) }}</td><td>{{ $n($t['plan']) }}</td><td>{{ $n($t['output']) }}</td><td class="{{ $sign($t['var']) }}">{{ $sg($t['var']) }}</td>
-                                <td class="dy-l">@include('production-reports._days_bar', ['v' => $t['pct']])</td><td colspan="2"></td>
+                                <td class="dy-l">@include('production-reports._bar', ['v' => $t['pct']])</td><td colspan="2"></td>
                                 <td class="dy-s">{{ $p($t['cum_pct']) }}</td><td>{{ $f['rows']->sum('zero_days') }}</td><td class="dy-s">{{ $p($t['eff_p']) }}</td><td>{{ $p($t['eff_a']) }}</td>
                             </tr></tfoot>
                         </table>
@@ -185,33 +182,6 @@
                 </div>
             @endforeach
         @endif
-
-        <script>
-            (function () {
-                const box = document.getElementById('dyScroll');
-                const rows = box.querySelectorAll('tbody tr[data-tone]');
-                const buttons = document.querySelectorAll('[data-dy-show]');
-
-                // Bring the open day into view inside the table, without moving the page.
-                const on = box.querySelector('tr.on');
-                if (on) box.scrollTop = on.offsetTop - box.clientHeight / 2;
-
-                buttons.forEach(function (b) {
-                    b.addEventListener('click', function () {
-                        let shown = 0;
-                        rows.forEach(function (r) { r.hidden = b.dataset.dyShow !== '' && r.dataset.tone !== b.dataset.dyShow; shown += r.hidden ? 0 : 1; });
-                        document.getElementById('dyNone').hidden = shown > 0;
-                        buttons.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-                    });
-                });
-
-                // The whole row opens the day; the date stays a normal link. Selecting text does not.
-                box.addEventListener('click', function (e) {
-                    const row = e.target.closest('tr[data-href]');
-                    if (row && ! e.target.closest('a') && ! String(getSelection())) location.href = row.dataset.href;
-                });
-            })();
-        </script>
     @endif
 </div>
 @endsection

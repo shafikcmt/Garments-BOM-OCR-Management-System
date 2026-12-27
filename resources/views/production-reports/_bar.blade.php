@@ -1,0 +1,2 @@
+{{-- A small bar with its percentage. $v: % or null. $barTone: status tone, taken from % of plan when not given. $barFull: the value of a full bar. --}}
+@if($v === null)<span class="dy-m">—</span>@else<span class="dy-bar mx-tone {{ $barTone ?? \App\Services\ProductionOverviewService::status($v)[1] }}"><span><i style="width:{{ min(100, $v / ($barFull ?? 100) * 100) }}%"></i></span><b>{{ $p($v) }}</b></span>@endif
