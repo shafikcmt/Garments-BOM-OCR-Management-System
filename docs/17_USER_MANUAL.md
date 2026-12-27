@@ -1607,7 +1607,12 @@ A person sees the box only for their own data on their own pages. The Overview, 
   7. **Line-wise Production** of the last day. Open **View line table** for the numbers and the reason of each zero-output line. **Waiting for Excel** means the Machine Efficiency Excel for that day is not uploaded yet.
   8. **Upcoming Shipments** and **Needs Attention**. Open **Data checks** to see where two files do not agree, and **View daily numbers** for the table behind the charts.
 - **Sewing** shows the detailed sewing dashboard (lines, zero days, style changes).
-- **Day Details** lists every day of the month in one table. Click a date to see each floor and line for that day: line plan, DPR plan, output, status and efficiency.
+- **Day Details** lists every day of the month in one table.
+  1. The four boxes on top show the output of the month so far, how many days were on track, the best day and the lowest day. Click the best or lowest day to open it.
+  2. In **Day-wise summary**, the colours mean the same as on the Overview: green = On track, amber = Watch, red = Behind. For DHU, green is within the target. The bottom row, **Month to date**, stays in view when you scroll.
+  3. Press **On track**, **Watch** or **Behind** above the table to see only those days. Press **All days** to see every day again. **Month to date** always counts all days.
+  4. Move the mouse over a Cutting or Finishing figure to see the pieces.
+  5. Click any day to open it below the table: first the day's main figures, then each floor and line with its line plan, DPR plan, output, status and efficiency. Use the buttons with the date before and after to move one day at a time.
 - **One filter everywhere:** Month, Up to date and Floor. Choose them and press **Apply**. Press **Latest** to go back to the newest date. Cutting, Finishing and Shipped always show all floors.
 - **Cutting and Finishing:** they come from the "Build up plan Vs. actual" sheets of the DPR workbook. Upload the DPR Excel again once to load them.
 - **Floors:** 8th Floor = lines 1 to 6, 9th Floor = lines 7 to 17, 6th Floor = lines 18 to 24.
