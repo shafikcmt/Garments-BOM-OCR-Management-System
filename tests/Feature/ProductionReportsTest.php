@@ -208,6 +208,27 @@ it('totals the day table the same way as the overview', function () {
     $page->get(route('production_reports.days', ['month' => '2026-11']))->assertOk()->assertSee('No production data for November 2026');
 });
 
+it('shows every view of the sewing, DHU and shipment pages', function () {
+    ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 1000, 'output_qty' => 700, 'source' => 'upload', 'status' => 'approved']);
+    ProductionDhuEntry::create(['report_date' => '2026-12-01', 'floor' => '8th', 'line_no' => 1, 'buyer' => 'B', 'style' => 'A', 'colour' => 'C', 'check_qty' => 100, 'pass_qty' => 91, 'total_defects' => 9, 'defects' => ['UPDOWN' => 9], 'source' => 'upload', 'status' => 'approved']);
+    $row = fn (string $date, string $style, int $ship, string $source) => \App\Models\ProductionShipmentRow::create(['ex_factory_date' => $date, 'buyer' => 'B', 'style' => $style, 'order_qty' => 100, 'ship_qty' => $ship, 'source' => $source]);
+    $row('2026-12-01', 'LATE1', 60, 'upload');
+    $row('2026-12-02', 'DONE1', 100, 'entry');
+    $row('2026-12-30', 'NEXT1', 0, 'upload');
+    $this->travelTo(Carbon::parse('2026-12-20 10:00', 'Asia/Dhaka'));
+    $this->actingAs(prodUser(['production_reports.view', 'production_reports.dhu.view', 'production_reports.shipment.view', 'production_reports.shipment.create']));
+
+    foreach (['summary' => 'Daily plan vs actual', 'daily' => 'data-tone="danger"', 'lines' => 'Review =', 'compare' => 'Upload vs entry'] as $view => $text) {
+        $this->get(route('production_reports.production', ['month' => '2026-12', 'view' => $view, 'source' => $view === 'compare' ? 'compare' : 'any']))->assertOk()->assertSee($text, false);
+    }
+    $this->get(route('production_reports.dhu', ['month' => '2026-12']))->assertOk()->assertSee('Above goal')->assertSee('Line-wise DHU')->assertSee('9%');
+    // Late, not due yet, shipped: only the late date is red. Only a typed row can be deleted, and manual entry stays off.
+    $page = $this->get(route('production_reports.shipment', ['month' => '2026-12']))->assertOk()
+        ->assertSeeInOrder(['data-tone="danger"', 'data-tone="success"', 'data-tone="secondary"', 'Next ex-factory dates', 'Replace by upload', 'Delete'], false)
+        ->assertDontSee('Add or update a shipment row');
+    expect(substr_count($page->getContent(), 'Remove this shipment row?'))->toBe(1);
+});
+
 it('blocks the day and sewing pages without permission', function () {
     $this->actingAs(User::factory()->create())->get(route('production_reports.days'))->assertForbidden();
     $this->actingAs(User::factory()->create())->get(route('production_reports.production'))->assertForbidden();

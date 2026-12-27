@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Services\ProductionOverviewService;
+use App\Services\ProductionQualityShipmentService;
 use Carbon\Carbon;
 
 /**
@@ -110,6 +111,18 @@ final class ProductionCharts
             max($machine['target'] * 1.15, (float) $rows->max('eff')), fn ($v) => $v.'%',
             fn (int $i, float $mid, float $band, callable $y) => self::bar($mid, min(24, $band - 4), $y($rows[$i]['eff'] ?? 0), $y(0), ($rows[$i]['eff'] ?? 0) >= $machine['target'] ? '#0f1b4d' : '#6f9bd1'),
             fn (callable $y) => self::target($w, $y, $machine['target']));
+    }
+
+    /** DHU of each day or line, coloured by how far it is from the goal. @param iterable<array{x: string, name: string, dhu: ?float, check: int, defects: int}> $rows */
+    public static function dhu(iterable $rows, float $target, string $name, int $w, int $h): string
+    {
+        $rows = collect($rows)->values();
+
+        return self::columns($w, $h, $name, $rows->pluck('x')->all(),
+            $rows->map(fn ($r) => $r['name'].': '.($r['dhu'] === null ? '—' : $r['dhu'].'%')."\n".number_format($r['defects']).' defects in '.number_format($r['check']).' checked')->all(),
+            max($target * 1.3, (float) $rows->max('dhu')), fn ($v) => $v.'%',
+            fn (int $i, float $mid, float $band, callable $y) => self::bar($mid, min(24, $band - 4), $y($rows[$i]['dhu'] ?? 0), $y(0), self::STATUS[ProductionQualityShipmentService::dhuTone($rows[$i]['dhu'])]),
+            fn (callable $y) => self::rule($w, $y($target), '#0f1b4d'));
     }
 
     /** Share of each zero-output reason, with the total in the middle. */

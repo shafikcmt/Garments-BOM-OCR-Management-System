@@ -1606,7 +1606,10 @@ A person sees the box only for their own data on their own pages. The Overview, 
   6. **Floor-wise Performance** and **Line Achievement:** each floor and each line against its plan.
   7. **Line-wise Production** of the last day. Open **View line table** for the numbers and the reason of each zero-output line. **Waiting for Excel** means the Machine Efficiency Excel for that day is not uploaded yet.
   8. **Upcoming Shipments** and **Needs Attention**. Open **Data checks** to see where two files do not agree, and **View daily numbers** for the table behind the charts.
-- **Sewing** shows the detailed sewing dashboard (lines, zero days, style changes).
+- **Sewing** shows the detailed sewing dashboard in three views. Press the buttons above the figures to change the view.
+  1. **Summary:** six boxes with a small trend, the daily output against plan, what needs attention, and each line against its plan.
+  2. **Daily details:** one row for each day. Press **On track**, **Watch** or **Behind** to see only those days. Click a date to open it in Day Details.
+  3. **Line details:** one row for each line. Press **Review** to see only the lines that need a look, or **OK** for the others.
 - **Day Details** lists every day of the month in one table.
   1. The four boxes on top show the output of the month so far, how many days were on track, the best day and the lowest day. Click the best or lowest day to open it.
   2. In **Day-wise summary**, the colours mean the same as on the Overview: green = On track, amber = Watch, red = Behind. For DHU, green is within the target. The bottom row, **Month to date**, stays in view when you scroll.
@@ -1649,12 +1652,12 @@ Open **Line Plan**, and pick the month to see the plan day by day. To add or cor
 ### DHU Quality
 DHU means defects found per 100 pieces checked. The factory goal is below 5%.
 1. **Upload:** Upload Excel, choose "Daily Sewing DHU Report". Every daily sheet (named like 13-Dec) is read; the weekly summary sheets are skipped. The year is taken from today's date.
-2. The DHU page shows DHU and Right-First-Time for the month, each day against the goal, the top defects, the lines to follow up, and line-wise DHU.
+2. The DHU page shows DHU and Right-First-Time for the month, a chart by day and by line with the goal marked, the top defects, and the lines to follow up. Green is within the goal, amber is up to 7.5%, and red is above that. In the two tables below, press **Within goal**, **Watch** or **High** to see only those days or lines.
 3. If two rows for the same day, line, style and colour are in the Excel, they are added together.
 
 ### Shipment Plan
 1. Upload Excel, choose "Style Wise Shipment Plan". The "Month wise" sheet gives the style rows; the "Summary" sheet gives the planned and shipped FOB for each date.
-2. Open **Shipment** to see shipped against ordered, what is still to ship, FOB shipped against FOB planned, each ex-factory date, and each buyer. A date whose ex-factory day has passed but is not fully shipped shows as **Open**.
+2. Open **Shipment** to see shipped against ordered, what is still to ship, FOB shipped against FOB planned, each ex-factory date, and each buyer. A date whose ex-factory day has passed but is not fully shipped shows as **Open**. Press **Open**, **Upcoming** or **Shipped** above the table to see only those dates. **Next ex-factory dates** shows how much is packed for the next three dates. In **Style rows**, type a buyer or style in the search box to find it.
    - **A new file replaces the old plan of that month.** If a style moved to another ex-factory date or was taken out of the sheet, its old row goes away, so the order quantity is the same as the sheet's **Order QTY**. Rows added by hand stay.
    - On the Overview and in the daily mail, the **Shipped** card shows the **Grand Total** of the "Month wise" sheet: Ship QTY of Order QTY for the whole month. Its status (On track, Watch, Behind) looks only at the ex-factory dates up to the report date, so orders that are not due yet do not turn it red.
 3. To correct a row, correct the Excel and upload it again. Old rows marked **Entered** were typed by hand and can still be deleted.

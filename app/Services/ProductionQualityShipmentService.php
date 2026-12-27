@@ -18,6 +18,12 @@ class ProductionQualityShipmentService
 {
     public const DHU_TARGET = 5.0;
 
+    /** Within the goal, up to one and a half times the goal, or above that. */
+    public static function dhuTone(?float $dhu): string
+    {
+        return $dhu === null ? 'secondary' : ($dhu <= self::DHU_TARGET ? 'success' : ($dhu <= self::DHU_TARGET * 1.5 ? 'warning' : 'danger'));
+    }
+
     /** @return array<string, mixed> */
     public function dhu(string $month, ?array $lineNos = null, ?string $upTo = null): array
     {
