@@ -2,8 +2,6 @@
    Built by Vite via resources/css/app.css. */
 
 :root {
-    --app-sidebar: 260px;
-    --app-header: 60px;
     --app-shell-bg: #F5F7FB;
     --app-border: #E2E8F0;
     --app-border-strong: #cad8e7;
@@ -11,14 +9,6 @@
     --app-muted: #64748b;
     --app-panel: rgba(255,255,255,.92);
     --app-shadow: 0 18px 45px rgba(15, 23, 42, .075);
-    --sidebar-bg: #101828;
-    --sidebar-border: rgba(148, 163, 184, .14);
-    --sidebar-text: #d7dee8;
-    --sidebar-muted: rgba(148, 163, 184, .72);
-    --sidebar-soft: rgba(148, 163, 184, .08);
-    --sidebar-soft-2: rgba(148, 163, 184, .12);
-    --sidebar-active: #18243A;
-    --sidebar-icon-grad: #2563EB;
 }
 
 * { box-sizing: border-box; }
@@ -35,353 +25,6 @@ a { text-decoration: none; }
 .text-slate-900 { color: #0f172a !important; }
 .text-slate-400 { color: #94a3b8 !important; }
 .text-sky-100 { color: #e0f2fe !important; }
-
-.app-sidebar-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(2, 6, 23, .5);
-    backdrop-filter: blur(3px);
-    z-index: 1035;
-    opacity: 0;
-    visibility: hidden;
-    transition: .25s ease;
-}
-.app-sidebar-backdrop.show { opacity: 1; visibility: visible; }
-
-.sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: var(--app-sidebar);
-    height: 100vh;
-    z-index: 1045;
-    background: var(--sidebar-bg);
-    border-right: 1px solid var(--sidebar-border);
-    box-shadow: 1px 0 0 rgba(15, 23, 42, .6), 12px 0 32px rgba(15, 23, 42, .10);
-    overflow: hidden;
-}
-.sidebar::before,
-.sidebar::after {
-    display: none; /* flat navy sidebar — no decorative glows */
-    content: '';
-    position: absolute;
-    border-radius: 999px;
-    pointer-events: none;
-    filter: blur(2px);
-}
-.sidebar::before {
-    top: -72px;
-    right: -46px;
-    width: 180px;
-    height: 180px;
-    background: radial-gradient(circle, rgba(59, 130, 246, .12) 0%, rgba(59, 130, 246, 0) 72%);
-}
-.sidebar::after {
-    bottom: -110px;
-    left: -75px;
-    width: 220px;
-    height: 220px;
-    background: radial-gradient(circle, rgba(99, 102, 241, .10) 0%, rgba(99, 102, 241, 0) 70%);
-}
-
-.sidebar-inner {
-    position: relative;
-    z-index: 1;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    padding: 20px 14px 16px;
-}
-
-.sidebar-logo {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 6px 8px 18px;
-}
-.sidebar-brand-link {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    color: #fff !important;
-    min-width: 0;
-    flex: 1 1 auto;
-}
-.brand-mark {
-    width: 30px;
-    height: 30px;
-    border-radius: 10px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--sidebar-icon-grad);
-    color: #fff;
-    font-size: 15px;
-    box-shadow: 0 12px 28px rgba(59, 130, 246, .24);
-    flex: 0 0 30px;
-}
-.sidebar-brand-title {
-    display: block;
-    color: #fff;
-    font-size: 14px;
-    font-weight: 600;
-    letter-spacing: -.01em;
-    line-height: 1.1;
-}
-.sidebar-brand-subtitle {
-    display: block;
-    margin-top: 3px;
-    color: var(--sidebar-muted);
-    font-size: 11px;
-    font-weight: 500;
-}
-
-.sidebar-close-btn {
-    width: auto;
-    min-width: 40px;
-    height: 36px;
-    padding: 0 10px !important;
-    display: inline-flex;
-    align-items: center;
-    white-space: nowrap;
-    font-size: 12.5px;
-    font-weight: 700;
-    flex-shrink: 0;
-    border: 1px solid rgba(255,255,255,.16) !important;
-    color: #fff !important;
-    background: rgba(255,255,255,.06) !important;
-    border-radius: 14px !important;
-    box-shadow: none !important;
-}
-
-.sidebar-menu {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    padding-right: 4px;
-    margin-top: 8px;
-}
-.sidebar-menu::-webkit-scrollbar { width: 8px; }
-.sidebar-menu::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .10); border-radius: 999px; }
-
-.sidebar-section + .sidebar-section { margin-top: 18px; }
-.sidebar-section-label {
-    padding: 0 10px 10px;
-    color: var(--sidebar-muted);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-}
-
-.sidebar-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-.sidebar-item + .sidebar-item,
-.sidebar-group + .sidebar-item,
-.sidebar-item + .sidebar-group,
-.sidebar-group + .sidebar-group { margin-top: 6px; }
-
-.sidebar-nav-link,
-.sidebar-group-button {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 42px;
-    padding: 7px 10px;
-    border-radius: 12px;
-    color: var(--sidebar-text) !important;
-    font-weight: 600;
-    border: 1px solid transparent;
-    background: transparent;
-    transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
-}
-.sidebar-nav-link:hover,
-.sidebar-group-button:hover,
-.sidebar-nav-link.is-active,
-.sidebar-group.is-open > .sidebar-group-button,
-.sidebar-group-button.is-active {
-    background: rgba(30, 41, 59, .78);
-    border-color: rgba(148, 163, 184, .18);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 10px 20px rgba(2, 12, 27, .12);
-    transform: translateY(-1px);
-}
-.sidebar-nav-link:focus,
-.sidebar-group-button:focus { outline: none; }
-
-.sidebar-link-main {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    flex: 1 1 auto;
-}
-.sidebar-link-text {
-    display: block;
-    font-size: 13px;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    letter-spacing: -.01em;
-}
-.sidebar-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 10px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(148, 163, 184, .10);
-    color: #d7f0ff;
-    font-size: 14px;
-    flex: 0 0 30px;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
-}
-.sidebar-nav-link.is-active .sidebar-icon,
-.sidebar-group.is-open > .sidebar-group-button .sidebar-icon,
-.sidebar-group-button.is-active .sidebar-icon {
-    background: var(--sidebar-icon-grad);
-    color: #fff;
-    box-shadow: 0 10px 20px rgba(59, 130, 246, .22);
-}
-.sidebar-chevron {
-    width: 24px;
-    height: 24px;
-    border-radius: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #b9d6ef;
-    background: rgba(148, 163, 184, .10);
-    flex: 0 0 24px;
-}
-.sidebar-group-button .sidebar-chevron i {
-    transition: transform .22s ease;
-    transform: rotate(0deg);
-}
-.sidebar-group.is-open > .sidebar-group-button .sidebar-chevron i { transform: rotate(180deg); }
-
-.sidebar-submenu {
-    position: relative;
-    margin: 7px 0 0 15px;
-    padding: 1px 0 0 14px;
-    max-height: 0;
-    opacity: 0;
-    overflow: hidden;
-    transition: opacity .18s ease;
-}
-/* No fixed height here: groups keep gaining links, and any limit cuts off the
-   last ones with no scrollbar. The menu itself scrolls instead. */
-.sidebar-submenu.is-open {
-    max-height: none;
-    opacity: 1;
-}
-.sidebar-submenu-rail {
-    position: absolute;
-    left: 6px;
-    top: 5px;
-    bottom: 8px;
-    width: 1px;
-    background: linear-gradient(180deg, rgba(125, 211, 252, .34), rgba(125, 211, 252, .08));
-}
-.sidebar-sub-link {
-    position: relative;
-    display: flex;
-    align-items: center;
-    min-height: 34px;
-    padding: 8px 10px 8px 16px;
-    margin: 4px 0;
-    border-radius: 10px;
-    color: #a9c7df !important;
-    font-size: 12.5px;
-    font-weight: 600;
-    border: 1px solid transparent;
-    background: transparent;
-    transition: .18s ease;
-}
-.sidebar-sub-link::before {
-    content: '';
-    position: absolute;
-    left: 4px;
-    top: 50%;
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    transform: translateY(-50%);
-    background: rgba(125, 211, 252, .45);
-    box-shadow: 0 0 0 4px rgba(125, 211, 252, .08);
-}
-.sidebar-sub-link:hover,
-.sidebar-sub-link.is-active {
-    color: #fff !important;
-    background: rgba(148, 163, 184, .10);
-    border-color: rgba(160, 219, 255, .16);
-}
-.sidebar-sub-link.is-active::before {
-    background: #67e8f9;
-    box-shadow: 0 0 0 4px rgba(34, 211, 238, .12);
-}
-
-.sidebar-footer-card {
-    margin-top: 18px;
-    padding: 16px 15px;
-    border-radius: 22px;
-    border: 1px solid rgba(255,255,255,.18);
-    background: linear-gradient(180deg, rgba(255,255,255,.08) 0%, rgba(255,255,255,.03) 100%);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
-    color: #fff;
-}
-.sidebar-footer-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 13px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(148, 163, 184, .10);
-    color: #e0f2fe;
-}
-.sidebar-footer-card .title {
-    font-size: 15px;
-    font-weight: 800;
-    letter-spacing: -.01em;
-}
-.sidebar-footer-card .copy {
-    margin-top: 6px;
-    color: var(--sidebar-muted);
-    font-size: 13px;
-    line-height: 1.55;
-}
-
-.header {
-    height: var(--app-header);
-    position: fixed;
-    top: 0;
-    left: var(--app-sidebar);
-    width: calc(100% - var(--app-sidebar));
-    z-index: 1015;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    padding: 0 18px;
-    background: rgba(255,255,255,.76);
-    backdrop-filter: blur(18px);
-    border-bottom: 1px solid rgba(219, 231, 243, .9);
-    box-shadow: 0 14px 32px rgba(15, 23, 42, .06);
-}
-
-.content {
-    min-height: 100vh;
-    margin-top: var(--app-header);
-    margin-left: var(--app-sidebar);
-    padding: 16px;
-}
 
 .app-page-card {
     background: var(--app-panel);
@@ -576,67 +219,6 @@ a { text-decoration: none; }
 
 
 
-/* Compact shadcn-style sidebar refinement */
-.sidebar-brand-title { font-size: 14px; font-weight: 700; }
-.sidebar-brand-subtitle { font-size: 11px; color: rgba(148, 163, 184, .88); }
-.sidebar-section-label { color: rgba(148, 163, 184, .86); }
-.sidebar-nav-link,
-.sidebar-group-button { font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
-.sidebar-nav-link.is-active,
-.sidebar-group.is-open > .sidebar-group-button,
-.sidebar-group-button.is-active {
-    background: rgba(30, 41, 59, .82);
-    border-color: rgba(148, 163, 184, .18);
-}
-.sidebar-nav-link:hover,
-.sidebar-group-button:hover { background: rgba(30, 41, 59, .66); }
-.sidebar-sub-link { font-size: 12.5px; font-weight: 600; color: rgba(203, 213, 225, .82) !important; }
-.sidebar-menu { padding-bottom: 8px; }
-
-@media (max-width: 991.98px) {
-    :root { --app-sidebar: 272px; --app-header: 70px; }
-    .sidebar { transform: translateX(-105%); transition: transform .3s ease; }
-    .sidebar.show { transform: translateX(0); }
-    .header { left: 0; width: 100%; padding: 0 16px; }
-    .content { margin-left: 0; padding: 16px; }
-    .app-flash-wrapper { top: 70px; right: 4px; }
-}
-@media (min-width: 992px) {
-    .sidebar { transform: none !important; }
-}
-
-/* Full project polish overrides: compact shadcn-like admin UI */
-.sidebar-inner { padding: 18px 12px 14px; }
-.sidebar-logo { padding: 5px 8px 15px; gap: 10px; }
-.brand-mark { width: 34px; height: 34px; flex-basis: 34px; border-radius: 11px; font-size: 15px; box-shadow: 0 10px 24px rgba(37, 99, 235, .24); }
-.sidebar-brand-title { font-size: 14px; font-weight: 750; letter-spacing: -.015em; }
-.sidebar-brand-subtitle { font-size: 10.5px; font-weight: 600; color: rgba(148, 163, 184, .82); }
-.sidebar-section-label { padding: 0 10px 8px; font-size: 10px; letter-spacing: .16em; color: rgba(148, 163, 184, .76); }
-.sidebar-section + .sidebar-section { margin-top: 14px; }
-.sidebar-item + .sidebar-item,
-.sidebar-group + .sidebar-item,
-.sidebar-item + .sidebar-group,
-.sidebar-group + .sidebar-group { margin-top: 3px; }
-.sidebar-nav-link,
-.sidebar-group-button { min-height: 42px; padding: 7px 9px; border-radius: 12px; font-size: 13px; font-weight: 650; color: #d7dee8 !important; box-shadow: none; }
-.sidebar-nav-link:hover,
-.sidebar-group-button:hover,
-.sidebar-nav-link.is-active,
-.sidebar-group.is-open > .sidebar-group-button,
-.sidebar-group-button.is-active { background: rgba(30, 41, 59, .82); border-color: rgba(148, 163, 184, .16); box-shadow: inset 0 1px 0 rgba(255,255,255,.04); transform: none; }
-.sidebar-icon { width: 28px; height: 28px; flex-basis: 28px; border-radius: 9px; font-size: 13px; background: rgba(148, 163, 184, .10); color: #cbd5e1; }
-.sidebar-nav-link.is-active .sidebar-icon,
-.sidebar-group.is-open > .sidebar-group-button .sidebar-icon,
-.sidebar-group-button.is-active .sidebar-icon { background: linear-gradient(135deg, #3b82f6, #2563eb); box-shadow: 0 8px 18px rgba(37, 99, 235, .24); }
-.sidebar-chevron { width: 24px; height: 24px; flex-basis: 24px; border-radius: 8px; font-size: 11px; background: rgba(148, 163, 184, .08); }
-.sidebar-submenu { margin: 5px 0 0 14px; padding: 1px 0 0 13px; }
-.sidebar-sub-link { min-height: 34px; margin: 3px 0; padding: 8px 10px 8px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: rgba(203, 213, 225, .72) !important; }
-.sidebar-sub-link::before { width: 6px; height: 6px; left: 4px; box-shadow: 0 0 0 3px rgba(96,165,250,.08); }
-.sidebar-sub-link:hover,
-.sidebar-sub-link.is-active { background: rgba(51, 65, 85, .55); color: #f8fafc !important; }
-.sidebar-footer-card { display: none !important; }
-
-.header { background: rgba(255,255,255,.94); border-bottom: 1px solid var(--gx-border); box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
 .content { padding: 16px; width: auto; max-width: 100%; overflow-x: hidden; }
 .content > .container-fluid,
 .content .container-fluid {
@@ -999,12 +581,9 @@ a { text-decoration: none; }
  */
 
 @media (max-width: 991.98px) {
-    :root { --app-sidebar: 260px; --app-header: 70px; }
     .content { padding: 16px; }
-    .sidebar-inner { padding: 16px 10px 12px; }
 }
 @media (max-width: 575.98px) {
-    .header { padding: 0 10px; gap: 8px; }
     .content { padding: 12px; }
     .content > .container-fluid,
     .content .container-fluid { padding-left: 0; padding-right: 0; }
@@ -1092,9 +671,8 @@ button:focus-visible,
     transform: translateY(0);
 }
 
-/* Respect a reduced-motion preference for the sidebar and header. */
+/* Respect a reduced-motion preference. */
 @media (prefers-reduced-motion: reduce) {
-    .sidebar,
     .profile-card,
     .skip-link {
         transition: none !important;
@@ -1145,146 +723,6 @@ button:focus-visible,
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-}
-
-/* ==========================================================================
-   Collapsible sidebar
-   --------------------------------------------------------------------------
-   The whole shell is already laid out from --app-sidebar (the sidebar's width,
-   the header's left offset and the content's margin all read it), so collapsing
-   is a matter of redefining that one variable and hiding the text. No layout
-   rule is duplicated and nothing has to be kept in sync by hand.
-
-   Desktop only: below lg the sidebar is a slide-over with its own backdrop and
-   close button, and the collapsed rail would collide with it.
-   ========================================================================== */
-
-.sidebar-footer {
-    flex: 0 0 auto;
-    margin-top: 8px;
-    padding-top: 10px;
-    border-top: 1px solid var(--sidebar-border);
-}
-
-.sidebar-collapse-btn {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 10px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: var(--sidebar-muted);
-    font-size: 12.5px;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color .18s ease, color .18s ease;
-}
-.sidebar-collapse-btn:hover {
-    background: var(--sidebar-soft);
-    color: var(--sidebar-text);
-}
-.sidebar-collapse-btn .sidebar-icon i { transition: transform .22s ease; }
-
-@media (min-width: 992px) {
-    /* --- Collapsed state ------------------------------------------------- */
-    body.sidebar-collapsed { --app-sidebar: 76px; }
-
-    /* The three shell pieces animate together so the content does not lag
-       behind the rail. Quick and linear — no bounce. */
-    body.sidebar-collapsed .sidebar,
-    .sidebar,
-    .header,
-    .content {
-        transition: width .22s ease, left .22s ease, margin-left .22s ease;
-    }
-
-    /* Text disappears; icons stay and centre themselves. */
-    body.sidebar-collapsed .sidebar-link-text,
-    body.sidebar-collapsed .sidebar-chevron,
-    body.sidebar-collapsed .sidebar-brand-link .min-w-0,
-    body.sidebar-collapsed .sidebar-badge {
-        display: none;
-    }
-
-    body.sidebar-collapsed .sidebar-inner { padding-inline: 10px; }
-    body.sidebar-collapsed .sidebar-logo { justify-content: center; padding-inline: 0; }
-    body.sidebar-collapsed .sidebar-brand-link { justify-content: center; }
-
-    body.sidebar-collapsed .sidebar-nav-link,
-    body.sidebar-collapsed .sidebar-group-button,
-    body.sidebar-collapsed .sidebar-collapse-btn {
-        justify-content: center;
-        padding-inline: 0;
-    }
-    body.sidebar-collapsed .sidebar-link-main { justify-content: center; gap: 0; }
-
-    /* Section headings become dividers: the grouping stays legible without
-       the words that no longer fit. */
-    body.sidebar-collapsed .sidebar-section-label {
-        height: 0;
-        padding: 0;
-        margin: 0 6px 10px;
-        overflow: hidden;
-        border-top: 1px solid var(--sidebar-border);
-    }
-    body.sidebar-collapsed .sidebar-section:first-child .sidebar-section-label {
-        border-top: 0;
-        margin-bottom: 4px;
-    }
-
-    /* A submenu cannot open inside a 76px rail. Clicking the group expands the
-       sidebar first (see app.blade.php), so nothing becomes unreachable. */
-    body.sidebar-collapsed .sidebar-submenu { display: none !important; }
-
-    body.sidebar-collapsed .sidebar-collapse-btn .sidebar-icon i { transform: rotate(180deg); }
-    /* Collapsed: icon on top, short visible "Expand" label beneath it. */
-    body.sidebar-collapsed .sidebar-collapse-btn { flex-direction: column; gap: 2px; padding-block: 8px; }
-    body.sidebar-collapsed .sidebar-collapse-btn .sidebar-link-text {
-        display: block;
-        font-size: 11px;
-        font-weight: 700;
-        line-height: 1.1;
-    }
-
-    /* --- Hover labels for the collapsed rail ------------------------------
-       The accepted convention for an icon rail: the label is still available,
-       it just arrives on hover instead of taking permanent width. */
-    body.sidebar-collapsed [data-tip] { position: relative; }
-    body.sidebar-collapsed [data-tip]::after {
-        content: attr(data-tip);
-        position: absolute;
-        left: calc(100% + 12px);
-        top: 50%;
-        transform: translateY(-50%);
-        z-index: 1060;
-        padding: 6px 10px;
-        border-radius: 8px;
-        background: #0f172a;
-        border: 1px solid var(--sidebar-border);
-        color: #e2e8f0;
-        font-size: 12px;
-        font-weight: 600;
-        white-space: nowrap;
-        box-shadow: 0 10px 24px rgba(2, 6, 23, .45);
-        opacity: 0;
-        visibility: hidden;
-        transition: opacity .14s ease;
-        pointer-events: none;
-    }
-    body.sidebar-collapsed [data-tip]:hover::after,
-    body.sidebar-collapsed [data-tip]:focus-visible::after {
-        opacity: 1;
-        visibility: visible;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .sidebar, .header, .content,
-    .sidebar-collapse-btn .sidebar-icon i,
-    body.sidebar-collapsed [data-tip]::after { transition: none; }
 }
 
 /* --- Pagination -----------------------------------------------------------
@@ -1509,20 +947,6 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
 }
 
 
-/* --- Layout polish (Phase 3) ---------------------------------------------
- * Phone header: the workspace tag and the Alerts pill were overlapping and the
- * company name was cut to "Human…". Below 576px the decorative tag line goes,
- * the company name gets the room, and the account email gives way to the name
- * (the name stays — the account is never unlabelled). */
-@media (max-width: 575.98px) {
-    .header { gap: 8px; padding: 0 10px; }
-    .header > div:first-child { gap: .5rem !important; flex: 1 1 auto; min-width: 0; }
-    .header > div:first-child .min-w-0 > .d-flex.mb-1 { display: none !important; }
-    .header .app-account-text > span:last-child { display: none !important; }
-    .header .app-account-text > span:first-child { max-width: 72px; }
-    .header .app-icon-btn-labelled { padding: 0 10px; gap: 6px; }
-}
-
 /* Reduced motion: AOS is switched off in JS, but if its stylesheet was already
    applied, never leave content hidden or mid-transition. */
 @media (prefers-reduced-motion: reduce) {
@@ -1534,13 +958,6 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
     }
 }
 
-/* Phone header (<=430px): the Alerts pill keeps its bell and unread count but
-   drops the word, which gives the company name room. */
-@media (max-width: 430px) {
-    .header .app-icon-btn-labelled[aria-label^="Alerts"] .app-icon-btn-text { display: none; }
-    .header .app-icon-btn-labelled[aria-label^="Alerts"] { min-width: 42px; padding: 0 10px; }
-    .header > div:first-child h5 { font-size: .95rem !important; }
-}
 /* Row actions: icon and label stay on one line (the default table rule that
  * did this is scoped away from `.gx-table`, so it is restated here). */
 .content .table.gx-table td .btn-sm,
@@ -1578,90 +995,11 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
 .df-wrap > .df-label.df-empty { color: #94a3b8; }
 .df-wrap > .df-label.df-disabled { opacity: .65; }
 
-/* --- No top bar on desktop ---------------------------------------------------
-   From lg up the fixed top bar is hidden and its Alerts and account menu sit
-   at the bottom of the sidebar (layouts/sidebar.blade.php). Every offset that
-   reads --app-header (content margin, sticky panes) follows on its own. Small
-   screens keep the bar, because it holds the Menu button. */
-@media (min-width: 992px) {
-    :root { --app-header: 0px; }
-    .header { display: none; }
-    .app-flash-wrapper { top: 4px; }
-    /* Copyright and version moved into the sidebar account menu, so page
-       content (tables, pagers) runs to the bottom of the screen. */
-    .content > .gx-footer { display: none; }
-}
 .sidebar-account-version { margin-top: 8px; padding: 8px 10px 0; border-top: 1px solid #eef2f7; color: #94a3b8; font-size: 11px; line-height: 1.4; }
 
-.sidebar-account-item { position: relative; margin-bottom: 3px; }
-.sidebar-account-btn {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 40px;
-    padding: 6px 9px;
-    border: 1px solid transparent;
-    border-radius: 12px;
-    background: transparent;
-    color: var(--sidebar-text);
-    font-size: 13px;
-    font-weight: 650;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color .18s ease;
-}
-.sidebar-account-btn:hover,
-.sidebar-account-btn[aria-expanded="true"] { background: rgba(30, 41, 59, .82); border-color: rgba(148, 163, 184, .16); }
-.sidebar-account-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
-.sidebar-alert-count {
-    position: absolute;
-    top: -6px;
-    right: -8px;
-    min-width: 17px;
-    height: 17px;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: #ef4444;
-    color: #fff;
-    font-size: 10px;
-    font-weight: 800;
-    line-height: 17px;
-    text-align: center;
-    box-shadow: 0 0 0 2px var(--sidebar-bg);
-}
-.sidebar-user-avatar {
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-    border-radius: 50%;
-    object-fit: cover;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, #3b82f6, #2563eb);
-    color: #fff;
-    font-size: 12px;
-    font-weight: 800;
-}
-.sidebar-user-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.25; }
-.sidebar-user-name,
-.sidebar-user-email { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sidebar-user-name { color: #f8fafc; font-size: 12.5px; font-weight: 700; }
-.sidebar-user-email { color: var(--sidebar-muted); font-size: 11px; font-weight: 500; }
-.sidebar-user-chevron { margin-left: auto; color: var(--sidebar-muted); font-size: 13px; }
-.sidebar-account-menu { width: 280px; padding: 14px; border-radius: 16px; }
-.sidebar-account-menu .dropdown-item { border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 600; }
-.sidebar-account-menu .dropdown-item:hover { background: #f1f5f9; }
-.sidebar-alerts-menu,
-.sidebar-account-menu { z-index: 1080; }
-@media (min-width: 992px) {
-    body.sidebar-collapsed .sidebar-account-btn { justify-content: center; padding-inline: 0; }
-}
-
 /* --- Edge-to-edge shell (desktop) -------------------------------------------
-   No outer gap between the sidebar, the screen edges and the page: the page
-   starts right at the sidebar and runs to the right edge and the bottom.
+   No outer gap between the screen edges and the page: the page runs from the
+   left edge to the right edge and to the bottom.
    Sections are told apart by background colour and hairlines, not by space.
    The browser's page scroll bar is hidden (mouse wheel, keys and touch still
    scroll); tables keep their own scroll bars. */
@@ -1670,9 +1008,12 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
     html::-webkit-scrollbar,
     body::-webkit-scrollbar { width: 0; height: 0; }
 
-    /* --app-edge-gap: the thin strip of page colour left between the sidebar,
-       the page's blocks and the right screen edge. Top and bottom stay flush. */
+    /* --app-edge-gap: the thin strip of page colour left between the
+       page's blocks and the screen edges. Top and bottom stay flush. */
     .content { padding: 0; --app-edge-gap: 4px; }
+    /* Copyright and version live in the account menu instead, so page content
+       (tables, pagers) runs to the bottom of the screen. */
+    .content > .gx-footer { display: none; }
     .content > .container-fluid { padding-left: 12px; padding-right: 12px; }
     /* A plain top-level row must not pull itself up into the block above it
        (Bootstrap's negative gutter margin): blocks above now have no bottom
@@ -1692,10 +1033,10 @@ select.form-select-sm { font-size: 12px; padding-top: .25rem; padding-bottom: .2
     }
 
     /* The page's own top-level blocks (page header, cards, tile rows) run
-       from the sidebar to the right screen edge and sit one under another,
+       from one screen edge to the other and sit one under another,
        split by a hairline instead of a gap. Headings, breadcrumbs and
        alerts outside a card keep a small inset so they never touch the
-       sidebar. */
+       screen edge. */
     .content > .container-fluid > :is(.pra-head, .card, .app-page-card, .app-hero-card, .hero-card, .excel-work-card, .order-summary-card, .table-card, .filters-card, .gx-stock-card, .booking-card, .bi-surface, .po-panel, .upload-card, .supplier-hero),
     .content > .container-fluid > form > :is(.card, .excel-work-card, .app-page-card) {
         margin-left: calc(var(--app-edge-gap) - 12px);

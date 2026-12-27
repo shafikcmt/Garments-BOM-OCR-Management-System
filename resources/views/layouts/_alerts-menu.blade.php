@@ -1,39 +1,18 @@
-{{-- Alerts (notifications) button and its menu. variant: 'header' for the
-     top bar (small screens), 'sidebar' for the bottom of the desktop sidebar. --}}
+{{-- Alerts (notifications) button and its menu, in the top bar. --}}
 @php
-    /* Read once per request: this partial is drawn twice (the top bar on
-       small screens, the sidebar on desktop) and once() keeps that to one
-       pair of queries. */
-    [$navNotifications, $unreadNotificationCount] = once(fn () => [
-        \App\Models\AppNotification::with('actor')
-                ->where('user_id', auth()->id())
-                ->visibleTo(auth()->user())
-                ->latest()
-                ->limit(8)
-                ->get(),
-        \App\Models\AppNotification::where('user_id', auth()->id())
-                ->visibleTo(auth()->user())
-                ->whereNull('read_at')
-                ->count(),
-    ]);
-
-    $alertsVariant = $variant ?? 'header';
+    $navNotifications = \App\Models\AppNotification::with('actor')
+        ->where('user_id', auth()->id())
+        ->visibleTo(auth()->user())
+        ->latest()
+        ->limit(8)
+        ->get();
+    $unreadNotificationCount = \App\Models\AppNotification::where('user_id', auth()->id())
+        ->visibleTo(auth()->user())
+        ->whereNull('read_at')
+        ->count();
 @endphp
 
-<div class="{{ $alertsVariant === 'sidebar' ? 'dropend sidebar-account-item' : 'dropdown' }}">
-    @if($alertsVariant === 'sidebar')
-    <button class="sidebar-account-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false"
-            data-bs-popper-config='{"strategy":"fixed"}' data-tip="Alerts"
-            aria-label="Alerts{{ $unreadNotificationCount > 0 ? ', '.$unreadNotificationCount.' unread' : '' }}">
-        <span class="sidebar-icon position-relative">
-            <i class="bi bi-bell" aria-hidden="true"></i>
-            @if($unreadNotificationCount > 0)
-                <span class="sidebar-alert-count">{{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}</span>
-            @endif
-        </span>
-        <span class="sidebar-link-text">Alerts</span>
-    </button>
-    @else
+<div class="dropdown">
     {{-- The visible word is "Alerts", so the accessible name starts with
          it too: a speech-input user can only say what they can read.
          The count stays in that label as well, which tells a
@@ -54,9 +33,8 @@
         </span>
         <span class="app-icon-btn-text">Alerts</span>
     </button>
-    @endif
 
-    <div class="dropdown-menu {{ $alertsVariant === 'sidebar' ? 'sidebar-alerts-menu' : 'dropdown-menu-end' }} p-0 border-0 shadow-lg" style="width:min(380px, calc(100vw - 32px)); border-radius:20px; max-height:min(460px, calc(100vh - 90px)); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;">
+    <div class="dropdown-menu dropdown-menu-end p-0 border-0 shadow-lg" style="width:min(380px, calc(100vw - 32px)); border-radius:20px; max-height:min(460px, calc(100vh - 90px)); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;">
         <div class="px-3 py-3 border-bottom bg-light d-flex justify-content-between align-items-center gap-2" style="position:sticky; top:0; z-index:1;">
             <div>
                 <strong class="text-slate-900">Notifications</strong>

@@ -55,7 +55,6 @@
     /* --- Extended tokens (shared by every module) ------------------------- */
     --gx-info: #0284C7;  --gx-info-bg: #E0F2FE;  --gx-info-border: #BAE6FD;
     --gx-border: #E2E8F0;
-    --gx-sidebar: #101828;  --gx-sidebar-2: #18243A;
 
     /* Type scale */
     --gx-fs-title: 24px;  --gx-fs-section: 17px;  --gx-fs-card: 15px;

@@ -1,5 +1,5 @@
 {{-- Account card: who is signed in, Profile settings and Logout. Used by the
-     top bar's profile menu (small screens) and the sidebar's account menu. --}}
+     top bar's account menu. --}}
 @php
     $navAvatarUrl = auth()->user()->avatarUrl();
     // Role drives what this user can see, so it is worth surfacing.
