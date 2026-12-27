@@ -34,7 +34,7 @@
                    copy="Sewing output against plan, zero-output lines, style changes and efficiency, line by line.">
         <x-slot:actions>
             @can('production_reports.mail.send')
-                <form method="POST" action="{{ route('production_reports.mail.send') }}" class="d-inline" onsubmit="return confirm('Send the daily summary mail to all assigned users now?')">@csrf
+                <form method="POST" action="{{ route('production_reports.mail.send') }}" class="d-inline" data-confirm-message="Send the daily summary mail to all assigned users now?">@csrf
                     <button class="btn btn-outline-primary d-inline-flex align-items-center gap-2"><i class="bi bi-envelope" aria-hidden="true"></i>Send summary mail now</button></form>
             @endcan
             @if($canExport && $d['has_data'])

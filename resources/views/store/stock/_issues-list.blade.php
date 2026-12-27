@@ -90,7 +90,7 @@
                                                 <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editIssue{{ $i->id }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
                                             @endif
                                             @if($canDelete)
-                                                <form method="POST" action="{{ route('store.stock.issues.destroy', $i) }}" class="d-inline" onsubmit="return confirm('Remove this issue?');">
+                                                <form method="POST" action="{{ route('store.stock.issues.destroy', $i) }}" class="d-inline" data-confirm-message="Remove this issue?">
                                                     @csrf @method('DELETE')
                                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                                 </form>

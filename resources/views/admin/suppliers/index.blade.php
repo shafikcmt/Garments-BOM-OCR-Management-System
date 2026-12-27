@@ -361,7 +361,7 @@
                                         <i class="bi bi-pencil-square" aria-hidden="true"></i><span class="ms-1">Edit</span>
                                     </a>
 
-                                    <form action="{{ route('admin.suppliers.destroy', $supplier) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this vendor?');">
+                                    <form action="{{ route('admin.suppliers.destroy', $supplier) }}" method="POST" data-confirm-message="Delete this vendor?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn supplier-action-btn supplier-action-delete" title="Delete vendor">

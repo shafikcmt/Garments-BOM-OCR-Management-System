@@ -316,7 +316,7 @@ export function initBulkIssueTable() {
     }
 
     if (bulkBar) {
-        bulkBar.addEventListener('click', (e) => {
+        bulkBar.addEventListener('click', async (e) => {
             const btn = e.target.closest('[data-bi-action]');
             if (!btn) return;
             const action = btn.getAttribute('data-bi-action');
@@ -330,7 +330,7 @@ export function initBulkIssueTable() {
                 // check keeps a stale DOM from firing a request the server would
                 // reject anyway.
                 if (!can.delete) return;
-                if (window.confirm('Delete ' + count + ' selected bulk issue(s)? Closing stock will update. This cannot be undone.')) {
+                if (await window.appConfirm('Delete ' + count + ' selected bulk issue(s)? Closing stock will update. This cannot be undone.')) {
                     submitBulk(cfg.routes.bulkDestroy, 'DELETE');
                 }
             }
@@ -613,11 +613,11 @@ function initPanel(cfg) {
      * matrix — there is no picker step between the two, so the rows the issue is
      * typed against are the rows the PO actually has.
      */
-    function selectPo(newId, poNo) {
+    async function selectPo(newId, poNo) {
         if (String(newId) === String(poId.value)) { closeSuggest(); return; }
 
         if (hasTypedQty() &&
-            !window.confirm('Changing the PO will clear the quantities you typed. Continue?')) return;
+            !await window.appConfirm('Change the PO? The quantities you typed will be cleared.')) return;
 
         poId.value = newId;
         selectedText.textContent = poNo || '—';
@@ -643,9 +643,9 @@ function initPanel(cfg) {
     /** Change PO: back to the search box, with the same guard as choosing one. */
     const clearPoBtn = document.getElementById('biClearPo');
     if (clearPoBtn) {
-        clearPoBtn.addEventListener('click', () => {
+        clearPoBtn.addEventListener('click', async () => {
             if (hasTypedQty() &&
-                !window.confirm('Changing the PO will clear the quantities you typed. Continue?')) return;
+                !await window.appConfirm('Change the PO? The quantities you typed will be cleared.')) return;
 
             poId.value = '';
             items = [];
@@ -1469,12 +1469,12 @@ function initPanel(cfg) {
     form.addEventListener('submit', (e) => {
         if (!poId.value) {
             e.preventDefault();
-            window.alert('Select a PO first.');
+            window.appAlert('Select a PO first.');
             return;
         }
         if (!itemRows.children.length) {
             e.preventDefault();
-            window.alert('This PO has no items to issue.');
+            window.appAlert('This PO has no items to issue.');
             return;
         }
 
@@ -1496,7 +1496,7 @@ function initPanel(cfg) {
             const included = matrixRows().filter(isIncluded);
             if (!included.length) {
                 e.preventDefault();
-                window.alert('Enter a quantity on at least one item.');
+                window.appAlert('Enter a quantity on at least one item.');
                 return;
             }
         }
@@ -1517,7 +1517,7 @@ function initPanel(cfg) {
             .filter((card) => (parseFloat(card.dataset.available) || 0) <= 0);
         if (empty.length) {
             e.preventDefault();
-            window.alert('Some items have no available stock. Untick them and try again.');
+            window.appAlert('Some items have no available stock. Untick them and try again.');
         }
     });
 

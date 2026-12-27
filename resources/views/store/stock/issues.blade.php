@@ -594,7 +594,7 @@
                                                     </button>
                                                 </form>
                                                 <form method="POST" action="{{ route('store.stock.issues.drafts.destroy', $draft) }}" class="d-inline"
-                                                      onsubmit="return confirm(@js('Delete this draft? '.($draft->label ?: 'Untitled draft').' has not been issued, so nothing recorded is affected — but what was typed into it is gone.'));">
+                                                      data-confirm-message="{{ 'Delete this draft? '.($draft->label ?: 'Untitled draft').' has not been issued, so nothing recorded is affected — but what was typed into it is gone.' }}">
                                                     @csrf @method('DELETE')
                                                     <button type="submit" class="btn btn-sm btn-outline-danger">
                                                         <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete
@@ -1048,10 +1048,10 @@
                 // Every row, not just this one: the qty asked is summed per
                 // item, so typing on one line can put another line over.
                 row.querySelector('.js-line-qty').addEventListener('input', renderAllAlerts);
-                row.querySelector('.js-line-remove').addEventListener('click', function () {
+                row.querySelector('.js-line-remove').addEventListener('click', async function () {
                     // Only ask when there is something to lose — confirming an
                     // empty row every time trains people to click through it.
-                    if (rowHasData(row) && ! window.confirm('Remove this item line? What you entered on it will be lost.')) {
+                    if (rowHasData(row) && ! await appConfirm('Remove this item line? What you entered on it will be lost.')) {
                         return;
                     }
 

@@ -55,6 +55,7 @@ Avoid:
 - The only exception is a plain close "X" in the top-right corner of a modal or
   offcanvas, which is a universal convention. It still needs an `aria-label`.
 - Dangerous actions need confirmation.
+- Never use the browser's `alert()` / `confirm()`. Use `data-confirm-message` on the form, or `appConfirm()`, `appAlert()`, `appToast()` in scripts (see `resources/views/layouts/_dialogs.blade.php`).
 
 ## Table Rules
 

@@ -140,7 +140,7 @@
                                                 Edit
                                             </button>
                                             <form method="POST" action="{{ route('style-budgets.destroy', $budget) }}" class="d-inline"
-                                                  onsubmit="return confirm('Remove this style budget?');">
+                                                  data-confirm-message="Remove this style budget?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3"

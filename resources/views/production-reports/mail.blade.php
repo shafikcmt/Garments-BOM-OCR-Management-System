@@ -35,7 +35,7 @@
                     </div>
                 </form>
                 @can('production_reports.mail.send')
-                    <form id="mSendNow" method="POST" action="{{ route('production_reports.mail.send') }}" onsubmit="return confirm('Send the summary mail now to {{ $counts['active'] }} active recipient(s)?')">@csrf</form>
+                    <form id="mSendNow" method="POST" action="{{ route('production_reports.mail.send') }}" data-confirm-message="Send the summary mail now to {{ $counts['active'] }} active recipient(s)?">@csrf</form>
                 @endcan
             </div></div>
         </div>
@@ -124,7 +124,7 @@
                             <input type="hidden" name="is_active" value="{{ $r->is_active ? 0 : 1 }}">
                             <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-{{ $r->is_active ? 'pause-circle' : 'play-circle' }} me-1" aria-hidden="true"></i>{{ $r->is_active ? 'Make inactive' : 'Make active' }}</button>
                         </form>
-                        <form method="POST" action="{{ route('production_reports.mail.update', $r) }}" class="d-inline" onsubmit="return confirm('Remove {{ $r->email }} from the list?')">@csrf @method('PATCH')
+                        <form method="POST" action="{{ route('production_reports.mail.update', $r) }}" class="d-inline" data-confirm-message="Remove {{ $r->email }} from the list?">@csrf @method('PATCH')
                             <input type="hidden" name="remove" value="1">
                             <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Remove</button>
                         </form>

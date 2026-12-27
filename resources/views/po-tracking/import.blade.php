@@ -34,7 +34,7 @@
                                 <td>{{ \Illuminate\Support\Carbon::parse($b->imported_at)->local()->dmyTime() }}</td>
                                 <td>{{ $b->creator?->name ?? 'a deleted user' }}</td>
                                 <td class="text-end">{{ number_format($b->pos) }}</td>
-                                <td><div class="pt-acts"><form method="POST" action="{{ route('po_tracking.import.undo', $b->import_batch) }}" onsubmit="return confirm('Delete the POs of this upload? POs changed since then are kept.')">@csrf @method('DELETE')<button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete these POs</button></form></div></td>
+                                <td><div class="pt-acts"><form method="POST" action="{{ route('po_tracking.import.undo', $b->import_batch) }}" data-confirm-message="Delete the POs of this upload? POs changed since then are kept.">@csrf @method('DELETE')<button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete these POs</button></form></div></td>
                             </tr>
                         @endforeach
                         </tbody>

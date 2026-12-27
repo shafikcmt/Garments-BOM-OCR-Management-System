@@ -107,7 +107,7 @@
                                     @foreach($m->children as $c)
                                         <span class="badge bg-light text-dark border me-1">
                                             {{ $c->style_no }} <small class="text-muted">· {{ \App\Models\ChildStyle::KINDS[$c->kind] ?? $c->kind }}</small>
-                                            <form method="POST" action="{{ route('merchant.styles.children.destroy', $c) }}" class="d-inline" onsubmit="return confirm('Delete this child style?')">
+                                            <form method="POST" action="{{ route('merchant.styles.children.destroy', $c) }}" class="d-inline" data-confirm-message="Delete this child style?">
                                                 @csrf @method('DELETE')
                                                 <button class="btn btn-link btn-sm p-0 ms-1 text-danger text-decoration-none">Delete</button>
                                             </form>
@@ -148,7 +148,7 @@
                                     <a href="{{ route('merchant.styles.mothers.show', $m) }}" class="btn btn-outline-primary btn-sm">
                                         <i class="bi bi-bar-chart-steps me-1" aria-hidden="true"></i>View Status
                                     </a>
-                                    <form method="POST" action="{{ route('merchant.styles.mothers.destroy', $m) }}" class="m-0" onsubmit="return confirm('Delete this style and its child styles?')">
+                                    <form method="POST" action="{{ route('merchant.styles.mothers.destroy', $m) }}" class="m-0" data-confirm-message="Delete this style and its child styles?">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                     </form>

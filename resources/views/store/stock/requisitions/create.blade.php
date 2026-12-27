@@ -1154,10 +1154,10 @@
                 row.querySelector('.js-line-item').addEventListener('change', function () { loadSnapshot(row); });
                 row.querySelector('.js-line-qty').addEventListener('input', function () { recalc(row); });
                 row.querySelector('.js-line-rate').addEventListener('input', function () { recalc(row); });
-                row.querySelector('.js-line-remove').addEventListener('click', function () {
+                row.querySelector('.js-line-remove').addEventListener('click', async function () {
                     // Only ask when there is something to lose — confirming an
                     // empty line every time trains people to click through it.
-                    if (rowHasData(row) && ! window.confirm('Remove this item line? What you entered on it will be lost.')) {
+                    if (rowHasData(row) && ! await appConfirm('Remove this item line? What you entered on it will be lost.')) {
                         return;
                     }
 

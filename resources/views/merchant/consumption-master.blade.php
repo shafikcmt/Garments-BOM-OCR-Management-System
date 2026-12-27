@@ -104,7 +104,7 @@
                                 <td><input form="u{{ $r->id }}" type="number" step="any" min="0" max="100" name="wastage_percent" value="{{ $cons($r->wastage_percent) }}" class="form-control form-control-sm text-end"></td>
                                 <td class="text-nowrap">
                                     <button form="u{{ $r->id }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Save</button>
-                                    <button form="d{{ $r->id }}" class="btn btn-outline-danger btn-sm" onclick="return confirm('Delete this material from the master?')"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
+                                    <button form="d{{ $r->id }}" class="btn btn-outline-danger btn-sm" data-confirm-message="Delete this material from the master?"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                 </td>
                             @else
                                 <td>{{ $r->buyer?->buyer_name ?? 'All buyers' }}</td><td>{{ $r->product_group ?: 'Every group' }}</td><td>{{ $r->material_type }}</td>

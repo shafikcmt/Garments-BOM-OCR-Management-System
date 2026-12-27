@@ -28,7 +28,7 @@
             @endif
             @if(in_array('reopen', $allowed, true))
                 <form method="POST" action="{{ route('store.purchasing.cs.reopen', $cs) }}" class="d-inline"
-                      onsubmit="return confirm('Edit this statement? It goes back to Draft and has to be submitted, checked and approved again.');">@csrf
+                      data-confirm-message="Edit this statement? It goes back to Draft and has to be submitted, checked and approved again." data-confirm-label="Edit statement" data-confirm-tone="warning">@csrf
                     <button class="btn btn-outline-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit statement</button>
                 </form>
             @endif
@@ -294,7 +294,7 @@
                                         @endcan
                                         @if(isset($notLowest[$po->id]) && in_array('make_po', $allowed, true))
                                             <form method="POST" action="{{ route('store.purchasing.po.replace', $po) }}" class="d-inline"
-                                                  onsubmit="return confirm('Cancel {{ $po->po_no }}? Its items go back to the order list so they can be ordered from the lowest price.');">@csrf
+                                                  data-confirm-message="Cancel {{ $po->po_no }}? Its items go back to the order list so they can be ordered from the lowest price." data-confirm-label="Yes, cancel PO" data-confirm-tone="danger">@csrf
                                                 <button class="btn btn-outline-warning btn-sm"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Cancel &amp; remake</button>
                                             </form>
                                         @endif
@@ -418,7 +418,7 @@
         form.addEventListener('submit', function (event) {
             if (inputs.some(function (i) { return i.value.trim() === '' || !isFinite(parseFloat(i.value)) || parseFloat(i.value) < 0; })) {
                 event.preventDefault();
-                alert('Enter a quantity (0 or more) for every line.');
+                appAlert('Enter a quantity (0 or more) for every line.');
                 return;
             }
             form.querySelectorAll('input[data-injected]').forEach(function (n) { n.remove(); });

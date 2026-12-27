@@ -156,29 +156,6 @@
         border-color: #10b981 !important;
     }
 
-    .draft-restore-toast {
-        position: fixed;
-        right: 24px;
-        bottom: 24px;
-        z-index: 10000;
-        max-width: 360px;
-        border-radius: 12px;
-        padding: 12px 16px;
-        background: linear-gradient(135deg, #059669, #0f766e);
-        color: #fff;
-        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
-        font-size: 13px;
-        font-weight: 700;
-        opacity: 0;
-        transform: translateY(8px);
-        pointer-events: none;
-        transition: opacity .2s ease, transform .2s ease;
-    }
-
-    .draft-restore-toast.show {
-        opacity: 1;
-        transform: translateY(0);
-    }
 
 @keyframes draftRestorePulse {
     0% { box-shadow: inset 0 0 0 2px #10b981; }
@@ -2789,7 +2766,6 @@
     </div>
 </div>
 
-<div class="draft-restore-toast" id="draftRestoreToast"></div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -2815,7 +2791,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const discardDraftBtn = document.getElementById('discardDraftBtn');
     const restoreOnlyBtn = document.getElementById('restoreOnlyBtn');
     const restoreAndSaveBtn = document.getElementById('restoreAndSaveBtn');
-    const draftRestoreToast = document.getElementById('draftRestoreToast');
 
     const draftKey = `excel_draft_user_{{ auth()->id() }}_file_{{ $excelFile->id }}`;
     const draftMeta = {
@@ -3125,17 +3100,6 @@ document.addEventListener('DOMContentLoaded', function () {
         input.classList.add('draft-restored-input');
     }
 
-    function showDraftToast(message) {
-        if (!draftRestoreToast) return;
-
-        draftRestoreToast.textContent = message;
-        draftRestoreToast.classList.add('show');
-
-        setTimeout(() => {
-            draftRestoreToast.classList.remove('show');
-        }, 3000);
-    }
-
     function applyDraft(draftFields) {
         clearRestoredHighlights();
         let appliedCount = 0;
@@ -3234,7 +3198,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 closeDraftModal();
 
                 if (appliedCount > 0) {
-                    showDraftToast(appliedCount + ' restored cell(s) highlighted. Click Save Changes when ready.');
+                    appToast(appliedCount + ' restored cell(s) highlighted. Click Save Changes when ready.');
                 }
             };
         }
@@ -3323,7 +3287,7 @@ document.addEventListener('DOMContentLoaded', function () {
             .filter(i => !i.readOnly && !i.disabled);
 
         if (cells.length === 0) {
-            showDraftToast('No editable rows in this column on this page.');
+            appToast('No editable rows in this column on this page.');
             return;
         }
 
@@ -3365,7 +3329,7 @@ document.addEventListener('DOMContentLoaded', function () {
             updateLiveFormulas();
             markWorksheetChanged();
             closeFillBox();
-            showDraftToast(targets.length + ' row(s) set to "' + value + '". Press Save Changes to keep them.');
+            appToast(targets.length + ' row(s) set to "' + value + '". Press Save Changes to keep them.');
         };
         apply.addEventListener('click', doApply);
         field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!apply.disabled) doApply(); } if (e.key === 'Escape') closeFillBox(); });
@@ -3527,7 +3491,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (skipped > 0) {
             message += ' ' + skipped + ' read-only or calculated ' + (skipped === 1 ? 'cell was' : 'cells were') + ' left unchanged.';
         }
-        showDraftToast(message);
+        appToast(message);
     }
 
     // Ctrl+V with a block selected. The block selection takes focus out of the
@@ -3611,9 +3575,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 parts.push('some columns ran past the last column');
             }
 
-            window.alert(
+            appAlert(
                 'Pasted, but ' + parts.join(' and ') + '.\n\n'
-                + 'Add or duplicate more rows first, then paste again into the first empty row.'
+                + 'Add or duplicate more rows first, then paste again into the first empty row.',
+                { title: 'Some cells were not pasted' }
             );
         }
     }
@@ -4505,9 +4470,9 @@ document.addEventListener('DOMContentLoaded', function () {
      * Only this box's own key is touched, so a dropdown choice sits on top of
      * whatever column filters are already applied instead of clearing them.
      *
-     * Returns false when the page is saving instead of navigating. */
-    function applyOrderInfoFilter(headerId, value) {
-        if (!passesUnsavedGuard()) {
+     * Resolves to false when the page is saving, or staying, instead of navigating. */
+    async function applyOrderInfoFilter(headerId, value) {
+        if (!await passesUnsavedGuard()) {
             return false;
         }
 
@@ -4530,16 +4495,16 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-order-info-filter]').forEach(function (select) {
         const initialValue = select.value;
 
-        const onOrderInfoChange = function (value) {
+        const onOrderInfoChange = async function (value) {
             if (value === initialValue) {
                 return;
             }
 
-            if (applyOrderInfoFilter(select.dataset.headerId, value)) {
+            if (await applyOrderInfoFilter(select.dataset.headerId, value)) {
                 return;
             }
 
-            /* The guard chose to save, so no navigation happened. Put the
+            /* The guard chose to save or stay, so no navigation happened. Put the
              * control back: a dropdown showing a value the sheet was never
              * filtered by describes rows that are not on screen. Tom Select
              * ignores a write to .value — it has to be told. */
@@ -4940,11 +4905,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         function close() { pop.classList.remove('is-open'); }
 
-        function send(ids, what) {
-            if (!ids.length || !passesUnsavedGuard()) return;
+        async function send(ids, what) {
+            if (!ids.length || !await passesUnsavedGuard()) return;
             const pick = pop.querySelector('#piDecPick').value;
             const label = pick === 'default' ? 'the default' : pick;
-            if (!confirm('Set PI Amount to ' + label + ' decimals for ' + ids.length + ' ' + what + ' row(s)? Other rows are not changed.')) return;
+            if (!await appConfirm('Set PI Amount to ' + label + ' decimals for ' + ids.length + ' ' + what + ' row(s)? Other rows are not changed.', { label: 'Set decimals' })) return;
 
             const form = document.createElement('form');
             form.method = 'POST';
@@ -4985,27 +4950,35 @@ document.addEventListener('DOMContentLoaded', function () {
         document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     })();
 
-    function passesUnsavedGuard() {
+    /* Resolves to true when the action may go on: nothing is unsaved, or the
+       merchant chose to go on without saving. Staying on the page stops it. */
+    async function passesUnsavedGuard() {
         const changed = getChangedFields();
 
         if (!hasRealChanges(changed)) {
             return true;
         }
 
-        const shouldSave = confirm('You have unsaved changes. Press OK to save first, or Cancel to continue without saving.');
+        const choice = await appChoose({
+            title: 'You have unsaved changes',
+            message: 'Save them first, or go on without saving. After saving, do this step again.',
+            tone: 'warning',
+            label: 'Save first',
+            altLabel: 'Go on without saving',
+            cancelLabel: 'Stay here',
+        });
 
-        if (shouldSave) {
+        if (choice === 'ok') {
             isSubmitting = true;
             if (form) form.submit();
-            return false;
         }
 
-        return true;
+        return choice === 'alt';
     }
 
-    function submitDuplicate(rowIds, placement) {
+    async function submitDuplicate(rowIds, placement) {
         if (!duplicateRowsForm || rowIds.length === 0) return;
-        if (!passesUnsavedGuard()) return;
+        if (!await passesUnsavedGuard()) return;
 
         duplicateRowsForm.querySelectorAll('input[name="row_ids[]"]').forEach(el => el.remove());
         duplicateRowsForm.querySelectorAll('input[name="placement"]').forEach(el => el.remove());
@@ -5039,17 +5012,17 @@ document.addEventListener('DOMContentLoaded', function () {
     const dismissDuplicateForm = document.getElementById('dismiss-duplicate-form');
     const dismissDuplicateUrlTemplate = @json(route('uploaded-files.rows.dismiss_duplicate', ['excelFile' => $excelFile->id, 'row' => '__ROW__']));
 
-    document.addEventListener('click', function (event) {
+    document.addEventListener('click', async function (event) {
         const clearBtn = event.target.closest('.js-dismiss-duplicate');
 
         if (clearBtn && dismissDuplicateForm) {
             event.preventDefault();
 
-            if (!confirm('Clear the duplicate marker on row ' + clearBtn.dataset.rowNumber + '? The row keeps its data; only the badge is removed.')) {
+            if (!await appConfirm('Clear the duplicate marker on row ' + clearBtn.dataset.rowNumber + '? The row keeps its data; only the badge is removed.')) {
                 return;
             }
 
-            if (!passesUnsavedGuard()) return;
+            if (!await passesUnsavedGuard()) return;
 
             dismissDuplicateForm.action = dismissDuplicateUrlTemplate.replace('__ROW__', clearBtn.dataset.rowId);
             isSubmitting = true;
@@ -5079,7 +5052,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const duplicateMatchingButton = document.getElementById('duplicateMatchingButton');
 
     if (duplicateMatchingButton && duplicateMatchingForm) {
-        duplicateMatchingButton.addEventListener('click', function () {
+        duplicateMatchingButton.addEventListener('click', async function () {
             const count = parseInt(this.dataset.count, 10) || 0;
             const styleLabel = this.dataset.styleLabel || '';
 
@@ -5090,8 +5063,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 + 'The copies are inserted together, directly after the last row of that style.\n'
                 + 'Only rows matching this Buyer, Style and Season exactly are copied.';
 
-            if (!confirm(message)) return;
-            if (!passesUnsavedGuard()) return;
+            if (!await appConfirm(message)) return;
+            if (!await passesUnsavedGuard()) return;
 
             isSubmitting = true;
             clearDraft();
@@ -5118,7 +5091,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const deleteSelectedForm = document.getElementById('delete-selected-form');
 
     if (deleteSelectedButton && deleteSelectedForm) {
-        deleteSelectedButton.addEventListener('click', function () {
+        deleteSelectedButton.addEventListener('click', async function () {
             const ids = selectedRowIds();
             const eligible = (this.dataset.eligibleIds || '').split(',').filter(Boolean);
 
@@ -5137,8 +5110,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             message += ' This cannot be undone.';
 
-            if (!confirm(message)) return;
-            if (!passesUnsavedGuard()) return;
+            if (!await appConfirm(message)) return;
+            if (!await passesUnsavedGuard()) return;
 
             deleteSelectedForm.querySelectorAll('input[name="row_ids[]"]').forEach(el => el.remove());
 
@@ -5159,7 +5132,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const deleteRowForm = document.getElementById('delete-row-form');
     const deleteRowUrlTemplate = @json(route('uploaded-files.rows.destroy', ['excelFile' => $excelFile->id, 'row' => '__ROW__']));
 
-    document.addEventListener('click', function (event) {
+    document.addEventListener('click', async function (event) {
         const deleteBtn = event.target.closest('.js-delete-row');
 
         if (!deleteBtn || !deleteRowForm) {
@@ -5170,11 +5143,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Same shape as the other destructive confirms on this screen: say what
         // goes, and that it cannot be undone.
-        if (!confirm('Delete row ' + deleteBtn.dataset.rowNumber + '? The row and its values are removed and cannot be recovered.')) {
+        if (!await appConfirm('Delete row ' + deleteBtn.dataset.rowNumber + '? The row and its values are removed and cannot be recovered.')) {
             return;
         }
 
-        if (!passesUnsavedGuard()) return;
+        if (!await passesUnsavedGuard()) return;
 
         deleteRowForm.action = deleteRowUrlTemplate.replace('__ROW__', deleteBtn.dataset.rowId);
         isSubmitting = true;
@@ -5297,19 +5270,20 @@ document.addEventListener('DOMContentLoaded', function () {
          * the redirect would silently discard pending cell edits in the sheet
          * behind it. */
         if (addOrderForm) {
-            addOrderForm.addEventListener('submit', function (event) {
+            addOrderForm.addEventListener('submit', async function (event) {
                 if (!addOrderSourceRowId.value) {
                     event.preventDefault();
                     return;
                 }
 
-                if (!passesUnsavedGuard()) {
-                    event.preventDefault();
-                    return;
-                }
+                // Held back here, sent below once the unsaved-work question
+                // is answered (form.submit() does not come back through this).
+                event.preventDefault();
+                if (!await passesUnsavedGuard()) return;
 
                 isSubmitting = true;
                 clearDraft();
+                addOrderForm.submit();
             });
         }
 
@@ -5319,20 +5293,8 @@ document.addEventListener('DOMContentLoaded', function () {
     refreshDuplicateSelection();
 
     if (addRowButton && addRowForm) {
-        addRowButton.addEventListener('click', function () {
-            const changed = getChangedFields();
-
-            if (hasRealChanges(changed)) {
-                const shouldSave = confirm('You have unsaved changes. Press OK to save first, or Cancel to continue without saving.');
-
-                if (shouldSave) {
-                    isSubmitting = true;
-                    if (form) {
-                        form.submit();
-                    }
-                    return;
-                }
-            }
+        addRowButton.addEventListener('click', async function () {
+            if (!await passesUnsavedGuard()) return;
 
             addRowForm.submit();
         });

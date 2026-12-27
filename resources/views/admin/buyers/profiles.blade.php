@@ -58,7 +58,7 @@
                 <form method="POST" action="{{ route('admin.buyers.profiles.copy', [$buyer, $profile]) }}">@csrf
                     <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-files me-1" aria-hidden="true"></i>Copy</button>
                 </form>
-                <form method="POST" action="{{ route('admin.buyers.profiles.destroy', [$buyer, $profile]) }}" onsubmit="return confirm('Delete this profile? Files already imported are not changed.')">@csrf @method('DELETE')
+                <form method="POST" action="{{ route('admin.buyers.profiles.destroy', [$buyer, $profile]) }}" data-confirm-message="Delete this profile? Files already imported are not changed.">@csrf @method('DELETE')
                     <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                 </form>
             </div>

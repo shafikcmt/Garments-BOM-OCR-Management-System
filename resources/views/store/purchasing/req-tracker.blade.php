@@ -86,7 +86,7 @@
         @if($canEdit)
             <div class="collapse mb-3" id="rqImport">
                 <form method="POST" action="{{ route('store.purchasing.tracker.import') }}" enctype="multipart/form-data" class="border rounded-3 p-3 bg-body-tertiary"
-                      @if($hasImported) onsubmit="return confirm('The lines imported earlier will be replaced by this file. Payments typed on them are lost. Continue?');" @endif>
+                      @if($hasImported) data-confirm-message="The lines imported earlier will be replaced by this file. Payments typed on them are lost." data-confirm-title="Replace the earlier import?" data-confirm-label="Replace" data-confirm-tone="danger" @endif>
                     @csrf
                     <div class="fw-semibold mb-1">Import the old Requisition Tracker workbook</div>
                     <div class="small text-muted mb-2">Choose the .xlsx file; the sheet "Entry" is read. Department and payment names are tidied (for example "Maintanance" becomes "Maintenance"). A line with a Purchase Qty is counted as paid at Purchase Qty x Unit price, in its Procure Type.@if($hasImported) Importing again replaces the earlier import.@endif</div>

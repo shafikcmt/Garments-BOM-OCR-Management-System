@@ -100,7 +100,7 @@
                                     <button type="button" class="btn btn-sm btn-outline-secondary" data-bi-edit="{{ $i->id }}" aria-label="Edit this entry" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i></button>
                                 @endif
                                 @if($canDelete)
-                                    <form method="POST" action="{{ route('store.material.bulk-issues.destroy', $i) }}" onsubmit="return confirm('Remove this bulk issue? Closing stock will update.');">
+                                    <form method="POST" action="{{ route('store.material.bulk-issues.destroy', $i) }}" data-confirm-message="Remove this bulk issue? Closing stock will update.">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-outline-danger" aria-label="Delete this entry"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                     </form>

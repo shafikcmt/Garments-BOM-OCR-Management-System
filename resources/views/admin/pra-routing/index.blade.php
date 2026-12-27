@@ -124,7 +124,7 @@
                                 <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                             </button>
                             {{-- Clearing the people for these buyers removes the rule. --}}
-                            <form method="POST" action="{{ route('admin.pra-routing.save_buyer', $step['sequence']) }}" onsubmit="return confirm('Remove this rule for {{ count($group['buyers']) > 1 ? 'these buyers' : 'this buyer' }}?');">
+                            <form method="POST" action="{{ route('admin.pra-routing.save_buyer', $step['sequence']) }}" data-confirm-message="Remove this rule for {{ count($group['buyers']) > 1 ? 'these buyers' : 'this buyer' }}?">
                                 @csrf
                                 @foreach($group['buyer_ids'] as $groupBuyerId)
                                     <input type="hidden" name="buyer_ids[]" value="{{ $groupBuyerId }}">

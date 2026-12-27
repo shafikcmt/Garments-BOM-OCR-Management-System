@@ -448,18 +448,18 @@
     });
 
     // Take an item off this statement. The row (and its quotes) is not sent when the form is saved.
-    form.addEventListener('click', function (e) {
+    form.addEventListener('click', async function (e) {
         var btn = e.target.closest('[data-remove-line]');
         if (!btn) return;
 
         var tr = btn.closest('tr[data-line]');
         if (form.querySelectorAll('tr[data-line]').length <= 1) {
-            alert('A statement needs at least one item.');
+            appAlert('A statement needs at least one item.');
             return;
         }
 
         var nameEl = tr.querySelector('.fw-semibold');
-        if (!confirm('Remove "' + (nameEl ? nameEl.textContent.trim() : 'this item') + '" from the statement? Press Save to keep the change.')) return;
+        if (!await appConfirm('Remove "' + (nameEl ? nameEl.textContent.trim() : 'this item') + '" from the statement? Press Save to keep the change.')) return;
 
         var cat = tr.dataset.cat;
         tr.remove();

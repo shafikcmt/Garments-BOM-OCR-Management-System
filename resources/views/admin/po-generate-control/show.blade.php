@@ -121,7 +121,7 @@
                 <a href="{{ route('admin.po-generate-control.download_excel', $bookingPo) }}" target="_blank" class="btn btn-outline-success btn-sm rounded-pill fw-bold"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel</a>
                 {{-- Delete stays last and visually separated, so the destructive
                      action is never the one next to Back. --}}
-                <form method="POST" action="{{ route('admin.po-generate-control.destroy', $bookingPo) }}" class="ms-auto" onsubmit="return confirm('Delete PO {{ $bookingPo->po_no }}? This will remove only the generated PO number and move source rows back to Pending PO.');">
+                <form method="POST" action="{{ route('admin.po-generate-control.destroy', $bookingPo) }}" class="ms-auto" data-confirm-message="Delete PO {{ $bookingPo->po_no }}? This will remove only the generated PO number and move source rows back to Pending PO.">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill fw-bold"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
@@ -132,7 +132,7 @@
         <div class="po-admin-access-card p-3 p-md-4 mb-3">
             <div class="fw-bold mb-1"><i class="bi bi-hash me-1" aria-hidden="true"></i>Change PO number</div>
             <div class="small text-muted mb-2">Current number: <strong>{{ $bookingPo->po_no }}</strong>. The new number replaces it in the PO, the PO list and the Work Sheet rows of this PO.</div>
-            <form method="POST" action="{{ route('admin.po-generate-control.change_po_no', $bookingPo) }}" class="d-flex gap-2 flex-wrap align-items-start" onsubmit="return confirm('Change PO number {{ $bookingPo->po_no }} to the new number?');">
+            <form method="POST" action="{{ route('admin.po-generate-control.change_po_no', $bookingPo) }}" class="d-flex gap-2 flex-wrap align-items-start" data-confirm-message="Change PO number {{ $bookingPo->po_no }} to the new number?" data-confirm-label="Change number" data-confirm-tone="warning">
                 @csrf
                 <div>
                     <input type="text" name="new_po_no" value="{{ old('new_po_no') }}" maxlength="60" class="form-control form-control-sm @error('new_po_no') is-invalid @enderror" placeholder="New PO number" style="width:260px" required {{ $poLocked ? 'disabled' : '' }}>
@@ -218,7 +218,6 @@
             </form>
         </div>
 
-        <div id="bookingShowAlert"></div>
         <div id="bookingShowPreviewContent">
             @include('supply-chain.bookings.partials.preview', [
                 'bookingPo' => $bookingPo,

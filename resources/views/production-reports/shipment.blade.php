@@ -66,7 +66,7 @@
             <thead><tr><th>Ex-factory</th><th>Buyer</th><th>Style</th><th class="text-end">Order</th><th class="text-end">Packed</th><th class="text-end">Shipped</th><th>Source</th>@if($canCreate)<th>Action</th>@endif</tr></thead>
             <tbody>@foreach($rows as $r)<tr><td>{{ $r->ex_factory_date->format('d M') }}</td><td>{{ $r->buyer ?: '—' }}</td><td>{{ $r->style }}</td><td class="text-end">{{ number_format($r->order_qty) }}</td><td class="text-end">{{ number_format($r->pack_qty) }}</td><td class="text-end">{{ number_format($r->ship_qty) }}</td>
                 <td><span class="badge text-bg-{{ $r->source === 'upload' ? 'info' : 'secondary' }}">{{ $r->source === 'upload' ? 'Excel upload' : 'Entered' }}</span></td>
-                @if($canCreate)<td>@if($r->source === 'entry')<form method="POST" action="{{ route('production_reports.shipment.destroy', $r) }}" onsubmit="return confirm('Remove this shipment row?')">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button></form>@else<span class="text-muted small">Replace by upload</span>@endif</td>@endif</tr>@endforeach</tbody></table></div>
+                @if($canCreate)<td>@if($r->source === 'entry')<form method="POST" action="{{ route('production_reports.shipment.destroy', $r) }}" data-confirm-message="Remove this shipment row?">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button></form>@else<span class="text-muted small">Replace by upload</span>@endif</td>@endif</tr>@endforeach</tbody></table></div>
     </div></div>
     @endif
 </div>

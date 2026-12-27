@@ -83,7 +83,7 @@
 @if($headCanReturn)
     @unless($onEngine)
     <form method="POST" action="{{ route('store.stock.requisitions.department-approve', $requisition) }}" class="d-inline"
-          onsubmit="return confirm('Check and send requisition {{ $requisition->requisition_no }} to Store?');">
+          data-confirm-message="Check and send requisition {{ $requisition->requisition_no }} to Store?" data-confirm-label="Check &amp; send" data-confirm-tone="primary">
         @csrf
         <button type="submit" class="btn {{ $size }} btn-outline-success">
             <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Approve

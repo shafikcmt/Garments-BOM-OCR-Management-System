@@ -177,7 +177,7 @@
                             <td class="text-end text-nowrap">
                                 <a href="{{ route('merchant.documents.download', $d) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1" aria-hidden="true"></i>Download</a>
                                 @if($canSample)
-                                    <form method="POST" action="{{ route('merchant.documents.destroy', $d) }}" class="d-inline" onsubmit="return confirm('Delete this document?')">
+                                    <form method="POST" action="{{ route('merchant.documents.destroy', $d) }}" class="d-inline" data-confirm-message="Delete this document?">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                     </form>

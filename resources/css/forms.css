@@ -94,11 +94,7 @@
 
 /* --- Flash ---------------------------------------------------------------- */
 .gx-flash {
-    border: 0;
-    border-left: 4px solid currentColor;
-    border-radius: var(--gx-radius-sm);
     box-shadow: 0 8px 24px rgba(15, 23, 42, .06);
-    font-size: 13.5px;
 }
 
 .gx-flash-icon { font-size: 16px; line-height: 1.4; flex: 0 0 auto; }

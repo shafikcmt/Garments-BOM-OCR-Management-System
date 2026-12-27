@@ -73,7 +73,7 @@
                     </button>
                 @endif
                 @if($canDelete)
-                    <form method="POST" action="{{ route('store.material.receivings.destroy', $r) }}" onsubmit="return confirm('Remove this receiving? Closing stock will update.');">
+                    <form method="POST" action="{{ route('store.material.receivings.destroy', $r) }}" data-confirm-message="Remove this receiving? Closing stock will update.">
                         @csrf @method('DELETE')
                         <button class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                     </form>

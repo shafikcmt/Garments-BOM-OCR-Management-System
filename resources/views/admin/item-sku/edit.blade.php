@@ -86,7 +86,7 @@
                     </div>
 
                     <form method="POST" action="{{ route('admin.item-sku.apply') }}"
-                          onsubmit="return confirm('Give {{ $missing }} item(s) their SKU now? SKUs never change afterwards.');">
+                          data-confirm-message="Give {{ $missing }} item(s) their SKU now? SKUs never change afterwards." data-confirm-label="Give SKUs" data-confirm-tone="primary">
                         @csrf
                         <div class="form-check mb-2">
                             <input class="form-check-input @error('confirm') is-invalid @enderror" type="checkbox" name="confirm" value="1" id="skuConfirm">

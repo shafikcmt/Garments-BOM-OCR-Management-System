@@ -115,7 +115,7 @@
                                         </td>
                                         <td class="text-end">
                                             <form method="POST" action="{{ route('admin.pra-approvers.destroy', $approver) }}" class="d-inline"
-                                                  onsubmit="return confirm('Remove this approver from the pool? Existing approval history stays intact.');">
+                                                  data-confirm-message="Remove this approver from the pool? Existing approval history stays intact.">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">

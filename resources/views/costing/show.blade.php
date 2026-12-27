@@ -196,7 +196,7 @@
         </form>
 
         @if($editable)
-            <form method="POST" action="{{ route('costing.finalize', $costing) }}" id="finalizeForm" class="d-none" onsubmit="return confirm('Finalize revision {{ $costing->revision }}? It can no longer be edited; changes need a new revision. Save your changes first.')">@csrf</form>
+            <form method="POST" action="{{ route('costing.finalize', $costing) }}" id="finalizeForm" class="d-none" data-confirm-message="Finalize revision {{ $costing->revision }}? It can no longer be edited; changes need a new revision. Save your changes first.">@csrf</form>
         @endif
 
         {{-- Sub-totals --}}

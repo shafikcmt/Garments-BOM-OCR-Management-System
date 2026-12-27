@@ -128,7 +128,7 @@
                                     </button>
                                     @if($log->canBeDeletedBy(auth()->user()))
                                         <form method="POST" action="{{ route('emails.destroy', $log) }}" class="d-inline"
-                                              onsubmit="return confirm('Remove this email from the history? This only hides the record — the email already sent to the recipient is not affected.');">
+                                              data-confirm-message="Remove this email from the history? This only hides the record — the email already sent to the recipient is not affected.">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-outline-danger" title="Remove from history">

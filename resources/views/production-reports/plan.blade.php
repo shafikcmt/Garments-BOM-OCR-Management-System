@@ -48,7 +48,7 @@
                     <div class="d-inline-flex align-items-center gap-2 border rounded-pill ps-3 pe-1 py-1 small bg-light">
                         <span><b>{{ $o->off_date->format('d M · D') }}</b>@if($o->reason) <span class="text-muted">{{ $o->reason }}</span>@endif</span>
                         @if($canCreate)
-                            <form method="POST" action="{{ route('production_reports.off_days.destroy', $o) }}" onsubmit="return confirm('Make {{ $o->off_date->format('d M Y') }} a working day again?')">@csrf @method('DELETE')
+                            <form method="POST" action="{{ route('production_reports.off_days.destroy', $o) }}" data-confirm-message="Make {{ $o->off_date->format('d M Y') }} a working day again?" data-confirm-label="Make working day" data-confirm-tone="primary">@csrf @method('DELETE')
                                 <button class="btn btn-sm btn-link text-danger py-0 px-2"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Remove</button></form>
                         @endif
                     </div>
@@ -69,7 +69,7 @@
                 <td><span class="badge text-bg-{{ $r->source === 'upload' ? 'info' : 'secondary' }}">{{ $r->source === 'upload' ? 'Excel upload' : 'Entered' }}</span></td>
                 @if($canCreate)
                 <td>@if($r->source === 'entry')
-                    <form method="POST" action="{{ route('production_reports.plan.destroy', $r) }}" onsubmit="return confirm('Remove this plan row?')">@csrf @method('DELETE')
+                    <form method="POST" action="{{ route('production_reports.plan.destroy', $r) }}" data-confirm-message="Remove this plan row?">@csrf @method('DELETE')
                         <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button></form>
                 @else<span class="text-muted small">Replace by upload</span>@endif</td>
                 @endif

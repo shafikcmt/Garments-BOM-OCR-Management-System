@@ -307,7 +307,7 @@
                         </div>
                         <div class="modal-footer">
                             @if($b->source === 'manual')
-                                <button type="submit" form="deleteBill{{ $b->id }}" class="btn btn-outline-danger me-auto" onclick="return confirm('Remove this bill from the tracker?')">
+                                <button type="submit" form="deleteBill{{ $b->id }}" class="btn btn-outline-danger me-auto" data-confirm-message="Remove this bill from the tracker?">
                                     <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete
                                 </button>
                             @endif

@@ -286,14 +286,3 @@
             </div>{{-- /bi-bottom --}}
         </form>
 
-        {{-- Toasts. Fixed to the viewport so they clear the panel and are not
-             clipped by its scroll container. --}}
-        <div class="bi-toasts" aria-live="polite" aria-atomic="true">
-            <template x-for="t in toasts" :key="t.id">
-                <div class="bi-toast shadow-sm" :class="toastClass(t.type)" x-transition.opacity role="status">
-                    <i class="bi" :class="toastIcon(t.type)" aria-hidden="true"></i>
-                    <span class="flex-grow-1" x-text="t.message"></span>
-                    <button type="button" class="btn-close btn-close-sm" @click="dismiss(t.id)" aria-label="Dismiss"></button>
-                </div>
-            </template>
-        </div>

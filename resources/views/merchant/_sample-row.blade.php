@@ -50,7 +50,7 @@
                     <button class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Save</button>
                 </div>
             </form>
-            <form method="POST" action="{{ route('merchant.samples.destroy', $s) }}" class="mt-2" onsubmit="return confirm('Delete this sample?')">
+            <form method="POST" action="{{ route('merchant.samples.destroy', $s) }}" class="mt-2" data-confirm-message="Delete this sample?">
                 @csrf @method('DELETE')
                 <button class="btn btn-link btn-sm text-danger p-0"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Sample</button>
             </form>

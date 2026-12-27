@@ -43,8 +43,6 @@ export function registerBulkIssueWizard(Alpine) {
 
         remarksLength: 0,
         remarksMax: 1000,
-        toasts: [],
-        toastSeq: 0,
         draftTimer: null,
 
         init() {
@@ -130,7 +128,7 @@ export function registerBulkIssueWizard(Alpine) {
 
         // --- Closing ----------------------------------------------------------
         /** Cancel: confirmed first when the form carries anything worth losing. */
-        requestClose() {
+        async requestClose() {
             // Loading a PO is not "worth losing" on its own — the whole booking
             // lands in the matrix the moment one is chosen, so what counts as
             // entered work is a quantity typed, not a row on screen.
@@ -139,7 +137,7 @@ export function registerBulkIssueWizard(Alpine) {
                 return el && el.value && !(id === 'biIssueNo' && el.classList.contains('bi-suggested'));
             });
 
-            if (dirty && !window.confirm('Discard this issue? Anything entered will be lost.')) return;
+            if (dirty && !await window.appConfirm('Discard this issue? Anything entered will be lost.')) return;
 
             // Two shells, two ways to leave: the panel closes over the history
             // it was opened from, the page goes back to that history.
@@ -174,29 +172,7 @@ export function registerBulkIssueWizard(Alpine) {
 
         // --- Toasts -----------------------------------------------------------
         toast(message, type = 'info') {
-            const id = ++this.toastSeq;
-            this.toasts.push({ id, message, type });
-            setTimeout(() => this.dismiss(id), 5000);
-        },
-
-        dismiss(id) {
-            this.toasts = this.toasts.filter((t) => t.id !== id);
-        },
-
-        toastClass(type) {
-            return {
-                success: 'border-success text-success-emphasis',
-                error: 'border-danger text-danger-emphasis',
-                info: 'border-primary text-primary-emphasis',
-            }[type] || 'border-primary text-primary-emphasis';
-        },
-
-        toastIcon(type) {
-            return {
-                success: 'bi-check-circle-fill',
-                error: 'bi-exclamation-triangle-fill',
-                info: 'bi-info-circle-fill',
-            }[type] || 'bi-info-circle-fill';
+            window.appToast(message, type);
         },
 
         // --- Draft autosave ---------------------------------------------------

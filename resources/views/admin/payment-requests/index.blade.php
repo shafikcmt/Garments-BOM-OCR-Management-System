@@ -53,7 +53,7 @@
                                 <td>{{ $pra->created_at?->format('Y-m-d H:i') }}</td>
                                 <td class="text-end text-nowrap">
                                     @if($pra->canBeDeleted())
-                                        <form method="POST" action="{{ route('admin.payment_requests.destroy', $pra) }}" class="d-inline" onsubmit="return confirm('Delete {{ $pra->request_no }} permanently? This cannot be undone.');">
+                                        <form method="POST" action="{{ route('admin.payment_requests.destroy', $pra) }}" class="d-inline" data-confirm-message="Delete {{ $pra->request_no }} permanently? This cannot be undone.">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                         </form>

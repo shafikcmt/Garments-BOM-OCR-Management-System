@@ -26,7 +26,7 @@
         @endif
         <x-slot:actions>
             @can('production_reports.mail.send')
-                <form method="POST" action="{{ route('production_reports.mail.send') }}" class="d-inline" onsubmit="return confirm('Send the daily summary mail to all active recipients now?')">@csrf
+                <form method="POST" action="{{ route('production_reports.mail.send') }}" class="d-inline" data-confirm-message="Send the daily summary mail to all active recipients now?">@csrf
                     <button class="btn btn-outline-primary d-inline-flex align-items-center gap-2"><i class="bi bi-envelope" aria-hidden="true"></i>Send summary mail now</button></form>
             @endcan
         </x-slot:actions>

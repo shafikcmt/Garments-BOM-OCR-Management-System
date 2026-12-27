@@ -308,7 +308,7 @@
                                         <i class="bi bi-pencil-square" aria-hidden="true"></i><span class="ms-1">Edit</span>
                                     </a>
 
-                                    <form action="{{ route('admin.buyers.destroy', $buyer) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this buyer? Files already tagged with this buyer will keep working.');">
+                                    <form action="{{ route('admin.buyers.destroy', $buyer) }}" method="POST" data-confirm-message="Delete this buyer? Files already tagged with this buyer will keep working.">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn buyer-action-btn buyer-action-delete">

@@ -280,5 +280,5 @@ it('routes the dropdown through the existing filters[] query and the unsaved gua
         // And a reload discards unsaved cell edits, so it takes the same guard
         // every other navigating control on this page takes.
         ->toContain('function applyOrderInfoFilter')
-        ->toContain('if (!passesUnsavedGuard()) {');
+        ->toContain('if (!await passesUnsavedGuard()) {');
 });

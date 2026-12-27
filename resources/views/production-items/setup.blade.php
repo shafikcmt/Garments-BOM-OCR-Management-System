@@ -35,7 +35,7 @@
                 @foreach($approvers as $a)
                     <tr><td class="fw-semibold">{{ $a->user?->name }} <span class="text-muted fw-normal small">{{ $a->user?->email }}</span></td>
                         <td>{{ $a->type?->name ?? 'All item types' }}</td>
-                        <td class="text-end"><form method="POST" action="{{ route('production_items.setup.approvers.destroy', $a) }}" onsubmit="return confirm('Remove this approver?');">@csrf @method('DELETE')
+                        <td class="text-end"><form method="POST" action="{{ route('production_items.setup.approvers.destroy', $a) }}" data-confirm-message="Remove this approver?">@csrf @method('DELETE')
                             <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Remove</button></form></td></tr>
                 @endforeach
                 </tbody></table></div>
