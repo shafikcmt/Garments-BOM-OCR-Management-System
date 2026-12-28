@@ -1365,6 +1365,14 @@ If a final sheet is deleted or cancelled, its department sheets become free to m
 
 **Choosing a month.** On **Purchase Requisition**, **Requested** and **Department Review**, and also on **Receiving**, **Issues**, **Receiving Report**, **Issue Report**, **Category Summary**, **Monthly Report**, **Stock Report** and **Bill Tracker** (Challan month), the **Month** filter is a button that shows the month, for example **December 2026**. Press it to open a grid of the twelve months: press a month to choose it. Use **2025** / **2027** at the top to change the year, **This month**, **Last month** or **All months** for a shortcut, and **Prev** / **Next** beside the button to step one month back or forward. On the three requisition lists the list changes by itself: you do not press **Filter**, and the other filters you set (status, section, search) stay. On the other screens, choosing a month reloads the page with it. **All months** is offered where the screen can show every month (Receiving, Issues, the two reports and Bill Tracker), and not on Category Summary, Monthly Report and Stock Report, which always show one month. The address in the browser follows, so you can reload or share the page. The current month has a small orange dot, and months in the future cannot be chosen. With the keyboard, use the arrow keys in the grid, **Enter** to choose and **Esc** to close.
 
+**Working on a long requisition (New and Edit).** On a computer, the requisition form shows a scroll bar at the right edge of the screen: drag it to move up or down. A bar also stays at the bottom of the screen while you scroll. It shows how many items are on the form and has these buttons:
+
+- **Top** and **Bottom**: go straight to the first or the last part of the form.
+- **Add Another Item**: adds a new line at the end and takes you to it, ready to choose the item.
+- **Save as Draft** and **Submit Requisition**: save from wherever you are, with no need to scroll to the end.
+
+On a phone, these buttons are at the end of the form.
+
 **Moving around the items table.** The items table of a requisition (and of the Monthly Report) is wide. It scrolls inside its own box, so its scroll bar is always on the screen: you do not have to scroll down a long list to reach it. The column headings and the Total stay in view. You can also click and hold anywhere on the table and drag it left, right, up or down with the mouse; Shift + mouse wheel moves it sideways.
 
 **To Be Procured for 2 months and for 3 months (Monthly sheets, Store only).** On a **Monthly** requisition, the **Final Requisition** and the **Monthly Report** (screen, PDF and Excel) the two old blocks **Store Acknowledgement on GRN** and **Accounts Acknowledgement on Pmt** are replaced by two planning groups, each with **Qty**, **Rate** and **Value**:

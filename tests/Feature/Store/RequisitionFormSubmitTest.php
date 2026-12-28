@@ -226,3 +226,15 @@ it('answers "Add at least one item" when every line is blank', function () {
 
     expect(PurchaseRequisition::count())->toBe(0);
 });
+
+it('keeps Top, Bottom, Add, Save and Submit together in the bar of a long form', function () {
+    rfsItem();
+    $html = $this->actingAs(rfsUser())->get(route('store.stock.requisitions.create'))->assertOk()->getContent();
+    $bar = substr($html, strpos($html, 'id="requisitionBar"'), 3000);
+
+    expect($bar)->toContain('id="requisitionToTop"')
+        ->toContain('id="requisitionToBottom"')
+        ->toContain('js-add-line')
+        ->toContain('value="draft"')
+        ->toContain('value="submit"');
+});

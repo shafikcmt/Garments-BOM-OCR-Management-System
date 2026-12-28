@@ -251,16 +251,6 @@
 
                 <div id="requisitionLines" class="gx-req-lines"></div>
 
-                {{-- The same button again, under the last line card. A
-                     requisition can run to a dozen items, and each card is tall,
-                     so the top button was a long scroll away by item three. Same
-                     handler as it — see the .js-add-line binding below. --}}
-                <div class="mt-3">
-                    <button type="button" class="btn btn-sm btn-outline-primary js-add-line">
-                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Another Item
-                    </button>
-                </div>
-
                 {{-- Amount is the Store's figure; a department user's form has
                      no rate to total. The element stays (hidden) so the script
                      that writes it needs no second code path. --}}
@@ -278,7 +268,31 @@
                     </div>
                 </div>
 
-                <div class="d-flex flex-wrap align-items-center gap-3 mt-4 pt-3 border-top">
+                <p class="gx-stock-help mb-0 mt-3">
+                    @if($hideFigures)
+                        A draft stays editable. Once submitted, the request goes forward for checking and the Store
+                        fills in stock and pricing.
+                    @else
+                        A draft stays editable. Once submitted, the stock and last-purchase figures are frozen on the
+                        requisition so it always shows the position that justified it.
+                    @endif
+                </p>
+
+                {{-- On a computer this row stays at the bottom of the screen, so a
+                     requisition of fifty lines never has to be scrolled to its
+                     end just to add an item or save. --}}
+                <div class="gx-req-bar" id="requisitionBar">
+                    <span class="gx-req-bar-count"><b id="requisitionLineCount">0</b> <span id="requisitionLineWord">items</span></span>
+                    <button type="button" class="btn btn-outline-secondary" id="requisitionToTop">
+                        <i class="bi bi-arrow-up me-1" aria-hidden="true"></i>Top
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="requisitionToBottom">
+                        <i class="bi bi-arrow-down me-1" aria-hidden="true"></i>Bottom
+                    </button>
+                    <button type="button" class="btn btn-outline-primary js-add-line">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Another Item
+                    </button>
+                    <span class="gx-req-bar-gap"></span>
                     {{-- Draft keeps it editable; Submit hands it to the store
                          lead and locks the lines. formnovalidate: the page
                          check never stops a draft; the server still checks it. --}}
@@ -291,15 +305,6 @@
                     @if($submitRoute)
                         <input type="hidden" name="send_to" id="requisitionSendTo" value="">
                     @endif
-                    <p class="gx-stock-help mb-0" style="max-width:620px;">
-                        @if($hideFigures)
-                            A draft stays editable. Once submitted, the request goes forward for checking and the Store
-                            fills in stock and pricing.
-                        @else
-                            A draft stays editable. Once submitted, the stock and last-purchase figures are frozen on the
-                            requisition so it always shows the position that justified it.
-                        @endif
-                    </p>
                 </div>
             </div>
         </div>
@@ -358,7 +363,7 @@
                  Category doubles as the filter that narrows the item list, so
                  it can also be set BEFORE the item, from anywhere in the row —
                  its position here does not change that. --}}
-            <div class="gx-req-fields">
+            <div class="gx-req-fields @if($hideFigures) is-no-rate @endif">
                 <input type="hidden" class="js-line-id" name="items[__INDEX__][id]" value="">
                 <div class="gx-req-field is-item">
                     <label class="form-label">Item Name <span class="text-danger">*</span></label>
@@ -596,6 +601,14 @@
                     minmax(0, .85fr)   /* Rate Appx. */
                     minmax(0, 1.4fr);  /* Remarks */
             }
+
+            /* A department user has no Rate box. Without its column Remarks
+               takes the room, instead of leaving an empty strip at the right. */
+            .gx-req-fields.is-no-rate {
+                grid-template-columns:
+                    minmax(0, 2.5fr) minmax(112px, .9fr) 58px minmax(0, 1.3fr) minmax(0, 1.2fr)
+                    minmax(0, .85fr) minmax(0, 1fr) minmax(0, .8fr) minmax(0, 2.25fr);
+            }
         }
 
         /* The chosen item stays on ONE line: the name is cut with an ellipsis
@@ -678,6 +691,36 @@
             font-variant-numeric: tabular-nums;
         }
 
+        /* The action bar: item count, Top / Bottom, Add, Save, Submit. */
+        .gx-req-bar {
+            display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+            margin-top: 1rem; padding-top: .85rem; border-top: 1px solid #e2e8f0;
+        }
+        .gx-req-bar-count { font-size: .8rem; color: #64748b; margin-right: .25rem; white-space: nowrap; }
+        .gx-req-bar-count b { color: #0f172a; font-variant-numeric: tabular-nums; }
+        .gx-req-bar-gap { flex: 1 1 auto; }
+
+        @media (min-width: 992px) {
+            /* The app hides the browser's page scroll bar (components.css).
+               This form is the page people scroll most, so it is shown here. */
+            html {
+                scrollbar-width: auto; scrollbar-color: #94a3b8 #eef2f7;
+                /* Tabbing to a field never leaves it under the top bar or the action bar. */
+                scroll-padding: calc(var(--app-header, 60px) + 1rem) 0 5.5rem;
+            }
+            html::-webkit-scrollbar, body::-webkit-scrollbar { width: 14px; }
+
+            /* `hidden` makes .content a scroll box of its own, which stops
+               sticky from working; `clip` cuts the overflow without that. */
+            main.content { overflow-x: clip; overflow-y: visible; }
+
+            .gx-req-bar {
+                position: sticky; bottom: 0; z-index: 5;
+                margin: 1rem -1.5rem -1.5rem; padding: .7rem 1.5rem;
+                background: #fff; box-shadow: 0 -8px 16px -12px rgba(15, 23, 42, .3);
+            }
+        }
+
         @media (max-width: 575.98px) {
             .gx-req-line { padding: .85rem .8rem .75rem; }
             .gx-req-fact-group + .gx-req-fact-group { padding-left: 0; border-left: 0; }
@@ -691,7 +734,7 @@
 
             var body = document.getElementById('requisitionLines');
             var tpl = document.getElementById('requisitionLineTemplate');
-            // Both triggers — above the line cards and under the last one.
+            // Both triggers — above the line cards and in the action bar.
             // Selected by class so the two can never drift apart.
             var addBtns = document.querySelectorAll('.js-add-line');
             var grand = document.getElementById('grandTotal');
@@ -738,6 +781,10 @@
                         field.name = field.name.replace(/items\[\d+\]/, 'items[' + i + ']');
                     });
                 });
+
+                var count = rows().length;
+                document.getElementById('requisitionLineCount').textContent = count;
+                document.getElementById('requisitionLineWord').textContent = count === 1 ? 'item' : 'items';
             }
 
             /* To Be Procured and Amount, previewed exactly as they will be SAVED
@@ -1185,7 +1232,24 @@
                 return !!(row.querySelector('.js-line-item').value || row.querySelector('.js-line-qty').value);
             }
 
-            addBtns.forEach(function (btn) { btn.addEventListener('click', function () { addLine(); }); });
+            /* Pressed from anywhere on a long form, so the new line is brought
+               on screen, ready to pick its item. */
+            addBtns.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var row = addLine();
+                    var select = row.querySelector('.js-line-item');
+
+                    row.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    (select.tomselect || select).focus();
+                });
+            });
+
+            document.getElementById('requisitionToTop').addEventListener('click', function () {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+            document.getElementById('requisitionToBottom').addEventListener('click', function () {
+                window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+            });
 
             /*
              * Tab out of the last line's Remarks to start the next line.
