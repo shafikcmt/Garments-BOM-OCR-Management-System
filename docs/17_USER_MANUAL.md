@@ -1293,6 +1293,16 @@ The oldest requisition is kept. The items of the others are added to it, and the
 
 **Departments and their sections (Admin).** On **Admin, Settings, Departments**, a department's **sections** are the Store's indent sections (the same names used on Issues, requisitions and stock reports, for example Cutting, Quilting, Finishing under Production). You do not type new names: when you press **Add Department** or **Add Section**, choose from the list of existing indent sections. Each list item shows if the section already belongs to another department; choosing it moves it to this department. A section has no head of its own: the **Department Head** checks the department's requisitions. Leave the box empty and keep the tick on Add Department to get one section named after the department (for a department like SCM or Store). Users get access through their department, not through a section. In a department's section list, **Edit** lets you rename the section (this changes its name everywhere in the Store) or, under **Or use a different section**, pick another of the Store's sections to take its place (the old one is released from the department); **Remove** takes it out of the department (it stays on the Issue register).
 
+**Every department has a role (Admin).** A user needs a department and a role. When you add a department and leave **Roles in this department** empty, the system creates one role with the department's name (for example **Quality**). To create a user in it:
+
+1. Open **Users & Roles** and press **Create User**.
+2. Fill the name, email and password.
+3. Choose the **Department** (for example Quality), then the **Role** (Quality).
+4. Give any extra screens this person needs under **Portal Access**.
+5. Save.
+
+A person on such a role can raise and follow their department's Purchase Requisitions, and nothing else until you give more access. If the user page says **This department has no role yet**, open **Settings, Departments**, open that department and press **Save**.
+
 **Department Stock.** In the left menu under **General Stock**, press **Department Stock** (it is also a button on **Purchase Requisition**). It shows the stock of the items one department uses, never the whole store. The cards at the top count the department's items: **Items**, **In stock**, **Low stock**, **Out of stock**, and the **Stock value**; press a card to list only those items, and **Show all items** to go back. The **Item stock** table lists every item that department has ever asked for or been issued (any month), with its **Section**. **Requested** and **Issued** are the department's own for the months chosen by **From** and **To**; **Opening**, **Received**, **Store Issued**, **In Stock**, **Value** and the stock status (Ok, Low Stock, Place Order, Out of Stock) are the whole store's, the same as the Stock Report. Department people see their own department; Store, Admin and Management can choose any department from the Department box. Received-against-department tracking is not built yet.
 
 **Requested By and Raised By.** The requisition list shows **Raised By** first, then **Requested By**, in the order it happens. **Raised By** is the person who entered the requisition in the system. **Requested By** is always the head it then goes to (the section head, or the department head when the section has none).

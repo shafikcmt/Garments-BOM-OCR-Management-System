@@ -165,6 +165,12 @@ class DepartmentRoles
         return $index;
     }
 
+    /** One of the departments the system ships with, rather than one an admin added. */
+    public static function isBuiltIn(string $department): bool
+    {
+        return isset(self::MAP[$department]);
+    }
+
     /** "Store — General Stock" from "store_general_stock". */
     public static function roleLabel(string $role): string
     {
@@ -173,7 +179,8 @@ class DepartmentRoles
             'store_material_stock' => 'Store — Buyer / Style Stock',
             'harc' => 'HARC',
             'po_tracking' => 'Export/Import Tracking',
-            default => Str::headline($role),
+            // A department's own role reads as the department does: "IE", not "Ie".
+            default => self::labelOf($role) ?? Str::headline($role),
         };
     }
 }

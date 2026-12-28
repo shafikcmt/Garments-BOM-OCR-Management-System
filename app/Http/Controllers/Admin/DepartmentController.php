@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\DepartmentRole;
 use App\Models\IndentSection;
 use App\Models\User;
+use App\Support\DepartmentOwnRole;
 use App\Support\DepartmentRoles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,8 +30,9 @@ use Spatie\Permission\Models\Role;
  * "removing" one from a department only unfiles it: the row stays, as
  * every issue that names it must keep doing so.
  *
- * Roles themselves are Spatie's and are not created or renamed here; only
- * which department each belongs to. admin and management stay under
+ * Roles themselves are Spatie's and are not renamed here; only which
+ * department each belongs to. The one role made here is a department's own,
+ * when it would otherwise have none (DepartmentOwnRole). admin and management stay under
  * Management / Admin and are never offered to another department.
  */
 class DepartmentController extends Controller
@@ -105,6 +107,9 @@ class DepartmentController extends Controller
                 [$section, $problem] = $this->fileSection($department, $name, null);
                 $problem ? $skipped[] = $problem : $made++;
             }
+
+            DepartmentRoles::refresh();
+            DepartmentOwnRole::ensureAll();
         });
 
         DepartmentRoles::refresh();
@@ -134,7 +139,9 @@ class DepartmentController extends Controller
             'sections.*.name.required' => 'Every section needs a name.',
         ]);
 
-        DB::transaction(function () use ($data, $department) {
+        $withNewRole = [];
+
+        DB::transaction(function () use ($data, $department, &$withNewRole) {
             $department->update([
                 'label' => trim($data['label']),
                 'head_user_id' => $data['head_user_id'] ?? null,
@@ -178,12 +185,17 @@ class DepartmentController extends Controller
                     'updated_at' => now(),
                 ]);
             }
+
+            // Also covers a department whose only role was just moved here.
+            DepartmentRoles::refresh();
+            $withNewRole = DepartmentOwnRole::ensureAll();
         });
 
         DepartmentRoles::refresh();
 
         return redirect()->route('admin.departments.index')
-            ->with('success', $department->label.' saved.');
+            ->with('success', $department->label.' saved.'
+                .($withNewRole ? ' Role created for '.implode(', ', $withNewRole).'.' : ''));
     }
 
     /** A new section under a department — a new Issue Setup row, filed here. */
@@ -356,7 +368,7 @@ class DepartmentController extends Controller
             ->whereNotIn('name', self::PINNED_ROLES)
             ->orderBy('name')
             ->pluck('name')
-            ->mapWithKeys(fn ($name) => [$name => Str::headline($name)])
+            ->mapWithKeys(fn ($name) => [$name => DepartmentRoles::roleLabel($name)])
             ->all();
     }
 

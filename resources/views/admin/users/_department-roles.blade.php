@@ -13,6 +13,14 @@
     round trip. A change event is dispatched so the matrix repaints for the now
     empty selection.
 --}}
+<div class="alert alert-warning small py-2" id="departmentNoRole" hidden>
+    This department has no role yet.
+    @if($scope->isSuperAdmin())
+        Open <a href="{{ route('admin.departments.index') }}">Departments</a>, open this department and press Save. Its role is created for you.
+    @else
+        Ask your administrator to add one.
+    @endif
+</div>
 <script>
     (function () {
         var department = document.querySelector('.js-department');
@@ -42,6 +50,11 @@
                 option.hidden = ! belongs;
                 option.disabled = ! belongs;
             });
+
+            var noRole = document.getElementById('departmentNoRole');
+            if (noRole) {
+                noRole.hidden = ! chosen || options.some(function (option) { return option.value && ! option.disabled; });
+            }
 
             // The Requisition Section list follows the department too.
             var section = document.getElementById('requisitionSection');
