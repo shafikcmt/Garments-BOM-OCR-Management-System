@@ -36,7 +36,7 @@
     @endphp
     <section class="uf-card" id="uf-access" aria-labelledby="ufAccessTitle">
     <header class="uf-head">
-        <span class="uf-ico" aria-hidden="true"><i class="bi bi-toggles"></i></span>
+        <span class="uf-ico is-sky" aria-hidden="true"><i class="bi bi-toggles"></i></span>
         <div>
             <h2 class="uf-title" id="ufAccessTitle">Portal Access</h2>
             <p class="uf-sub">Extra abilities for this person, on top of their role.</p>
@@ -79,8 +79,8 @@
 
     <style>
         .gx-access + .gx-access { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--gx-row-line, #EEF2F7); }
-        .gx-access-title { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--gx-text, #1E293B); }
-        .gx-access-sub { margin: 1px 0 10px; font-size: 12.5px; color: var(--gx-text-muted, #64748B); }
+        .gx-access-title { margin: 0; font-size: calc(13.5px * var(--uf-k, 1)); font-weight: 700; color: var(--gx-text, #1E293B); }
+        .gx-access-sub { margin: 1px 0 10px; font-size: calc(12.5px * var(--uf-k, 1)); color: var(--gx-text-muted, #64748B); }
         .gx-access-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
         .gx-access-row { display: flex; align-items: center; gap: .75rem; padding: .7rem .85rem; border: 1px solid var(--gx-border, #e2e8f0); border-radius: 12px; transition: border-color .15s ease, background .15s ease; }
         .gx-access-row:hover { border-color: var(--gx-secondary-border, #BFDBFE); }
@@ -88,9 +88,9 @@
         .gx-access-label { display: flex; align-items: center; gap: .75rem; flex: 1 1 auto; min-width: 0; margin: 0; cursor: pointer; }
         .gx-access-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; background: var(--gx-secondary-bg, #DBEAFE); color: #1d4ed8; font-size: 1rem; }
         .gx-access-text { display: flex; flex-direction: column; min-width: 0; }
-        .gx-access-name { font-size: .88rem; font-weight: 600; color: var(--gx-text, #1E293B); }
-        .gx-access-desc { font-size: .76rem; color: var(--gx-text-muted, #64748B); }
-        .gx-access-badge { flex: 0 0 auto; padding: .15rem .55rem; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: .68rem; font-weight: 600; }
+        .gx-access-name { font-size: calc(14.08px * var(--uf-k, 1)); font-weight: 600; color: var(--gx-text, #1E293B); }
+        .gx-access-desc { font-size: calc(12.16px * var(--uf-k, 1)); color: var(--gx-text-muted, #64748B); }
+        .gx-access-badge { flex: 0 0 auto; padding: .15rem .55rem; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: calc(10.88px * var(--uf-k, 1)); font-weight: 600; }
 
         .gx-access-switch { position: relative; flex: 0 0 auto; width: 42px; height: 24px; margin: 0; cursor: pointer; }
         .gx-access-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }

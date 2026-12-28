@@ -23,13 +23,13 @@
 
     <nav class="uf-nav" aria-label="Sections of this form">
         @foreach([
-            'uf-profile' => ['bi-person-vcard', 'Profile and sign-in'],
-            'uf-role' => ['bi-diagram-3', 'Department and role'],
-            'uf-buyers' => ['bi-tags', 'Buyers'],
-            'uf-access' => ['bi-toggles', 'Portal access'],
-            'uf-requisition' => ['bi-signpost-split', 'Requisition approval'],
-            'uf-permissions' => ['bi-shield-check', 'Additional permissions'],
-            'uf-password' => ['bi-key', 'Password'],
+            'uf-profile' => ['bi-person-vcard is-blue', 'Profile and sign-in'],
+            'uf-role' => ['bi-diagram-3 is-violet', 'Department and role'],
+            'uf-buyers' => ['bi-tags is-amber', 'Buyers'],
+            'uf-access' => ['bi-toggles is-sky', 'Portal access'],
+            'uf-requisition' => ['bi-signpost-split is-teal', 'Requisition approval'],
+            'uf-permissions' => ['bi-shield-check is-green', 'Additional permissions'],
+            'uf-password' => ['bi-key is-rose', 'Password'],
         ] as $target => [$navIcon, $navLabel])
             <a href="#{{ $target }}" data-uf-nav="{{ $target }}">
                 <i class="bi {{ $navIcon }}" aria-hidden="true"></i>

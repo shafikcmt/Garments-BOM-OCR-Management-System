@@ -60,39 +60,46 @@
         {{-- Its own two forms: a password is never saved with the profile. --}}
         <section class="uf-card" id="uf-password" aria-labelledby="ufPasswordTitle">
             <header class="uf-head">
-                <span class="uf-ico" aria-hidden="true"><i class="bi bi-key"></i></span>
+                <span class="uf-ico is-rose" aria-hidden="true"><i class="bi bi-key"></i></span>
                 <div>
                     <h2 class="uf-title" id="ufPasswordTitle">Password</h2>
-                    <p class="uf-sub">Saved on its own, apart from the details above.</p>
+                    <p class="uf-sub">Choose one way. It is saved on its own, not with Save Changes.</p>
                 </div>
             </header>
-            <div class="uf-body uf-fields uf-fields--two">
-                <form method="POST" action="{{ route('admin.users.reset-password', $user) }}" class="uf-pane">
+            <div class="uf-body uf-split">
+                <form method="POST" action="{{ route('admin.users.reset-password', $user) }}" class="uf-pane" id="passwordForm">
                     @csrf
                     @method('PUT')
-                    <h3 class="uf-pane-title">Set a new password</h3>
-                    <div>
-                        <label class="form-label" for="newPassword">New Password</label>
-                        <input type="password" name="new_password" id="newPassword" autocomplete="new-password" class="form-control @error('new_password') is-invalid @enderror">
-                        @error('new_password')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                        <button type="button" class="uf-link" data-suggest-password="#newPassword,#newPasswordConfirm">
+                    <h3 class="uf-pane-title">Set a new password yourself</h3>
+                    <div class="uf-fields">
+                        <div>
+                            <label class="form-label" for="newPassword">New Password</label>
+                            <input type="password" name="new_password" id="newPassword" autocomplete="new-password" class="form-control @error('new_password') is-invalid @enderror">
+                            @error('new_password')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                        </div>
+                        <div>
+                            <label class="form-label" for="newPasswordConfirm">Confirm New Password</label>
+                            <input type="password" name="new_password_confirmation" id="newPasswordConfirm" autocomplete="new-password" class="form-control">
+                        </div>
+                    </div>
+                    <ul class="uf-checks" aria-live="polite">
+                        <li data-check="length">At least 8 characters</li>
+                        <li data-check="match">Both boxes are the same</li>
+                    </ul>
+                    <div class="uf-actions">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-key me-1" aria-hidden="true"></i>Set Password</button>
+                        <button type="button" class="btn btn-outline-primary" data-suggest-password="#newPassword,#newPasswordConfirm">
                             <i class="bi bi-magic me-1" aria-hidden="true"></i>Suggest a password
                         </button>
-                        <div class="form-text">Minimum 8 characters.</div>
                     </div>
-                    <div>
-                        <label class="form-label" for="newPasswordConfirm">Confirm New Password</label>
-                        <input type="password" name="new_password_confirmation" id="newPasswordConfirm" autocomplete="new-password" class="form-control">
-                    </div>
-                    <button type="submit" class="btn btn-outline-primary"><i class="bi bi-key me-1" aria-hidden="true"></i>Set Password</button>
                 </form>
 
-                <form method="POST" action="{{ route('admin.users.send-reset-link', $user) }}" class="uf-pane"
+                <form method="POST" action="{{ route('admin.users.send-reset-link', $user) }}" class="uf-pane uf-side"
                       data-confirm-message="Send a password reset email to {{ $user->email }}?">
                     @csrf
                     <h3 class="uf-pane-title">Or let them choose it</h3>
-                    <p class="uf-sub">Sends a reset link to {{ $user->email }}.</p>
-                    <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-envelope me-1" aria-hidden="true"></i>Send Password Reset Email</button>
+                    <p class="uf-sub">We email a reset link to <strong>{{ $user->email }}</strong>. The old password works until they change it.</p>
+                    <button type="submit" class="btn btn-outline-primary"><i class="bi bi-envelope me-1" aria-hidden="true"></i>Send Password Reset Email</button>
                 </form>
             </div>
         </section>

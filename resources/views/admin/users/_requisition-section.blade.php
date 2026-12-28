@@ -22,24 +22,20 @@
         ->get(['id', 'name', 'department_key']);
     $sectionDepartments = \App\Support\DepartmentRoles::departments();
 @endphp
-<details class="mt-3 border rounded-4 px-3 py-2" @if($currentSection !== '') open @endif>
-    <summary class="fw-semibold small" style="cursor:pointer;">Section Head checks first <span class="text-muted fw-normal">(optional)</span></summary>
-    <div class="mt-2">
-        <label class="form-label small mb-1" for="requisitionSection">Checked first by the Section Head of</label>
-        <select name="requisition_section_id" id="requisitionSection" class="form-select">
-            <option value="">No section: goes to the Department Head</option>
-            @foreach($sectionRows->groupBy(fn ($s) => (string) $s->department_key) as $departmentKey => $group)
-                <optgroup label="{{ $sectionDepartments[$departmentKey] ?? 'Other' }}">
-                    @foreach($group as $section)
-                        <option value="{{ $section->id }}" data-department="{{ $section->department_key }}" @selected($currentSection === (string) $section->id)>{{ $section->name }}</option>
-                    @endforeach
-                </optgroup>
-            @endforeach
-        </select>
-        <div class="form-text">
-            Most people need nothing here: choosing the Department and Role is enough, and their requisitions go to the
-            Department Head. Pick a section only when a Section Head (set in Admin &gt; Settings &gt; Departments) should check
-            this person's requisitions first. Sections used only for issue tracking, such as production lines, are not listed.
-        </div>
+<div class="uf-side">
+    <label class="form-label" for="requisitionSection">Section Head checks first <span class="uf-opt">Optional</span></label>
+    <select name="requisition_section_id" id="requisitionSection" class="form-select">
+        <option value="">No section: goes to the Department Head</option>
+        @foreach($sectionRows->groupBy(fn ($s) => (string) $s->department_key) as $departmentKey => $group)
+            <optgroup label="{{ $sectionDepartments[$departmentKey] ?? 'Other' }}">
+                @foreach($group as $section)
+                    <option value="{{ $section->id }}" data-department="{{ $section->department_key }}" @selected($currentSection === (string) $section->id)>{{ $section->name }}</option>
+                @endforeach
+            </optgroup>
+        @endforeach
+    </select>
+    <div class="form-text">
+        Most people need nothing here. Pick a section only when its Section Head should check this person's
+        requisitions first. Heads are set in Admin &gt; Settings &gt; Departments.
     </div>
-</details>
+</div>
