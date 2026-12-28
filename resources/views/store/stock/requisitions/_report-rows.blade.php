@@ -52,18 +52,43 @@
         }
     }
     $serial = 0;
+
+    // PDF column widths, in % of the page, one per printed column. Sized so a
+    // date, a 1,234,567.00 amount and each header word fit on one line. What a
+    // sheet leaves out (Category, the planning columns) goes to the text
+    // columns. Excel sizes its own columns.
+    $widths = [];
+    if (! $forExcel) {
+        $spare = ($withCategory ? 0 : 5.2) + ($individualLayout ? 23.4 : 0);
+        $widths = array_merge(
+            [2, 9 + $spare * 0.4, 4.1, 5.7 + $spare * 0.25, 4],     // SL, Item, Uom, Specification, Type
+            $withCategory ? [5.2] : [],
+            [4.8 + $spare * 0.1],                                     // User Dept.
+            [4, 2.9, 2.9, 4.7],                                       // Requested, Stock, Safety, Consumption
+            [2.9, 3.7, 5.1],                                          // Last purchase: Qty, Rate, Date
+            [2.9, 3.7, 5.1],                                          // To be procured: Qty, Rate, Amount
+            $individualLayout ? [] : [2.9, 3.7, 5.1, 2.9, 3.7, 5.1],  // 2 and 3 months: Qty, Rate, Value
+            [3.9 + $spare * 0.25],                                    // Remarks
+        );
+    }
 @endphp
 
-<table class="report-table">
+<table class="report-table requisition-table">
     <thead>
+        @if($widths)
+            {{-- The PDF engine takes a fixed table's widths from its first row
+                 only, and only from cells that span one column. The heading
+                 row spans ("Stock Details"), so this empty row carries them. --}}
+            <tr class="widths">@foreach($widths as $width)<th style="width: {{ round($width, 2) }}%;"></th>@endforeach</tr>
+        @endif
         <tr>
-            <th rowspan="2" class="w-sl">SL</th>
-            <th rowspan="2" class="w-item">Name of Item's</th>
-            <th rowspan="2" class="w-uom">Uom</th>
-            <th rowspan="2" class="w-spec">Specification / Brand &amp; Model</th>
-            <th rowspan="2" class="w-type">Type (Replace/ New)</th>
-            @if($withCategory)<th rowspan="2" class="w-cat">Category</th>@endif
-            <th rowspan="2" class="w-dept">User Dept./ Section</th>
+            <th rowspan="2">SL</th>
+            <th rowspan="2">Name of Item's</th>
+            <th rowspan="2">Uom</th>
+            <th rowspan="2">Specification / Brand &amp; Model</th>
+            <th rowspan="2">Type (Replace/ New)</th>
+            @if($withCategory)<th rowspan="2">Category</th>@endif
+            <th rowspan="2">User Dept./ Section</th>
             <th colspan="4">Stock Details</th>
             <th colspan="3">Last Purchase Details</th>
             {{-- On a Monthly sheet the stock-based figure is the first of three horizons. --}}
@@ -72,7 +97,7 @@
                 <th colspan="3">To Be Procured for 2 months</th>
                 <th colspan="3">To Be Procured for 3 months</th>
             @endunless
-            <th rowspan="2" class="w-remarks">Remarks</th>
+            <th rowspan="2">Remarks</th>
         </tr>
         <tr>
             <th class="num">Qty Requested</th>

@@ -1081,6 +1081,8 @@ Every **PDF**, **Open PDF** or **PDF Preview** button opens the PDF in a new bro
 
 **Excel** buttons still download the file. **Print** on a requisition still opens the print window directly. An uploaded file has its own **Download** button beside **View** or **Open PDF**.
 
+**Requisition PDF columns.** On the requisition PDF and the Monthly Requisition Report PDF, each column is as wide as its data needs: the last purchase date, the rates and amounts up to 9,999,999.00 print on one line. Long item names, specifications and remarks go to a second line inside their own box.
+
 ## 3b. PO Tracking (buyer POs and their PDFs)
 
 Keeps every buyer PO with its PDF in one place, instead of a separate Excel sheet and a folder of PDFs. It is a separate tracking system: nothing entered here changes a BOM, a Workspace file or an order, and nothing there changes a PO here. Only the buyer names come from the same list (**Admin > Buyers**). **Open it:** left menu, **PO Tracking**, then **Buyer POs** or **PO PDFs**.

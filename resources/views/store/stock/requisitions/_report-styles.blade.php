@@ -27,7 +27,7 @@
         letter-spacing: .04em; text-transform: uppercase;
     }
 
-    /* 21 columns on A4 landscape: fixed layout so long item names wrap
+    /* Up to 24 columns on A4 landscape: fixed layout so long item names wrap
        inside their cell instead of pushing columns off the page. */
     .report-table { table-layout: fixed; color: #111827; margin-bottom: 4px; }
     .report-table th {
@@ -48,15 +48,12 @@
     .report-table .total-label { text-align: right; }
 
     .w-sl { width: 2.2%; }
-    .w-item { width: 11%; }
-    .w-uom { width: 3%; }
-    .w-spec { width: 7%; }
-    .w-type { width: 4%; }
-    .w-cat { width: 6%; }
-    .w-dept { width: 8%; }
+    /* The requisition table's column widths come from this empty first row
+       (_report-rows); it must take no space and draw no line of its own. */
+    .requisition-table tr.widths th { height: 0; padding: 0; border: 0; font-size: 0; line-height: 0; }
+    .requisition-table th.num { font-size: 5.8px; }
     .report-table tr.cat-sum td { background: #fff4d6; font-weight: 800; border-color: #d97706; }
     .report-table tr { page-break-inside: avoid; }
-    .w-remarks { width: 6%; }
 
     .sign { margin-top: 22px; }
     /* Box widths are set inline — the count comes from settings, three or
