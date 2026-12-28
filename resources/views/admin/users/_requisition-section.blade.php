@@ -22,8 +22,8 @@
         ->get(['id', 'name', 'department_key']);
     $sectionDepartments = \App\Support\DepartmentRoles::departments();
 @endphp
-<details class="mb-3 border rounded-3 px-3 py-2" @if($currentSection !== '') open @endif>
-    <summary class="fw-semibold" style="cursor:pointer;">Requisition approval: Section Head <span class="text-muted fw-normal">(optional)</span></summary>
+<details class="mt-3 border rounded-4 px-3 py-2" @if($currentSection !== '') open @endif>
+    <summary class="fw-semibold small" style="cursor:pointer;">Section Head checks first <span class="text-muted fw-normal">(optional)</span></summary>
     <div class="mt-2">
         <label class="form-label small mb-1" for="requisitionSection">Checked first by the Section Head of</label>
         <select name="requisition_section_id" id="requisitionSection" class="form-select">

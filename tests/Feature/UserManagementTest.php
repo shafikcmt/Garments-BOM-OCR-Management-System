@@ -147,3 +147,19 @@ it('creates an Accounts user without a buyer scope choice, because that form nev
 
     expect(User::where('email', 'shakib@example.com')->first()?->buyer_scope_mode)->toBe('all');
 });
+
+it('shows the same sections on the create and edit screens', function () {
+    $admin = adminUser();
+    $other = User::factory()->create(['status' => 1]);
+    $other->assignRole(Role::findOrCreate('merchant', 'web'));
+
+    foreach ([route('admin.users.create'), route('admin.users.edit', $other)] as $url) {
+        $page = $this->actingAs($admin)->get($url)->assertOk();
+
+        foreach (['uf-profile', 'uf-role', 'uf-requisition', 'uf-permissions'] as $section) {
+            $page->assertSee('id="'.$section.'"', false);
+        }
+
+        $page->assertSee('name="status" value="1"', false)->assertSee('ufSaveState', false);
+    }
+});

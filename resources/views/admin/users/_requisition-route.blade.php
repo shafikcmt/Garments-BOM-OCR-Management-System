@@ -31,13 +31,7 @@
     }
 @endphp
 
-<section class="gx-route mb-4" aria-labelledby="routeTitle"
-         data-route='@json($routePayload)'>
-    <header class="gx-route-head">
-        <h6 id="routeTitle" class="gx-route-title">Requisition approval route</h6>
-        <p class="gx-route-sub">Who checks this person's requisitions, from their department, role and section.</p>
-    </header>
-
+<div class="gx-route" data-route='@json($routePayload)'>
     <div class="gx-route-body">
         <ol class="gx-route-flow js-route-flow" aria-live="polite"></ol>
         <p class="gx-route-note js-route-note mb-0"></p>
@@ -55,14 +49,10 @@
             </a>
         @endif
     </div>
-</section>
+</div>
 
 <style>
-    .gx-route { border: 1px solid var(--gx-surface-border, #e2e8f0); border-radius: var(--gx-radius-sm, 12px); background: var(--gx-card, #fff); overflow: hidden; }
-    .gx-route-head { padding: .75rem 1rem; background: #f8fafc; border-bottom: 1px solid var(--gx-surface-border, #e2e8f0); }
-    .gx-route-title { margin: 0; font-size: .85rem; font-weight: 700; color: var(--gx-text, #1E293B); }
-    .gx-route-sub { margin: .1rem 0 0; font-size: .75rem; color: var(--gx-text-muted, #64748B); }
-    .gx-route-body { padding: .9rem 1rem; display: grid; gap: .6rem; }
+    .gx-route-body { display: grid; gap: .6rem; }
     .gx-route-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
     .gx-route-step { display: inline-flex; flex-direction: column; padding: .35rem .7rem; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; line-height: 1.25; }
     .gx-route-step small { font-size: .66rem; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; font-weight: 600; }

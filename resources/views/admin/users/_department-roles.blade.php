@@ -12,15 +12,10 @@
     would be refused by the controller anyway, and clearing says so before the
     round trip. A change event is dispatched so the matrix repaints for the now
     empty selection.
+
+    The "no role yet" notice it shows (#departmentNoRole) is in form.blade.php,
+    beside the two selects.
 --}}
-<div class="alert alert-warning small py-2" id="departmentNoRole" hidden>
-    This department has no role yet.
-    @if($scope->isSuperAdmin())
-        Open <a href="{{ route('admin.departments.index') }}">Departments</a>, open this department and press Save. Its role is created for you.
-    @else
-        Ask your administrator to add one.
-    @endif
-</div>
 <script>
     (function () {
         var department = document.querySelector('.js-department');

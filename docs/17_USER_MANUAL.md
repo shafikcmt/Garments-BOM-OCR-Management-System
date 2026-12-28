@@ -1261,7 +1261,7 @@ Store users on **Buyer / Style Stock** or **General Stock** do not get the Works
 1. Open **Users & Roles**, then **Edit** on the user.
 2. In **Additional Permissions**, find **General Stock > Workspace**.
 3. Tick **View** to let them open the Workspace files. Tick **Edit** as well to let them type in the Store columns. With **View** only, every cell is read-only.
-4. Press **Save Profile**.
+4. Press **Save Changes**.
 
 In a Workspace file, **My Columns** (top right of the sheet) jumps to the first column you can edit. For Store users that is the first Store column.
 
@@ -1909,6 +1909,17 @@ IT staff who prefer code can switch on **Advanced: edit HTML code**.
 
 Reading buyer PO PDFs of a layout the system does not know yet, and scanned ones (these are typed or pasted, see 3b), fully automatic BOM (the Consumption Master only proposes), the rest of TnA (mobile app, tasks at PO level), planning, commercial (LC / export documents) extensions, shipment documents, SAP FICO-style accounting, HR. These will be added to this manual as they are delivered.
 
+
+**Create User and Edit User: how the page works.** Both pages look the same. The form is split into cards: **Profile and sign-in**, **Department and role**, **Buyers**, **Portal Access**, **Requisition approval route** and **Additional permissions**.
+
+1. Fill the boxes marked with a red star. The bar at the bottom always shows what is **still needed**. When nothing is missing it says **Ready to save**.
+2. The card on the right (on a computer screen) shows the person as you type: name, email, department, role and status. Press a line in that card to jump to that part of the form.
+3. **Staff with no company email:** type the **Employee ID**, then press **No company email? Make one from the Employee ID**. The email box is filled for you (for example 074047@staff.humanaapparels.com).
+4. **Password:** type one, or press **Suggest a password**. The password is shown so you can give it to the person. Write it down before you save, because it is not shown again.
+5. Switch **Active** off to block an account. The system asks you to confirm when you do this on Edit User.
+6. Press **Save User** (or **Save Changes** on Edit User). The bar stays at the bottom, so you do not need to scroll down.
+
+On **Edit User**, the **Password** card is below the form and is saved on its own: press **Set Password**, or **Send Password Reset Email** to let the person choose one.
 
 **If a new user is not saved (Admin, Users, Create User).** When something is missing or wrong (for example the password is blank, the email is already used, or the department or role is not chosen), the same page opens again with a red box at the top, "The user was not saved", listing each problem, and the field concerned is marked in red with its message. Fix the points listed and press **Save User** again. Nothing is created until the form is accepted.
 
