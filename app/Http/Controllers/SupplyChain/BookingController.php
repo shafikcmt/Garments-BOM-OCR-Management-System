@@ -3684,7 +3684,8 @@ class BookingController extends Controller
             'width' => $width,
             'fabric_cw' => ($cw = trim((string) ($rowData['fabric_cw'] ?? ''))) !== '' ? $cw : 'N/A',
             'size_width' => trim((string) ($rowData['size_width'] ?? '')),
-            'supplier_article' => $rowData['supplier_article'] ?? ($supplier?->display_name ?: ($rowData['vendor_name'] ?? '')),
+            // Blank when the sheet has no code: the vendor's name is not an article.
+            'supplier_article' => $rowData['supplier_article'] ?? '',
             'bulk_cons' => $rowData['consumption'] ?? '1.00',
             'booking_qty' => $qty,
             'tolerance_qty' => $toleranceQty,
@@ -3772,10 +3773,12 @@ class BookingController extends Controller
         }
 
         $defaultItems = $defaults['items'] ?? [];
+        $vendorNames = [$bookingPo->vendor_name, $data['to'] ?? null, $data['supplier'] ?? null];
 
         $data['items'] = collect($data['items'] ?? [])
-            ->map(function ($item, $index) use ($defaultItems) {
+            ->map(function ($item, $index) use ($defaultItems, $vendorNames) {
                 $item = is_array($item) ? $item : [];
+                $item['supplier_article'] = BookingPo::articleUnlessVendorName($item['supplier_article'] ?? null, $vendorNames);
 
                 if (trim((string) ($item['pp_qty'] ?? '')) === '' && trim((string) ($defaultItems[$index]['pp_qty'] ?? '')) !== '') {
                     $item['pp_qty'] = $defaultItems[$index]['pp_qty'];
@@ -3828,7 +3831,7 @@ class BookingController extends Controller
     }
 
     /**
-     * Take the colour of every PO line from its own sheet rows. A line that holds rows of
+     * Take the colour (and a missing SAP code) of every PO line from its own sheet rows. A line that holds rows of
      * different material colours (merged when the PO carried the GMTS colour) becomes one
      * line per colour, each with its own quantity.
      */
@@ -3853,6 +3856,13 @@ class BookingController extends Controller
 
                 if ($colour !== '') {
                     $line['color'] = $colour;
+                }
+
+                // A SAP code typed in the Workspace after the PO was made fills the line's blank one.
+                if (trim((string) ($line['supplier_article'] ?? '')) === '') {
+                    $line['supplier_article'] = $colourRows
+                        ->map(fn (ExcelRow $row) => $this->normalizeSnapshotValue($this->valueFor($row, 'supplier_article')))
+                        ->filter()->unique()->implode(', ');
                 }
 
                 // The primary line was just given one row's quantity; a line of several rows needs their total.

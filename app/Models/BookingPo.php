@@ -62,6 +62,28 @@ class BookingPo extends Model
         return max(0, (int) ($data['revision_no'] ?? 0));
     }
 
+    /**
+     * POs made while a blank SAP code was filled with the vendor's name still hold
+     * that name in this column. Read it as blank, so it is not shown as a SAP code
+     * on the PRA, Receiving and stock rows either.
+     */
+    public function getSupplierArticleAttribute($value): ?string
+    {
+        $data = $this->booking_data ?: [];
+
+        return self::articleUnlessVendorName($value, [
+            $this->attributes['vendor_name'] ?? null, $data['to'] ?? null, $data['supplier'] ?? null,
+        ]);
+    }
+
+    /** The article / SAP code, or null when it is only the vendor's own name. */
+    public static function articleUnlessVendorName(?string $article, array $vendorNames): ?string
+    {
+        $key = fn ($text): string => mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $text)));
+
+        return $key($article) !== '' && in_array($key($article), array_map($key, $vendorNames), true) ? null : $article;
+    }
+
     public function getNeedsRegenerateAttribute($value): bool
     {
         if ($value !== null) {
