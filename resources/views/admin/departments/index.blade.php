@@ -254,7 +254,7 @@
                             <option value="{{ $name }}">{{ $label }}@if($home) — now in {{ $departmentLabelOf($home) }}@endif</option>
                         @endforeach
                     </select>
-                    <div class="form-text">Optional. A role belongs to one department; one chosen here moves out of its current one. Roles are created on Admin > Roles.</div>
+                    <div class="form-text">Leave empty and a role named after the department is created for you. A role belongs to one department; one chosen here moves out of its current one.</div>
                 </div>
                 <div class="mt-3">
                     <label class="form-label fw-semibold" for="newDeptSections">Sections</label>
