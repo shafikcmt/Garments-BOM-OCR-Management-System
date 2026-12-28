@@ -737,3 +737,116 @@ it('swaps a department section for another indent section from Edit Section', fu
         ->and($old->fresh()->department_key)->toBeNull()
         ->and($old->fresh()->name)->toBe('Cutting');
 });
+
+// --- The right head after the setup is corrected --------------------------------
+
+/** CAD & Sample with its own head, and a raiser still sitting under Production. */
+function cadSetup(?User $sectionHead = null): array
+{
+    $production = chainUser();
+    $production->update(['name' => 'Production Head']);
+    RequisitionDepartmentHead::assign('production', $production);
+
+    $kamrul = chainUser();
+    $kamrul->update(['name' => 'CAD Head']);
+    Role::findOrCreate('cad_sample', 'web');
+    Department::create(['key' => 'cad_sample', 'label' => 'CAD & Sample', 'head_user_id' => $kamrul->id, 'is_active' => true]);
+    \App\Models\DepartmentRole::create(['department_key' => 'cad_sample', 'role_name' => 'cad_sample', 'is_primary' => true, 'sort_order' => 10]);
+    \App\Support\DepartmentRoles::refresh();
+
+    $section = chainSection('CAD & Sample', 'cad_sample', $sectionHead);
+
+    return [$production, $kamrul, $section, chainUser('production', $section)];
+}
+
+function headStageOf(PurchaseRequisition $r)
+{
+    return $r->stages()->where('assignee_type', 'department_head')->orderByDesc('cycle')->first();
+}
+
+it('moves an unsigned sheet to the right head when the raiser\'s department is corrected', function () {
+    [$production, $kamrul, $section, $raiser] = cadSetup();
+
+    chainSubmit($raiser)->assertRedirect();
+    $r = latestRequisition();
+    expect(headStageOf($r)->assignee_user_id)->toBe($production->id);
+
+    $raiser->syncRoles(['cad_sample', 'dept-requisition']);
+    $workflow = app(\App\Services\RequisitionWorkflow::class);
+    expect($workflow->followHeads(chainAdmin()))->toBe(1)
+        ->and($workflow->followHeads())->toBe(0);
+
+    $r = $r->fresh();
+    expect(headStageOf($r)->assignee_user_id)->toBe($kamrul->id)
+        ->and($r->department_role)->toBe('cad_sample')
+        ->and($r->contact)->toBe($kamrul->email)
+        ->and($r->requestedByName())->toBe('CAD Head')
+        ->and($r->isVisibleTo($kamrul))->toBeTrue()
+        ->and($r->isVisibleTo($production))->toBeFalse()
+        ->and($workflow->canAct($r, $kamrul))->toBeTrue()
+        ->and($workflow->canAct($r, $production))->toBeFalse()
+        ->and(PurchaseRequisition::query()->awaitingDepartmentHead($kamrul)->count())->toBe(1)
+        ->and($r->stages()->pluck('sequence')->all())->toBe([1, 2, 3])
+        ->and($r->actions()->where('action', 'head_changed')->count())->toBe(1);
+
+    $waiting = fn (User $u) => \App\Models\AppNotification::where('user_id', $u->id)->where('type', 'requisition_waiting')->whereNull('read_at')->count();
+    expect($waiting($kamrul))->toBe(1)->and($waiting($production))->toBe(0);
+});
+
+it('moves waiting sheets when Admin saves another department head, and leaves signed ones', function () {
+    [$production, $kamrul, $section, $raiser] = cadSetup();
+    $raiser->syncRoles(['cad_sample', 'dept-requisition']);
+
+    chainSubmit($raiser)->assertRedirect();
+    $signed = latestRequisition();
+    $signed->stages()->where('sequence', 2)->update(['status' => 'approved', 'acted_by' => $kamrul->id]);
+    $signed->forceFill(['current_stage' => 3])->save();
+    chainSubmit($raiser)->assertRedirect();
+    $waiting = latestRequisition();
+
+    $newHead = User::factory()->create(['name' => 'New CAD Head']);
+    $this->actingAs(chainAdmin())->put(route('admin.departments.update', Department::where('key', 'cad_sample')->first()), [
+        'label' => 'CAD & Sample', 'head_user_id' => $newHead->id, 'is_active' => 1, 'roles' => ['cad_sample'],
+    ])->assertSessionHas('success', fn ($m) => str_contains($m, '1 waiting requisition(s)'));
+
+    expect(headStageOf($waiting->fresh())->assignee_user_id)->toBe($newHead->id)
+        ->and(headStageOf($signed->fresh())->assignee_user_id)->toBe($kamrul->id)
+        ->and($signed->fresh()->requestedByName())->toBe('CAD Head');
+});
+
+it('ignores a section head left over from another department', function () {
+    [$production, $kamrul, $section, $raiser] = cadSetup();
+    $raiser->syncRoles(['cad_sample', 'dept-requisition']);
+    $section->update(['head_user_id' => $production->id]);
+
+    $first = fn () => RequisitionReviewChain::stepsFor($raiser->fresh(), $section->fresh(), 'cad_sample')[0]['head']->id;
+    expect($first())->toBe($kamrul->id);
+
+    // Still filed under Production, with a Production section head.
+    $section->update(['department_key' => 'production', 'head_user_id' => User::factory()->create()->id]);
+    expect($first())->toBe($kamrul->id);
+});
+
+it('keeps a waiting sheet with its section when the raiser moves to another one', function () {
+    [$production, $kamrul, $section, $raiser] = cadSetup();
+    $raiser->syncRoles(['cad_sample', 'dept-requisition']);
+    chainSubmit($raiser)->assertRedirect();
+
+    $raiser->syncRoles(['production', 'dept-requisition']);
+    $raiser->update(['requisition_section_id' => chainSection('Finishing')->id]);
+
+    expect(app(\App\Services\RequisitionWorkflow::class)->followHeads())->toBe(0)
+        ->and(headStageOf(latestRequisition())->assignee_user_id)->toBe($kamrul->id);
+});
+
+it('sends a draft saved before the correction to the right head when it is submitted', function () {
+    [$production, $kamrul, $section, $raiser] = cadSetup();
+    chainSubmit($raiser, ['action' => 'draft'])->assertRedirect();
+    $r = latestRequisition();
+
+    $raiser->syncRoles(['cad_sample', 'dept-requisition']);
+    chainResubmit($raiser->fresh(), $r)->assertRedirect();
+
+    expect(headStageOf($r->fresh())->assignee_user_id)->toBe($kamrul->id)
+        ->and($r->fresh()->department_role)->toBe('cad_sample');
+});

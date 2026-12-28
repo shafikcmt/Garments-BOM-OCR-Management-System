@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Department;
 use App\Models\IndentSection;
 use App\Models\PurchaseRequisition;
+use App\Models\RequisitionDepartmentHead;
 use App\Models\User;
 use App\Support\DepartmentRoles;
 
@@ -35,6 +36,12 @@ use App\Support\DepartmentRoles;
  * The whole chain is still computed (not just the first step) so that
  * resubmit can find "the next step after the one that rejected", and so
  * a two-check mode can be switched on later without changing the data.
+ *
+ * WHOSE SECTION HEAD COUNTS. The Departments screen no longer shows or sets a
+ * section's head, so one can be left over from before a section was moved. It
+ * is ignored when the section is filed under another department than the
+ * sheet's, and when that person heads a different department while this one
+ * has a head of its own. The department head then checks the sheet.
  *
  * Admin and Management stand in for any head; that is decided where the
  * decision is authorized (PurchaseRequisition::isReviewerFor), not here.
@@ -80,19 +87,41 @@ class RequisitionReviewChain
 
         $steps = [];
 
-        $sectionHead = $section?->head;
+        $departmentHead = $departmentKey
+            ? Department::query()->where('key', $departmentKey)->where('is_active', true)->first()?->head
+            : null;
+
+        $sectionHead = self::sectionHeadFor($section, $departmentKey, $departmentHead);
         if ($sectionHead && $sectionHead->id !== $requester->id) {
             $steps[] = ['level' => self::LEVEL_SECTION, 'head' => $sectionHead];
         }
 
-        $departmentHead = $departmentKey
-            ? Department::query()->where('key', $departmentKey)->where('is_active', true)->first()?->head
-            : null;
         if ($departmentHead && $departmentHead->id !== $requester->id) {
             $steps[] = ['level' => self::LEVEL_DEPARTMENT, 'head' => $departmentHead];
         }
 
         return $steps;
+    }
+
+    /** The section's head, unless it is left over from another department (see the class note). */
+    private static function sectionHeadFor(?IndentSection $section, ?string $departmentKey, ?User $departmentHead): ?User
+    {
+        $head = $section?->head;
+        $key = RequisitionDepartmentHead::normalizeKey($departmentKey);
+
+        if (! $head || $key === null) {
+            return $head;
+        }
+
+        if ($section->department_key !== null && $section->department_key !== $key) {
+            return null;
+        }
+
+        $headsAnother = $departmentHead !== null
+            && $departmentHead->id !== $head->id
+            && Department::query()->active()->where('head_user_id', $head->id)->where('key', '!=', $key)->exists();
+
+        return $headsAnother ? null : $head;
     }
 
     /**
@@ -133,6 +162,25 @@ class RequisitionReviewChain
         }
 
         return null;
+    }
+
+    /**
+     * The department an unsigned sheet belongs to today: its raiser's, so a
+     * sheet raised while they were in the wrong department follows the
+     * correction. It keeps its own when the raiser has since moved to another
+     * section, or to the Store, Management or no department at all.
+     */
+    public static function presentDepartment(PurchaseRequisition $requisition): ?string
+    {
+        $raiser = $requisition->createdBy;
+        $present = self::departmentOf($raiser);
+        $changedSection = $requisition->indent_section_id !== null
+            && $raiser?->requisition_section_id !== null
+            && (int) $raiser->requisition_section_id !== (int) $requisition->indent_section_id;
+
+        return $present === null || $changedSection || in_array($present, ['store', 'management'], true)
+            ? $requisition->department_role
+            : $present;
     }
 
     /**

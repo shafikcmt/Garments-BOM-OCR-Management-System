@@ -1432,9 +1432,14 @@ class UserController extends Controller
 
         $this->linkEmployee($user, $employeeId);
 
-        $message = $isSelf
+        // A new department or section can mean another head for the
+        // requisitions this person already has waiting.
+        $moved = app(\App\Services\RequisitionWorkflow::class)->followHeads($request->user());
+
+        $message = ($isSelf
             ? 'User profile updated. Note: you cannot change your own role, status or permissions.'
-            : 'User profile updated successfully.';
+            : 'User profile updated successfully.')
+            .($moved > 0 ? ' '.$moved.' waiting requisition(s) sent to the right head.' : '');
 
         return redirect()->route('admin.users.edit', $user)->with('success', $message);
     }

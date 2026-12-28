@@ -75,7 +75,6 @@
         var flow = box.querySelector('.js-route-flow');
         var note = box.querySelector('.js-route-note');
         var roleSelect = document.querySelector('.js-role');
-        var sectionSelect = document.getElementById('requisitionSection');
 
         function step(label, text, cls) {
             var li = document.createElement('li');
@@ -108,6 +107,8 @@
         }
 
         function update() {
+            // Read each time: the section box comes after this script on the page.
+            var sectionSelect = document.getElementById('requisitionSection');
             var option = roleSelect && roleSelect.selectedOptions[0];
             var department = option && option.value ? option.dataset.department : '';
 
@@ -143,6 +144,15 @@
 
             var sectionHead = section && section.head ? section.head : null;
             var departmentHead = dept && dept.head ? dept.head : null;
+
+            // A head left over from another department is not used (the same
+            // rule as RequisitionReviewChain::sectionHeadFor()).
+            if (sectionHead && departmentHead && sectionHead.id !== departmentHead.id
+                && Object.keys(data.departments).some(function (key) {
+                    return key !== department && data.departments[key].head && data.departments[key].head.id === sectionHead.id;
+                })) {
+                sectionHead = null;
+            }
 
             // The nearest head is the ONLY one a sheet stops at (the same rule
             // as RequisitionReviewChain::stepsFor()[0]): the Section Head when
@@ -183,9 +193,8 @@
             render(steps, message, warn);
         }
 
-        ['.js-department', '.js-role', '#requisitionSection'].forEach(function (selector) {
-            var el = document.querySelector(selector);
-            if (el) { el.addEventListener('change', function () { setTimeout(update, 0); }); }
+        document.addEventListener('change', function (event) {
+            if (event.target.matches && event.target.matches('.js-department, .js-role, #requisitionSection')) { setTimeout(update, 0); }
         });
 
         document.addEventListener('DOMContentLoaded', update);

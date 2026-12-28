@@ -794,6 +794,9 @@ class PurchaseRequisition extends Model
      * the same person the document prints under "Checked by (Department
      * Head)". The account that typed the sheet is "Raised By".
      *
+     * A submitted sheet names the head on its own approval plan, so a later
+     * change of heads does not rename who an old sheet went to.
+     *
      * A Final Requisition (the Store's own) has no department head, and a
      * department with no head set falls back to requesterName().
      */
@@ -801,6 +804,17 @@ class PurchaseRequisition extends Model
     {
         if (! $this->isDepartmentLevel()) {
             return $this->requesterName();
+        }
+
+        if ($this->usesStageEngine() && $this->status !== self::STATUS_DRAFT) {
+            $stage = $this->stages
+                ->where('cycle', $this->stages->max('cycle'))
+                ->firstWhere('assignee_type', RequisitionSignatureBlock::ASSIGNEE_DEPARTMENT_HEAD);
+
+            // A head's own sheet names the raiser there; it reads as before.
+            if ($stage?->assignee_name && (int) $stage->assignee_user_id !== (int) $this->created_by) {
+                return $stage->assignee_name;
+            }
         }
 
         // One lookup per section / department / raiser on a page of rows.

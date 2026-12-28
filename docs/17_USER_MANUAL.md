@@ -1307,7 +1307,15 @@ A person on such a role can raise and follow their department's Purchase Requisi
 
 **Department Stock.** In the left menu under **General Stock**, press **Department Stock** (it is also a button on **Purchase Requisition**). It shows the stock of the items one department uses, never the whole store. The cards at the top count the department's items: **Items**, **In stock**, **Low stock**, **Out of stock**, and the **Stock value**; press a card to list only those items, and **Show all items** to go back. The **Item stock** table lists every item that department has ever asked for or been issued (any month), with its **Section**. **Requested** and **Issued** are the department's own for the months chosen by **From** and **To**; **Opening**, **Received**, **Store Issued**, **In Stock**, **Value** and the stock status (Ok, Low Stock, Place Order, Out of Stock) are the whole store's, the same as the Stock Report. Department people see their own department; Store, Admin and Management can choose any department from the Department box. Received-against-department tracking is not built yet.
 
-**Requested By and Raised By.** The requisition list shows **Raised By** first, then **Requested By**, in the order it happens. **Raised By** is the person who entered the requisition in the system. **Requested By** is always the head it then goes to (the section head, or the department head when the section has none).
+**Requested By and Raised By.** The requisition list shows **Raised By** first, then **Requested By**, in the order it happens. **Raised By** is the person who entered the requisition in the system. **Requested By** is always the head it then goes to (the section head, or the department head when the section has none). On a submitted requisition it stays the head that requisition went to, even if the head is changed later.
+
+**A requisition went to the wrong head (Admin).** The head comes from the **Department** and **Role** of the person who raised it.
+
+1. Open **Admin, Users**, press **Edit** on the person who raised it, and check **Department** and **Role**. The **Requisition approval route** card on that page shows who will check their requisitions.
+2. If the name there is wrong, correct the department and role, or open **Settings, Departments** and set the right **Department Head**.
+3. Press **Save**. Requisitions still waiting for a head move to the right head by themselves, the message says how many moved, and the new head gets an alert. The requisition's History shows **Sent to Another Head**.
+
+A requisition a head has already approved does not move.
 
 **Moving a wide table.** On every screen, a table that is wider than the page can be moved with the mouse: click on the table and drag it left or right (and up or down in a table that scrolls that way too). Links, buttons and fields work as usual. While a long list is on the screen and its own scroll bar is further down, a slim scroll bar stays at the bottom of the screen, so you never have to scroll to the end of the list to find it. Drag it or the table, they move together.
 
