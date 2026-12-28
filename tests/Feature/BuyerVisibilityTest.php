@@ -73,16 +73,19 @@ function bvSeedHiddenBuyer(): array
     bvInsert('email_logs', ['booking_po_id' => $po, 'subject' => $s, 'sent_by' => $staff]);
 
     foreach (['material_receivings', 'material_bulk_issues', 'material_requisitions', 'material_stock_ledgers'] as $table) {
-        bvInsert($table, $order);
+        $ids[$table] = bvInsert($table, $order + ['status' => 'pending']);
     }
     foreach (['booking_delivery_destinations', 'booking_instructions', 'pra_extra_columns', 'style_budgets', 'sales_contracts',
         'consumption_masters', 'costing_templates', 'inquiries', 'meetings', 'follow_up_tasks', 'samples', 'order_lines',
         'export_po_files', 'export_pos', 'inbound_shipments', 'buyer_import_profiles', 'tna_templates'] as $table) {
-        bvInsert($table, $name + $style + ['excel_file_id' => $file, 'created_by' => $staff, 'is_active' => true,
+        $ids[$table] = bvInsert($table, $name + $style + ['excel_file_id' => $file, 'created_by' => $staff, 'is_active' => true,
             'header_id' => DB::table('excel_headers')->value('id'), 'kind' => 'bill_to', 'title' => $s.' TITLE', 'style_name' => $s.' STYLE']);
     }
 
-    return ['buyer' => $buyer, 'file' => $file, 'row' => $row, 'po' => $po, 'pra' => $pra];
+    bvInsert('export_po_lines', ['export_po_id' => $ids['export_pos']]);
+    DB::table('inquiries')->where('id', $ids['inquiries'])->update(['quoted_price' => 5, 'currency' => 'USD']);
+
+    return ['buyer' => $buyer, 'file' => $file, 'po' => $po, 'pra' => $pra, 'mother' => $mother, 'season' => $season] + $ids;
 }
 
 /** A user of the department who holds every permission, limited to one other buyer or to none. */
@@ -107,20 +110,64 @@ function bvPages(): array
         ->unique()->values()->all();
 }
 
-function bvLeaks(User $user): array
+/** Everything a response hands over: the page, or the text inside an Excel, CSV or PDF download. */
+function bvText($response): string
+{
+    $base = $response->baseResponse;
+    $body = match (true) {
+        $base instanceof \Symfony\Component\HttpFoundation\BinaryFileResponse => file_get_contents($base->getFile()->getPathname()),
+        $base instanceof \Symfony\Component\HttpFoundation\StreamedResponse => $response->streamedContent(),
+        default => (string) $response->getContent(),
+    };
+
+    if (str_starts_with($body, '%PDF')) {
+        return implode("\n", BvPdf::$html);
+    }
+    if (! str_starts_with($body, 'PK')) {
+        return $body;
+    }
+
+    $path = tempnam(sys_get_temp_dir(), 'bv');
+    file_put_contents($path, $body);
+    $zip = new ZipArchive();
+    $zip->open($path);
+    $text = '';
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $text .= $zip->getFromIndex($i);
+    }
+    $zip->close();
+    unlink($path);
+
+    return $text;
+}
+
+/** Keeps the HTML a PDF is made from, because the text inside a finished PDF is compressed. */
+class BvPdf extends \Barryvdh\DomPDF\PDF
+{
+    public static array $html = [];
+
+    public function loadHTML(string $string, ?string $encoding = null): self
+    {
+        self::$html[] = $string;
+
+        return parent::loadHTML($string, $encoding);
+    }
+}
+
+function bvLeaks(User $user, ?array $uris = null): array
 {
     $leaks = [];
     test()->withoutVite()->actingAs($user);
+    app()->bind('dompdf.wrapper', fn ($app) => new BvPdf($app['dompdf'], $app['config'], $app['files'], $app['view']));
 
-    foreach (bvPages() as $uri) {
+    foreach ($uris ?? bvPages() as $uri) {
+        BvPdf::$html = [];
         $response = test()->get('/'.$uri);
-        $type = (string) $response->headers->get('content-type');
+
         // A page that breaks shows nothing, which must not pass for hiding the data.
         if ($response->getStatusCode() >= 500) {
             $leaks[] = $uri.' (error '.$response->getStatusCode().')';
-        }
-        if ($response->getStatusCode() === 200 && (str_contains($type, 'html') || str_contains($type, 'json'))
-            && str_contains((string) $response->getContent(), BV_SECRET)) {
+        } elseif ($response->getStatusCode() === 200 && str_contains(bvText($response), BV_SECRET)) {
             $leaks[] = $uri;
         }
     }
@@ -128,15 +175,57 @@ function bvLeaks(User $user): array
     return $leaks;
 }
 
-it('shows no other buyer data on any page to a user limited to their own buyers', function (string $role) {
+/** Pages, prints and downloads of one record, for the other buyer's records. */
+function bvRecordPages(array $r): array
+{
+    $pras = 'supply-chain/payment-requests/';
+
+    return [
+        "uploaded-files/{$r['file']}", "uploaded-files/{$r['file']}/download", "uploaded-files/{$r['file']}/download-updated",
+        "uploaded-files/{$r['file']}/rows/order-sources",
+        "supply-chain/booking-generate/po/{$r['po']}", "supply-chain/booking-generate/po/{$r['po']}/print",
+        "supply-chain/booking-generate/po/{$r['po']}/download", "supply-chain/booking-generate/po/{$r['po']}/download-excel",
+        $pras.$r['pra'], $pras."{$r['pra']}/download-pdf", $pras."{$r['pra']}/download-excel",
+        $pras."preview?booking_po_ids[]={$r['po']}",
+        $pras."combined?ids[]={$r['pra']}", $pras."combined/pdf?ids[]={$r['pra']}", $pras."combined/excel?ids[]={$r['pra']}",
+        "pra-approvals/{$r['pra']}", "pra-departmental/{$r['pra']}", "pra-departmental/{$r['pra']}/sheet/html",
+        "pra-departmental/{$r['pra']}/sheet/pdf", "pra-departmental/{$r['pra']}/po/{$r['po']}", "pra-departmental/{$r['pra']}/po/{$r['po']}/pdf",
+        "commercial/shipments/{$r['inbound_shipments']}", "account/contracts?edit={$r['sales_contracts']}",
+        "costing/styles/{$r['mother']}", "merchant/bom/styles/{$r['mother']}", "merchant/bom/styles/{$r['mother']}/materials",
+        "merchant/orders/styles/{$r['mother']}", "merchant/post-costing/styles/{$r['mother']}", "merchant/size-bom/styles/{$r['mother']}",
+        "merchant/sizes/styles/{$r['mother']}", "merchant/status/styles/{$r['mother']}", "merchant/styles/mothers/{$r['mother']}",
+        "merchant/status/seasons/{$r['season']}", "merchant/samples/{$r['samples']}", "merchant/meetings/{$r['meetings']}",
+        "merchant/inquiries/{$r['inquiries']}", "merchant/inquiries/{$r['inquiries']}/quotation.pdf",
+        "merchant/costing-templates/{$r['costing_templates']}/edit",
+        "po-tracking/{$r['export_pos']}", "po-tracking/{$r['export_pos']}/edit", "po-tracking/files/{$r['export_po_files']}/open",
+        "store/material-stock/receivings/po-details/{$r['po']}", "store/material-stock/receivings/po-items/{$r['po']}",
+        "store/material-stock/bulk-issues/po-details/{$r['po']}", "store/material-stock/bulk-issues/po-items/{$r['po']}",
+        "store/material-stock/bulk-issues/{$r['material_bulk_issues']}", "store/material-stock/bulk-issues/{$r['material_bulk_issues']}/edit",
+    ];
+}
+
+it('shows no other buyer data on any page or download to a user limited to their own buyers', function (string $role, array $downloads) {
     $own = Buyer::create(['buyer_code' => 'AT', 'buyer_name' => 'Ann Taylor', 'is_active' => true]);
-    bvSeedHiddenBuyer();
+    $records = bvRecordPages(bvSeedHiddenBuyer());
+    $limited = bvUser($role, $own);
 
-    expect(bvLeaks(bvUser($role, $own)))->toBe([]);
+    expect(bvLeaks($limited))->toBe([])
+        ->and(bvLeaks($limited, $records))->toBe([]);
 
-    // The same pages do show it to a user with access to all buyers, so the check above can fail.
-    expect(count(bvLeaks(bvUser($role, null))))->toBeGreaterThan(2);
-})->with(['merchant', 'supply_chain', 'commercial', 'account', 'store_material_stock']);
+    // The same pages and downloads do show it to a user with access to all buyers, so the check above can fail.
+    $seen = bvLeaks(bvUser($role, null), array_merge($downloads, $records));
+    expect(array_values(array_diff($downloads, $seen)))->toBe([])
+        ->and($seen)->toContain($records[2]);
+})->with([
+    'merchant' => ['merchant', ['merchant/reports/pdf', 'merchant/reports/excel', 'merchant/ocr/excel', 'merchant/inquiries/1/quotation.pdf', 'po-tracking/export']],
+    'supply_chain' => ['supply_chain', ['supply-chain/reports/pdf', 'supply-chain/reports/excel', 'supply-chain/booking-generate/po/1/download',
+        'supply-chain/booking-generate/po/1/download-excel', 'supply-chain/payment-requests/1/download-pdf', 'supply-chain/payment-requests/1/download-excel',
+        'supply-chain/payment-requests/combined/pdf?ids[]=1', 'supply-chain/payment-requests/combined/excel?ids[]=1', 'supply-chain/destinations']],
+    'commercial' => ['commercial', ['commercial/reports/pdf', 'commercial/reports/excel', 'commercial/shipments']],
+    'account' => ['account', ['account/tracker/export', 'account/b2b/export', 'account/contracts']],
+    'store' => ['store', ['store/reports/excel', 'store/reports/pdf']],
+    'store_material_stock' => ['store_material_stock', ['store/material-stock/receivings/export/excel', 'store/material-stock/receivings/export/pdf']],
+]);
 
 it('refuses changes to another buyer settings, and to settings for all buyers', function () {
     $own = Buyer::create(['buyer_code' => 'AT', 'buyer_name' => 'Ann Taylor', 'is_active' => true]);
@@ -184,4 +273,25 @@ it('refuses changes to another buyer settings, and to settings for all buyers', 
     $this->post(route('account.contracts.import'), ['pasted' => "{$contract->sc_no}\t\t\t900\t\tAnn Taylor\nSC-NEW-1\t\t\t100\t\tAnn Taylor"])->assertRedirect();
     expect((float) $contract->fresh()->amount)->not->toBe(900.0)
         ->and(\App\Models\SalesContract::where('sc_no', 'SC-NEW-1')->exists())->toBeTrue();
+});
+
+it('refuses bulk issue changes on another buyer stock', function () {
+    $own = Buyer::create(['buyer_code' => 'AT', 'buyer_name' => 'Ann Taylor', 'is_active' => true]);
+    $r = bvSeedHiddenBuyer();
+    $items = fn () => $this->getJson(route('store.material.bulk-issues.buyer-items', ['buyer' => $r['buyer']->buyer_name]))->assertOk()->json('items');
+
+    $this->actingAs(bvUser('store_material_stock', null));
+    expect($items())->not->toBe([]);
+
+    $this->actingAs(bvUser('store_material_stock', $own));
+    expect($items())->toBe([]);
+
+    $rowId = DB::table('excel_rows')->where('excel_file_id', $r['file'])->value('id');
+    $form = ['booking_po_id' => $r['po'], 'issue_date' => '2026-12-28', 'excel_row_id' => $rowId, 'bulk_qty' => 1];
+    $issue = $r['material_bulk_issues'];
+    $this->post(route('store.material.bulk-issues.store'), $form + ['rows' => [['excel_row_id' => $rowId, 'bulk_qty' => 1]]])->assertForbidden();
+    $this->put(route('store.material.bulk-issues.update', $issue), $form)->assertForbidden();
+    $this->delete(route('store.material.bulk-issues.destroy', $issue))->assertForbidden();
+    $this->post(route('store.material.bulk-issues.export.excel'), ['ids' => [$issue]])->assertForbidden();
+    $this->post(route('store.material.bulk-issues.export.pdf'), ['ids' => [$issue]])->assertForbidden();
 });
