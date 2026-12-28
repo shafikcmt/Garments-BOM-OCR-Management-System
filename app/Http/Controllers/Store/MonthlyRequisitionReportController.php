@@ -43,7 +43,7 @@ class MonthlyRequisitionReportController extends Controller
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('store.stock.requisitions.report-pdf', ['tabs' => $data['sheets']] + $data)
             ->setPaper('a4', 'landscape');
 
-        return $pdf->download($this->filename($data['month']).'.pdf');
+        return $pdf->stream($this->filename($data['month']).'.pdf');
     }
 
     public function excel(Request $request)

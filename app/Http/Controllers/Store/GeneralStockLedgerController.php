@@ -128,7 +128,7 @@ class GeneralStockLedgerController extends Controller
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('store.stock.ledger-pdf', $data)
             ->setPaper('a4', 'landscape');
 
-        return $pdf->download($this->filename($data).'.pdf');
+        return $pdf->stream($this->filename($data).'.pdf');
     }
 
     public function excel(Request $request)

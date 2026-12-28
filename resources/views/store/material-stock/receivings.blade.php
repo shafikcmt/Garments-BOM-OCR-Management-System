@@ -918,9 +918,9 @@
                      filter bar is in use it downloads exactly that scope — the
                      hrefs are rewritten after every AJAX filter. --}}
                 <div class="d-flex gap-2">
-                    <a href="{{ route('store.material.receivings.export.pdf', $activeFilters) }}"
+                    <a href="{{ route('store.material.receivings.export.pdf', $activeFilters) }}" target="_blank" rel="noopener"
                        id="rcvExportPdf" class="btn btn-sm btn-outline-danger">
-                        <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download PDF
+                        <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Open PDF
                     </a>
                     <a href="{{ route('store.material.receivings.export.excel', $activeFilters) }}"
                        id="rcvExportExcel" class="btn btn-sm btn-outline-success">

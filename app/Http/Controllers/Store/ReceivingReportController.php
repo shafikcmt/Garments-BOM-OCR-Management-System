@@ -33,11 +33,10 @@ class ReceivingReportController extends Controller
     /**
      * The report as a PDF.
      *
-     * `?preview=1` streams it inline instead of downloading, which is what the
-     * Print button opens: printing the PDF itself rather than the HTML page
-     * means what comes out of the printer is the same document that comes out
-     * of the Download button, with the same margins and page breaks. There is
-     * no second layout to keep in step.
+     * Sent inline: both the PDF and the Print button open it in a new tab, so
+     * what comes out of the printer is the same document that gets saved, with
+     * the same margins and page breaks. There is no second layout to keep in
+     * step.
      */
     public function pdf(Request $request)
     {
@@ -50,9 +49,7 @@ class ReceivingReportController extends Controller
 
         $filename = $this->filename($data).'.pdf';
 
-        return $request->boolean('preview')
-            ? $pdf->stream($filename)
-            : $pdf->download($filename);
+        return $pdf->stream($filename);
     }
 
     public function excel(Request $request)

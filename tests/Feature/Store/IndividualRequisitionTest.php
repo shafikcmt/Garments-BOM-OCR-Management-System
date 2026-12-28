@@ -269,16 +269,16 @@ it('offers a Print button that loads the same PDF inline', function () {
     $sheet = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
 
     $this->actingAs($raiser)->get(route('store.stock.requisitions.show', $sheet))
-        ->assertOk()->assertSee('data-print-pdf', false)->assertSee('inline=1', false);
+        ->assertOk()->assertSee('data-print-pdf', false);
 
-    $response = $this->actingAs($raiser)->get(route('store.stock.requisitions.pdf', [$sheet, 'inline' => 1]))->assertOk();
+    $response = $this->actingAs($raiser)->get(route('store.stock.requisitions.pdf', $sheet))->assertOk();
     expect($response->headers->get('content-disposition'))->toContain('inline');
 });
 
 it('opens the requisition PDF in a new tab instead of downloading it', function () {
     [$head, $raiser] = indRaiser();
     $sheet = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
-    $link = 'href="'.route('store.stock.requisitions.pdf', [$sheet, 'inline' => 1]).'" target="_blank"';
+    $link = 'href="'.route('store.stock.requisitions.pdf', $sheet).'" target="_blank"';
 
     $this->actingAs($raiser)->get(route('store.stock.requisitions.show', $sheet))
         ->assertOk()->assertSee($link, false);

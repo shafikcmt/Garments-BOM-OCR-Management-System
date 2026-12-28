@@ -1164,7 +1164,7 @@ class MaterialReceivingController extends Controller
             'docs' => $data['docs'],
             'filterSummary' => $data['summary'],
             'generatedAt' => now(),
-        ])->setPaper('a4', 'landscape')->download('receiving-history-'.now()->format('Ymd-His').'.pdf');
+        ])->setPaper('a4', 'landscape')->stream('receiving-history-'.now()->format('Ymd-His').'.pdf');
     }
 
     public function destroy(MaterialReceiving $materialReceiving)

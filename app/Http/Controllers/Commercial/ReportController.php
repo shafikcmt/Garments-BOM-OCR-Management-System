@@ -65,7 +65,7 @@ class ReportController extends Controller
             'title' => 'Commercial Report',
         ])->setPaper('a4', 'landscape');
 
-        return $pdf->download($this->filename('pdf'));
+        return $pdf->stream($this->filename('pdf'));
     }
 
     public function excel(Request $request)

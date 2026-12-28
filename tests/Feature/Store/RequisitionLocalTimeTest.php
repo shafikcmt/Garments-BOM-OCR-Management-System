@@ -82,7 +82,7 @@ it('prints the Dhaka date as the signature date on the PDF, and stamps Generated
     $captured = null;
     $fake = Mockery::mock(\Barryvdh\DomPDF\PDF::class);
     $fake->shouldReceive('setPaper')->andReturnSelf();
-    $fake->shouldReceive('download')->andReturn(response('pdf'));
+    $fake->shouldReceive('stream')->andReturn(response('pdf'));
     Pdf::shouldReceive('loadView')->once()->andReturnUsing(function ($view, $data) use (&$captured, $fake) {
         $captured = view($view, $data)->render();
 

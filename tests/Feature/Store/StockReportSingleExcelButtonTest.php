@@ -46,7 +46,7 @@ it('offers one Excel button on the Stock Report, pointing at the workbook', func
 
     // Its neighbours are untouched.
     expect($html)->toContain(route('store.stock.ledger.pdf', ['month' => '2026-08']))
-        ->and($html)->toContain('Download PDF');
+        ->and($html)->toContain('Open PDF');
 });
 
 it('names the unit on every issue line, on screen and in the workbook tab', function () {

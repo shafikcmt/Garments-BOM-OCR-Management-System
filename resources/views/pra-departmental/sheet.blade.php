@@ -31,7 +31,7 @@
         </div>
         <div class="pra-sheet-actions">
             <a href="{{ route('pra_departmental.show', $paymentRequest) }}" class="pra-sheet-btn"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to PRA</a>
-            <a href="{{ route('pra_departmental.sheet_pdf', $paymentRequest) }}" target="_blank" rel="noopener" class="pra-sheet-btn"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Download PDF</a>
+            <a href="{{ route('pra_departmental.sheet_pdf', $paymentRequest) }}" target="_blank" rel="noopener" class="pra-sheet-btn"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Open PDF</a>
             <button type="button" class="pra-sheet-btn is-primary" id="praSheetPrint"><i class="bi bi-printer" aria-hidden="true"></i>Print</button>
         </div>
     </div>

@@ -29,8 +29,8 @@
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <a href="{{ route('store.stock.requisitions.category-summary.pdf', $exportQuery) }}" class="btn btn-outline-secondary">
-                    <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download PDF
+                <a href="{{ route('store.stock.requisitions.category-summary.pdf', $exportQuery) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+                    <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Open PDF
                 </a>
                 <a href="{{ route('store.stock.requisitions.category-summary.excel', $exportQuery) }}" class="btn btn-outline-secondary">
                     <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Download Excel

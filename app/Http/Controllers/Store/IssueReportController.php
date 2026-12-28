@@ -39,8 +39,7 @@ class IssueReportController extends Controller
     /**
      * The report as a PDF.
      *
-     * `?preview=1` streams it inline instead of downloading, which is what the
-     * Print button opens — see the note on ReceivingReportController::pdf().
+     * Sent inline, to open in a new tab — see ReceivingReportController::pdf().
      */
     public function pdf(Request $request)
     {
@@ -52,9 +51,7 @@ class IssueReportController extends Controller
 
         $filename = $this->filename($data).'.pdf';
 
-        return $request->boolean('preview')
-            ? $pdf->stream($filename)
-            : $pdf->download($filename);
+        return $pdf->stream($filename);
     }
 
     public function excel(Request $request)

@@ -67,7 +67,7 @@
             <a href="{{ route('store.stock.requisitions.stock-summary.excel', ['sum' => $sumQuery]) }}" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Excel
             </a>
-            <a href="{{ route('store.stock.requisitions.stock-summary.pdf', ['sum' => $sumQuery]) }}" class="btn btn-sm btn-outline-secondary">
+            <a href="{{ route('store.stock.requisitions.stock-summary.pdf', ['sum' => $sumQuery]) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
             </a>
         @endif

@@ -14,7 +14,7 @@
                    copy="BOM lines shown through the columns Merchandising owns.">
         @if($canDownload)
             <x-slot:actions>
-                <a href="{{ route('merchant.reports.pdf', request()->query()) }}" class="btn btn-outline-danger">
+                <a href="{{ route('merchant.reports.pdf', request()->query()) }}" target="_blank" rel="noopener" class="btn btn-outline-danger">
                     <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF
                 </a>
                 <a href="{{ route('merchant.reports.excel', request()->query()) }}" class="btn btn-outline-success">

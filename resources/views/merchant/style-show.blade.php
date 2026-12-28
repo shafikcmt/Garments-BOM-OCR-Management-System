@@ -175,6 +175,9 @@
                             <td class="text-nowrap">{{ $d->created_at?->dmy() }}</td>
                             <td>{{ $d->uploader?->name ?? '—' }}</td>
                             <td class="text-end text-nowrap">
+                                @if($d->isPdf())
+                                    <a href="{{ route('merchant.documents.download', [$d, 'view' => 1]) }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye me-1" aria-hidden="true"></i>View</a>
+                                @endif
                                 <a href="{{ route('merchant.documents.download', $d) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1" aria-hidden="true"></i>Download</a>
                                 @if($canSample)
                                     <form method="POST" action="{{ route('merchant.documents.destroy', $d) }}" class="d-inline" data-confirm-message="Delete this document?">

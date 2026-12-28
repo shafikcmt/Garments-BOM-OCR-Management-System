@@ -275,11 +275,12 @@ export function initBulkIssueTable() {
     const bulkForm = document.getElementById('biBulkForm');
     const bulkIds = document.getElementById('biBulkIds');
 
-    function submitBulk(action, method) {
+    function submitBulk(action, method, target) {
         const ids = selectedIds();
         if (!ids.length) return;
         bulkForm.action = action;
         bulkForm.method = 'POST';
+        bulkForm.target = target || '_self';
         bulkIds.innerHTML = ids.map((id) => '<input type="hidden" name="ids[]" value="' + h(id) + '">').join('') +
             (method === 'DELETE' ? '' : '');
         bulkForm.submit();
@@ -322,7 +323,7 @@ export function initBulkIssueTable() {
             const action = btn.getAttribute('data-bi-action');
             const count = selectedIds().length;
             if (action === 'excel') submitBulk(cfg.routes.exportExcel);
-            else if (action === 'pdf') submitBulk(cfg.routes.exportPdf);
+            else if (action === 'pdf') submitBulk(cfg.routes.exportPdf, 'POST', '_blank');
             else if (action === 'print') printSelection();
             else if (action === 'cancel') clearSelection();
             else if (action === 'delete') {

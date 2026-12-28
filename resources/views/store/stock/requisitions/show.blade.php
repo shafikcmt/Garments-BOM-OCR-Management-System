@@ -104,10 +104,10 @@
                     </x-action-modal>
                 @endif
                 {{-- Prints the same document as the PDF, without saving a file first. --}}
-                <button type="button" class="btn btn-outline-secondary" data-print-pdf="{{ route('store.stock.requisitions.pdf', [$requisition, 'inline' => 1]) }}">
+                <button type="button" class="btn btn-outline-secondary" data-print-pdf="{{ route('store.stock.requisitions.pdf', $requisition) }}">
                     <i class="bi bi-printer me-1" aria-hidden="true"></i>Print
                 </button>
-                <a href="{{ route('store.stock.requisitions.pdf', [$requisition, 'inline' => 1]) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+                <a href="{{ route('store.stock.requisitions.pdf', $requisition) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                     <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
                 </a>
                 <a href="{{ route('store.stock.requisitions.excel', $requisition) }}" class="btn btn-outline-secondary">
@@ -115,7 +115,7 @@
                 </a>
                 @unless($requisition->isDepartmentLevel())
                     {{-- Like the Monthly Report: the whole sheet, then one per category. --}}
-                    <a href="{{ route('store.stock.requisitions.pdf', [$requisition, 'view' => 'category', 'inline' => 1]) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+                    <a href="{{ route('store.stock.requisitions.pdf', [$requisition, 'view' => 'category']) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                         <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF by Category
                     </a>
                     <a href="{{ route('store.stock.requisitions.excel', [$requisition, 'view' => 'category']) }}" class="btn btn-outline-secondary">

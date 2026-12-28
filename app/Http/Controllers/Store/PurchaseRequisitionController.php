@@ -1537,12 +1537,9 @@ class PurchaseRequisitionController extends Controller
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('store.stock.requisitions.document-pdf', $data + ['pages' => $pages, 'withCategory' => $grouped])
             ->setPaper('a4', 'landscape');
 
-        // Inline for the screens: the Print button prints it from a hidden
-        // frame and the PDF buttons open it in a new tab. Without the flag
-        // (an old link) it still downloads.
-        return $request->boolean('inline')
-            ? $pdf->stream($this->documentFilename($requisition).'.pdf')
-            : $pdf->download($this->documentFilename($requisition).'.pdf');
+        // Inline: the PDF buttons open it in a new tab and the Print button
+        // prints it from a hidden frame.
+        return $pdf->stream($this->documentFilename($requisition).'.pdf');
     }
 
     /** The same document as a workbook; By Category adds a sheet per category. */

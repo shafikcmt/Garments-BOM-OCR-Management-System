@@ -34,7 +34,7 @@ class CategorySummaryController extends Controller
 
         return \Barryvdh\DomPDF\Facade\Pdf::loadView('store.stock.requisitions.category-summary-pdf', $data + ['forExcel' => false])
             ->setPaper('a4', 'portrait')
-            ->download('Category-Summary-'.$data['month'].'.pdf');
+            ->stream('Category-Summary-'.$data['month'].'.pdf');
     }
 
     public function excel(Request $request)

@@ -34,7 +34,7 @@
                 <div>@if($inquiry->motherStyle)<a href="{{ route($styleRoute, $inquiry->motherStyle) }}">{{ $inquiry->motherStyle->style_no }}</a> · <a href="{{ route('costing.show', [$inquiry->motherStyle, 'mode' => 'buyer']) }}">Pre-costing</a>@else — @endif</div></div>
         </div>
         @if($inquiry->quoted_price !== null)
-            <p class="mb-2"><a href="{{ route('merchant.inquiries.quotation_pdf', $inquiry) }}" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download Quotation PDF</a>
+            <p class="mb-2"><a href="{{ route('merchant.inquiries.quotation_pdf', $inquiry) }}" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Open Quotation PDF</a>
                 <span class="small text-muted ms-2">Uses the price, terms and validity below.</span></p>
         @endif
         @if($st === 'lost' && $inquiry->lost_reason)<p class="mb-2"><strong>Lost because:</strong> {{ $inquiry->lost_reason }}</p>@endif

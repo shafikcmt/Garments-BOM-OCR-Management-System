@@ -1424,7 +1424,7 @@ class BookingController extends Controller
                 'isPdf' => true,
             ])->setPaper('a4', 'portrait');
 
-            return $pdf->download($bookingPo->po_no . '_booking_format.pdf');
+            return $pdf->stream($bookingPo->po_no . '_booking_format.pdf');
         }
 
         $autoPrint = true;

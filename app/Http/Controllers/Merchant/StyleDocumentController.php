@@ -50,6 +50,13 @@ class StyleDocumentController extends Controller
         abort_unless($request->user()->hasAnyRole(['merchant', 'admin', 'management']) && $request->user()->hasBuyerAccess((int) $mother->buyer_id), 403);
         abort_unless(Storage::disk('local')->exists($document->file_path), 404);
 
+        // View opens a PDF in the browser; every other file type is saved.
+        if ($request->boolean('view') && $document->isPdf()) {
+            return Storage::disk('local')->response($document->file_path, $document->original_name, [
+                'Content-Type' => 'application/pdf', 'X-Content-Type-Options' => 'nosniff',
+            ], 'inline');
+        }
+
         return Storage::disk('local')->download($document->file_path, $document->original_name);
     }
 

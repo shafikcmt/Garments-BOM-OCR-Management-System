@@ -39,7 +39,7 @@ class StockSummaryController extends Controller
             ? \Barryvdh\DomPDF\Facade\Pdf::loadView('store.stock.requisitions.requirement-vs-issue-pdf', $this->issueData($data))
             : \Barryvdh\DomPDF\Facade\Pdf::loadView('store.stock.requisitions.stock-summary-purchase-pdf', $data);
 
-        return $pdf->setPaper('a4', 'landscape')->download($this->filename($data).'.pdf');
+        return $pdf->setPaper('a4', 'landscape')->stream($this->filename($data).'.pdf');
     }
 
     /** @return array<string, mixed> */

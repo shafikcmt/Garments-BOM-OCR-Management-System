@@ -40,7 +40,12 @@ it('adds, downloads and deletes a style document', function () {
     expect($doc->title)->toBe('techpack')->and($doc->category)->toBe('Tech Pack');
     Storage::disk('local')->assertExists($doc->file_path);
 
-    $this->get(route('merchant.documents.download', $doc))->assertOk();
+    expect($this->get(route('merchant.documents.download', $doc))->assertOk()->headers->get('content-disposition'))->toStartWith('attachment');
+    // View opens a PDF in the browser; a file that is not a PDF is still saved.
+    expect($this->get(route('merchant.documents.download', [$doc, 'view' => 1]))->assertOk()->headers->get('content-disposition'))->toStartWith('inline');
+    $doc->update(['original_name' => 'page.html']);
+    expect($this->get(route('merchant.documents.download', [$doc, 'view' => 1]))->assertOk()->headers->get('content-disposition'))->toStartWith('attachment');
+    $doc->update(['original_name' => 'techpack.pdf']);
     $this->get(route('merchant.styles.mothers.show', $this->mother))->assertOk()->assertSee('Documents')->assertSee('techpack');
 
     $this->delete(route('merchant.documents.destroy', $doc))->assertSessionHas('success');

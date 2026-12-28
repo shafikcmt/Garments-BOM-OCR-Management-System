@@ -22,6 +22,12 @@ class StyleDocument extends Model
         return $this->belongsTo(User::class, 'uploaded_by');
     }
 
+    /** By file name: the stored mime type is whatever the browser claimed. */
+    public function isPdf(): bool
+    {
+        return strtolower(pathinfo((string) $this->original_name, PATHINFO_EXTENSION)) === 'pdf';
+    }
+
     public function sizeLabel(): string
     {
         $kb = $this->file_size / 1024;
