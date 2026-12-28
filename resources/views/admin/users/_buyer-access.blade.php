@@ -53,25 +53,25 @@
     <input type="hidden" name="buyer_assignment_control" value="1">
 
     @if($mayChooseBuyerScope)
-        <div class="form-check">
-            <input class="form-check-input js-buyer-scope-mode" type="radio" name="buyer_scope_mode"
-                   id="buyerScopeModeAll" value="all"
-                   @checked(old('buyer_scope_mode', $currentBuyerScopeMode) === 'all')>
-            <label class="form-check-label" for="buyerScopeModeAll">
-                All buyers
+        <div class="uf-modes">
+            <label class="gx-choice" for="buyerScopeModeAll">
+                <input class="form-check-input js-buyer-scope-mode" type="radio" name="buyer_scope_mode"
+                       id="buyerScopeModeAll" value="all"
+                       @checked(old('buyer_scope_mode', $currentBuyerScopeMode) === 'all')>
+                <span class="gx-choice-body">
+                    <span class="gx-choice-title d-block">All buyers</span>
+                    <span class="gx-choice-help d-block">Every buyer, including ones added later. Clears the ticks below.</span>
+                </span>
             </label>
-        </div>
-        <div class="form-check mb-2">
-            <input class="form-check-input js-buyer-scope-mode" type="radio" name="buyer_scope_mode"
-                   id="buyerScopeModeSpecific" value="specific"
-                   @checked(old('buyer_scope_mode', $currentBuyerScopeMode) === 'specific')>
-            <label class="form-check-label" for="buyerScopeModeSpecific">
-                Specific buyers only
+            <label class="gx-choice" for="buyerScopeModeSpecific">
+                <input class="form-check-input js-buyer-scope-mode" type="radio" name="buyer_scope_mode"
+                       id="buyerScopeModeSpecific" value="specific"
+                       @checked(old('buyer_scope_mode', $currentBuyerScopeMode) === 'specific')>
+                <span class="gx-choice-body">
+                    <span class="gx-choice-title d-block">Specific buyers only</span>
+                    <span class="gx-choice-help d-block">Only the buyers you tick below.</span>
+                </span>
             </label>
-        </div>
-        <div class="form-text mb-2">
-            Choosing <strong>All buyers</strong> clears the ticks below and lets this
-            person work on every buyer, including ones added later.
         </div>
         @error('buyer_scope_mode')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
     @else
@@ -81,7 +81,7 @@
         </div>
     @endif
 
-    <div class="js-buyer-list">
+    <div class="js-buyer-list uf-ticks">
         @foreach($assignableBuyers as $assignableBuyer)
             <div class="form-check">
                 <input class="form-check-input @error('buyer_ids') is-invalid @enderror"
@@ -160,8 +160,6 @@
                     });
                 }
 
-                var badges = document.querySelector('.js-buyer-badges');
-
                 function applyDepartment() {
                     // No data attribute means "always shown".
                     if (! scoped.length) { return; }
@@ -184,7 +182,9 @@
                     if (! block.hidden) { applyMode(); }
 
                     // The badges are the read-only view of the same fact, so
-                    // exactly one of the two is on screen at any moment.
+                    // exactly one of the two is on screen at any moment. Looked up
+                    // here, not once at the start: they come after this script.
+                    var badges = document.querySelector('.js-buyer-badges');
                     if (badges) { badges.hidden = ! block.hidden; }
                 }
 
@@ -205,6 +205,7 @@
 
                 applyDepartment();
                 applyMode();
+                document.addEventListener('DOMContentLoaded', applyDepartment);
             })();
         </script>
 @endonce

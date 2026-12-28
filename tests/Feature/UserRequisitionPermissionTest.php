@@ -149,7 +149,7 @@ it('keeps BOM Upload off the screen of a user outside Merchandising', function (
 
     $html = $this->actingAs($admin)->get(route('admin.users.edit', $user))->assertOk()->getContent();
 
-    expect($html)->toMatch('/class="mb-4 js-dept-only" data-departments="merchandising"\s+hidden/');
+    expect($html)->toMatch('/class="uf-toggle js-dept-only"[^>]* data-departments="merchandising"\s+hidden/');
 });
 
 it('puts the permission matrix under a collapsed Advanced permissions section with a Relevant view', function () {

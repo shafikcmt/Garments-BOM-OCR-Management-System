@@ -31,16 +31,24 @@
 
     @php
         $groupNotes = [
-            'Portal Access' => 'Extra abilities for this person, on top of their role.',
             'Production Data Entry' => 'Which production data this person enters or uploads. Each switch also opens that data\'s own page.',
         ];
     @endphp
+    <section class="uf-card" id="uf-access" aria-labelledby="ufAccessTitle">
+    <header class="uf-head">
+        <span class="uf-ico" aria-hidden="true"><i class="bi bi-toggles"></i></span>
+        <div>
+            <h2 class="uf-title" id="ufAccessTitle">Portal Access</h2>
+            <p class="uf-sub">Extra abilities for this person, on top of their role.</p>
+        </div>
+    </header>
+    <div class="uf-body">
     @foreach($rows->groupBy(fn ($t) => $t['group'] ?? 'Portal Access', true) as $group => $groupRows)
-    <section class="gx-access mb-4" aria-labelledby="portalAccessTitle{{ $loop->index }}">
-        <header class="gx-access-head">
-            <h6 id="portalAccessTitle{{ $loop->index }}" class="gx-access-title">{{ $group }}</h6>
-            <p class="gx-access-sub">{{ $groupNotes[$group] ?? 'Extra abilities for this person, on top of their role.' }}</p>
-        </header>
+    <div class="gx-access" @if($group !== 'Portal Access') role="group" aria-labelledby="portalAccessTitle{{ $loop->index }}" @endif>
+        @if($group !== 'Portal Access')
+            <h3 id="portalAccessTitle{{ $loop->index }}" class="gx-access-title">{{ $group }}</h3>
+            <p class="gx-access-sub">{{ $groupNotes[$group] ?? '' }}</p>
+        @endif
 
         <ul class="gx-access-list">
             @foreach($groupRows as $key => $toggle)
@@ -64,17 +72,19 @@
                 </li>
             @endforeach
         </ul>
-    </section>
+    </div>
     @endforeach
+    </div>
+    </section>
 
     <style>
-        .gx-access { border: 1px solid var(--gx-surface-border, #e2e8f0); border-radius: var(--gx-radius-sm, 12px); background: var(--gx-card, #fff); overflow: hidden; }
-        .gx-access-head { padding: .75rem 1rem; background: #f8fafc; border-bottom: 1px solid var(--gx-surface-border, #e2e8f0); }
-        .gx-access-title { margin: 0; font-size: .85rem; font-weight: 700; color: var(--gx-text, #1E293B); }
-        .gx-access-sub { margin: .1rem 0 0; font-size: .75rem; color: var(--gx-text-muted, #64748B); }
-        .gx-access-list { list-style: none; margin: 0; padding: 0; }
-        .gx-access-row { display: flex; align-items: center; gap: .75rem; padding: .8rem 1rem; }
-        .gx-access-row + .gx-access-row { border-top: 1px solid #f1f5f9; }
+        .gx-access + .gx-access { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--gx-row-line, #EEF2F7); }
+        .gx-access-title { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--gx-text, #1E293B); }
+        .gx-access-sub { margin: 1px 0 10px; font-size: 12.5px; color: var(--gx-text-muted, #64748B); }
+        .gx-access-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+        .gx-access-row { display: flex; align-items: center; gap: .75rem; padding: .7rem .85rem; border: 1px solid var(--gx-border, #e2e8f0); border-radius: 12px; transition: border-color .15s ease, background .15s ease; }
+        .gx-access-row:hover { border-color: var(--gx-secondary-border, #BFDBFE); }
+        .gx-access-row:has(.js-access-input:checked) { border-color: var(--gx-secondary-border, #BFDBFE); background: #f5f8ff; }
         .gx-access-label { display: flex; align-items: center; gap: .75rem; flex: 1 1 auto; min-width: 0; margin: 0; cursor: pointer; }
         .gx-access-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; background: var(--gx-secondary-bg, #DBEAFE); color: #1d4ed8; font-size: 1rem; }
         .gx-access-text { display: flex; flex-direction: column; min-width: 0; }
@@ -84,7 +94,7 @@
 
         .gx-access-switch { position: relative; flex: 0 0 auto; width: 42px; height: 24px; margin: 0; cursor: pointer; }
         .gx-access-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-        .gx-access-track { position: absolute; inset: 0; border-radius: 999px; background: #cbd5e1; transition: background .15s ease; pointer-events: none; }
+        .gx-access-track { position: absolute; inset: 0; border-radius: 999px; background: #94a3b8; transition: background .15s ease; pointer-events: none; }
         .gx-access-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .25); transition: transform .15s ease; }
         .gx-access-switch input:checked + .gx-access-track { background: var(--gx-secondary, #3B82F6); }
         .gx-access-switch input:checked + .gx-access-track::after { transform: translateX(18px); }
@@ -125,7 +135,10 @@
                 row.querySelector('.js-access-input').addEventListener('change', function (e) {
                     // A box another switched-on row still needs (e.g. the shared "view" right) stays ticked.
                     var keep = [];
-                    if (! e.target.checked) {
+                    // Read once: ticking the first box re-syncs this very switch, which
+                    // used to flip it back off halfway through a bundle of several.
+                    var on = e.target.checked;
+                    if (! on) {
                         rows.forEach(function (other) {
                             if (other !== row && other.querySelector('.js-access-input').checked) {
                                 keep = keep.concat(JSON.parse(other.dataset.permissions));
@@ -133,9 +146,9 @@
                         });
                     }
                     boxesFor(row).forEach(function (b) {
-                        if (b.disabled || b.checked === e.target.checked) { return; }
-                        if (! e.target.checked && keep.indexOf(b.dataset.permission) !== -1) { return; }
-                        b.checked = e.target.checked;
+                        if (b.disabled || b.checked === on) { return; }
+                        if (! on && keep.indexOf(b.dataset.permission) !== -1) { return; }
+                        b.checked = on;
                         b.dispatchEvent(new Event('change', { bubbles: true }));
                     });
                 });
