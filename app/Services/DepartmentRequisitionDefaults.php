@@ -57,7 +57,9 @@ final class DepartmentRequisitionDefaults
             return new self($level, null, null, null);
         }
 
-        $department = $existing?->department_role ?: RequisitionDepartmentHead::departmentOf($user);
+        // A draft or returned sheet follows its raiser's present department.
+        $department = ($existing?->isEditable() ? RequisitionReviewChain::presentDepartment($existing) : $existing?->department_role)
+            ?: RequisitionDepartmentHead::departmentOf($user);
 
         // The requester's section, not the editor's: a Store correction of
         // a Cutting sheet must not re-file it under the Store user's section.

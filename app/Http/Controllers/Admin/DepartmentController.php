@@ -114,7 +114,7 @@ class DepartmentController extends Controller
 
         DepartmentRoles::refresh();
 
-        $message = 'Department "'.trim($data['label']).'" added'.($made ? ' with '.$made.' '.Str::plural('section', $made) : '').'.';
+        $message = 'Department "'.trim($data['label']).'" added'.($made ? ' with '.$made.' '.Str::plural('section', $made) : '').'.'.$this->followHeads();
         $redirect = redirect()->route('admin.departments.index')->with('success', $message);
 
         return $skipped ? $redirect->with('info', 'Not added: '.implode(' ', $skipped)) : $redirect;
@@ -195,7 +195,16 @@ class DepartmentController extends Controller
 
         return redirect()->route('admin.departments.index')
             ->with('success', $department->label.' saved.'
-                .($withNewRole ? ' Role created for '.implode(', ', $withNewRole).'.' : ''));
+                .($withNewRole ? ' Role created for '.implode(', ', $withNewRole).'.' : '')
+                .$this->followHeads());
+    }
+
+    /** Waiting requisitions go to the heads as they are set now; says how many moved. */
+    private function followHeads(): string
+    {
+        $moved = app(\App\Services\RequisitionWorkflow::class)->followHeads(auth()->user());
+
+        return $moved > 0 ? ' '.$moved.' waiting requisition(s) sent to the right head.' : '';
     }
 
     /** A new section under a department — a new Issue Setup row, filed here. */
@@ -219,7 +228,7 @@ class DepartmentController extends Controller
             }
 
             return redirect()->route('admin.departments.index')
-                ->with('success', $made.' '.Str::plural('section', $made).' added under '.$department->label.'.');
+                ->with('success', $made.' '.Str::plural('section', $made).' added under '.$department->label.'.'.$this->followHeads());
         }
 
         // Several at once: one name per line (or separated by commas).
@@ -334,7 +343,7 @@ class DepartmentController extends Controller
         $section->update(['department_key' => null, 'head_user_id' => null, 'sort_order' => 0]);
 
         return redirect()->route('admin.departments.index')
-            ->with('success', 'Section "'.$section->name.'" removed from '.($label ?: 'its department').'. It is still available on the issue register.');
+            ->with('success', 'Section "'.$section->name.'" removed from '.($label ?: 'its department').'. It is still available on the issue register.'.$this->followHeads());
     }
 
     /**

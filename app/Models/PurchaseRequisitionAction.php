@@ -35,6 +35,8 @@ class PurchaseRequisitionAction extends Model
     public const QTY_CHANGED = 'qty_changed';
     /** The head the sheet waits for added items to it; meta.lines lists them as "added". */
     public const ITEMS_ADDED = 'items_added';
+    /** The unsigned sheet went to another head after Admin changed the user or department. */
+    public const HEAD_CHANGED = 'head_changed';
 
     /** Step 4: a department sheet went into a final sheet (or a final sheet was made from some). */
     public const MERGED = 'merged';
@@ -112,6 +114,7 @@ class PurchaseRequisitionAction extends Model
             self::CANCELLED => 'Cancelled',
             self::QTY_CHANGED => 'Quantity Changed',
             self::ITEMS_ADDED => 'Items Added',
+            self::HEAD_CHANGED => 'Sent to Another Head',
             self::MERGED => 'Merged',
             self::MERGE_RELEASED => 'Released from Final',
         ][$this->displayAction($departmentSheet)] ?? ucfirst(str_replace('_', ' ', $this->action));

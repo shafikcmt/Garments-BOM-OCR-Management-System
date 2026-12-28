@@ -525,8 +525,94 @@ class RequisitionWorkflow
 
         if ($after && (! $before || (int) $before->assignee_user_id !== (int) $after->assignee_user_id
             || $before->label !== $after->label || $before->title !== $after->title)) {
+            // Whoever it waited for before is no longer asked.
+            $this->notifier->stageActed($requisition, $cycle, $current);
             $this->notifier->stageReached($requisition, $after, $actor);
         }
+
+        return true;
+    }
+
+    /**
+     * Send the sheets still waiting for their head to the head who is set now.
+     *
+     * Called when Admin saves a user or a department. A sheet's plan is written
+     * at submit, so without this a sheet raised while the person was in the
+     * wrong department (or before the head changed) stays with the wrong head.
+     *
+     * Only the unsigned head step moves; a sheet any head has checked is left
+     * alone, and so is one that would be left with no head at all. The sheet
+     * takes its raiser's present department, unless the raiser has since moved
+     * to another section: that sheet belongs to the section it was raised for.
+     *
+     * @return int how many sheets went to another head
+     */
+    public function followHeads(?User $actor = null): int
+    {
+        $moved = 0;
+
+        $ids = PurchaseRequisition::query()
+            ->where('level', PurchaseRequisition::LEVEL_DEPARTMENT)
+            ->where('status', PurchaseRequisition::STATUS_SUBMITTED)
+            ->whereNotNull('workflow_version')
+            ->whereNotNull('current_stage')
+            ->whereNull('merged_into_id')
+            ->pluck('id');
+
+        foreach ($ids as $id) {
+            DB::transaction(function () use ($id, $actor, &$moved) {
+                // Locked and read again: the head may be approving it right now.
+                $requisition = PurchaseRequisition::query()->lockForUpdate()->find($id);
+
+                if ($requisition && $this->followHead($requisition, $actor)) {
+                    $moved++;
+                }
+            });
+        }
+
+        return $moved;
+    }
+
+    /** One sheet of followHeads(). True when it went to another head. */
+    private function followHead(PurchaseRequisition $requisition, ?User $actor): bool
+    {
+        $stage = $this->currentStage($requisition);
+
+        if ($requisition->status !== PurchaseRequisition::STATUS_SUBMITTED
+            || $stage?->status !== PurchaseRequisitionStage::STATUS_PENDING
+            || $stage->assignee_type !== RequisitionSignatureBlock::ASSIGNEE_DEPARTMENT_HEAD) {
+            return false;
+        }
+
+        $raiser = $requisition->createdBy()->first();
+        $section = $requisition->indentSection()->first() ?: $raiser?->requisitionSection;
+        $department = RequisitionReviewChain::presentDepartment($requisition);
+        $head = RequisitionReviewChain::stepsFor($raiser, $section, $department)[0]['head'] ?? null;
+
+        if (! $head || $head->id === (int) $stage->assignee_user_id) {
+            return false;
+        }
+
+        // Refused by syncSheet() too, but nothing may be written before that.
+        if ($this->problems($requisition->signatureLevel(), $raiser, $section, $department) !== []) {
+            return false;
+        }
+
+        $from = $stage->assignee_name ?: 'nobody';
+
+        $requisition->forceFill([
+            'department_role' => $department,
+            'contact' => $head->email,
+        ] + RequisitionReviewChain::onSubmit($raiser, $section, $department))->save();
+
+        $this->syncSheet($requisition, $actor);
+
+        $this->history->record($requisition, PurchaseRequisitionAction::HEAD_CHANGED, [
+            'stage' => RequisitionHistory::headStage($requisition),
+            'from' => $requisition->status,
+            'user' => $actor,
+            'comment' => 'Moved from '.$from.' to '.$head->name.', the head set for this department.',
+        ]);
 
         return true;
     }

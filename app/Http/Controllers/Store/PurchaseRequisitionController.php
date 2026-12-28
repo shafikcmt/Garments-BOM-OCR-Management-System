@@ -101,7 +101,7 @@ class PurchaseRequisitionController extends Controller
             // from another department, here on store.requisition.view, sees the
             // requisitions they raised themselves.
             ->visibleTo($request->user())
-            ->with(['indentSection', 'indentPerson', 'createdBy'])
+            ->with(['indentSection', 'indentPerson', 'createdBy', 'stages'])
             ->withCount('items')
             ->withSum('items', 'amount')
             ->withSum('items as requested_amount', PurchaseRequisition::requestedAmountAggregate())
@@ -1650,6 +1650,11 @@ class PurchaseRequisitionController extends Controller
         // draft. Decided BEFORE the update, because the status it turns on is
         // the one this save is about to overwrite.
         $isStoreCorrection = ! $requisition->isEditable();
+
+        // Its raiser may have been put in the right department since it was saved.
+        if (! $isStoreCorrection && $defaults->isDepartment()) {
+            $requisition->department_role = $defaults->department;
+        }
 
         // Where a (re)submission goes. A returned sheet goes back to the head
         // who returned it while that step still applies; a draft, or a sheet
