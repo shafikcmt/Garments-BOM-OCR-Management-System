@@ -231,11 +231,11 @@
             @if($viaPra)
                 {{-- An approver has no Booking List or Excel download: those are Supply Chain screens. --}}
                 <a href="{{ route('pra_departmental.show', $viaPra) }}">Back to PRA</a>
-                <a href="{{ route('pra_departmental.po_pdf', [$viaPra, $bookingPo]) }}">Download PDF</a>
+                <a href="{{ route('pra_departmental.po_pdf', [$viaPra, $bookingPo]) }}" target="_blank" rel="noopener">Open PDF</a>
             @else
                 <a href="{{ route('supply_chain.bookings.index') }}">Back to Booking List</a>
                 <a href="{{ route('supply_chain.bookings.download_excel', $bookingPo) }}">Download Excel</a>
-                <a href="{{ route('supply_chain.bookings.download', $bookingPo) }}">Download PDF</a>
+                <a href="{{ route('supply_chain.bookings.download', $bookingPo) }}" target="_blank" rel="noopener">Open PDF</a>
             @endif
             <button type="button" class="is-primary" onclick="window.print()">Print</button>
         </div>

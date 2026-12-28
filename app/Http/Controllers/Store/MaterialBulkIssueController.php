@@ -944,7 +944,7 @@ class MaterialBulkIssueController extends Controller
         return \Barryvdh\DomPDF\Facade\Pdf::loadView('store.material-stock.bulk-issues-pdf', [
             'issues' => $issues,
             'generatedAt' => now(),
-        ])->setPaper('a4', 'landscape')->download('bulk-issues-'.now()->format('Ymd-His').'.pdf');
+        ])->setPaper('a4', 'landscape')->stream('bulk-issues-'.now()->format('Ymd-His').'.pdf');
     }
 
     /**

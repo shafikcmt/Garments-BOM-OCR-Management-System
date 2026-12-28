@@ -1003,7 +1003,7 @@
                                     <div class="generated-po-actions">
                                         <a href="{{ route('supply_chain.bookings.show', $po) }}" class="generated-po-action" title="View"><i class="bi bi-eye" aria-hidden="true"></i><span>View</span></a>
                                         <a href="{{ route('supply_chain.bookings.print', $po) }}" target="_blank" class="generated-po-action" title="Print"><i class="bi bi-printer" aria-hidden="true"></i><span>Print</span></a>
-                                        <a href="{{ route('supply_chain.bookings.download', $po) }}" target="_blank" class="generated-po-action" title="Download PDF"><i class="bi bi-filetype-pdf" aria-hidden="true"></i><span>PDF</span></a>
+                                        <a href="{{ route('supply_chain.bookings.download', $po) }}" target="_blank" class="generated-po-action" title="Open PDF"><i class="bi bi-filetype-pdf" aria-hidden="true"></i><span>PDF</span></a>
                                         <a href="{{ route('supply_chain.bookings.download_excel', $po) }}" target="_blank" class="generated-po-action" title="Download Excel"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i><span>Excel</span></a>
                                     </div>
                                 </td>

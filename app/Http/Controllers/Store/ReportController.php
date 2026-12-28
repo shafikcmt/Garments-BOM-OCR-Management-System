@@ -59,7 +59,7 @@ class ReportController extends Controller
             'title' => StoreReportService::types()[$type] . ' Stock Report',
         ])->setPaper('a4', 'landscape');
 
-        return $pdf->download($this->filename($type, 'pdf'));
+        return $pdf->stream($this->filename($type, 'pdf'));
     }
 
     public function excel(Request $request)

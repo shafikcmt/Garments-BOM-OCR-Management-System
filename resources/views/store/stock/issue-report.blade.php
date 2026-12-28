@@ -33,15 +33,15 @@
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <a href="{{ route('store.stock.issues.report.pdf', $exportQuery) }}" class="btn btn-outline-secondary">
+                <a href="{{ route('store.stock.issues.report.pdf', $exportQuery) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                     <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
                 </a>
                 <a href="{{ route('store.stock.issues.report.excel', $exportQuery) }}" class="btn btn-outline-secondary">
                     <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Excel
                 </a>
                 {{-- Print opens the PDF itself, so what comes out of the printer
-                     is the same document the Download button gives. --}}
-                <a href="{{ route('store.stock.issues.report.pdf', $exportQuery + ['preview' => 1]) }}"
+                     is the same document the PDF button opens. --}}
+                <a href="{{ route('store.stock.issues.report.pdf', $exportQuery) }}"
                    target="_blank" rel="noopener" class="btn btn-outline-secondary">
                     <i class="bi bi-printer me-1" aria-hidden="true"></i>Print
                 </a>

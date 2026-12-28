@@ -76,8 +76,8 @@
             <a href="{{ route('store.stock.requisitions.requirement-vs-issue.excel', $query) }}" class="btn btn-outline-secondary">
                 <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Download Excel
             </a>
-            <a href="{{ route('store.stock.requisitions.requirement-vs-issue.pdf', $query) }}" class="btn btn-outline-secondary">
-                <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download PDF
+            <a href="{{ route('store.stock.requisitions.requirement-vs-issue.pdf', $query) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+                <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Open PDF
             </a>
         </x-slot:actions>
     </x-page-header>

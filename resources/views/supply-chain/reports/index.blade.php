@@ -14,7 +14,7 @@
                    copy="Ordering, PI and shipment status across every BOM line.">
         @if($canDownload)
             <x-slot:actions>
-                <a href="{{ route('supply_chain.reports.pdf', request()->query()) }}" class="btn btn-outline-danger">
+                <a href="{{ route('supply_chain.reports.pdf', request()->query()) }}" target="_blank" rel="noopener" class="btn btn-outline-danger">
                     <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF
                 </a>
                 <a href="{{ route('supply_chain.reports.excel', request()->query()) }}" class="btn btn-outline-success">

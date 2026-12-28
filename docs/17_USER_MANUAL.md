@@ -1,6 +1,6 @@
 # User Manual — Garments BOM Management System
 
-> **Status: living draft.** Updated up to 2026-12-22. Every new screen or change that users can see adds or edits a section here in the same change. When all modules are finished this file is turned into the final manual (Word / PDF). Sections marked **Not built yet** are listed at the end.
+> **Status: living draft.** Updated up to 2026-12-28. Every new screen or change that users can see adds or edits a section here in the same change. When all modules are finished this file is turned into the final manual (Word / PDF). Sections marked **Not built yet** are listed at the end.
 >
 > Written in simple English for factory and office staff. No technical words.
 
@@ -150,7 +150,7 @@ What each item on the left menu is for, in the order you use them. Some items ap
 | **Style Status** | How far each style has come, by buyer and season: material ordered, PI, paid, received, issued (sections 2.3 and 2.4). |
 | **OCR Summary** | The Contract, Material, Payment and Clearance summaries made for you, and the OCR Excel download (section 2.4a). |
 | **Analytics** | Order value, margin by buyer or season, lowest-margin styles, and how many quotations were won (section 2.4d). |
-| **Reports** | Merchandising Reports: a filtered, line-by-line view of the Merchandising columns, to preview and download as PDF or Excel. |
+| **Reports** | Merchandising Reports: a filtered, line-by-line view of the Merchandising columns, to preview, open as a PDF or download as Excel. |
 | **Store Reports** | Store's stock, receiving and issue reports, to read what has arrived and been issued. |
 | **Purchase Requisition** | Store requisitions for consumables. Shown only if you have been given the permission. |
 
@@ -215,7 +215,7 @@ Use this when a buyer asks for a price on a style and there is no order yet.
 3. **Mark Won** when the buyer accepts. **Mark Lost** needs a reason, which stays on the inquiry. When the order comes, use **Import Buyer Excel** with the same season and style so it lands on the style made here.
 4. **Cancel Inquiry** closes one the buyer withdrew. **Reopen** brings a lost or cancelled inquiry back.
 
-**Print the quotation:** after the price is recorded, press **Download Quotation PDF** on the inquiry. It is an A4 page with the company heading, quotation number, date, **Valid until**, the buyer, the style, description, estimated quantity, **unit price and estimated value**, the **terms** and three signature lines (Prepared by, Authorised by, Accepted by buyer). Before you press it:
+**Print the quotation:** after the price is recorded, press **Open Quotation PDF** on the inquiry. It is an A4 page with the company heading, quotation number, date, **Valid until**, the buyer, the style, description, estimated quantity, **unit price and estimated value**, the **terms** and three signature lines (Prepared by, Authorised by, Accepted by buyer). Before you press it:
 - Choose **Price per** piece or dozen when you record the quotation. A dozen price is also shown per piece on the page.
 - Under **Details**, in **Printed on the quotation**, type the **Payment terms**, **Delivery terms**, **Valid for (days)** and **Remarks on the quotation**. Anything left empty prints the standard text (payment and delivery "To be agreed", valid for 30 days).
 - The company name, address and logo come from the system settings, not from this screen; ask the person who looks after the server to change them.
@@ -600,7 +600,7 @@ Not built yet for samples: ordering the sample materials, sample costing and SAM
 
 Keep the style's papers with the style: tech pack, approved lab dip, PP comments, test report, buyer e-mail.
 
-**Add a document:** open the style, go to the **Documents** box. Press **Choose file** (PDF, picture, Excel, Word, PowerPoint, text or zip; up to 15 MB). Type a **Title** if you want (otherwise the file name is used) and a **Category** (pick a suggestion or type your own). Press **Add Document**.
+**Add a document:** open the style, go to the **Documents** box. Press **Choose file** (PDF, picture, Excel, Word, PowerPoint, text or zip; up to 15 MB). Type a **Title** if you want (otherwise the file name is used) and a **Category** (pick a suggestion or type your own). Press **Add Document**. For a PDF, press **View** to open it in a new tab, or **Download** to save it.
 
 **Open a document:** press **Download** on its line. **Delete** removes it for good; ask before you delete a paper others may need.
 
@@ -1070,6 +1070,17 @@ PP Qty can be typed with a unit (for example *25 yds*); only the number is used.
 
 **PRA screen look.** The PRA preview and the PRA page show the sheet with square, aligned boxes: buyer, season and the note in one box, the OCR box beside it at the same height, the Total PI Amount in a full-width bar that lines up with the table, and rows that light up when you point at them. This is only how it looks on screen; the printed PRA and the PDF keep their fixed format.
 
+### Opening, saving and printing PDFs (all departments)
+
+Every **PDF**, **Open PDF** or **PDF Preview** button opens the PDF in a new browser tab. This is the same for requisitions, reports, stock reports, bookings, purchase orders, Comparative Statements and PRAs. Your page stays open in its own tab.
+
+1. Press the PDF button. Read the PDF in the new tab.
+2. **To save it,** press the download icon at the top right of that tab.
+3. **To print it,** press the printer icon beside it.
+4. Close the tab to go back to your page.
+
+**Excel** buttons still download the file. **Print** on a requisition still opens the print window directly. An uploaded file has its own **Download** button beside **View** or **Open PDF**.
+
 ## 3b. PO Tracking (buyer POs and their PDFs)
 
 Keeps every buyer PO with its PDF in one place, instead of a separate Excel sheet and a folder of PDFs. It is a separate tracking system: nothing entered here changes a BOM, a Workspace file or an order, and nothing there changes a PO here. Only the buyer names come from the same list (**Admin > Buyers**). **Open it:** left menu, **PO Tracking**, then **Buyer POs** or **PO PDFs**.
@@ -1290,7 +1301,7 @@ The oldest requisition is kept. The items of the others are added to it, and the
 
 **Choosing a month.** Every month filter (the requisition lists, Stock Summary **From** and **To**, Requirement vs Issue **From** and **To**, the reports and Receiving, Issue and Bill Tracker lists) uses the same month picker: press the month button, then choose a month from the 12-month grid. Use the year arrows for another year. **This month**, **Last month** and **All months** are shortcuts where they apply. Where a **Prev** and **Next** button sits beside it, they move one month. Months in the future cannot be chosen. The list or report refreshes when you choose.
 
-**Stock Summary on the Purchase Requisition page.** The Store Head and Admin see a Stock Summary card above the list: totals, the filters and a chart of the top items. The item-by-item table is not shown on this page, so the requisition list comes straight after. To see every item, use the card's **Excel** or **PDF** download.
+**Stock Summary on the Purchase Requisition page.** The Store Head and Admin see a Stock Summary card above the list: totals, the filters and a chart of the top items. The item-by-item table is not shown on this page, so the requisition list comes straight after. To see every item, use the card's **Excel** or **PDF** button.
 
 **When can a Monthly requisition be submitted?** A Monthly requisition can be submitted only from the **20th to the end of each month**. A department may raise more than one Monthly requisition for the same month, but each must be submitted in this period. The Store then receives and merges them into that month's Final Requisition. If you press **Submit** outside this period, a message tells you to raise an **Individual** requisition instead. You can still **Save as Draft** on any day. An Individual requisition can be submitted on any day of the month.
 
@@ -1353,7 +1364,7 @@ If a final sheet is deleted or cancelled, its department sheets become free to m
 
 **Formulas in the Excel download.** The Excel of a requisition (single sheet, Final Requisition and Monthly Report) shows how each figure is worked out: click a cell and read its formula. **To Be Procured** (for 1 month on a Monthly sheet) = Requested - Stock in Hand + Safety Stock (no Safety Stock on an Individual sheet), never below 0; **Amount** = To Be Procured x Rate Appx.; **Qty for 2 or 3 months** = Consumption (Last Month) x 2 or x 3, plus 10%, rounded; **Rate** = Rate Appx., else the last purchase rate; **Value** = Qty x Rate; **Category Sum** and **Total** add the lines. Change a quantity in Excel and the rest follows. The first group on a Monthly sheet is headed **To Be Procured for 1 month**. (On a Section-wise tab, To Be Procured stays a plain figure because the stock there is shared out between sections.) Figures the Store alone sees are empty for everyone else, so no formula gives the stock away.
 
-**The Final Requisition by category.** The final sheet lists its items by category, the largest spend first (the same order as the **Category Summary**), with a **Category** column after **Type**. After each category a highlighted **Category Sum** row shows that category's quantity, quantity to buy and amount. **PDF** and **Excel** download the sheet as it reads. **PDF by Category** and **Excel by Category** add one page or sheet per category after it, as the Monthly Report does. Excel is set for A4 landscape, one page wide, with the table heading repeated on every page. The Excel is made for a black-and-white printer: black text on light grey headings, black borders on every cell, and no merged cells, so you can select and copy any cell. The signature boxes at the bottom run from the left edge to the right edge of the page. In the Excel each box has three lines: the caption (for example Prepared by), the name in bold italic, and the designation. The signing date is on the PDF and next to the name in the top block. Item rows are tall enough to read and write on. The page has wider side margins so the left and right borders are not cut in print, short values such as the unit (Square Feet, Kilogram) stay on one line, the labels in the top block stay on one line, and there is clear space between the last item and the signatures. The **Monthly Report** (PDF and Excel) has the same plain look: light grey headings, black text and borders, no merged cells, and the signature boxes spread edge to edge. To print a requisition straight from the screen, open it and press **Print**; it prints the same document as the **PDF** button, without saving a file first.
+**The Final Requisition by category.** The final sheet lists its items by category, the largest spend first (the same order as the **Category Summary**), with a **Category** column after **Type**. After each category a highlighted **Category Sum** row shows that category's quantity, quantity to buy and amount. **PDF** opens the sheet as it reads in a new tab, and **Excel** downloads it. **PDF by Category** and **Excel by Category** add one page or sheet per category after it, as the Monthly Report does. Excel is set for A4 landscape, one page wide, with the table heading repeated on every page. The Excel is made for a black-and-white printer: black text on light grey headings, black borders on every cell, and no merged cells, so you can select and copy any cell. The signature boxes at the bottom run from the left edge to the right edge of the page. In the Excel each box has three lines: the caption (for example Prepared by), the name in bold italic, and the designation. The signing date is on the PDF and next to the name in the top block. Item rows are tall enough to read and write on. The page has wider side margins so the left and right borders are not cut in print, short values such as the unit (Square Feet, Kilogram) stay on one line, the labels in the top block stay on one line, and there is clear space between the last item and the signatures. The **Monthly Report** (PDF and Excel) has the same plain look: light grey headings, black text and borders, no merged cells, and the signature boxes spread edge to edge. To print a requisition straight from the screen, open it and press **Print**; it prints the same document as the **PDF** button, without saving a file first.
 
 The **Category Summary** is built from the same lines, so its category amounts and total are the Final Requisition's figures. The **Monthly Report** recalculates stock across sheets, so its totals can differ slightly.
 

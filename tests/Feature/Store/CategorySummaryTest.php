@@ -38,13 +38,14 @@ it('shows each category with its amount and share of spend', function () {
     $this->actingAs($admin)->get(route('store.stock.requisitions.category-summary', ['month' => '2026-10']))
         ->assertOk()->assertSee('Chemical')->assertSee('Stationery')
         ->assertSee('400.00')->assertSee('75.0%')->assertSee('25.0%')
-        ->assertSee('Download PDF')->assertSee('Download Excel');
+        ->assertSee('Open PDF')->assertSee('Download Excel');
 });
 
-it('downloads the category summary as PDF and Excel', function () {
+it('opens the category summary PDF inline and downloads the Excel', function () {
     $admin = csSetup();
 
-    $this->actingAs($admin)->get(route('store.stock.requisitions.category-summary.pdf', ['month' => '2026-10']))->assertOk();
+    $pdf = $this->actingAs($admin)->get(route('store.stock.requisitions.category-summary.pdf', ['month' => '2026-10']))->assertOk();
+    expect($pdf->headers->get('content-disposition'))->toStartWith('inline');
     $this->actingAs($admin)->get(route('store.stock.requisitions.category-summary.excel', ['month' => '2026-10']))->assertOk();
 });
 

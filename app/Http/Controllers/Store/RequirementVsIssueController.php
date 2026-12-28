@@ -46,7 +46,7 @@ class RequirementVsIssueController extends Controller
 
         return \Barryvdh\DomPDF\Facade\Pdf::loadView('store.stock.requisitions.requirement-vs-issue-pdf', $data)
             ->setPaper('a4', 'landscape')
-            ->download($this->filename($data).'.pdf');
+            ->stream($this->filename($data).'.pdf');
     }
 
     /** @return array<string, mixed> */

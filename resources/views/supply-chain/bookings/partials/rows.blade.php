@@ -64,7 +64,7 @@
                         <ul class="dropdown-menu dropdown-menu-end booking-action-dropdown">
                             <li><a href="{{ route('supply_chain.bookings.show', $po) }}" class="dropdown-item"><i class="bi bi-eye me-2" aria-hidden="true"></i>View booking</a></li>
                             <li><a href="{{ route('supply_chain.bookings.print', $po) }}" target="_blank" class="dropdown-item"><i class="bi bi-printer me-2" aria-hidden="true"></i>Print</a></li>
-                            <li><a href="{{ route('supply_chain.bookings.download', $po) }}" target="_blank" class="dropdown-item"><i class="bi bi-filetype-pdf me-2" aria-hidden="true"></i>Download PDF</a></li>
+                            <li><a href="{{ route('supply_chain.bookings.download', $po) }}" target="_blank" class="dropdown-item"><i class="bi bi-filetype-pdf me-2" aria-hidden="true"></i>Open PDF</a></li>
                             <li><a href="{{ route('supply_chain.bookings.download_excel', $po) }}" target="_blank" class="dropdown-item"><i class="bi bi-file-earmark-excel me-2" aria-hidden="true"></i>Download Excel</a></li>
                         </ul>
                     </div>

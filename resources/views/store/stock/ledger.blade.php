@@ -42,8 +42,8 @@
                  the download said September. stock-ledger-table.js re-points
                  both after every filter change, reading each button's own href,
                  so it needs no change when one of them is re-pointed. --}}
-            <a href="{{ route('store.stock.ledger.pdf', request()->query()) }}" class="btn btn-outline-secondary" data-ledger-export>
-                <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download PDF
+            <a href="{{ route('store.stock.ledger.pdf', request()->query()) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary" data-ledger-export>
+                <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Open PDF
             </a>
             {{-- ONE Excel button, and it downloads the whole Store month:
                  Stock, Receiving and Issues as three tabs of one workbook,
