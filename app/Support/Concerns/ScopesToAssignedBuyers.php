@@ -2,6 +2,7 @@
 
 namespace App\Support\Concerns;
 
+use App\Models\Buyer;
 use App\Models\User;
 
 /**
@@ -168,6 +169,61 @@ trait ScopesToAssignedBuyers
     protected function assertBuyerAccess(?int $buyerId): void
     {
         abort_if(! $this->allowsBuyerAccess($buyerId), 403, 'This record belongs to a buyer outside your buyer access.');
+    }
+
+    /**
+     * The write guard for a SETTING kept per buyer (an address, an instruction, a PRA
+     * column), where no buyer means "every buyer". That is not an untagged record: a
+     * change there reaches buyers the user has no access to, so a confined user may
+     * read it and not change it.
+     */
+    protected function assertMayManageBuyerSetting(int|string|null $buyerId): void
+    {
+        abort_if(
+            $buyerId === null && $this->buyerScopeViewer()?->isBuyerConfined(),
+            403,
+            'Only a user with access to all buyers can change a setting for all buyers.'
+        );
+
+        $this->assertBuyerAccess($buyerId === null ? null : (int) $buyerId);
+    }
+
+    /** The buyers this viewer may pick or filter by. */
+    protected function scopedBuyersQuery()
+    {
+        $user = $this->buyerScopeViewer();
+
+        return Buyer::query()->when($user?->isBuyerConfined(), fn ($q) => $q->whereIn('buyers.id', $user->scopedBuyerIds()));
+    }
+
+    /**
+     * Narrow a table that keeps only the buyer's NAME, not its id (style budgets, sales
+     * contracts). A blank name, or one that matches no buyer, stays visible: the same
+     * rule as an untagged file.
+     */
+    protected function applyBuyerScopeToNames($query, string $column = 'buyer_name'): void
+    {
+        if (! $this->buyerScopeViewer()?->isBuyerConfined()) {
+            return;
+        }
+
+        $hidden = (clone $query)->reorder()->whereNotNull($column)->distinct()->pluck($column)
+            ->reject(fn ($name) => $this->allowsBuyerName($name))
+            ->values()->all();
+
+        if ($hidden !== []) {
+            $query->where(fn ($q) => $q->whereNull($column)->orWhereNotIn($column, $hidden));
+        }
+    }
+
+    protected function allowsBuyerName(?string $name): bool
+    {
+        return $this->allowsBuyerAccess(Buyer::idForName($name));
+    }
+
+    protected function assertBuyerNameAccess(?string $name): void
+    {
+        $this->assertBuyerAccess(Buyer::idForName($name));
     }
 
     /**

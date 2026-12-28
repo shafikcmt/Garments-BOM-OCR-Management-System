@@ -4,8 +4,8 @@
 </div>
 <div class="col-md-3">
     <label class="form-label">Buyer</label>
-    <select name="buyer_id" class="form-select">
-        <option value="">All buyers</option>
+    <select name="buyer_id" class="form-select" @required(! $canManageAllBuyers)>
+        <option value="">{{ $canManageAllBuyers ? 'All buyers' : 'Select buyer' }}</option>
         @foreach($buyers as $buyer)
             <option value="{{ $buyer->id }}" @selected((string) $column?->buyer_id === (string) $buyer->id)>{{ $buyer->buyer_name }}</option>
         @endforeach

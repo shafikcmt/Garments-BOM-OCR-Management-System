@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\BookingInstruction;
 use App\Models\Buyer;
+use App\Support\Concerns\ScopesToAssignedBuyers;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -25,9 +26,13 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  */
 class BookingInstructionController extends Controller
 {
+    use ScopesToAssignedBuyers;
+
     public function index()
     {
-        $instructions = BookingInstruction::query()
+        $visible = fn () => BookingInstruction::query()->tap(fn ($q) => $this->applyBuyerScopeToFiles($q));
+
+        $instructions = $visible()
             ->with('buyer')
             ->orderByDesc('is_default')
             ->orderBy('sort_order')
@@ -35,15 +40,16 @@ class BookingInstructionController extends Controller
             ->paginate(20);
 
         $stats = [
-            'total' => BookingInstruction::count(),
-            'default' => BookingInstruction::where('is_default', true)->count(),
-            'suggested' => BookingInstruction::where('is_default', false)->count(),
-            'active' => BookingInstruction::where('is_active', true)->count(),
+            'total' => $visible()->count(),
+            'default' => $visible()->where('is_default', true)->count(),
+            'suggested' => $visible()->where('is_default', false)->count(),
+            'active' => $visible()->where('is_active', true)->count(),
         ];
 
         return view('admin.booking-instructions.index', [
             'instructions' => $instructions,
             'stats' => $stats,
+            'canManageAllBuyers' => ! auth()->user()->isBuyerConfined(),
             'canManageDefaults' => $this->canManageDefaults(),
         ]);
     }
@@ -64,6 +70,7 @@ class BookingInstructionController extends Controller
     public function store(Request $request)
     {
         $data = $this->validatedData($request);
+        $this->assertMayManageBuyerSetting($data['buyer_id']);
         $data['created_by'] = auth()->id();
         $data['updated_by'] = auth()->id();
 
@@ -90,6 +97,7 @@ class BookingInstructionController extends Controller
         $this->authorizeTouching($bookingInstruction);
 
         $data = $this->validatedData($request);
+        $this->assertMayManageBuyerSetting($data['buyer_id']);
         $data['updated_by'] = auth()->id();
 
         $bookingInstruction->update($data);
@@ -121,6 +129,7 @@ class BookingInstructionController extends Controller
     private function buyerOptions(?int $selectedId = null)
     {
         return Buyer::query()
+            ->when(auth()->user()->isBuyerConfined(), fn ($query) => $query->whereIn('id', auth()->user()->scopedBuyerIds()))
             ->when($selectedId, fn ($query) => $query->withTrashed())
             ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $selectedId))
             ->orderBy('buyer_name')
@@ -148,6 +157,8 @@ class BookingInstructionController extends Controller
      */
     private function authorizeTouching(BookingInstruction $instruction): void
     {
+        $this->assertMayManageBuyerSetting($instruction->buyer_id);
+
         if ($instruction->is_default && ! $this->canManageDefaults()) {
             throw new AccessDeniedHttpException(
                 'Default instructions can only be changed by an administrator.'
@@ -160,10 +171,10 @@ class BookingInstructionController extends Controller
         $data = $request->validate([
             'instruction' => ['required', 'string', 'max:1000'],
             'instruction_type' => ['required', 'in:default,suggestion'],
-            'buyer_id' => ['nullable', 'integer', 'exists:buyers,id'],
+            'buyer_id' => [$request->user()->isBuyerConfined() ? 'required' : 'nullable', 'integer', 'exists:buyers,id'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
-        ]);
+        ], ['buyer_id.required' => 'Select a buyer.']);
 
         return [
             'instruction' => trim($data['instruction']),

@@ -37,6 +37,7 @@ class ExcelFileController extends Controller
         @set_time_limit(300);
 
         $user = auth()->user();
+        abort_if($excelFile->isBuyerLockedForUser($user), 403, 'This file belongs to a buyer outside your buyer access.');
         $isFileLockedForUser = $excelFile->isLockedForUser($user);
         $fileLockInfo = $this->fileLockInfo($excelFile);
 
@@ -634,6 +635,8 @@ class ExcelFileController extends Controller
      */
     public function columnValues(Request $request, ExcelFile $excelFile)
     {
+        abort_if($excelFile->isBuyerLockedForUser(auth()->user()), 403, 'This file belongs to a buyer outside your buyer access.');
+
         $data = $request->validate([
             'header_id' => ['required', 'integer'],
             'q' => ['nullable', 'string', 'max:100'],
@@ -784,7 +787,7 @@ class ExcelFileController extends Controller
         if ($excelFile->isBuyerLockedForUser($user)) {
             return redirect()
                 ->route('uploaded-files.show', $excelFile->id)
-                ->with('warning', 'This file belongs to another buyer. You can view it, but only its own buyer team can edit it.');
+                ->with('warning', 'This file belongs to another buyer. Only its own buyer team can open and edit it.');
         }
 
         // PHP silently discards every POST variable past max_input_vars (1000 by

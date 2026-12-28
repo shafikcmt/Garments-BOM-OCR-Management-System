@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\SupplyChain;
 
 use App\Http\Controllers\Controller;
-use App\Models\Buyer;
 use App\Models\BookingDeliveryDestination;
 use App\Support\Concerns\ScopesToAssignedBuyers;
 use Illuminate\Http\Request;
@@ -20,13 +19,9 @@ class BookingDestinationController extends Controller
 
     public function index(Request $request)
     {
-        $user = $request->user();
-        $confined = $user->isBuyerConfined();
-        $buyerIds = $confined ? $user->scopedBuyerIds() : [];
-
         $destinations = BookingDeliveryDestination::query()
             ->with('buyer')
-            ->when($confined, fn ($q) => $q->where(fn ($w) => $w->whereNull('buyer_id')->orWhereIn('buyer_id', $buyerIds)))
+            ->tap(fn ($q) => $this->applyBuyerScopeToFiles($q))
             ->when($request->filled('buyer_id'), fn ($q) => $q->where('buyer_id', (int) $request->input('buyer_id')))
             ->when($request->input('kind') && in_array($request->input('kind'), ['bill_to', 'ship_to'], true), fn ($q) => $q->where('kind', $request->input('kind')))
             ->orderBy('kind')
@@ -37,15 +32,15 @@ class BookingDestinationController extends Controller
 
         return view('supply-chain.destinations.index', [
             'destinations' => $destinations,
-            'buyers' => Buyer::when($confined, fn ($q) => $q->whereIn('id', $buyerIds))->orderBy('buyer_name')->get(['id', 'buyer_name']),
-            'canManageAllBuyers' => ! $confined,
+            'buyers' => $this->scopedBuyersQuery()->orderBy('buyer_name')->get(['id', 'buyer_name']),
+            'canManageAllBuyers' => ! $request->user()->isBuyerConfined(),
         ]);
     }
 
     public function store(Request $request)
     {
         $data = $this->validated($request);
-        $this->assertMayManage($data['buyer_id']);
+        $this->assertMayManageBuyerSetting($data['buyer_id']);
         BookingDeliveryDestination::create($data + ['sort_order' => 50]);
 
         return back()->with('success', 'Destination saved.');
@@ -53,9 +48,9 @@ class BookingDestinationController extends Controller
 
     public function update(Request $request, BookingDeliveryDestination $destination)
     {
-        $this->assertMayManage($destination->buyer_id);
+        $this->assertMayManageBuyerSetting($destination->buyer_id);
         $data = $this->validated($request);
-        $this->assertMayManage($data['buyer_id']);
+        $this->assertMayManageBuyerSetting($data['buyer_id']);
         $destination->update($data);
 
         return back()->with('success', 'Destination updated.');
@@ -63,18 +58,10 @@ class BookingDestinationController extends Controller
 
     public function destroy(BookingDeliveryDestination $destination)
     {
-        $this->assertMayManage($destination->buyer_id);
+        $this->assertMayManageBuyerSetting($destination->buyer_id);
         $destination->delete();
 
         return back()->with('success', 'Destination deleted.');
-    }
-
-    private function assertMayManage(int|string|null $buyerId): void
-    {
-        $buyerId = $buyerId === null ? null : (int) $buyerId;
-
-        abort_if($buyerId === null && auth()->user()->isBuyerConfined(), 403, 'Only a user with access to all buyers can change a Bill To / Ship To for all buyers.');
-        $this->assertBuyerAccess($buyerId);
     }
 
     private function validated(Request $request): array

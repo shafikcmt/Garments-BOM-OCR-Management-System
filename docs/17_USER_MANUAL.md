@@ -1193,6 +1193,8 @@ A PO that already has another PDF is marked **Has another PDF. Revised?** and is
 4. **Buyer Access:** leave **All buyers** for a person who works with every buyer. Choose **Specific buyers** only to limit them to the ones you tick.
 5. Set the user **Active** and press **Save User**.
 
+**What Specific buyers means.** A person limited to some buyers sees only those buyers' data on every department screen that works by buyer: workspace files, POs, payment requests, Bill To / Ship To, PO instructions, PRA extra columns, style budgets, the SC/LC list and the back-to-back limit, store material stock and reports. A link to another buyer's file does not open. Settings marked **All buyers** can be read but not changed (**View only**), because they reach every buyer. Files that have no buyer set stay visible to everyone. Production Reports always show every buyer.
+
 After signing in, this person lands on **Buyer POs** and has only **PO Tracking** in the menu. They can upload, enter, edit and download, and delete a PDF they uploaded while no PO uses it, but not delete or cancel a PO. Every BOM / OCR screen and file stays closed to them, even with its address. This is also true if you switch on another module for them in Portal Access: see the next lines for a person who needs both.
 
 **Who sees PO Tracking:** only users with the role **Export/Import Tracking**, and Admin. Management and other Supply Chain users do not see it in their menu and cannot open it. If one Supply Chain user needs both, keep their **Supply Chain** role and tick **PO Tracking** for that person in Portal Access.

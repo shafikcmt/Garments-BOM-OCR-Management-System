@@ -60,7 +60,7 @@
             <div class="gx-field">
                 <label class="form-label fw-semibold" for="instructionBuyer">Buyer</label>
                 <select name="buyer_id" id="instructionBuyer" class="form-select @error('buyer_id') is-invalid @enderror">
-                    <option value="">All buyers (global)</option>
+                    <option value="">{{ auth()->user()->isBuyerConfined() ? 'Select buyer' : 'All buyers (global)' }}</option>
                     @foreach($buyers ?? [] as $buyer)
                         <option value="{{ $buyer->id }}" @selected((int) old('buyer_id', $instruction->buyer_id ?? 0) === (int) $buyer->id)>
                             {{ $buyer->buyer_name }}
