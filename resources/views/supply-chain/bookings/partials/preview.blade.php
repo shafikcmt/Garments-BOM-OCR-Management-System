@@ -1244,7 +1244,7 @@
                         <td>{{ $bookingData['consignee'] ?? '' }}</td>
                         <th>Delivery / Ship To</th>
                         <td>@if($deliveryDestinationName)<strong>{{ $deliveryDestinationName }}</strong>
-@endif{{ $deliveryDestinationDetails }}</td>
+@endif{{ \App\Support\BookingFormat::shipToDetails($deliveryDestinationName, $deliveryDestinationDetails) }}</td>
                     @else
                         <td colspan="3">{{ $bookingData['consignee'] ?? '' }}</td>
                     @endif
