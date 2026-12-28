@@ -11,10 +11,12 @@
         $groupQtyTotal = $row->booking_group_qty_total ?? null;
         $displayQty = $groupCount > 1 && $groupQtyTotal !== null ? $groupQtyTotal : $qtyValue;
         $groupItems = collect($row->booking_group_items ?? [])->filter()->unique()->values();
+        $groupStyles = collect($row->booking_group_styles ?? [$preview['style_name'] ?? null])->filter()->values();
         $ppTotal = (float) ($row->booking_group_pp_total ?? 0);
         if ($isApplied && $po && !empty($po->booking_data['items'])) {
             $groupCount = count($po->booking_data['items']);
             $groupItems = collect($po->booking_data['items'])->pluck('item_name')->filter()->unique()->values();
+            $groupStyles = collect($po->booking_data['items'])->pluck('style_order')->filter()->unique()->values()->whenEmpty(fn () => $groupStyles);
             $displayQty = $po->qty !== null && $po->qty !== '' ? $po->qty : $displayQty;
             $ppTotal = collect($po->booking_data['items'])->sum(fn ($item) => \App\Support\PpQty::number($item['pp_qty'] ?? null));
         }
@@ -37,8 +39,8 @@
             <div class="fw-semibold">{{ $preview['vendor_name'] ?? '-' }}</div>
         </td>
         <td class="item-cell">
-            <div class="fw-bold text-slate-900">{{ $groupItems->isNotEmpty() ? $groupItems->take(3)->implode(', ') : ($preview['item_name'] ?? '-') }}</div>
-            <div class="text-muted small">Style: {{ $preview['style_name'] ?? '-' }}</div>
+            <div class="fw-bold text-slate-900">{{ $groupItems->isNotEmpty() ? $groupItems->take(3)->implode(', ') . ($groupItems->count() > 3 ? ' +' . ($groupItems->count() - 3) . ' more' : '') : ($preview['item_name'] ?? '-') }}</div>
+            <div class="text-muted small">{{ $groupStyles->count() > 1 ? 'Styles' : 'Style' }}: {{ $groupStyles->take(5)->implode(', ') ?: '-' }}{{ $groupStyles->count() > 5 ? ' +' . ($groupStyles->count() - 5) . ' more' : '' }}</div>
         </td>
         {{-- po-num: right-aligned with tabular figures, so quantities line up
              digit-for-digit down the column. --}}

@@ -66,7 +66,9 @@ class BookingController extends Controller
             ? \App\Models\BookingDraft::where('user_id', auth()->id())->whereNotNull('row_ids')->latest('updated_at')->limit(50)->get()
             : collect();
 
-        return view('supply-chain.bookings.index', compact('pendingRows', 'generatedPos', 'filterOptions', 'drafts'));
+        $orderedRowNumbers = $this->alreadyOrderedRowNumbers($request);
+
+        return view('supply-chain.bookings.index', compact('pendingRows', 'generatedPos', 'filterOptions', 'drafts', 'orderedRowNumbers'));
     }
 
     public function data(Request $request)
@@ -1687,6 +1689,7 @@ class BookingController extends Controller
     {
         $wanted = array_values(array_unique(array_merge(
             $this->headerIdsForGroup('item'),
+            $this->headerIdsForGroup('style'),
             $this->headerIdsForGroup('qty'),
             // Booking Qty is the Materials Ordered column (bookingQtyValueFor()
             // reads it first) and is NOT part of the 'qty' group, so without it
@@ -1705,6 +1708,7 @@ class BookingController extends Controller
             }
 
             $items = [];
+            $styles = [];
             $qty = 0.0;
             $ppQty = 0.0;
 
@@ -1713,10 +1717,14 @@ class BookingController extends Controller
                     ->whereIn('id', $chunk)
                     ->with(['cells' => fn ($cells) => $cells->whereIn('header_id', $wanted ?: [0])->with('header')])
                     ->get(['id'])
-                    ->each(function (ExcelRow $member) use (&$items, &$qty, &$ppQty) {
+                    ->each(function (ExcelRow $member) use (&$items, &$styles, &$qty, &$ppQty) {
                         $item = $this->valueFor($member, 'item');
                         if ($item !== null && trim($item) !== '') {
                             $items[$this->normalize($item)] = trim($item);
+                        }
+                        $style = trim((string) $this->valueFor($member, 'style'));
+                        if ($style !== '') {
+                            $styles[mb_strtolower($style)] = $style;
                         }
                         $qty += (float) ($this->numericValue($this->bookingQtyValueFor($member)) ?? 0);
                         $ppQty += \App\Support\PpQty::number($this->valueFor($member, 'pp_qty'));
@@ -1725,6 +1733,7 @@ class BookingController extends Controller
 
             $row->booking_group_count = count($members);
             $row->booking_group_items = array_values($items);
+            $row->booking_group_styles = array_values($styles);
             $row->booking_group_qty_total = $qty;
             $row->booking_group_pp_total = $ppQty;
         }
@@ -1764,6 +1773,31 @@ class BookingController extends Controller
     {
         return collect(explode(',', (string) $request->input('row_ids', '')))
             ->map(fn ($id) => (int) trim($id))->filter(fn ($id) => $id > 0)->unique()->take(300)->values()->all();
+    }
+
+    /**
+     * Work Sheet row numbers sent from the Workspace that the pending list leaves out
+     * because they already carry a Material PO Number or PO Date. The page names them,
+     * so a style that is not listed is never missing without a reason.
+     *
+     * @return list<int>
+     */
+    protected function alreadyOrderedRowNumbers(Request $request): array
+    {
+        $rowIds = $this->requestedRowIds($request);
+
+        if ($rowIds === []) {
+            return [];
+        }
+
+        $sent = ExcelRow::query()->whereHas('excelFile')->whereIn('excel_rows.id', $rowIds);
+        $this->applyBuyerScope($sent);
+        $this->applyHasBookingSourceData($sent);
+
+        $listed = $this->buildPendingRowsQuery(new Request(['row_ids' => implode(',', $rowIds)]))->pluck('id');
+
+        return $sent->whereNotIn('excel_rows.id', $listed)->orderBy('row_number')
+            ->pluck('row_number')->map(fn ($n) => (int) $n)->all();
     }
 
     protected function buildPendingRowsQuery(Request $request)
@@ -2217,21 +2251,28 @@ class BookingController extends Controller
         // Coarse narrowing must follow the same scheme as bookingGroupKey(): when a SAP
         // Code drives the group, narrow by vendor + SAP Code (styles/buyers may differ);
         // otherwise keep the legacy buyer/season/ihod/vendor narrowing.
+        // Each value is matched in every spelling the group key treats as the same.
+        $narrow = function (string $group, $value) use ($query) {
+            if ($this->normalize($value) !== '') {
+                $this->applyCellFilter($query, $group, [$value]);
+            }
+        };
+
         if ($this->groupMode() === self::GROUP_MODE_STRICT) {
             foreach (['buyer' => 'buyer_name', 'season' => 'season_name', 'ihod' => 'ihod', 'vendor' => 'vendor_name', 'sap_code' => 'sap_code'] as $group => $field) {
-                $this->applyCellFilter($query, $group, $rowData[$field] ?? null);
+                $narrow($group, $rowData[$field] ?? null);
             }
         } elseif (trim((string) ($rowData['sap_code'] ?? '')) !== '') {
-            $this->applyCellFilter($query, 'vendor', $rowData['vendor_name'] ?? null);
-            $this->applyCellFilter($query, 'sap_code', $rowData['sap_code'] ?? null);
+            $narrow('vendor', $rowData['vendor_name'] ?? null);
+            $narrow('sap_code', $rowData['sap_code'] ?? null);
         } elseif (trim((string) ($rowData['vendor_name'] ?? '')) === '' && trim((string) ($rowData['item_name'] ?? '')) !== '') {
             // Item-wise with no vendor: same item name (the key also checks description).
-            $this->applyCellFilter($query, 'item', $rowData['item_name']);
+            $narrow('item', $rowData['item_name']);
         } else {
-            $this->applyCellFilter($query, 'buyer', $rowData['buyer_name'] ?? null);
-            $this->applyCellFilter($query, 'season', $rowData['season_name'] ?? null);
-            $this->applyCellFilter($query, 'ihod', $rowData['ihod'] ?? null);
-            $this->applyCellFilter($query, 'vendor', $rowData['vendor_name'] ?? null);
+            $narrow('buyer', $rowData['buyer_name'] ?? null);
+            $narrow('season', $rowData['season_name'] ?? null);
+            $narrow('ihod', $rowData['ihod'] ?? null);
+            $narrow('vendor', $rowData['vendor_name'] ?? null);
         }
 
         // The list was filtered (style, colour, size ...): book only the rows the user saw
@@ -2530,9 +2571,10 @@ class BookingController extends Controller
 
     protected function applyCellFilter($query, string $group, $value): void
     {
-        // Several picked values (Excel-style filter): the row must match ANY of them exactly.
+        // Several picked values (Excel-style filter): the row must match ANY of them,
+        // however the sheet spells it (see storedSpellings()).
         if (is_array($value)) {
-            $values = collect($value)->map(fn ($v) => mb_strtolower(trim((string) $v)))->filter(fn ($v) => $v !== '')->unique()->values()->all();
+            $values = collect($value)->map(fn ($v) => trim((string) $v))->filter(fn ($v) => $v !== '')->unique()->values()->all();
 
             if (empty($values)) {
                 return;
@@ -2545,9 +2587,10 @@ class BookingController extends Controller
                 return;
             }
 
-            $query->whereHas('cells', function ($cellQuery) use ($headerIds, $values) {
-                $cellQuery->whereIn('header_id', $headerIds)
-                    ->whereRaw('LOWER(TRIM(value)) IN (' . implode(',', array_fill(0, count($values), '?')) . ')', $values);
+            $spellings = $this->storedSpellings($headerIds, $values);
+
+            $query->whereHas('cells', function ($cellQuery) use ($headerIds, $spellings) {
+                $cellQuery->whereIn('header_id', $headerIds)->whereIn('value', $spellings);
             });
 
             return;
@@ -2572,6 +2615,35 @@ class BookingController extends Controller
             $cellQuery->whereIn('header_id', $headerIds)
                 ->whereRaw('LOWER(value) LIKE ?', ['%' . $value . '%']);
         });
+    }
+
+    /**
+     * Every way the sheets write the picked values, exactly as stored.
+     *
+     * dropdownOptions() offers "Avery Dennison", "Avery  Dennison" and "AVERY
+     * DENNISON." as ONE choice, and bookingGroupKey() books them as one vendor, both
+     * through normalize(). Matching the picked text itself found only one of the
+     * spellings, so the styles typed the other way were missing from the list and
+     * from the PO. A value with no letters or digits normalizes to nothing and is
+     * matched as typed.
+     *
+     * @param  list<int>  $headerIds
+     * @param  list<string>  $values
+     * @return list<string>
+     */
+    protected function storedSpellings(array $headerIds, array $values): array
+    {
+        $keyOf = fn ($value) => $this->normalize($value) ?: '=' . mb_strtolower(trim((string) $value));
+        $wanted = collect($values)->map($keyOf)->flip();
+
+        return ExcelCell::query()
+            ->whereIn('header_id', $headerIds)
+            ->whereNotNull('value')
+            ->distinct()
+            ->pluck('value')
+            ->filter(fn ($stored) => $wanted->has($keyOf($stored)))
+            ->values()
+            ->all();
     }
 
     /**

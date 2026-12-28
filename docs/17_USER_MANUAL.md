@@ -239,7 +239,7 @@ Merchandising and Admin work inquiries for the buyers they hold. Management can 
 
 **Find empty cells with (Blank).** In every Workspace column's list, **(Blank)** appears at the top when some of the rows in view have nothing in that column. Tick it and press **Apply** to see only the rows where that column is empty (for example, PI numbers not yet filled). You can tick **(Blank)** together with other values to see both. A cell with only spaces counts as blank. **(Blank)** is not shown while you type in the box to narrow the list.
 
-**Book a PO from your Workspace filter.** Filter the Workspace (search, vendor, style, colour ticks and so on) until only the rows you want are left. A green **Book PO for these N row(s)** button then appears next to **Clear filters** (Supply Chain and Admin, up to 300 rows). Press it: PO Generate opens with only those rows, a blue note says so, and the booking preview and the generated PO use only those rows. Press **Show all orders** in the note to go back to the normal list.
+**Book a PO from your Workspace filter.** Filter the Workspace (search, vendor, style, colour ticks and so on) until only the rows you want are left. A green **Book PO for these N row(s)** button then appears next to **Clear filters** (Supply Chain and Admin, up to 300 rows). Press it: PO Generate opens with only those rows, a blue note says so, and the booking preview and the generated PO use only those rows. If some of those rows already have a **Material PO Number** or **PO Date**, they cannot be booked again; a yellow note gives their row numbers. Press **Show all orders** in the note to go back to the normal list.
 
 **Messages on PO Generate.** Messages such as *Nothing to book: Materials to be Ordered is 0...* now pop up in the top-right corner of the screen, above everything, wherever you have scrolled. Good news closes by itself after a few seconds; problems stay about nine seconds. Press the **x** to close one early, or point at it to keep it open.
 
@@ -773,7 +773,11 @@ It shows every material line of your buyers' orders, from booking to arrival. Th
 - Rows with a **SAP Code**: the same vendor and the same SAP Code (styles and buyers may differ).
 - Rows without a SAP Code: the same buyer, season, IHOD (ship date) and vendor.
 
-The row shows how many source rows it holds, up to three of their items, and the total quantity (the stored **Materials to be Ordered** figures). A row that already has a PO is never merged.
+The row shows how many source rows it holds, up to three of their items, every style on the booking (up to five, then *+2 more*), and the total quantity (the stored **Materials to be Ordered** figures). A row that already has a PO is never merged.
+
+**Same vendor, typed differently.** A vendor typed with an extra space, a line break, a full stop or in capitals (*Avery Dennison*, *AVERY  DENNISON.*) counts as one vendor. The filters, the list, the preview and the PO bring all its rows, for every buyer. A really different name (*Avery Dennison BD*) is still another vendor. The same goes for the other list filters.
+
+**Two styles with different ship dates.** Without a SAP Code they are two bookings, so they show as two rows. To put them on one PO, tick both rows and press **Preview Selected**.
 
 **Rows per page.** The list shows 25 bookings per page. Use **Rows** next to the search box to show 50 or 100. The total at the bottom counts bookings, not source rows, and a booking never appears on two pages.
 
