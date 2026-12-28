@@ -21,9 +21,7 @@
         .head-block .value { width: 30%; }
 
         /* Short values stay on one line. */
-        .report-table .w-uom { width: 5.2%; }
         .report-table td.one-line { white-space: nowrap; }
-        .report-table .w-type { width: 4.4%; }
 
         /* Room between the last item and the signatures. */
         .sign { margin-top: 48px; }
