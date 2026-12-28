@@ -717,6 +717,11 @@
                         <span><i class="bi bi-funnel me-1" aria-hidden="true"></i>Showing only the {{ $workspaceRowIds->count() }} Workspace row(s) you filtered. The booking preview and the PO use only these rows.</span>
                         <a href="{{ route('supply_chain.bookings.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Show all orders</a>
                     </div>
+                    @if(! empty($orderedRowNumbers))
+                        <div class="alert alert-warning py-2 mb-3">
+                            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ count($orderedRowNumbers) }} of these row(s) are not listed because they already have a Material PO Number or PO Date in the Workspace: row {{ implode(', ', array_slice($orderedRowNumbers, 0, 20)) }}{{ count($orderedRowNumbers) > 20 ? ' and more' : '' }}.
+                        </div>
+                    @endif
                 @endif
                 <div class="row g-3 align-items-end">
                     <div class="col-md-3">
