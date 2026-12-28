@@ -727,7 +727,7 @@
     .booking-format-preview-box.bf-web .bf-web-chip-strong { background:#0f2a5c; border-color:#0f2a5c; color:#fff; }
     .booking-format-preview-box.bf-web .bf-web-summary-hint { margin-left:auto; font-size:12px; color:#64748b; }
     .booking-format-preview-box.bf-web .bf-info-table th, .booking-format-preview-box.bf-web .bf-consignee-table th { display:flex; align-items:center; }
-    .booking-format-preview-box.bf-web .bf-info-table td, .booking-format-preview-box.bf-web .bf-consignee-table td { display:flex; align-items:center; min-height:36px; }
+    .booking-format-preview-box.bf-web .bf-info-table td, .booking-format-preview-box.bf-web .bf-consignee-table td { display:flex; align-items:center; height:auto; min-height:36px; }
     .booking-format-preview-box.bf-web .bf-consignee-table td { display:block; }
     .booking-format-preview-box.bf-web .bf-info-table td:empty::before { content:'-'; color:#94a3b8; }
     .booking-format-preview-box.bf-web .bf-info-table td.bf-info-blank::before { content:none; }
