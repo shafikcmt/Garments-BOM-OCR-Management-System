@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Schema;
 
 class Buyer extends Model
 {
@@ -38,6 +39,42 @@ class Buyer extends Model
     public function scopeInactive($query)
     {
         return $query->where('is_active', false);
+    }
+
+    /**
+     * The buyer a free-text name on a sheet or PO means, or null.
+     *
+     * Exact name first, ignoring case; then ignoring spaces and punctuation too,
+     * so "Ann-Taylor" on a sheet finds the buyer saved as "Ann Taylor". The loose
+     * match is used only when it points to one buyer. Deleted buyers count: their
+     * names are still on live POs.
+     */
+    public static function idForName(?string $name): ?int
+    {
+        $name = trim((string) $name);
+
+        if ($name === '' || ! Schema::hasTable('buyers')) {
+            return null;
+        }
+
+        // whereLike() ignores case on MySQL and PostgreSQL alike. % and _ are
+        // escaped because this is equality, not a pattern.
+        $id = static::withTrashed()->whereLike('buyer_name', addcslashes($name, '%_\\'))->value('id');
+
+        if ($id !== null) {
+            return (int) $id;
+        }
+
+        $key = fn (?string $value): string => preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower((string) $value));
+
+        if ($key($name) === '') {
+            return null;
+        }
+
+        $matches = static::withTrashed()->get(['id', 'buyer_name'])
+            ->filter(fn (self $buyer) => $key($buyer->buyer_name) === $key($name));
+
+        return $matches->count() === 1 ? (int) $matches->first()->id : null;
     }
 
     /*

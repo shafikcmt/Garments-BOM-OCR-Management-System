@@ -27,16 +27,19 @@
     $deliveryDestinationDetails = trim((string) ($bookingData['delivery_destination_details'] ?? ''));
     $hasDeliveryDestination = $deliveryDestinationName !== '' || $deliveryDestinationDetails !== '';
     // Destinations for this buyer, plus the ones open to every buyer.
-    $destBuyerId = null;
-    $destBuyerName = trim((string) ($bookingData['buyer'] ?? ''));
-    if ($destBuyerName !== '' && \Illuminate\Support\Facades\Schema::hasTable('buyers')) {
-        $destBuyerId = \App\Models\Buyer::withTrashed()->whereLike('buyer_name', addcslashes($destBuyerName, '%_\\'))->value('id');
-    }
+    $destBuyerId = ($bookingPo->excelFile?->buyer_id ?? null) ?: \App\Models\Buyer::idForName($bookingData['buyer'] ?? null);
+    // A place saved here belongs to this buyer; with no matching buyer it is open to all.
+    $destBuyerName = $destBuyerId ? (\App\Models\Buyer::withTrashed()->whereKey($destBuyerId)->value('buyer_name') ?? '') : 'all buyers';
     $deliveryDestinationOptions = collect($deliveryDestinationOptions ?? [])->filter(
         fn ($d) => empty($d->buyer_id) || (int) $d->buyer_id === (int) $destBuyerId
             || (string) ($bookingData['delivery_destination_id'] ?? '') === (string) $d->id
     )->values();
     $billToOptions = $deliveryDestinationOptions->where('kind', 'bill_to')->values();
+    // Show which saved Bill To the box holds now (textareas post CRLF line ends).
+    $plainAddress = fn ($text) => trim(str_replace("\r\n", "\n", (string) $text));
+    $currentBillTo = $plainAddress($bookingData['consignee'] ?? '');
+    $selectedBillToId = $currentBillTo === '' ? null
+        : ($billToOptions->sortBy(fn ($d) => $d->buyer_id ? 0 : 1)->first(fn ($d) => $plainAddress($d->details) === $currentBillTo)?->id);
     $deliveryDestinationOptions = $deliveryDestinationOptions->where('kind', '!=', 'bill_to')->values();
     $incotermOptions = \App\Models\SupplierOption::names('incoterm');
     $shipModeOptions = \App\Models\SupplierOption::names('ship_mode');
@@ -945,7 +948,7 @@
                         <select class="form-select mb-2 bf-bill-select" aria-label="Choose a saved Bill To">
                             <option value="">Choose a saved Bill To (optional)</option>
                             @foreach($billToOptions as $bill)
-                                <option value="{{ $bill->id }}" data-details="{{ $bill->details }}">{{ $bill->title }}</option>
+                                <option value="{{ $bill->id }}" data-details="{{ $bill->details }}" @selected($bill->id === $selectedBillToId)>{{ $bill->title }}</option>
                             @endforeach
                         </select>
                     @endif

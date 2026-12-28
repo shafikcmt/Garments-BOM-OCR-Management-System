@@ -7,7 +7,7 @@
                 <option value="{{ $buyer->id }}" @selected((string) old('buyer_id', $destination->buyer_id ?? '') === (string) $buyer->id)>{{ $buyer->buyer_name }}</option>
             @endforeach
         </select>
-        <div class="form-text">Pick a buyer to show this destination only on that buyer's bookings.</div>
+        <div class="form-text">A new PO starts with the buyer's own Bill To. If the buyer has none, it uses the first Bill To for all buyers.</div>
         @error('buyer_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-6">
@@ -18,7 +18,7 @@
         </select>
     </div>
     <div class="col-md-8">
-        <label class="form-label">Destination Title <span class="text-danger">*</span></label>
+        <label class="form-label">Title <span class="text-danger">*</span></label>
         <input type="text" name="title" class="form-control @error('title') is-invalid @enderror"
                value="{{ old('title', $destination->title ?? '') }}"
                placeholder="Factory / warehouse / buyer nominated delivery place">
@@ -37,7 +37,7 @@
     </div>
 
     <div class="col-12">
-        <label class="form-label">Delivery / Ship To Details <span class="text-danger">*</span></label>
+        <label class="form-label">Address / Details <span class="text-danger">*</span></label>
         <textarea name="details" rows="6" class="form-control @error('details') is-invalid @enderror"
                   placeholder="Full delivery address, contact person, phone, BIN/TIN or applicable condition">{{ old('details', $destination->details ?? '') }}</textarea>
         @error('details')

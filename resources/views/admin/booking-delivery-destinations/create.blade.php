@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('title', 'Add Delivery Destination')
+@section('title', 'Add Bill To / Ship To')
 
 @section('content')
 <div class="container-fluid">
     <x-breadcrumb :items="[
         ['label' => 'Admin', 'url' => route('admin.dashboard')],
         ['label' => 'Booking Setup'],
-        ['label' => 'Add Delivery Destination'],
+        ['label' => 'Add Bill To / Ship To'],
     ]" />
 
     <div class="app-hero-card p-4 mb-4">
@@ -16,7 +16,7 @@
                 <span class="app-stat-icon" style="width:46px;height:46px;border-radius:15px;font-size:20px;"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
                 <div>
                     <div class="app-hero-eyebrow">Admin / Booking Setup</div>
-                    <h3 class="app-hero-title mb-0">Add Delivery Destination</h3>
+                    <h3 class="app-hero-title mb-0">Add Bill To / Ship To</h3>
                 </div>
             </div>
             <a href="{{ route('admin.booking-delivery-destinations.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
@@ -31,7 +31,7 @@
                 @csrf
                 @include('admin.booking-delivery-destinations._form')
                 <div class="d-flex gap-2 mt-4">
-                    <button type="submit" class="btn btn-primary px-4"><i class="bi bi-save me-1" aria-hidden="true"></i>Save Destination</button>
+                    <button type="submit" class="btn btn-primary px-4"><i class="bi bi-save me-1" aria-hidden="true"></i>Save</button>
                     <a href="{{ route('admin.booking-delivery-destinations.index') }}" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>

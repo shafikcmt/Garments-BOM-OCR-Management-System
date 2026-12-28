@@ -3464,6 +3464,11 @@ class BookingController extends Controller
         $styleList = collect($items)->pluck('style_order')->filter()->unique()->take(3)->implode(', ');
         $itemTypeList = collect($items)->pluck('item_type')->filter()->unique()->take(3)->implode(', ');
 
+        // Bill To / Ship To come from the saved list for this buyer.
+        $buyerId = $this->instructionBuyerIdForBooking($bookingPo);
+        $billTo = BookingDeliveryDestination::defaultBillTo($buyerId);
+        $shipTo = BookingDeliveryDestination::defaultShipTo($buyerId);
+
         return [
             'to' => $supplier?->display_name ?: ($bookingPo->vendor_name ?: '[Supplier company name]'),
             'date' => optional($bookingPo->generated_at ?: now())->dmy(),
@@ -3483,15 +3488,12 @@ class BookingController extends Controller
             'ship_mode' => $supplier?->ship_mode ?: '',
             'order_style_no' => $styleList ?: ($bookingPo->style_name ?: '[Order or style no]'),
             'tolerance' => $tolerancePercent ? $tolerancePercent . '% - no shortage' : '3% - no shortage',
-            'consignee' => "Humana Apparels Private Limited
-Momin Nagar, Gorai, Mirzapur, Tangail - 1941, Bangladesh
-Attn: Robin / Ashif Contact: +8801992371918 / +8801914650402
-BIN: 005635381-0406 TIN: 780096271681",
-            'delivery_destination_id' => '',
-            'delivery_destination_name' => '',
-            'delivery_destination_details' => '',
+            'consignee' => $billTo?->details ?? '',
+            'delivery_destination_id' => $shipTo ? (string) $shipTo->id : '',
+            'delivery_destination_name' => $shipTo?->title ?? '',
+            'delivery_destination_details' => $shipTo?->details ?? '',
             'items' => $items,
-            'notes' => $this->defaultInstructionTexts($this->instructionBuyerIdForBooking($bookingPo)),
+            'notes' => $this->defaultInstructionTexts($buyerId),
             'best_regards' => optional($bookingPo->generatedBy)->name ?: optional(auth()->user())->name ?: '[Supply-chain user]',
         ];
     }
@@ -3582,6 +3584,14 @@ BIN: 005635381-0406 TIN: 780096271681",
         $bookingPo = $this->refreshBookingPoQtyFromSource($bookingPo);
         $defaults = $this->defaultBookingData($bookingPo->loadMissing('generatedBy'));
         $stored = $bookingPo->booking_data ?: [];
+
+        // A saved PO keeps the Ship To it was made with: one saved later for the
+        // buyer must not appear on a PO that is already issued.
+        if ($stored !== []) {
+            $defaults['delivery_destination_id'] = '';
+            $defaults['delivery_destination_name'] = '';
+            $defaults['delivery_destination_details'] = '';
+        }
 
         $data = array_replace_recursive($defaults, $stored);
 
@@ -3889,21 +3899,7 @@ BIN: 005635381-0406 TIN: 780096271681",
             }
         }
 
-        $buyerName = trim((string) ($bookingData['buyer'] ?? $bookingPo?->buyer_name ?? ''));
-
-        if ($buyerName === '' || ! Schema::hasTable('buyers')) {
-            return null;
-        }
-
-        // whereLike() compiles to ILIKE on PostgreSQL and LIKE on MySQL, so the
-        // match is case-insensitive on both. No wildcards are wanted here — this
-        // is exact equality, ignoring case — so any % or _ the free-text name
-        // happens to carry is escaped rather than left to act as a pattern.
-        $buyerId = Buyer::withTrashed()
-            ->whereLike('buyer_name', addcslashes($buyerName, '%_\\'))
-            ->value('id');
-
-        return $buyerId === null ? null : (int) $buyerId;
+        return Buyer::idForName($bookingData['buyer'] ?? $bookingPo?->buyer_name);
     }
 
     /**
