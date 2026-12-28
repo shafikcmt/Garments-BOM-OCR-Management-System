@@ -66,9 +66,9 @@ class BookingController extends Controller
             ? \App\Models\BookingDraft::where('user_id', auth()->id())->whereNotNull('row_ids')->latest('updated_at')->limit(50)->get()
             : collect();
 
-        $orderedRowNumbers = $this->alreadyOrderedRowNumbers($request);
+        $orderedRows = $this->alreadyOrderedRows($this->requestedRowIds($request));
 
-        return view('supply-chain.bookings.index', compact('pendingRows', 'generatedPos', 'filterOptions', 'drafts', 'orderedRowNumbers'));
+        return view('supply-chain.bookings.index', compact('pendingRows', 'generatedPos', 'filterOptions', 'drafts', 'orderedRows'));
     }
 
     public function data(Request $request)
@@ -1776,28 +1776,124 @@ class BookingController extends Controller
     }
 
     /**
-     * Work Sheet row numbers sent from the Workspace that the pending list leaves out
-     * because they already carry a Material PO Number or PO Date. The page names them,
-     * so a style that is not listed is never missing without a reason.
+     * Rows sent from the Workspace that the pending list leaves out because they already
+     * carry a Material PO Number or PO Date, each with the PO it is on.
      *
-     * @return list<int>
+     * A row can carry a number without being a line of that PO: duplicating a Work Sheet
+     * row copies its PO number, and the cell can be typed. Such a row (`on_po` false) was
+     * never ordered, so it may be moved back to pending. `on_po` is null for an old PO
+     * that did not record its source rows: nothing can be said, so nothing is offered.
+     *
+     * @param  list<int>  $rowIds
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
      */
-    protected function alreadyOrderedRowNumbers(Request $request): array
+    protected function alreadyOrderedRows(array $rowIds): \Illuminate\Support\Collection
     {
-        $rowIds = $this->requestedRowIds($request);
-
         if ($rowIds === []) {
-            return [];
+            return collect();
         }
 
-        $sent = ExcelRow::query()->whereHas('excelFile')->whereIn('excel_rows.id', $rowIds);
+        $sent = ExcelRow::query()->with(['excelFile', 'cells.header', 'bookingPo'])
+            ->whereHas('excelFile')->whereIn('excel_rows.id', $rowIds);
         $this->applyBuyerScope($sent);
         $this->applyHasBookingSourceData($sent);
 
         $listed = $this->buildPendingRowsQuery(new Request(['row_ids' => implode(',', $rowIds)]))->pluck('id');
+        $rows = $sent->whereNotIn('excel_rows.id', $listed)->orderBy('excel_file_id')->orderBy('row_number')->get();
 
-        return $sent->whereNotIn('excel_rows.id', $listed)->orderBy('row_number')
-            ->pluck('row_number')->map(fn ($n) => (int) $n)->all();
+        if ($rows->isEmpty()) {
+            return collect();
+        }
+
+        $poNoOf = $rows->mapWithKeys(function (ExcelRow $row) {
+            $poNo = trim((string) $this->valueFor($row, 'po_no'));
+
+            return [$row->id => $this->hasRealPoNumber($poNo) ? $poNo : ''];
+        });
+        $posByNo = BookingPo::query()->whereIn('po_no', $poNoOf->filter()->unique()->values()->all())->get()
+            ->keyBy(fn (BookingPo $po) => mb_strtolower(trim((string) $po->po_no)));
+
+        $visiblePos = BookingPo::query()->whereIn('id', $posByNo->pluck('id')->merge($rows->pluck('bookingPo.id'))->filter()->unique()->all());
+        $this->applyBuyerScope($visiblePos);
+        $visiblePoIds = $visiblePos->pluck('id')->flip();
+
+        $used = \App\Models\PaymentRequestItem::whereIn('excel_row_id', $rows->pluck('id'))->pluck('excel_row_id')
+            ->merge(\App\Models\MaterialReceiving::whereIn('excel_row_id', $rows->pluck('id'))->pluck('excel_row_id'))
+            ->map(fn ($id) => (int) $id)->flip();
+        $user = auth()->user();
+
+        return $rows->map(function (ExcelRow $row) use ($poNoOf, $posByNo, $visiblePoIds, $used, $user) {
+            $po = $row->bookingPo ?: $posByNo->get(mb_strtolower($poNoOf[$row->id]));
+            $onPo = $row->bookingPo ? true : ($po ? $this->poHoldsRow($po, $row->id) : false);
+
+            return [
+                'id' => $row->id,
+                'row_number' => (int) $row->row_number,
+                'style' => $this->valueFor($row, 'style'),
+                'item' => $this->valueFor($row, 'item'),
+                'po_no' => $row->bookingPo?->po_no ?: $poNoOf[$row->id],
+                'po_exists' => (bool) $po,
+                'po_link_id' => $po && $visiblePoIds->has($po->id) ? $po->id : null,
+                'on_po' => $onPo,
+                'releasable' => $onPo === false
+                    && ! ($po->booking_data['admin_control']['locked'] ?? false)
+                    && ! $used->has($row->id)
+                    && $user !== null
+                    && ! $row->excelFile->isLockedForUser($user)
+                    && ! $row->excelFile->isBuyerLockedForUser($user),
+            ];
+        })->values();
+    }
+
+    /** Is this source row a line of the PO? Null when the PO did not record its source rows. */
+    protected function poHoldsRow(BookingPo $po, int $rowId): ?bool
+    {
+        if ((int) $po->excel_row_id === $rowId) {
+            return true;
+        }
+
+        $lines = collect($po->booking_data['items'] ?? [])->map(fn ($item) => $this->sourceRowIdsOfLine((array) $item));
+
+        if ($lines->contains(fn (array $ids) => in_array($rowId, $ids, true))) {
+            return true;
+        }
+
+        return $lines->isEmpty() || $lines->contains([]) ? null : false;
+    }
+
+    /** Clear the PO number and date of rows that carry them without being on that PO. */
+    public function releaseRows(Request $request)
+    {
+        $request->validate(['rows' => ['required', 'string', 'max:5000']]);
+        $asked = collect(explode(',', (string) $request->input('rows')))
+            ->map(fn ($id) => (int) trim($id))->filter(fn ($id) => $id > 0)->unique()->take(300)->values()->all();
+
+        $released = DB::transaction(function () use ($asked) {
+            ExcelRow::query()->whereIn('id', $asked)->lockForUpdate()->get(['id']);
+
+            // Checked again here, never trusted from the page.
+            $ids = $this->alreadyOrderedRows($asked)->where('releasable', true)->pluck('id')->all();
+            $headers = ExcelHeader::query()
+                ->whereIn('id', array_merge($this->headerIdsForGroup('po_no'), $this->headerIdsForGroup('po_date')))->get();
+            $rows = ExcelRow::query()->whereIn('id', $ids)->get();
+            $batchId = (string) Str::uuid();
+
+            foreach ($rows as $row) {
+                foreach ($headers as $header) {
+                    $this->writeWorkspaceCell($row, $header, '', $batchId);
+                }
+            }
+            $this->refreshWorkspaceStatus($rows);
+
+            return $rows->count();
+        });
+
+        return back()->with(
+            $released ? 'success' : 'warning',
+            $released
+                ? $released . ' row(s) moved back to pending. You can book them now.'
+                : 'No row was moved. These rows are on a PO or cannot be changed.'
+        );
     }
 
     protected function buildPendingRowsQuery(Request $request)

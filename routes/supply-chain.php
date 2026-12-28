@@ -75,6 +75,7 @@ Route::prefix('supply-chain')
         Route::post('/booking-generate/batch-preview', [BookingController::class, 'batchPreview'])->name('bookings.batch_preview');
         Route::post('/booking-generate/batch-generate', [BookingController::class, 'batchGenerate'])->name('bookings.batch_generate');
         Route::post('/booking-generate/bulk-complete', [BookingController::class, 'bulkComplete'])->name('bookings.bulk_complete');
+        Route::post('/booking-generate/release-rows', [BookingController::class, 'releaseRows'])->name('bookings.release_rows');
         Route::post('/booking-generate/{excelRow}/preview', [BookingController::class, 'preview'])->name('bookings.preview');
         Route::post('/booking-generate/{excelRow}', [BookingController::class, 'generate'])->name('bookings.generate');
         Route::post('/booking-generate/po/{bookingPo}/regenerate-preview', [BookingController::class, 'regeneratePreview'])->name('bookings.regenerate_preview');
