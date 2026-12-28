@@ -1927,7 +1927,11 @@ Reading buyer PO PDFs of a layout the system does not know yet, and scanned ones
 5. Switch **Active** off to block an account. The system asks you to confirm when you do this on Edit User.
 6. Press **Save User** (or **Save Changes** on Edit User). The bar stays at the bottom, so you do not need to scroll down.
 
-On **Edit User**, the **Password** card is below the form and is saved on its own: press **Set Password**, or **Send Password Reset Email** to let the person choose one.
+**The lower cards, in short:**
+
+- **Requisition approval route** shows the steps with names: the person, then the head who checks, then the Store. It changes at once when you change the department, role or section. **Section Head checks first** (Admin only) is optional; leave it on *No section* for most people.
+- **Additional permissions** shows how many permissions come from the role, how many are extra, and which modules the person can already use. Press **Open Advanced permissions** to see or change the full list, and **Hide the list** to close it.
+- **Password** (Edit User only) is below the form and is saved on its own, not with **Save Changes**. Choose one way: type a new password twice (or press **Suggest a password**) and press **Set Password**, or press **Send Password Reset Email** to let the person choose one. Two marks turn green when the password is long enough and both boxes are the same.
 
 **If a new user is not saved (Admin, Users, Create User).** When something is missing or wrong (for example the password is blank, the email is already used, or the department or role is not chosen), the same page opens again with a red box at the top, "The user was not saved", listing each problem, and the field concerned is marked in red with its message. Fix the points listed and press **Save User** again. Nothing is created until the form is accepted.
 

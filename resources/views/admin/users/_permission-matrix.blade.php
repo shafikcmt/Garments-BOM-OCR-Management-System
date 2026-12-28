@@ -69,9 +69,17 @@
 @endphp
 
 <details class="gx-adv" @if($readonly || $errors->any() || $directCount > 0) open @endif>
+    {{-- The answer first (what this person can do now), the full list behind a button. --}}
     <summary class="gx-adv-summary">
-        <span class="gx-adv-title"><i class="bi bi-chevron-right gx-adv-caret" aria-hidden="true"></i>Advanced permissions</span>
-        <span class="gx-adv-count js-adv-count">From role: {{ $fromRoleCount }} · Extra granted: {{ $directCount }}</span>
+        <span class="gx-adv-figures js-adv-count">
+            <span class="gx-adv-figure"><b class="js-adv-role">{{ $fromRoleCount }}</b> from the role</span>
+            <span class="gx-adv-figure is-extra"><b class="js-adv-extra">{{ $directCount }}</b> extra for this person</span>
+        </span>
+        <span class="gx-adv-has js-adv-has"></span>
+        <span class="gx-adv-open">
+            <i class="bi bi-chevron-right gx-adv-caret" aria-hidden="true"></i>
+            <span class="gx-adv-when-shut">{{ $readonly ? 'Show' : 'Open' }} Advanced permissions</span><span class="gx-adv-when-open">Hide the list</span>
+        </span>
     </summary>
 
 <div class="gx-perm" data-role-permissions='@json($rolePermissions)' data-department-modules='@json(\App\Support\DepartmentModules::map())'>
@@ -202,11 +210,20 @@
     .gx-adv { border: 1px solid var(--gx-surface-border, #e2e8f0); border-radius: var(--gx-radius-sm, 10px); background: var(--gx-card, #fff); }
     .gx-adv-summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem 1rem; cursor: pointer; list-style: none; }
     .gx-adv-summary::-webkit-details-marker { display: none; }
-    .gx-adv-title { font-size: .86rem; font-weight: 600; color: var(--gx-text, #1E293B); }
-    .gx-adv-caret { display: inline-block; margin-right: .45rem; font-size: .7rem; color: #94a3b8; transition: transform .12s ease; }
+    .gx-adv-summary { flex-wrap: wrap; padding: 12px 14px; }
+    .gx-adv-figures { display: flex; flex-wrap: wrap; gap: 8px; }
+    .gx-adv-figure { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border-radius: 10px; background: #f1f5f9; color: #475569; font-size: calc(12.5px * var(--uf-k, 1)); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .gx-adv-figure b { font-size: calc(17px * var(--uf-k, 1)); font-weight: 800; color: var(--gx-text, #1E293B); }
+    .gx-adv-figure.is-extra { background: #eaf1ff; color: var(--gx-secondary-700, #1D4ED8); } .gx-adv-figure.is-extra b { color: inherit; }
+    .gx-adv-has { flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; font-size: calc(12.5px * var(--uf-k, 1)); color: var(--gx-text-muted, #64748B); }
+    .gx-adv-has span { padding: 3px 10px; border: 1px solid var(--gx-border, #e2e8f0); border-radius: 999px; background: #fff; color: #334155; font-weight: 600; }
+    .gx-adv-open { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: 1px solid var(--gx-secondary, #2563EB); border-radius: 10px; color: var(--gx-secondary-700, #1D4ED8); font-size: calc(13px * var(--uf-k, 1)); font-weight: 700; white-space: nowrap; }
+    .gx-adv-summary:hover .gx-adv-open { background: #eaf1ff; }
+    .gx-adv-summary:focus-visible { outline: 2px solid var(--gx-secondary, #2563EB); outline-offset: 2px; border-radius: 10px; }
+    .gx-adv-caret { display: inline-block; font-size: .7rem; transition: transform .12s ease; }
     .gx-adv[open] .gx-adv-caret { transform: rotate(90deg); }
-    .gx-adv-count { font-size: .74rem; color: var(--gx-text-muted, #64748B); font-variant-numeric: tabular-nums; }
-    .gx-adv > .gx-perm { padding: 0 1rem 1rem; }
+    .gx-adv-when-open, .gx-adv[open] .gx-adv-when-shut { display: none; } .gx-adv[open] .gx-adv-when-open { display: inline; }
+    .gx-adv > .gx-perm { padding: 14px; border-top: 1px solid var(--gx-row-line, #EEF2F7); }
 
     /* ------------------------------------------------------------------
      * Permission matrix. Colours are the app's own tokens: slate for what
@@ -502,8 +519,19 @@
             var all = boxes(matrix);
             var role = all.filter(function (b) { return b.disabled && b.checked; }).length;
             var direct = all.filter(function (b) { return ! b.disabled && b.checked; }).length;
-            var out = document.querySelector('.js-adv-count');
-            if (out) { out.textContent = 'From role: ' + role + ' \u00b7 Extra granted: ' + direct; }
+            document.querySelector('.js-adv-role').textContent = role;
+            document.querySelector('.js-adv-extra').textContent = direct;
+
+            // The modules this person reaches, by name.
+            var has = document.querySelector('.js-adv-has');
+            has.textContent = '';
+            cards.forEach(function (card) {
+                if (! boxes(card).some(function (b) { return b.checked; })) { return; }
+                var tag = document.createElement('span');
+                tag.textContent = card.querySelector('.gx-perm-module').textContent;
+                has.appendChild(tag);
+            });
+            if (! has.children.length) { has.textContent = 'Nothing yet. Choose a role, or open the list.'; }
         }
 
         function refresh() {

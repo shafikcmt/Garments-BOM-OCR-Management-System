@@ -53,17 +53,25 @@
 
 <style>
     .gx-route-body { display: grid; gap: .6rem; }
-    .gx-route-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
-    .gx-route-step { display: inline-flex; flex-direction: column; padding: .35rem .7rem; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; line-height: 1.25; }
-    .gx-route-step small { font-size: .66rem; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; font-weight: 600; }
-    .gx-route-step span { font-size: .84rem; font-weight: 600; color: var(--gx-text, #1E293B); }
-    .gx-route-step.is-head { border-color: var(--gx-secondary-border, #BFDBFE); background: var(--gx-secondary-bg, #DBEAFE); }
-    .gx-route-step.is-missing span { color: #b45309; }
-    .gx-route-arrow { color: #94a3b8; font-size: .9rem; }
-    .gx-route-note { font-size: .78rem; color: var(--gx-text-muted, #64748B); }
+    .gx-route-flow { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; }
+    .gx-route-step { flex: 1 1 0; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid var(--gx-border, #e2e8f0); border-radius: 12px; background: #fff; line-height: 1.3; }
+    .gx-route-step.is-head { border-color: var(--gx-secondary-border, #BFDBFE); background: #f0f5ff; }
+    .gx-route-dot { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: #f1f5f9; color: #475569; font-size: calc(15px * var(--uf-k, 1)); font-weight: 700; }
+    .is-head .gx-route-dot { background: var(--gx-secondary, #2563EB); color: #fff; font-size: calc(13px * var(--uf-k, 1)); }
+    .is-store .gx-route-dot { background: #e8f6ee; color: #0b6b4a; }
+    .gx-route-text { min-width: 0; }
+    .gx-route-text small { display: block; font-size: calc(11.5px * var(--uf-k, 1)); font-weight: 600; color: var(--gx-text-muted, #64748B); }
+    .gx-route-text b { display: block; font-size: calc(14px * var(--uf-k, 1)); font-weight: 700; color: var(--gx-text, #1E293B); overflow-wrap: anywhere; }
+    .gx-route-text em { display: block; font-style: normal; font-size: calc(12px * var(--uf-k, 1)); color: var(--gx-text-muted, #64748B); }
+    .gx-route-arrow { flex: 0 0 34px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 15px; }
+    @media (max-width: 767.98px) {
+        .gx-route-flow { flex-direction: column; }
+        .gx-route-arrow { flex-basis: 26px; } .gx-route-arrow i { transform: rotate(90deg); }
+    }
+    .gx-route-note { font-size: calc(12.5px * var(--uf-k, 1)); color: var(--gx-text-muted, #64748B); }
     .gx-route-note.is-warning { color: #b45309; }
-    .gx-route-heads { font-size: .78rem; color: var(--gx-text, #1E293B); }
-    .gx-route-link { font-size: .78rem; font-weight: 600; text-decoration: none; }
+    .gx-route-heads { font-size: calc(12.5px * var(--uf-k, 1)); color: var(--gx-text, #1E293B); }
+    .gx-route-link { font-size: calc(12.5px * var(--uf-k, 1)); font-weight: 600; text-decoration: none; }
 </style>
 
 <script>
@@ -76,23 +84,37 @@
         var note = box.querySelector('.js-route-note');
         var roleSelect = document.querySelector('.js-role');
 
-        function step(label, text, cls) {
-            var li = document.createElement('li');
-            li.className = 'gx-route-step ' + (cls || '');
-            var small = document.createElement('small');
-            small.textContent = label;
-            var span = document.createElement('span');
-            span.textContent = text;
-            li.appendChild(small);
-            li.appendChild(span);
+        function el(tag, cls, text) {
+            var node = document.createElement(tag);
+            if (cls) { node.className = cls; }
+            if (text) { node.textContent = text; }
+            return node;
+        }
+
+        function initials(name) {
+            var parts = name.split(/\s+/).filter(Boolean);
+            return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+        }
+
+        // icon: a Bootstrap icon name, or nothing to show the person's initials.
+        function step(label, text, cls, icon, under) {
+            var li = el('li', 'gx-route-step ' + (cls || ''));
+            var dot = el('span', 'gx-route-dot', icon ? '' : initials(text));
+            dot.setAttribute('aria-hidden', 'true');
+            if (icon) { dot.appendChild(el('i', 'bi ' + icon)); }
+            var body = el('span', 'gx-route-text');
+            body.appendChild(el('small', '', label));
+            body.appendChild(el('b', '', text));
+            if (under) { body.appendChild(el('em', '', under)); }
+            li.appendChild(dot);
+            li.appendChild(body);
             return li;
         }
 
         function arrow() {
-            var li = document.createElement('li');
-            li.className = 'gx-route-arrow';
+            var li = el('li', 'gx-route-arrow');
             li.setAttribute('aria-hidden', 'true');
-            li.textContent = '→';
+            li.appendChild(el('i', 'bi bi-arrow-right'));
             return li;
         }
 
@@ -117,8 +139,8 @@
                 return;
             }
 
-            var me = step('Raised by', 'This person');
-            var store = step('Then', 'Store');
+            var me = step('Raised by', 'This person', '', 'bi-person');
+            var store = step('Then', 'Store', 'is-store', 'bi-box-seam');
 
             // A role mapped to no department has no heads at all.
             if (! department || department === 'other') {
@@ -127,7 +149,7 @@
             }
 
             if (data.storeSide.indexOf(department) !== -1) {
-                render([me, step('Then', 'Store Head')], 'A Store or Management user raises the final requisition. It has no department head step.');
+                render([me, step('Then', 'Store Head', 'is-store', 'bi-box-seam')], 'A Store or Management user raises the final requisition. It has no department head step.');
                 return;
             }
 
@@ -161,9 +183,9 @@
             var head = null;
 
             if (sectionHead && sectionHead.id !== data.selfId) {
-                head = step('Section Head', sectionHead.name + ' \u00b7 ' + section.name, 'is-head');
+                head = step('Section Head', sectionHead.name, 'is-head', '', section.name);
             } else if (departmentHead && departmentHead.id !== data.selfId) {
-                head = step('Department Head', departmentHead.name + ' \u00b7 ' + dept.label, 'is-head');
+                head = step('Department Head', departmentHead.name, 'is-head', '', dept.label);
             }
 
             // A Section Head's own requisition goes straight to the Store.

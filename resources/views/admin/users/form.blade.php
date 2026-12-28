@@ -103,7 +103,7 @@
 {{-- 2. Department and role --}}
 <section class="uf-card" id="uf-role" aria-labelledby="ufRoleTitle">
     <header class="uf-head">
-        <span class="uf-ico" aria-hidden="true"><i class="bi bi-diagram-3"></i></span>
+        <span class="uf-ico is-violet" aria-hidden="true"><i class="bi bi-diagram-3"></i></span>
         <div>
             <h2 class="uf-title" id="ufRoleTitle">Department and role</h2>
             <p class="uf-sub">
@@ -223,7 +223,7 @@
 @if($showBuyers)
     <section class="uf-card uf-buyers" id="uf-buyers" aria-labelledby="ufBuyersTitle">
         <header class="uf-head">
-            <span class="uf-ico" aria-hidden="true"><i class="bi bi-tags"></i></span>
+            <span class="uf-ico is-amber" aria-hidden="true"><i class="bi bi-tags"></i></span>
             <div>
                 <h2 class="uf-title" id="ufBuyersTitle">Buyers</h2>
                 <p class="uf-sub">Which buyers' files this person works on.</p>
@@ -262,13 +262,13 @@
 {{-- 5. Requisition approval --}}
 <section class="uf-card" id="uf-requisition" aria-labelledby="ufRequisitionTitle">
     <header class="uf-head">
-        <span class="uf-ico" aria-hidden="true"><i class="bi bi-signpost-split"></i></span>
+        <span class="uf-ico is-teal" aria-hidden="true"><i class="bi bi-signpost-split"></i></span>
         <div>
             <h2 class="uf-title" id="ufRequisitionTitle">Requisition approval route</h2>
             <p class="uf-sub">Who checks this person's requisitions, from their department, role and section.</p>
         </div>
     </header>
-    <div class="uf-body">
+    <div class="uf-body {{ $scope->isSuperAdmin() ? 'uf-split' : '' }}">
         @include('admin.users._requisition-route')
         @if($scope->isSuperAdmin())
             @include('admin.users._requisition-section')
@@ -283,7 +283,7 @@
      can never be posted apart. --}}
 <section class="uf-card" id="uf-permissions" aria-labelledby="ufPermissionsTitle">
     <header class="uf-head">
-        <span class="uf-ico" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+        <span class="uf-ico is-green" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
         <div>
             <h2 class="uf-title" id="ufPermissionsTitle">Additional permissions</h2>
             <p class="uf-sub">

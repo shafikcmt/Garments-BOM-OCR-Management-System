@@ -162,7 +162,7 @@ it('puts the permission matrix under a collapsed Advanced permissions section wi
 
     expect($html)->toContain('Advanced permissions')
         ->toContain('data-filter="relevant"')
-        ->toContain('From role:')
+        ->toContain('from the role')
         // collapsed: nothing granted directly and no errors
         ->not->toMatch('/<details class="gx-adv"\s+open/');
 });
