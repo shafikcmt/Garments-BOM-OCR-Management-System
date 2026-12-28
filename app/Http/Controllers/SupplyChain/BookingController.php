@@ -3948,6 +3948,10 @@ class BookingController extends Controller
             'details' => ['required', 'string', 'max:2000'],
         ]);
 
+        // Without a buyer the place would open to every buyer's PO.
+        abort_if(empty($data['buyer_id']) && $request->user()->isBuyerConfined(), 403, 'This buyer is not in the Buyers list yet. Ask Admin to add it first.');
+        $this->assertBuyerAccess(isset($data['buyer_id']) ? (int) $data['buyer_id'] : null);
+
         $destination = BookingDeliveryDestination::create([
             'buyer_id' => $data['buyer_id'] ?? null,
             'kind' => $data['kind'] ?? 'ship_to',
@@ -3990,7 +3994,7 @@ class BookingController extends Controller
             ->whereKey($destinationId)
             ->first();
 
-        if (! $destination) {
+        if (! $destination || ! $this->allowsBuyerAccess($destination->buyer_id === null ? null : (int) $destination->buyer_id)) {
             return $data;
         }
 

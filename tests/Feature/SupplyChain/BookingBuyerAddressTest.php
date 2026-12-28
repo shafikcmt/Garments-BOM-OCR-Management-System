@@ -127,3 +127,43 @@ it('does not add a Ship To saved later to a PO that already exists', function ()
     $this->actingAs(addrUser())->withoutVite()->get(route('supply_chain.bookings.print', $po))
         ->assertOk()->assertDontSee('Later Warehouse');
 });
+
+it('shows a user limited to some buyers only those buyers places', function () {
+    $ann = Buyer::create(['buyer_code' => 'AT', 'buyer_name' => 'Ann Taylor', 'is_active' => true]);
+    $hugo = Buyer::create(['buyer_code' => 'HB', 'buyer_name' => 'Hugo Boss', 'is_active' => true]);
+    $annPlace = addrPlace('bill_to', 'Ann HQ', $ann->id);
+    $hugoPlace = addrPlace('bill_to', 'Boss HQ', $hugo->id);
+    $shared = BookingDeliveryDestination::where('kind', 'bill_to')->whereNull('buyer_id')->sole();
+
+    $user = addrUser();
+    $user->update(['buyer_scope_mode' => \App\Support\BuyerScope::MODE_SPECIFIC]);
+    $user->buyers()->sync([$ann->id]);
+    $user = $user->fresh();
+    $form = ['kind' => 'bill_to', 'title' => 'Changed', 'details' => 'Changed'];
+
+    foreach ([[], ['buyer_id' => $hugo->id]] as $filter) {
+        $this->actingAs($user)->withoutVite()->get(route('supply_chain.destinations.index', $filter))
+            ->assertOk()->assertDontSee('Boss HQ')->assertDontSee('Hugo Boss');
+    }
+    $this->get(route('supply_chain.destinations.index'))->assertSee('Ann HQ')->assertSee('View only')
+        ->assertDontSee(route('supply_chain.destinations.destroy', $shared).'"', false);
+
+    // Another buyer's place and the all-buyers place cannot be changed by address either.
+    foreach ([$hugoPlace, $shared] as $place) {
+        $this->put(route('supply_chain.destinations.update', $place), $form + ['buyer_id' => $ann->id])->assertForbidden();
+        $this->delete(route('supply_chain.destinations.destroy', $place))->assertForbidden();
+    }
+    $this->post(route('supply_chain.destinations.store'), $form + ['buyer_id' => $hugo->id])->assertForbidden();
+    $this->post(route('supply_chain.destinations.store'), $form)->assertSessionHasErrors('buyer_id');
+    $this->put(route('supply_chain.destinations.update', $annPlace), $form + ['buyer_id' => $hugo->id])->assertForbidden();
+    $this->postJson(route('supply_chain.bookings.destinations.store'), $form + ['buyer_id' => $hugo->id])->assertForbidden();
+    $this->postJson(route('supply_chain.bookings.destinations.store'), $form)->assertForbidden();
+
+    // Their own buyer still works.
+    $this->put(route('supply_chain.destinations.update', $annPlace), $form + ['buyer_id' => $ann->id])->assertRedirect();
+    expect($annPlace->fresh()->title)->toBe('Changed')
+        ->and(BookingDeliveryDestination::where('title', 'Changed')->count())->toBe(1);
+
+    // A user with access to all buyers still sees everything.
+    $this->actingAs(addrUser())->get(route('supply_chain.destinations.index'))->assertSee('Boss HQ')->assertDontSee('View only');
+});
