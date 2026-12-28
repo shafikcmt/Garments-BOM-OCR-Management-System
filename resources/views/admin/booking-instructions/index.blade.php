@@ -137,6 +137,8 @@
                                         {{-- Still listed, because Supply Chain needs to know what already
                                              prints on a PO — but a default is an administrator's to change. --}}
                                         <span class="text-muted small">Admin only</span>
+                                    @elseif(! $instruction->buyer_id && ! $canManageAllBuyers)
+                                        <span class="text-muted small">View only</span>
                                     @else
                                         <div class="d-flex gap-2">
                                             <a href="{{ route('admin.booking-instructions.edit', $instruction) }}" class="btn btn-sm btn-outline-warning"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit</a>

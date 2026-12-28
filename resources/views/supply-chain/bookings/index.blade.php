@@ -1947,7 +1947,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 wrap.querySelector('.bf-nd-title').value = '';
                 wrap.removeAttribute('open');
-                showAlert('Saved for this buyer.');
+                showAlert(wrap.dataset.buyerId ? 'Saved for this buyer.' : 'Saved for all buyers.');
             } catch (error) {
                 showAlert(error.message, 'danger');
             } finally {

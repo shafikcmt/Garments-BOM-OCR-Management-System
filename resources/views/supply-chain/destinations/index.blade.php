@@ -27,12 +27,13 @@
                 @csrf
                 <div class="col-md-3">
                     <label class="form-label">Buyer</label>
-                    <select name="buyer_id" class="form-select">
-                        <option value="">All buyers</option>
+                    <select name="buyer_id" class="form-select @error('buyer_id') is-invalid @enderror" @required(! $canManageAllBuyers)>
+                        <option value="">{{ $canManageAllBuyers ? 'All buyers' : 'Select buyer' }}</option>
                         @foreach($buyers as $buyer)
                             <option value="{{ $buyer->id }}" @selected((string) old('buyer_id') === (string) $buyer->id)>{{ $buyer->buyer_name }}</option>
                         @endforeach
                     </select>
+                    @error('buyer_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">Type</label>
@@ -92,6 +93,7 @@
                                 <td class="fw-semibold">{{ $d->title }}</td>
                                 <td class="small text-muted">{!! nl2br(e(\Illuminate\Support\Str::limit($d->details, 200))) !!}</td>
                                 <td>
+                                    @if($d->buyer_id || $canManageAllBuyers)
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="collapse" data-bs-target="#dest-edit-{{ $d->id }}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit</button>
                                         <form method="POST" action="{{ route('supply_chain.destinations.destroy', $d) }}" data-confirm-message="Delete this destination?">
@@ -99,15 +101,19 @@
                                             <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                                         </form>
                                     </div>
+                                    @else
+                                        <span class="text-muted small">View only</span>
+                                    @endif
                                 </td>
                             </tr>
+                            @if($d->buyer_id || $canManageAllBuyers)
                             <tr class="collapse" id="dest-edit-{{ $d->id }}">
                                 <td colspan="5">
                                     <form method="POST" action="{{ route('supply_chain.destinations.update', $d) }}" class="row g-2">
                                         @csrf @method('PUT')
                                         <div class="col-md-3">
                                             <select name="buyer_id" class="form-select form-select-sm">
-                                                <option value="">All buyers</option>
+                                                @if($canManageAllBuyers)<option value="">All buyers</option>@endif
                                                 @foreach($buyers as $buyer)
                                                     <option value="{{ $buyer->id }}" @selected($d->buyer_id === $buyer->id)>{{ $buyer->buyer_name }}</option>
                                                 @endforeach
@@ -125,6 +131,7 @@
                                     </form>
                                 </td>
                             </tr>
+                            @endif
                         @empty
                             <tr><td colspan="5" class="text-center text-muted py-4">No Bill To / Ship To saved yet.</td></tr>
                         @endforelse

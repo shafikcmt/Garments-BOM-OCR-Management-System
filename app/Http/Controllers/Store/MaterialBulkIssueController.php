@@ -154,6 +154,7 @@ class MaterialBulkIssueController extends Controller
     public function edit(Request $request, MaterialBulkIssue $materialBulkIssue)
     {
         abort_unless($request->user()?->can('store.edit'), 403);
+        $this->assertBuyerAccessVia($materialBulkIssue);
 
         return view('store.material-stock.bulk-issue-form', $this->formData() + [
             'editing' => true,
@@ -175,7 +176,7 @@ class MaterialBulkIssueController extends Controller
             'requisitions' => MaterialRequisition::whereIn('status', [
                 MaterialRequisition::STATUS_PENDING,
                 MaterialRequisition::STATUS_APPROVED,
-            ])->latest('id')->get(),
+            ])->tap(fn ($query) => $this->applyBuyerScope($query))->latest('id')->get(),
             // Standard production sections for the Indent Section dropdown (no
             // master table exists — see config/stock.php).
             'sections' => config('stock.indent_sections', []),
@@ -362,6 +363,8 @@ class MaterialBulkIssueController extends Controller
      */
     public function poItems(BookingPo $bookingPo)
     {
+        $this->assertBuyerAccessVia($bookingPo);
+
         if ($bookingPo->excelFile && $bookingPo->excelFile->isLockedForUser(auth()->user())) {
             return response()->json(['locked' => true], 423);
         }
@@ -413,7 +416,7 @@ class MaterialBulkIssueController extends Controller
         $pairs = $pairs->reject(function (array $pair) {
             $file = $pair['po']->excelFile;
 
-            return $file && $file->isLockedForUser(auth()->user());
+            return $file && ($file->isLockedForUser(auth()->user()) || $file->isBuyerLockedForUser(auth()->user()));
         })->values();
 
         $prefill = $this->rowPrefill($pairs->pluck('row.id'));
@@ -570,6 +573,8 @@ class MaterialBulkIssueController extends Controller
      */
     public function poDetails(BookingPo $bookingPo)
     {
+        $this->assertBuyerAccessVia($bookingPo);
+
         if ($bookingPo->excelFile && $bookingPo->excelFile->isLockedForUser(auth()->user())) {
             return response()->json(['locked' => true], 423);
         }
@@ -652,7 +657,11 @@ class MaterialBulkIssueController extends Controller
         // usually one.
         $pos = BookingPo::with('excelFile')->findMany(array_unique($rowPoIds))->keyBy('id');
 
+        $this->assertRequisitionAccess($validated['material_requisition_id'] ?? null);
+
         foreach ($pos as $po) {
+            $this->assertBuyerAccessVia($po);
+
             if ($po->excelFile && $po->excelFile->isLockedForUser(auth()->user())) {
                 return back()->with('warning', 'PO '.$po->po_no.': this file/style is locked. Stock entry is not allowed.');
             }
@@ -763,6 +772,8 @@ class MaterialBulkIssueController extends Controller
      */
     public function show(MaterialBulkIssue $materialBulkIssue)
     {
+        $this->assertBuyerAccessVia($materialBulkIssue);
+
         return response()->json([
             'id' => $materialBulkIssue->id,
             'booking_po_id' => $materialBulkIssue->booking_po_id,
@@ -804,6 +815,7 @@ class MaterialBulkIssueController extends Controller
     public function update(Request $request, MaterialBulkIssue $materialBulkIssue)
     {
         $this->authorizeCorrection('store.edit');
+        $this->assertBuyerAccessVia($materialBulkIssue);
 
         $validated = $this->validateIssue($request);
 
@@ -831,6 +843,8 @@ class MaterialBulkIssueController extends Controller
         }
 
         $po = BookingPo::with('excelFile')->findOrFail($validated['booking_po_id']);
+        $this->assertBuyerAccessVia($po);
+        $this->assertRequisitionAccess($validated['material_requisition_id'] ?? null);
         if ($po->excelFile && $po->excelFile->isLockedForUser(auth()->user())) {
             return back()->with('warning', 'This file/style is locked. Stock entry is not allowed.');
         }
@@ -870,6 +884,7 @@ class MaterialBulkIssueController extends Controller
     public function destroy(MaterialBulkIssue $materialBulkIssue)
     {
         $this->authorizeCorrection('store.delete');
+        $this->assertBuyerAccessVia($materialBulkIssue);
 
         $materialBulkIssue->delete();
 
@@ -969,6 +984,14 @@ class MaterialBulkIssueController extends Controller
         $this->assertBuyerAccessForIssues($issues);
 
         return $issues;
+    }
+
+    /** An issue may not close a requisition of a buyer this user has no access to. */
+    private function assertRequisitionAccess(?int $requisitionId): void
+    {
+        if ($requisitionId) {
+            $this->assertBuyerAccessVia(MaterialRequisition::find($requisitionId));
+        }
     }
 
     /**

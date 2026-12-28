@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BookingPo;
 use App\Models\StyleBudget;
+use App\Support\Concerns\ScopesToAssignedBuyers;
 use Illuminate\Http\Request;
 
 /**
@@ -13,16 +14,21 @@ use Illuminate\Http\Request;
  */
 class StyleBudgetController extends Controller
 {
+    use ScopesToAssignedBuyers;
+
     public function index(Request $request)
     {
         $budgets = StyleBudget::with('setBy')
+            ->tap(fn ($q) => $this->applyBuyerScopeToNames($q))
             ->orderBy('style_name')
             ->orderBy('season_name')
             ->paginate(25)
             ->withQueryString();
 
-        // Suggestions for the add/edit form.
-        $styleOptions = BookingPo::query()
+        // Suggestions for the add/edit form, from the POs this user may see.
+        $pos = fn () => BookingPo::query()->tap(fn ($q) => $this->applyBuyerScope($q))->tap(fn ($q) => $this->applyBuyerScopeToNames($q));
+
+        $styleOptions = $pos()
             ->whereNotNull('style_name')
             ->distinct()
             ->orderBy('style_name')
@@ -31,8 +37,8 @@ class StyleBudgetController extends Controller
             ->take(500)
             ->values();
 
-        $buyerOptions = BookingPo::query()->whereNotNull('buyer_name')->distinct()->orderBy('buyer_name')->pluck('buyer_name')->filter()->values();
-        $seasonOptions = BookingPo::query()->whereNotNull('season_name')->distinct()->orderBy('season_name')->pluck('season_name')->filter()->values();
+        $buyerOptions = $pos()->whereNotNull('buyer_name')->distinct()->orderBy('buyer_name')->pluck('buyer_name')->filter()->values();
+        $seasonOptions = $pos()->whereNotNull('season_name')->distinct()->orderBy('season_name')->pluck('season_name')->filter()->values();
 
         return view('style-budgets.index', compact('budgets', 'styleOptions', 'buyerOptions', 'seasonOptions'));
     }
@@ -40,6 +46,7 @@ class StyleBudgetController extends Controller
     public function store(Request $request)
     {
         $validated = $this->validated($request);
+        $this->assertBuyerNameAccess($validated['buyer_name'] ?? null);
 
         // Upsert on the scope tuple so re-saving the same style/buyer/season
         // updates the amount instead of erroring on the unique index.
@@ -60,7 +67,9 @@ class StyleBudgetController extends Controller
 
     public function update(Request $request, StyleBudget $styleBudget)
     {
+        $this->assertBuyerNameAccess($styleBudget->buyer_name);
         $validated = $this->validated($request);
+        $this->assertBuyerNameAccess($validated['buyer_name'] ?? null);
 
         $styleBudget->update([
             'style_name' => $validated['style_name'],
@@ -76,6 +85,7 @@ class StyleBudgetController extends Controller
 
     public function destroy(StyleBudget $styleBudget)
     {
+        $this->assertBuyerNameAccess($styleBudget->buyer_name);
         $styleBudget->delete();
 
         return back()->with('success', 'Style budget removed.');

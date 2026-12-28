@@ -337,7 +337,7 @@
                             <a href="{{ route('admin.suppliers.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.suppliers.*') ? 'is-active' : '' }}">Vendors</a>
                             <a href="{{ route('admin.supplier-options.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.supplier-options.*') ? 'is-active' : '' }}">Vendor Options</a>
                             <a href="{{ route('admin.buyers.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.buyers.*') ? 'is-active' : '' }}">Buyers</a>
-                            <a href="{{ route('admin.booking-delivery-destinations.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.booking-delivery-destinations.*') ? 'is-active' : '' }}">Destinations</a>
+                            <a href="{{ route('admin.booking-delivery-destinations.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.booking-delivery-destinations.*') ? 'is-active' : '' }}">Bill To / Ship To</a>
                             <a href="{{ route('admin.booking-instructions.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.booking-instructions.*') ? 'is-active' : '' }}">Instructions</a>
                             <a href="{{ route('admin.po-generate-control.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.po-generate-control.*') ? 'is-active' : '' }}">PO Generate Control</a>
                         </div>

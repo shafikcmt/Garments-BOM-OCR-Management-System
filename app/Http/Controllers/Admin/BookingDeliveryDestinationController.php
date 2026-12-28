@@ -8,15 +8,22 @@ use Illuminate\Http\Request;
 
 class BookingDeliveryDestinationController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $destinations = BookingDeliveryDestination::query()
             ->with('buyer')
+            ->when($request->filled('buyer_id'), fn ($q) => $q->where('buyer_id', (int) $request->input('buyer_id')))
+            ->when(in_array($request->input('kind'), ['bill_to', 'ship_to'], true), fn ($q) => $q->where('kind', $request->input('kind')))
+            ->orderBy('kind')
             ->orderBy('sort_order')
             ->orderBy('title')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('admin.booking-delivery-destinations.index', compact('destinations'));
+        return view('admin.booking-delivery-destinations.index', [
+            'destinations' => $destinations,
+            'buyers' => \App\Models\Buyer::orderBy('buyer_name')->get(['id', 'buyer_name']),
+        ]);
     }
 
     public function create()
@@ -30,7 +37,7 @@ class BookingDeliveryDestinationController extends Controller
 
         return redirect()
             ->route('admin.booking-delivery-destinations.index')
-            ->with('success', 'Delivery destination created successfully.');
+            ->with('success', 'Bill To / Ship To created successfully.');
     }
 
     public function edit(BookingDeliveryDestination $bookingDeliveryDestination)
@@ -47,7 +54,7 @@ class BookingDeliveryDestinationController extends Controller
 
         return redirect()
             ->route('admin.booking-delivery-destinations.index')
-            ->with('success', 'Delivery destination updated successfully.');
+            ->with('success', 'Bill To / Ship To updated successfully.');
     }
 
     public function destroy(BookingDeliveryDestination $bookingDeliveryDestination)
@@ -56,7 +63,7 @@ class BookingDeliveryDestinationController extends Controller
 
         return redirect()
             ->route('admin.booking-delivery-destinations.index')
-            ->with('success', 'Delivery destination deleted successfully.');
+            ->with('success', 'Bill To / Ship To deleted successfully.');
     }
 
     private function validatedData(Request $request): array

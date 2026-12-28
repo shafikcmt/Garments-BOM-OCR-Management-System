@@ -34,6 +34,7 @@
                             <span class="text-muted">- {{ $column->buyer?->buyer_name ?: 'All buyers' }} | Workspace column: {{ $column->header?->header_name ?: '-' }}</span>
                             @unless($column->is_active)<span class="badge text-bg-secondary ms-2">Inactive</span>@endunless
                         </div>
+                        @if($column->buyer_id || $canManageAllBuyers)
                         <div class="d-flex gap-2">
                             <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#pc{{ $column->id }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
                             <form method="POST" action="{{ route('admin.pra-extra-columns.destroy', $column) }}" data-confirm-message="Delete this PRA column?">
@@ -41,7 +42,11 @@
                                 <button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
                             </form>
                         </div>
+                        @else
+                            <span class="text-muted small">View only</span>
+                        @endif
                     </div>
+                    @if($column->buyer_id || $canManageAllBuyers)
                     <div class="collapse mt-3" id="pc{{ $column->id }}">
                         <form method="POST" action="{{ route('admin.pra-extra-columns.update', $column) }}" class="row g-3">
                             @csrf @method('PUT')
@@ -49,6 +54,7 @@
                             <div class="col-12"><button type="submit" class="btn btn-primary"><i class="bi bi-save me-1" aria-hidden="true"></i>Update column</button></div>
                         </form>
                     </div>
+                    @endif
                 </div>
             @empty
                 <div class="text-muted">No extra column yet. The PRA sheet uses the standard columns.</div>

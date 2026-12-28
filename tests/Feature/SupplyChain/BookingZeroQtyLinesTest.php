@@ -286,7 +286,7 @@ it('lets Supply Chain manage Bill To / Ship To from the side menu', function () 
     expect($d->fresh()->title)->toBe('HQ2')->and($d->fresh()->buyer_id)->toBeNull();
 
     $this->actingAs($user)->delete(route('supply_chain.destinations.destroy', $d))->assertRedirect();
-    expect(\App\Models\BookingDeliveryDestination::count())->toBe(1); // the migration's default remains
+    expect(\App\Models\BookingDeliveryDestination::count())->toBe(2); // the migrations' two company defaults remain
 });
 
 it('merges source rows with the same style, SAP code, item, description and colour into one line', function () {

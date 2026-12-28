@@ -131,26 +131,15 @@ it('refuses to delete a file an admin has locked', function () {
     expect(ExcelFile::find($file->id))->not->toBeNull();
 });
 
-it('hides the Delete and Print buttons on a foreign buyer file', function () {
-    $response = $this->actingAs($this->outsider)
+it('refuses to open another buyers file, even by direct link', function () {
+    // The file lists already leave it out; a saved link must not bring it back.
+    $this->actingAs($this->outsider)
         ->get(route('uploaded-files.show', $this->file->id))
-        ->assertOk();
+        ->assertForbidden();
 
-    // The UI layer, which is the SECOND line of defence — the 403 above is the
-    // first. Both are asserted because either alone is a partial fix.
-    $response->assertViewHas('canDeleteFile', false);
-    $response->assertViewHas('canPrintFile', false);
-
-    // The Delete BUTTON specifically. Neither the button nor the hidden form it
-    // submitted is on this page any more — Delete moved to the Existing Files
-    // list — so this now holds for every user. It is kept because the view flag
-    // above is what the list reads, and a regression that put a Delete back on
-    // this page would have to answer for it here.
-    $response->assertDontSee('form="delete-file-form"', false);
-    $response->assertDontSee('window.print()', false);
-
-    // And the read-only banner IS shown, so the user is told why.
-    $response->assertViewHas('isBuyerLockedForUser', true);
+    $this->actingAs($this->outsider)
+        ->getJson(route('uploaded-files.column_values', [$this->file->id, 'header_id' => ExcelHeader::value('id')]))
+        ->assertForbidden();
 });
 
 /**
@@ -203,14 +192,6 @@ it('refuses to download another buyers original workbook', function () {
         ->assertForbidden();
 });
 
-it('hides the Download button on a foreign buyer file', function () {
-    $this->actingAs($this->outsider)
-        ->get(route('uploaded-files.show', $this->file->id))
-        ->assertOk()
-        ->assertViewHas('canDownloadFile', false)
-        ->assertDontSee(route('uploaded-files.download', $this->file->id), false);
-});
-
 it('still lets the files own buyer team download it', function () {
     // The admin lock is untouched by this change, so a plain owner still gets
     // their file. Storage has no real object behind file_path in a test, so the
@@ -219,21 +200,6 @@ it('still lets the files own buyer team download it', function () {
     $this->actingAs(lfUser('merchant', [$this->annTaylor->id]))
         ->get(route('uploaded-files.download', $this->file->id))
         ->assertRedirect();
-});
-
-it('withholds the change history entirely, not just its button', function () {
-    $response = $this->actingAs($this->outsider)
-        ->get(route('uploaded-files.show', $this->file->id))
-        ->assertOk();
-
-    $response->assertViewHas('canViewHistory', false);
-
-    // The panel is an inline Bootstrap collapse, so hiding only the button
-    // would leave every staff name and old→new value in the page source. The
-    // controller must not load the rows at all.
-    $response->assertViewHas('activityLog', fn ($log) => $log->isEmpty());
-    $response->assertDontSee('fileActivityLog', false);
-    $response->assertDontSee('Change history', false);
 });
 
 it('still shows the change history to the files own buyer team', function () {

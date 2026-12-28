@@ -127,6 +127,7 @@ class PaymentTrackerController extends Controller
     {
         $status = in_array($request->query('status'), ['running', 'closed'], true) ? $request->query('status') : '';
         $contracts = SalesContract::query()
+            ->tap(fn ($q) => $this->applyBuyerScopeToNames($q))
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->orderBy('lc_date')->orderBy('id')->get();
 
@@ -138,7 +139,7 @@ class PaymentTrackerController extends Controller
     public function b2bExport(Request $request)
     {
         $status = in_array($request->query('status'), ['running', 'closed'], true) ? $request->query('status') : '';
-        $contracts = SalesContract::query()->when($status !== '', fn ($q) => $q->where('status', $status))->orderBy('lc_date')->orderBy('id')->get();
+        $contracts = SalesContract::query()->tap(fn ($q) => $this->applyBuyerScopeToNames($q))->when($status !== '', fn ($q) => $q->where('status', $status))->orderBy('lc_date')->orderBy('id')->get();
         $result = $this->b2b->build($contracts, $this->tracker->rows($this->scope()));
 
         $body = collect($result['lines'])->values()->map(fn ($l, $i) => [$i + 1, $l['sc_no'], $l['lc_date'], $l['last_shipment_date'], $l['amount'], $l['importer'], $l['buyer'], $l['season'],
