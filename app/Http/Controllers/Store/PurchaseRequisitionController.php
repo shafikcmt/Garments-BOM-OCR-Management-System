@@ -1537,8 +1537,9 @@ class PurchaseRequisitionController extends Controller
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('store.stock.requisitions.document-pdf', $data + ['pages' => $pages, 'withCategory' => $grouped])
             ->setPaper('a4', 'landscape');
 
-        // The Print button loads the same PDF inline, in a hidden frame, and
-        // prints it; the PDF button downloads it.
+        // Inline for the screens: the Print button prints it from a hidden
+        // frame and the PDF buttons open it in a new tab. Without the flag
+        // (an old link) it still downloads.
         return $request->boolean('inline')
             ? $pdf->stream($this->documentFilename($requisition).'.pdf')
             : $pdf->download($this->documentFilename($requisition).'.pdf');

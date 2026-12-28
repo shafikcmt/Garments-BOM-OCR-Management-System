@@ -87,7 +87,7 @@
                                     <a href="{{ route('store.stock.requisitions.show', $r) }}" class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-eye me-1" aria-hidden="true"></i>View
                                     </a>
-                                    <a href="{{ route('store.stock.requisitions.pdf', $r) }}" class="btn btn-sm btn-outline-secondary">
+                                    <a href="{{ route('store.stock.requisitions.pdf', [$r, 'inline' => 1]) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
                                         <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
                                     </a>
                                     @include('store.stock.requisitions._review-actions', ['requisition' => $r, 'small' => true])

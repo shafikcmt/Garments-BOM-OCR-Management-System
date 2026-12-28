@@ -214,7 +214,7 @@
                                     {{-- Print and download are the existing
                                          single-requisition routes, reachable
                                          from the queue as well as the list. --}}
-                                    <a href="{{ route('store.stock.requisitions.pdf', $r) }}" class="btn btn-sm btn-outline-secondary">
+                                    <a href="{{ route('store.stock.requisitions.pdf', [$r, 'inline' => 1]) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
                                         <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
                                     </a>
                                     {{-- Correct the sheet before it goes any

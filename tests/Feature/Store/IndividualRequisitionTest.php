@@ -275,6 +275,18 @@ it('offers a Print button that loads the same PDF inline', function () {
     expect($response->headers->get('content-disposition'))->toContain('inline');
 });
 
+it('opens the requisition PDF in a new tab instead of downloading it', function () {
+    [$head, $raiser] = indRaiser();
+    $sheet = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
+    $link = 'href="'.route('store.stock.requisitions.pdf', [$sheet, 'inline' => 1]).'" target="_blank"';
+
+    $this->actingAs($raiser)->get(route('store.stock.requisitions.show', $sheet))
+        ->assertOk()->assertSee($link, false);
+
+    $this->actingAs($head)->get(route('store.stock.requisitions.department-review'))
+        ->assertOk()->assertSee($link, false);
+});
+
 it('lists Raised By (the account) first, then Requested By (the head)', function () {
     [$head, $raiser] = indRaiser();
     $sheet = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
