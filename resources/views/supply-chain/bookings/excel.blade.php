@@ -87,7 +87,7 @@
         @if($hasDeliveryDestination)
             <td colspan="5">{!! nl2br(e($bookingData['consignee'] ?? '')) !!}</td>
             <td class="label">Delivery / Ship To</td>
-            <td colspan="6">@if($deliveryDestinationName)<strong>{{ $deliveryDestinationName }}</strong><br>@endif{!! nl2br(e($deliveryDestinationDetails)) !!}</td>
+            <td colspan="6">@if($deliveryDestinationName)<strong>{{ $deliveryDestinationName }}</strong><br>@endif{!! nl2br(e(\App\Support\BookingFormat::shipToDetails($deliveryDestinationName, $deliveryDestinationDetails))) !!}</td>
         @else
             <td colspan="12">{!! nl2br(e($bookingData['consignee'] ?? '')) !!}</td>
         @endif

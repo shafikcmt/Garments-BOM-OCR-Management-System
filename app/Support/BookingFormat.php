@@ -27,6 +27,21 @@ class BookingFormat
         'tolerance' => 'TOLERANCE %',
     ];
 
+    /**
+     * The Ship To address as printed under the bold name: when the saved address starts
+     * with that same name, the first line is left out so the name shows once.
+     */
+    public static function shipToDetails(?string $name, ?string $details): string
+    {
+        $key = fn (string $text) => mb_strtolower(preg_replace('/\s+/u', ' ', trim($text, " \t\n\r.,")));
+        $details = trim((string) $details);
+        $lines = preg_split('/\R/u', $details, 2);
+
+        return $key((string) $name) !== '' && $key($lines[0]) === $key((string) $name)
+            ? trim($lines[1] ?? '')
+            : $details;
+    }
+
     public function __construct(private ?BookingFormatProfile $profile = null)
     {
     }
