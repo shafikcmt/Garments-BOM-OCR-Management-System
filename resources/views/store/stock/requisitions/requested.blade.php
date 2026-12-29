@@ -55,6 +55,7 @@
                             <tr>
                                 <th style="width:48px;">SL</th>
                                 <th>Requisition No</th>
+                                <th>Month</th>
                                 <th>Level</th>
                                 <th>Raised by</th>
                                 <th>Your stage</th>
@@ -68,6 +69,7 @@
                                 <tr>
                                     <td class="text-muted small">{{ $loop->iteration }}</td>
                                     <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
+                                    <td class="small text-nowrap">{{ $r->monthLabel() }}</td>
                                     <td>{{ $r->levelLabel() }}</td>
                                     <td>{{ $r->createdBy?->name ?: '—' }}</td>
                                     <td>{{ $r->waitingStage->displayLabel() }}</td>
@@ -197,12 +199,13 @@
                             @endif
                             <th style="width:48px;">SL</th>
                             <th style="min-width:240px;">Requisition No</th>
+                            <th style="min-width:85px;">Month</th>
                             <th style="min-width:100px;">Date</th>
-                            <th style="min-width:110px;">Section</th>
-                            <th style="min-width:150px;">Raised By</th>
+                            <th style="min-width:100px;">Section</th>
+                            <th style="min-width:110px;">Raised By</th>
                             <th class="text-end" style="min-width:60px;">Items</th>
                             <th class="text-end" style="min-width:110px;">Total Amount</th>
-                            <th style="min-width:150px;">Status</th>
+                            <th style="min-width:110px;">Status</th>
                             <th class="text-end gx-stock-actions" style="min-width:280px;">Action</th>
                         </tr>
                     </thead>
@@ -216,7 +219,7 @@
                                 @if($rowGroup !== $group)
                                     @php($group = $rowGroup)
                                     <tr class="table-light">
-                                        <td colspan="{{ $pickColumn ? 10 : 9 }}" class="small">
+                                        <td colspan="{{ $pickColumn ? 11 : 10 }}" class="small">
                                             @if($group === 'merge')
                                                 <strong>Received, waiting to be merged</strong>
                                                 <span class="text-muted ms-1">Already received. Each one stays here until it is merged into a Final Requisition.</span>
@@ -253,6 +256,7 @@
                                         </div>
                                     @endif
                                 </td>
+                                <td class="small text-nowrap">{{ $r->monthLabel() }}</td>
                                 <td class="small text-nowrap">{{ optional($r->requisition_date)->dmy() ?? '—' }}</td>
                                 <td class="small">{{ $r->sectionLabel() }}</td>
                                 <td class="small">
@@ -298,7 +302,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="{{ $pickColumn ? 10 : 9 }}" class="gx-stock-empty">
+                            <tr><td colspan="{{ $pickColumn ? 11 : 10 }}" class="gx-stock-empty">
                                 <span class="gx-stock-empty-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
                                 <div class="gx-stock-empty-title">{{ $hasFilters ? 'Nothing matches this filter' : (($filters['ready'] ?? false) ? 'Nothing is ready to merge' : 'Nothing waiting for the Store') }}</div>
                                 <div class="gx-stock-empty-hint">{{ $hasFilters ? 'Try a different month or status.' : (($filters['ready'] ?? false) ? 'A Monthly requisition comes here by itself when the Store presses Received. Individual requisitions come here when two or more wait for Received.' : 'Nothing is waiting for the Store. Choose Show: Everything sent to Store to see the ones that have moved on.') }}</div>

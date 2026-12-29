@@ -15,6 +15,7 @@
                     <thead>
                         <tr>
                             <th>Requisition No</th>
+                            <th>Month</th>
                             <th>Returned by</th>
                             <th>Reason</th>
                             <th>With you since</th>
@@ -29,6 +30,7 @@
                             @endphp
                             <tr>
                                 <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
+                                <td class="small text-nowrap">{{ $r->monthLabel() }}</td>
                                 <td>{{ $note?->actorName() ?: '—' }}@if($note?->stageLabel()) <span class="text-muted">· {{ $note->stageLabel() }}</span>@endif</td>
                                 <td class="small">{{ $note?->comment ?: '—' }}</td>
                                 <td><span class="{{ $sinceClass }}">{{ $sinceText }}</span></td>

@@ -61,6 +61,7 @@
                     <thead>
                         <tr>
                             <th style="min-width:240px;">Requisition No</th>
+                            <th style="min-width:85px;">Month</th>
                             <th style="min-width:110px;">Date</th>
                             <th style="min-width:140px;">Department</th>
                             <th style="min-width:150px;">Raised By</th>
@@ -76,6 +77,7 @@
                                     <div class="fw-bold text-slate-900">{{ $r->requisition_no }}</div>
                                     <div class="gx-stock-spec">submitted {{ $r->submitted_at?->local()->dmy() ?: '—' }}</div>
                                 </td>
+                                <td class="small text-nowrap">{{ $r->monthLabel() }}</td>
                                 <td class="small">{{ optional($r->requisition_date)->dmy() ?? '—' }}</td>
                                 <td class="small">{{ $r->departmentLabel() }}</td>
                                 <td class="small">{{ optional($r->createdBy)->name ?: '—' }}</td>
@@ -92,7 +94,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="gx-stock-empty">
+                            <tr><td colspan="8" class="gx-stock-empty">
                                 <span class="gx-stock-empty-icon"><i class="bi bi-person-check" aria-hidden="true"></i></span>
                                 <div class="gx-stock-empty-title">{{ $hasFilters ? 'Nothing matches this filter' : 'Nothing waiting for your check' }}</div>
                                 <div class="gx-stock-empty-hint">{{ $hasFilters ? 'Try a different month or search.' : 'Requisitions your department submits appear here until you approve or return them.' }}</div>

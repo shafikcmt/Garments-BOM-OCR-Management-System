@@ -126,17 +126,18 @@
                                  requisition itself. --}}
                             <th style="width:48px;">SL</th>
                             <th style="min-width:240px;">Requisition No</th>
-                            @if($isFinal)<th style="min-width:190px;">Merged From</th>@endif
-                            <th style="min-width:110px;">Date</th>
+                            @if($isFinal)<th style="min-width:160px;">Merged From</th>@endif
+                            <th style="min-width:85px;">Month</th>
+                            <th style="min-width:100px;">Date</th>
                             {{-- Merged From already says whose needs a final sheet holds. --}}
-                            @unless($isFinal)<th style="min-width:140px;">Section</th>@endunless
+                            @unless($isFinal)<th style="min-width:110px;">Section</th>@endunless
                             {{-- In the order it happens: Raised By is the account that
                                  typed the sheet, Requested By the head it then goes to. --}}
-                            <th style="min-width:150px;">Raised By</th>
-                            <th style="min-width:150px;">Requested By</th>
-                            <th class="text-end" style="min-width:80px;">Items</th>
-                            <th class="text-end" style="min-width:130px;">Total Amount</th>
-                            <th style="min-width:150px;">Status</th>
+                            <th style="min-width:120px;">Raised By</th>
+                            <th style="min-width:120px;">Requested By</th>
+                            <th class="text-end" style="min-width:60px;">Items</th>
+                            <th class="text-end" style="min-width:110px;">Total Amount</th>
+                            <th style="min-width:120px;">Status</th>
                             <th class="text-end gx-stock-actions">Action</th>
                         </tr>
                     </thead>
@@ -157,6 +158,7 @@
                                         @endif
                                     </td>
                                 @endif
+                                <td class="small text-nowrap">{{ $r->monthLabel() }}</td>
                                 <td class="small text-nowrap">{{ optional($r->requisition_date)->dmy() ?? '—' }}</td>
                                 @unless($isFinal)<td class="small">{{ $r->sectionLabel() }}</td>@endunless
                                 <td class="small text-muted">{{ optional($r->createdBy)->name ?: '—' }}</td>
@@ -194,7 +196,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="10" class="gx-stock-empty">
+                            <tr><td colspan="11" class="gx-stock-empty">
                                 <span class="gx-stock-empty-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
                                 <div class="gx-stock-empty-title">{{ $hasFilters ? 'No requisitions match this filter' : 'No requisitions raised yet' }}</div>
                                 <div class="gx-stock-empty-hint">{{ $hasFilters ? 'Try a different month or status.' : ($isFinal ? 'Merge the received requisitions in Requisition Approvals.' : 'Raise one with the buttons above.') }}</div>

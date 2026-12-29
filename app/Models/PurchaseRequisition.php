@@ -898,6 +898,12 @@ class PurchaseRequisition extends Model
     }
 
     /** Requisitions raised in the given "YYYY-MM". */
+    /** The Month column of every requisition list: the month of the requisition date, which the Month filter uses. */
+    public function monthLabel(): string
+    {
+        return $this->requisition_date?->format('M Y') ?? '—';
+    }
+
     public function scopeForMonth(Builder $query, string $month): Builder
     {
         [$year, $m] = array_pad(explode('-', $month), 2, null);

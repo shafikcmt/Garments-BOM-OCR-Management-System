@@ -1390,6 +1390,8 @@ Each approver finds it under **Requisition Approvals** and presses **Approve** o
 
 If a final sheet is deleted or cancelled, its department sheets become free to merge again.
 
+**The Month column.** Every requisition list (**All Requisitions**, **Final Requisitions**, all the views of **Requisition Approvals** and **Department Review**) has a **Month** column, for example **Dec 2026**. It is the month of the requisition's own date, the same month the **Month** filter uses, not the month it was approved.
+
 **Finding a requisition you approved.** **Approved by me**, **Waiting for me** and **All Pending** have the same search row as the other lists. Type part of the requisition number, the name of the person who raised it, an SKU or an item name in **Search** and press **Filter**. You can also choose the **Month** of the requisition, the **Section**, and the **All / Monthly / Individual** tabs. **Approved by me** has **Status now** too, for example to see only those that are **Approved**. **Clear** shows everything again.
 
 **Going to another requisition page.** Every requisition page has the same buttons at the top right: **Monthly Report**, **Category Summary**, **Final Requisitions**, **New Individual Requisition**, **New Monthly Requisition** and, for those who use them, **Monthly Window** and **Department Stock**. The button of the page you are on is left out. You see only the pages you may open. **Monthly Report**, **Category Summary** and **Requirement vs Issue** show the page buttons without the two **New** buttons, next to their PDF and Excel buttons.
