@@ -31,7 +31,7 @@
                     <h3 class="app-hero-title mb-0">{{ $paymentRequest->request_no }}</h3>
                 </div>
             </div>
-            <a href="{{ route('pra_approvals.index') }}" class="btn btn-outline-primary rounded-3">← Back to list</a>
+            @section('back_url', route('pra_approvals.index'))
         </div>
     </div>
 

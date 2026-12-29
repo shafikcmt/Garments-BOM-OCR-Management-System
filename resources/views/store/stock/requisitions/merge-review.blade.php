@@ -34,13 +34,9 @@
 
     @include('store.stock._stock-ui')
 
+    @section('back_url', route('store.stock.requisitions.requested'))
     <x-page-header icon="intersect" eyebrow="General Stock" title="Review Before Merge"
                    copy="Items already in stock are highlighted. Keep each one, reduce its quantity, or hide it from the Final requisition.">
-        <x-slot:actions>
-            <a href="{{ route('store.stock.requisitions.requested') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Requested
-            </a>
-        </x-slot:actions>
     </x-page-header>
 
     @include('store._flash')

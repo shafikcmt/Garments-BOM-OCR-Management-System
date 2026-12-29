@@ -12,14 +12,10 @@
         ['label' => $season->buyer?->buyer_name . ' ' . $season->code],
     ]" />
 
+    @section('back_url', route('merchant.status.index', ['buyer' => $season->buyer_id]))
     <x-page-header data-aos="fade-down" icon="bar-chart-steps" :eyebrow="$season->buyer?->buyer_name"
                    :title="'Season ' . $season->code"
                    copy="Every style of this season and how far its materials have come. Styles that need attention come first.">
-        <x-slot:actions>
-            <a href="{{ route('merchant.status.index', ['buyer' => $season->buyer_id]) }}" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Style Status
-            </a>
-        </x-slot:actions>
     </x-page-header>
 
     <x-flash />

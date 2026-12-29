@@ -19,9 +19,7 @@
                     <h3 class="app-hero-title mb-0">Add Bill To / Ship To</h3>
                 </div>
             </div>
-            <a href="{{ route('admin.booking-delivery-destinations.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
-            </a>
+            @section('back_url', route('admin.booking-delivery-destinations.index'))
         </div>
     </div>
 

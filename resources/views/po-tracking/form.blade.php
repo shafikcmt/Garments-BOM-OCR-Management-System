@@ -27,7 +27,7 @@
             @if($file)
                 @include('po-tracking._pdf_buttons', ['file' => $file, 'find' => $po->po_no ?? ''])
             @endif
-            <a href="{{ $po->exists ? route('po_tracking.show', $po) : route('po_tracking.files.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</a>
+            @section('back_url', $po->exists ? route('po_tracking.show', $po) : route('po_tracking.files.index'))
         </x-slot:actions>
     </x-page-header>
     <x-flash />

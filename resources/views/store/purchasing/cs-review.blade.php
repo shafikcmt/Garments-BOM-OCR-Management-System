@@ -24,8 +24,8 @@
                     · <strong>{{ $groups->count() }}</strong> categor{{ $groups->count() === 1 ? 'y' : 'ies' }}
                     · <strong>{{ $requisitionCount }}</strong> requisition{{ $requisitionCount === 1 ? '' : 's' }}
                 </span>
-                <a href="{{ route('store.purchasing.queue') }}" class="btn btn-sm btn-outline-secondary ms-auto"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to list</a>
-                <a href="{{ route('store.purchasing.cs.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-columns-gap me-1" aria-hidden="true"></i>Make Comparative Statement</a>
+                @section('back_url', route('store.purchasing.queue'))
+                <a href="{{ route('store.purchasing.cs.create') }}" class="btn btn-sm btn-primary ms-auto"><i class="bi bi-columns-gap me-1" aria-hidden="true"></i>Make Comparative Statement</a>
             </div>
 
             @foreach($groups as $category => $items)

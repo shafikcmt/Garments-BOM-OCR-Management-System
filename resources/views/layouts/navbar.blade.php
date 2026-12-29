@@ -1,11 +1,14 @@
-{{-- Top bar, on every screen size: Menu opens the slide-out sidebar, the
-     product name sits in the middle, Alerts and the account on the right.
+{{-- Top bar, on every screen size: Menu opens the slide-out sidebar, Back
+     returns to the page before, the product name sits in the middle, Alerts and the account on the right.
      Styles: resources/css/shell.css. --}}
 <header class="header">
-    <button class="app-icon-btn app-icon-btn-labelled" id="sidebarToggle" type="button"
-            aria-label="Menu, open main menu" aria-controls="appSidebar" aria-expanded="false">
-        <i class="bi bi-list fs-5" aria-hidden="true"></i><span class="app-icon-btn-text">Menu</span>
-    </button>
+    <div class="header-start">
+        <button class="app-icon-btn app-icon-btn-labelled" id="sidebarToggle" type="button"
+                aria-label="Menu, open main menu" aria-controls="appSidebar" aria-expanded="false">
+            <i class="bi bi-list fs-5" aria-hidden="true"></i><span class="app-icon-btn-text">Menu</span>
+        </button>
+        @include('layouts._back-button')
+    </div>
 
     <a href="{{ url('/dashboard') }}" class="header-title-link text-truncate">HAPL Threadloop</a>
 

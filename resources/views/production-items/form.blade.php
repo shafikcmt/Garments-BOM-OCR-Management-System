@@ -29,11 +29,9 @@
 
 @section('content')
 <div class="container-fluid">
+    @section('back_url', route('production_items.index'))
     <x-page-header icon="tags" eyebrow="Buyer / Style Stock" :title="$editing ? 'Edit ' . $item->sku : 'Add Material Item'"
                    copy="Pick the type and category, fill the details. The name and code are made for you.">
-        <x-slot:actions>
-            <a href="{{ route('production_items.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to Items</a>
-        </x-slot:actions>
     </x-page-header>
 
     <x-flash />

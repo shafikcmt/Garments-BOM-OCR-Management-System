@@ -26,13 +26,9 @@
 
     @include('store.stock._stock-ui')
 
+    @section('back_url', $cs ? route('store.purchasing.cs.show', $cs) : route('store.purchasing.queue'))
     <x-page-header icon="columns-gap" eyebrow="General Stock Purchasing"
                    :title="$cs ? 'Edit '.$cs->cs_no : 'New Comparative Statement'">
-        <x-slot:actions>
-            <a href="{{ $cs ? route('store.purchasing.cs.show', $cs) : route('store.purchasing.queue') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back
-            </a>
-        </x-slot:actions>
     </x-page-header>
 
     <x-flash />

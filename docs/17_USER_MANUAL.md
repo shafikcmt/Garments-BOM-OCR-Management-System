@@ -260,7 +260,7 @@ Merchandising and Admin work inquiries for the buyers they hold. Management can 
 - The text can come from outside too (Excel, Word, an e-mail). Cells you cannot edit, and calculated cells, are left unchanged and counted in the message.
 - Pasted cells turn green. Press **Save Changes** to keep them. With no block selected, click a cell and paste as before (several rows or columns from Excel spread to the cells below and to the right).
 
-**More room for the sheet.** An open file shows one slim **Order Information** bar at the top, with the status, your department's progress and the **Back**, **Original**, **Export** and **History** buttons. The sheet starts right under it and fills the rest of the screen. The Buyer / Season / Style / Contract / Shipment boxes were removed from above the sheet. To see or narrow by any of those, use the column itself: press **Column Filters**, type in the box under the column and press Enter.
+**More room for the sheet.** An open file shows one slim **Order Information** bar at the top, with the status, your department's progress and the **Original**, **Export** and **History** buttons. The sheet starts right under it and fills the rest of the screen. The Buyer / Season / Style / Contract / Shipment boxes were removed from above the sheet. To see or narrow by any of those, use the column itself: press **Column Filters**, type in the box under the column and press Enter.
 
 **More rows on one screen.** The sheet rows are now short, like Excel rows, so a normal office monitor shows about 25 to 30 rows before you need to scroll (about 15 to 20 on a small laptop screen). A locked row shows only a small red lock icon next to its row number. Click the lock to see why the row is locked, for example which Payment Request (PR number) or PO uses it. Click anywhere else, or press Esc, to close it. Long text in a cell stays on one line and ends with "..."; click the cell to read all of it.
 
@@ -2031,6 +2031,13 @@ Each box has its own list and its own default. A supplier's own payment terms (s
 3. To close the menu without choosing, press **Close**, press the dark area, or press the **Esc** key.
 
 Wherever this manual says "left menu", press **Menu** first.
+
+**Back button on every page.** **Back** is in the top bar, next to **Menu**, in the same place on every page. You do not need the browser's own back arrow.
+1. Press **Back** to return to the page you came from. A list opens with the search and filters you had.
+2. If you searched or filtered several times on one page, one press of **Back** still leaves that page. A form you have already saved is not opened again.
+3. If you opened the page in a new tab or from an email, **Back** goes to the list that page belongs to, or to your dashboard.
+
+On your dashboard **Back** shows only when there is an earlier page to return to. The old **Back to ...** buttons in the page headings are gone, because this one does their work.
 
 **Alerts and your account are in the top bar.** **Alerts** (the bell, with a red number when you have unread alerts) and your name are at the top right of every page. Press **Alerts** to see your notifications. Point at or press your name for **Profile settings** and **Logout**; on a computer the program version is shown at the bottom of that menu. Press **HAPL Threadloop** in the middle to go to your dashboard.
 

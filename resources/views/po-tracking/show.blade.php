@@ -14,7 +14,7 @@
 <div class="container-fluid pt">
     <x-page-header icon="file-earmark-text" eyebrow="PO Tracking" title="PO {{ $po->po_no }}" copy="{{ $po->buyer?->buyer_name }}">
         <x-slot:actions>
-            <a href="{{ route('po_tracking.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Buyer POs</a>
+            @section('back_url', route('po_tracking.index'))
             @can('po_tracking.delete')
                 <form method="POST" action="{{ route('po_tracking.destroy', $po) }}" data-confirm-message="Delete this PO and its change history?">@csrf @method('DELETE')<button class="btn btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button></form>
             @endcan

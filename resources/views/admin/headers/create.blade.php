@@ -175,7 +175,7 @@
                 <h3 class="hero-title">Create Header</h3>
                 <p class="hero-text">Define a new header. Configure input, formula, or conditional field settings.</p>
             </div>
-            <a href="{{ route('admin.headers.index') }}" class="btn btn-outline-secondary">Back to List</a>
+            @section('back_url', route('admin.headers.index'))
         </div>
     </div>
 

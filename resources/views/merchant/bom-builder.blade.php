@@ -14,12 +14,10 @@
         ['label' => 'Create BOM'],
     ]" />
 
+    @section('back_url', $backUrl)
     <x-page-header data-aos="fade-down" icon="journal-plus" :eyebrow="$mother->buyer?->buyer_name . ' · ' . $mother->season?->code"
                    :title="'Create BOM — style ' . $mother->style_no"
                    copy="List the order lines and the materials. Every order line gets every material.">
-        <x-slot:actions>
-            <a href="{{ $backUrl }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Style</a>
-        </x-slot:actions>
     </x-page-header>
 
     <x-flash />

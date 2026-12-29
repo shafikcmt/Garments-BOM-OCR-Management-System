@@ -6,9 +6,9 @@
 <div class="container-fluid">
     <x-breadcrumb :items="[['label' => 'Merchandising', 'url' => route('merchant.status.index')], ['label' => 'Meetings', 'url' => route('merchant.meetings.index')], ['label' => $meeting->title]]" />
 
+    @section('back_url', route('merchant.meetings.index'))
     <x-page-header icon="people" :eyebrow="$meeting->buyer?->buyer_name . ($meeting->motherStyle ? ' · style ' . $meeting->motherStyle->style_no : '')" :title="$meeting->title"
                    :copy="$meeting->meeting_date->dmy() . ' · recorded by ' . ($meeting->creator?->name ?? '—')">
-        <x-slot:actions><a href="{{ route('merchant.meetings.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Meetings</a></x-slot:actions>
     </x-page-header>
 
     <x-flash />

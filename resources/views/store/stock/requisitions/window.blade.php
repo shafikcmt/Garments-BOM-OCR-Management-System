@@ -13,13 +13,9 @@
 
     @include('store.stock._stock-ui')
 
+    @section('back_url', route('store.stock.requisitions.index'))
     <x-page-header icon="calendar-check" eyebrow="General Stock" title="Monthly Requisition Window"
                    copy="Choose when departments may submit a Monthly requisition.">
-        <x-slot:actions>
-            <a href="{{ route('store.stock.requisitions.index') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back
-            </a>
-        </x-slot:actions>
     </x-page-header>
 
     @include('store._flash')

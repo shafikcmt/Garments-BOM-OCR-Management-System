@@ -2,6 +2,8 @@
 
 @section('title', 'Match PDFs to POs')
 
+@section('back_url', route('po_tracking.index'))
+
 @section('content')
 @include('po-tracking._ui')
 @php $ready = collect($rows)->flatMap(fn ($r) => $r['pos'])->where('extra', false)->count(); @endphp

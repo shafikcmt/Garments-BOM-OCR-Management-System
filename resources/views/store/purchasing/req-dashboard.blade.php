@@ -46,11 +46,9 @@
 
     @include('store.stock._stock-ui')
 
+    @section('back_url', route('store.purchasing.tracker.index', $filters))
     <x-page-header icon="bar-chart-line" eyebrow="Supply Chain General" title="Requisition Summary"
                    copy="Spending, status, suppliers and ABC analysis from the Requisition Tracker.">
-        <x-slot:actions>
-            <a href="{{ route('store.purchasing.tracker.index', $filters) }}" class="btn btn-outline-secondary"><i class="bi bi-table me-1" aria-hidden="true"></i>Back to tracker</a>
-        </x-slot:actions>
     </x-page-header>
 
     <x-card body-class="p-3" class="mb-4">

@@ -12,9 +12,9 @@
 <div class="container-fluid">
     <x-breadcrumb :items="[['label' => 'Merchandising', 'url' => route('merchant.status.index')], ['label' => 'Style ' . $mother->style_no, 'url' => $backUrl], ['label' => 'Post-costing']]" />
 
+    @section('back_url', $backUrl)
     <x-page-header icon="clipboard-data" :eyebrow="$mother->buyer?->buyer_name . ' · ' . $mother->season?->code" :title="'Material Post-costing — style ' . $mother->style_no"
                    copy="What the final costing said the materials would cost, against what Store has received and issued so far.">
-        <x-slot:actions><a href="{{ $backUrl }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Style</a></x-slot:actions>
     </x-page-header>
 
     @if(! $data)

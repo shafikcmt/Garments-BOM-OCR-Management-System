@@ -19,7 +19,7 @@
                    copy="Type a consumption for a size that differs from the BOM. An empty size uses the BOM figure. The requirement is worked out size by size from the Size Breakdown and shown beside the workspace figure.">
         <x-slot:actions>
             <a href="{{ route('merchant.sizes.show', $mother) }}" class="btn btn-outline-secondary"><i class="bi bi-grid-3x3 me-1" aria-hidden="true"></i>Size Breakdown</a>
-            <a href="{{ $backUrl }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Style</a>
+            @section('back_url', $backUrl)
         </x-slot:actions>
     </x-page-header>
 

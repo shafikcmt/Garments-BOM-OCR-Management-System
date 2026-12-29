@@ -15,6 +15,13 @@
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 @endsection
 
+{{-- The Workspace list of this user's own department. --}}
+@section('back_url', route(collect([
+    'admin' => 'admin.workspace', 'merchant' => 'merchant.workspace', 'account' => 'account.workspace',
+    'commercial' => 'commercial.workspace', 'supply_chain' => 'supply_chain.workspace',
+])->first(fn ($route, $role) => auth()->user()->hasRole($role))
+    ?? (auth()->user()->can('store.workspace.view') ? 'store.workspace' : 'dashboard')))
+
 @section('content')
 @php
     // Each entry is the field's own distribution, not a bare string — see
@@ -2023,8 +2030,6 @@
                 @endif
             </div>
             <div class="d-flex gap-2 flex-shrink-0 d-print-none">
-                <a href="{{ url()->previous() }}" class="btn btn-outline-secondary btn-sm" style="min-height:32px;font-size:12px;"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="ms-1">Back</span></a>
-
                 {{-- Taking the whole original workbook away is wider than
                      reading a sheet on screen, so it follows download()'s own
                      gate rather than being offered to anyone who can open the

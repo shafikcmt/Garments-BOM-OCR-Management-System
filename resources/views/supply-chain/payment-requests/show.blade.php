@@ -56,8 +56,6 @@
     .pra-wrap { background:#f3f6fb; }
     .pra-toolbar { position:sticky; top:0; z-index:5; background:rgba(243,246,251,.94); backdrop-filter:blur(6px); padding-top:.75rem; }
     .pra-toolbar-card { background:#fff; border:1px solid #e4ebf7; border-radius:18px; padding:12px 14px; box-shadow:0 10px 28px rgba(15,23,42,.08); }
-    .pra-back-btn { height:36px; display:inline-flex; align-items:center; gap:6px; border-radius:10px; padding:0 13px; font-weight:700; color:#0f172a; background:#fff; border:1px solid #d8e1ef; text-decoration:none; }
-    .pra-back-btn:hover { color:#0b1d5b; background:#f8fbff; border-color:#b9c8df; }
     .pra-preview-badge { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:8px 12px; background:#fff3cd; color:#7a4b00; font-size:12px; font-weight:800; }
     .pra-preview-help { color:#64748b; font-size:13px; font-weight:600; }
     .pra-date-panel { display:flex; align-items:flex-end; justify-content:flex-end; flex-wrap:wrap; gap:10px; }
@@ -219,7 +217,7 @@
         <div class="pra-toolbar mb-3">
             <div class="pra-toolbar-card d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <a href="{{ route('supply_chain.payment_requests.index', $isPreview && ! $isCombined ? [] : ['tab' => 'requests']) }}" class="pra-back-btn">← Back</a>
+                    @section('back_url', route('supply_chain.payment_requests.index', $isPreview && ! $isCombined ? [] : ['tab' => 'requests']))
                     @if($isCombined)
                         <span class="pra-preview-badge"><i class="bi bi-eye" aria-hidden="true"></i> Combined View</span>
                         <span class="pra-preview-help">Several PRAs on one sheet for printing. Nothing is created or changed.</span>

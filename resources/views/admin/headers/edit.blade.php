@@ -175,7 +175,7 @@
                 <h3 class="hero-title">Edit Header</h3>
                 <p class="hero-text">Existing header configuration update korun. Value mode, formula key, access flag sob ekhane manage korte parben.</p>
             </div>
-            <a href="{{ route('admin.headers.index') }}" class="btn btn-outline-secondary">Back to List</a>
+            @section('back_url', route('admin.headers.index'))
         </div>
     </div>
 

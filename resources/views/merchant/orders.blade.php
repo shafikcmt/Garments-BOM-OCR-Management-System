@@ -19,7 +19,7 @@
                    copy="One card per customer PO. Quantity, colour and ship date come from the workspace; destination, contract and quotation are kept here.">
         <x-slot:actions>
             <a href="{{ route('merchant.sizes.show', $mother) }}" class="btn btn-outline-secondary"><i class="bi bi-grid-3x3 me-1" aria-hidden="true"></i>Size Breakdown</a>
-            <a href="{{ $backUrl }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Style</a>
+            @section('back_url', $backUrl)
         </x-slot:actions>
     </x-page-header>
 

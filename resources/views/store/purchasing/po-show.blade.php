@@ -15,9 +15,7 @@
 
     <x-page-header icon="file-earmark-text" eyebrow="General Stock Purchasing" :title="$order->po_no">
         <x-slot:actions>
-            <a href="{{ route('store.purchasing.po.index') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Internal POs
-            </a>
+            @section('back_url', route('store.purchasing.po.index'))
             <a href="{{ route('store.purchasing.po.pdf', $order) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                 <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
             </a>
