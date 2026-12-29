@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Services\ProductionOverviewService;
+use App\Services\ProductionQualityShipmentService;
 use App\Support\ChartXmlOrder;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
@@ -93,22 +94,49 @@ class ProductionReportWorkbook implements WithMultipleSheets
 
         $data = $this->chartData($has ? $o : []);
 
+        // The charts of a sheet, leaving out the ones without data.
+        $chart = fn (string $key, string $title, array $colors, ?int $lineAt = null, string $lineColor = '', string $format = '#,##0', bool $bars = false) => isset($data[$key])
+            ? [ProductionReportChart::plot($data[$key], $colors, $lineAt, $lineColor, $format, $bars, $title)] : [];
+        [$blue, $grey, $orange, $status] = [ProductionReportChart::BLUE, ProductionReportChart::GREY, ProductionReportChart::ORANGE, ProductionReportChart::STATUS];
+        $says = $o['says'] ?? [];
+        $range = $has ? $o['range_label'] : $s['month_label'];
+
         $sheets = [
             new ProductionDashboardSheet($s, $data),
-            new ProductionTableSheet('Lines Today', ['Line', 'Style', 'Plan', 'Output', 'Achieved %', 'Zero-output Reason'], $today),
-            new ProductionTableSheet('Daily', self::DAILY_HEADINGS, self::dailyRows($has ? $o['daily'] : [])),
-            new ProductionTableSheet('Lines Month', self::LINE_HEADINGS, self::lineRows($has ? $o['lines'] : [])),
-            new ProductionTableSheet('Floors', ['Floor', 'Lines', 'Plan', 'Output', 'Variance', 'Achieved %', 'Efficiency %', 'Plan Efficiency %', 'Zero-output Days', 'Style Changes'], $floors),
-            new ProductionTableSheet('Ex-factory', ['Ex-factory Date', 'Order', 'Cutting', 'Sewing Input', 'Sewing Output', 'Packed', 'Packed %', 'Left to Pack'], $ship),
+            new ProductionTableSheet('Lines Today', ['Line', 'Style', 'Plan', 'Output', 'Achieved %', 'Zero-output Reason'], $today, 'Line-wise Production, '.$s['date_label'], $says['last_day'] ?? '', [
+                ...$chart('today', 'Plan and output by line, pcs', [$grey, $blue]),
+                ...$chart('today_pct', 'Achieved % by line', $status, 3, $grey, '0'),
+            ]),
+            new ProductionTableSheet('Daily', self::DAILY_HEADINGS, self::dailyRows($has ? $o['daily'] : []), 'Daily Production, '.$range, $says['output'] ?? '', [
+                ...$chart('output', 'Output against plan, pcs', $status, 3, $grey),
+                ...$chart('efficiency', $machine['has_data'] ? 'Efficiency of running lines, %' : 'Efficiency, %', [$blue], 1, $orange, '0'),
+                ...$chart('dhu', 'DHU by day, %', $status, 3, $grey, '0'),
+            ]),
+            new ProductionTableSheet('Lines Month', self::LINE_HEADINGS, self::lineRows($has ? $o['lines'] : []), 'Line-wise Production, '.$range, $says['lines'] ?? '', [
+                ...$chart('lines', 'Achieved % by line', $status, 3, $grey, '0'),
+                ...$chart('line_zero', 'Zero-output days by line', [$status[2]], format: '0'),
+            ]),
+            new ProductionTableSheet('Floors', ['Floor', 'Lines', 'Plan', 'Output', 'Variance', 'Achieved %', 'Efficiency %', 'Plan Efficiency %', 'Zero-output Days', 'Style Changes'], $floors, 'Floor-wise Performance, '.$range, $says['floors'] ?? '', [
+                ...$chart('floors', 'Plan and output by floor, pcs', [$grey, $blue]),
+                ...$chart('floor_eff', 'Efficiency and plan efficiency by floor, %', [$blue, $grey], format: '0'),
+            ]),
+            new ProductionTableSheet('Ex-factory', ['Ex-factory Date', 'Order', 'Cutting', 'Sewing Input', 'Sewing Output', 'Packed', 'Packed %', 'Left to Pack'], $ship, 'Upcoming Shipments', $ship === [] ? 'No coming ex-factory dates in the Shipment Plan.' : ($says['shipment'] ?? ''), [
+                ...$chart('shipments', 'Order and packed, pcs', [$grey, $blue]),
+                ...$chart('left', 'Left to pack, pcs', [$orange]),
+            ]),
         ];
 
         if ($machine['has_data']) {
             $rows = $machine['line_days']->map(fn ($d) => [$d['date'], self::line($d['line']), $d['buyer'], $d['style'], $d['machines'], $d['output'], round($d['available']), round($d['earned']),
                 $d['output'] > 0 && $d['available'] > 0 ? round($d['earned'] / $d['available'] * 100, 1) : null, $d['output'] > 0 ? null : $machine['reasons'][$d['reason']]['name']])->values()->all();
-            $sheets[] = new ProductionTableSheet('Machine Efficiency', ['Date', 'Line', 'Buyer', 'Style', 'Machines', 'Output', 'Available Min', 'Earned Min', 'Efficiency %', 'Zero-output Reason'], $rows);
+            $sheets[] = new ProductionTableSheet('Machine Efficiency', ['Date', 'Line', 'Buyer', 'Style', 'Machines', 'Output', 'Available Min', 'Earned Min', 'Efficiency %', 'Zero-output Reason'], $rows, 'Machine Efficiency, '.$machine['range_label'], $says['efficiency'] ?? '', [
+                ...$chart('line_eff', 'Efficiency of running lines by line, %', [$blue], 1, $orange, '0'),
+                ...$chart('reasons', 'Zero-output reasons, line-days', [$blue], format: '0', bars: true),
+                ...$chart('buyers', 'Output by buyer, pcs', [$blue], bars: true),
+            ]);
         }
 
-        $sheets[] = new ProductionTableSheet('Key Figures', ['Item', 'Value'], $summary, '94A3B8');
+        $sheets[] = new ProductionTableSheet('Key Figures', ['Item', 'Value'], $summary, 'Key Figures', $s['date_label'], tab: '94A3B8');
         if ($data !== []) {
             $sheets[] = new ProductionChartDataSheet($data);
         }
@@ -145,6 +173,14 @@ class ProductionReportWorkbook implements WithMultipleSheets
             // Smallest first: Excel draws the last row of a bar chart at the top.
             'reasons' => ['Zero-output reasons', ['Reason', 'Line-days'], collect($m['has_data'] ? $m['reasons'] : [])->map(fn ($r) => [$r['name'].' ('.$r['count'].')', $r['count']])->reverse()],
             'shipments' => ['Upcoming shipments', ['Ex-factory', 'Order', 'Packed'], collect($o['ship']['by_date'])->take(8)->map(fn ($d) => [$day($d['date']).' ('.($d['pack_pct'] ?? 0).'%)', $d['order'], $d['pack']])],
+            // The charts of the other sheets.
+            'today_pct' => ['Lines on the last day, achieved %', ['Line', ...$status, 'Plan (100%)'], collect($o['last_day'])->map(fn ($l) => [(string) $l['line'], ...$split($l['pct'], $l['pct']), 100])],
+            'line_zero' => ['Zero-output days', ['Line', 'Zero-output days'], collect($o['lines'])->sum('zero') > 0 ? collect($o['lines'])->map(fn ($l) => [(string) $l['line'], $l['zero']]) : collect()],
+            'floor_eff' => ['Floor efficiency %', ['Floor', 'Efficiency', 'Plan'], collect($o['floors'])->whereNotNull('eff')->map(fn ($f) => [$f['label'], $f['eff'], $f['eff_plan'] ?? 0])],
+            'left' => ['Left to pack', ['Ex-factory', 'Left to pack'], collect($o['ship']['by_date'])->take(8)->map(fn ($d) => [$day($d['date']), $d['left']])],
+            'dhu' => ['DHU %', ['Day', 'Within target', 'Watch', 'High', 'Target'], collect($o['dhu']['daily'])->whereNotNull('dhu')->map(fn ($r) => [$day($r['date']), ...array_map(fn ($t) => ProductionQualityShipmentService::dhuTone($r['dhu']) === $t ? $r['dhu'] : 0, ['success', 'warning', 'danger']), $o['dhu']['target']])],
+            'line_eff' => ['Efficiency of running lines by line %', ['Line', 'Efficiency', 'Target'], collect($m['has_data'] ? $m['lines'] : [])->map(fn ($l) => [(string) $l['line'], $l['eff'] ?? 0, $m['target']])],
+            'buyers' => ['Output by buyer', ['Buyer', 'Output'], collect($m['has_data'] ? $m['buyers'] : [])->take(8)->map(fn ($b) => [mb_strimwidth($b['buyer'], 0, 24, '…'), $b['output']])->reverse()],
         ];
 
         $out = [];

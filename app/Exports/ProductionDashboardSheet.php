@@ -10,15 +10,6 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
-use PhpOffice\PhpSpreadsheet\Chart\Axis;
-use PhpOffice\PhpSpreadsheet\Chart\AxisText;
-use PhpOffice\PhpSpreadsheet\Chart\Chart;
-use PhpOffice\PhpSpreadsheet\Chart\ChartColor;
-use PhpOffice\PhpSpreadsheet\Chart\DataSeries;
-use PhpOffice\PhpSpreadsheet\Chart\DataSeriesValues;
-use PhpOffice\PhpSpreadsheet\Chart\GridLines;
-use PhpOffice\PhpSpreadsheet\Chart\Legend;
-use PhpOffice\PhpSpreadsheet\Chart\PlotArea;
 use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -49,10 +40,6 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
     private const MUTED = '5D6A89';
 
     private const LINE = 'E3E8F4';
-
-    private const BLUE = '1F5FA8';
-
-    private const GREY = '8A97B1';
 
     private const BLOCKS = 12;
 
@@ -239,28 +226,28 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
         $day = Carbon::parse($this->s['date'])->format('d M Y');
         $status = [self::TONES['success'][0], self::TONES['warning'][0], self::TONES['danger'][0]];
 
-        $charts = [['output', 'Daily Sewing Output, pcs', $says['output'], fn ($d) => $this->plot($d, $status, 3, self::GREY)]];
+        $charts = [['output', 'Daily Sewing Output, pcs', $says['output'], fn ($d) => ProductionReportChart::plot($d, $status, 3, ProductionReportChart::GREY)]];
         if (isset($this->data['efficiency'])) {
-            $charts[] = ['efficiency', $m['has_data'] ? 'Efficiency of Running Lines, % ('.$m['range_label'].')' : 'Efficiency, %', $says['efficiency'], fn ($d) => $this->plot($d, [self::BLUE], 1, self::TONES['warning'][0], '0')];
+            $charts[] = ['efficiency', $m['has_data'] ? 'Efficiency of Running Lines, % ('.$m['range_label'].')' : 'Efficiency, %', $says['efficiency'], fn ($d) => ProductionReportChart::plot($d, [ProductionReportChart::BLUE], 1, self::TONES['warning'][0], '0')];
         }
         if (isset($this->data['lines'])) {
-            $charts[] = ['lines', 'Line-wise Achieved % This Month', $says['lines'], fn ($d) => $this->plot($d, $status, 3, self::GREY, '0')];
+            $charts[] = ['lines', 'Line-wise Achieved % This Month', $says['lines'], fn ($d) => ProductionReportChart::plot($d, $status, 3, ProductionReportChart::GREY, '0')];
         }
         if (isset($this->data['today'])) {
-            $charts[] = ['today', 'Line-wise Production Today, pcs ('.$day.')', $says['last_day'], fn ($d) => $this->plot($d, [self::GREY, self::BLUE])];
+            $charts[] = ['today', 'Line-wise Production Today, pcs ('.$day.')', $says['last_day'], fn ($d) => ProductionReportChart::plot($d, [ProductionReportChart::GREY, ProductionReportChart::BLUE])];
         }
         $this->chartRows($charts, 2);
         $this->ws->setBreak('A'.($this->row - 1), Worksheet::BREAK_ROW); // prints on two pages
 
         $small = [];
         if (isset($this->data['floors'])) {
-            $small[] = ['floors', 'Floor-wise Plan and Output, pcs', $says['floors'], fn ($d) => $this->plot($d, [self::GREY, self::BLUE])];
+            $small[] = ['floors', 'Floor-wise Plan and Output, pcs', $says['floors'], fn ($d) => ProductionReportChart::plot($d, [ProductionReportChart::GREY, ProductionReportChart::BLUE])];
         }
         if (isset($this->data['reasons'])) {
-            $small[] = ['reasons', 'Zero-output Reasons, line-days ('.$m['range_label'].')', $says['reasons'], fn ($d) => $this->plot($d, [self::BLUE], bars: true)];
+            $small[] = ['reasons', 'Zero-output Reasons, line-days ('.$m['range_label'].')', $says['reasons'], fn ($d) => ProductionReportChart::plot($d, [ProductionReportChart::BLUE], bars: true)];
         }
         if (isset($this->data['shipments'])) {
-            $small[] = ['shipments', 'Upcoming Shipments, pcs', $says['shipment'], fn ($d) => $this->plot($d, [self::GREY, self::BLUE])];
+            $small[] = ['shipments', 'Upcoming Shipments, pcs', $says['shipment'], fn ($d) => ProductionReportChart::plot($d, [ProductionReportChart::GREY, ProductionReportChart::BLUE])];
         }
         $this->chartRows($small, max(1, count($small)));
     }
@@ -371,89 +358,6 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
             $this->heights([20]);
         }
         $this->space(10);
-    }
-
-    // ------------------------------------------------------------- charts
-
-    /**
-     * Columns from the first $data columns, stacked when they are the three statuses (only one of them has a
-     * value per day or line), and a line over them from the next column: the plan or the target.
-     *
-     * @param  array{headings: list<string>, rows: list<list<mixed>>, col: int}  $data
-     * @param  list<string>  $colors
-     */
-    private function plot(array $data, array $colors, ?int $lineAt = null, string $lineColor = '', string $format = '#,##0', bool $bars = false): Chart
-    {
-        $n = count($data['rows']);
-        $range = function (int $i, int $from, int $to) use ($data) {
-            $c = '$'.Coordinate::stringFromColumnIndex($data['col'] + $i).'$';
-
-            return "'Chart Data'!".$c.$from.($to > $from ? ':'.$c.$to : '');
-        };
-        $series = function (string $type, ?string $grouping, array $idx, array $color) use ($data, $n, $range) {
-            $labels = $cats = $values = [];
-            foreach (array_values($idx) as $k => $i) {
-                $labels[] = new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, $range($i + 1, 2, 2), null, 1, [$data['headings'][$i + 1]]);
-                $cats[] = new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, $range(0, 3, $n + 2), null, $n, array_column($data['rows'], 0));
-                $v = new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER, $range($i + 1, 3, $n + 2), null, $n, array_map(fn ($r) => $r[$i + 1], $data['rows']));
-                if ($type === DataSeries::TYPE_LINECHART) {
-                    $v->setLineColorProperties($color[$k]);
-                    $v->setLineStyleProperties(2);
-                    $v->setPointMarker('none');
-                } else {
-                    $v->setFillColor($color[$k]);
-                }
-                $values[] = $v;
-            }
-
-            return new DataSeries($type, $grouping, array_keys($values), $labels, $cats, $values);
-        };
-
-        $stacked = count($colors) === 3;
-        $columns = $series(DataSeries::TYPE_BARCHART, $stacked ? DataSeries::GROUPING_STACKED : DataSeries::GROUPING_CLUSTERED, array_keys($colors), $colors);
-        $columns->setPlotDirection($bars ? DataSeries::DIRECTION_BAR : DataSeries::DIRECTION_COL);
-        $groups = [$columns];
-        if ($lineAt !== null) {
-            $groups[] = $series(DataSeries::TYPE_LINECHART, DataSeries::GROUPING_STANDARD, [$lineAt], [$lineColor]);
-        }
-
-        $x = $this->axis();
-        $y = $this->axis();
-        $y->setAxisNumberProperties($format);
-        $y->setAxisOption('minimum', '0');
-        $grid = new GridLines;
-        $grid->setLineColorProperties('E9EDF5');
-        $y->setMajorGridlines($grid);
-
-        $legend = null;
-        if (count($colors) + ($lineAt !== null ? 1 : 0) > 1) {
-            $legend = new Legend(Legend::POSITION_TOP, null, false);
-            $legend->setLegendText($this->axisText());
-        }
-
-        $chart = new Chart('chart'.$data['col'], null, $legend, new PlotArea(null, $groups), true, DataSeries::EMPTY_AS_GAP, null, null, $x, $y);
-        $chart->setAutoTitleDeleted(true);
-        $chart->getBorderLines()->setLineColorProperties('FFFFFF');
-
-        return $chart;
-    }
-
-    private function axis(): Axis
-    {
-        $a = new Axis;
-        $a->setAxisText($this->axisText());
-        $a->setLineColorProperties('CFD9EC');
-
-        return $a;
-    }
-
-    private function axisText(): AxisText
-    {
-        $t = new AxisText;
-        $t->getFont()->setSize(8);
-        $t->getFillColorObject()->setColorProperties(self::MUTED, null, ChartColor::EXCEL_COLOR_TYPE_RGB);
-
-        return $t;
     }
 
     // ------------------------------------------------------------- cells
