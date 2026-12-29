@@ -50,7 +50,7 @@ class ProductionDailySummaryMail extends Mailable
 
     public function excel(): string
     {
-        return \Maatwebsite\Excel\Facades\Excel::raw(new ProductionReportWorkbook($this->s), \Maatwebsite\Excel\Excel::XLSX);
+        return (new ProductionReportWorkbook($this->s))->xlsx();
     }
 
     public function attachments(): array
