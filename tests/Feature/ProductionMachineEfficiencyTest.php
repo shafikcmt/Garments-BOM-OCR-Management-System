@@ -1,10 +1,12 @@
 <?php
 
 use App\Mail\ProductionDailySummaryMail;
+use App\Models\ProductionDhuEntry;
 use App\Models\ProductionDprEntry;
 use App\Models\ProductionLinePlan;
 use App\Models\ProductionMachineEntry;
 use App\Models\ProductionReportUpload;
+use App\Models\ProductionShipmentRow;
 use App\Models\User;
 use App\Services\ProductionDailySummary;
 use App\Services\ProductionDataGaps;
@@ -163,9 +165,9 @@ it('shows the machine numbers on the overview, in the mail, in the PDF and in th
 
     // The first sheet is the dashboard: the cards of the mail, and charts that read the Chart Data sheet.
     $text = collect($book->getSheet(0)->toArray())->flatten()->filter()->implode(' | ');
-    expect($book->getSheetNames())->toBe(['Summary', 'Lines Today', 'Daily', 'Lines Month', 'Floors', 'Ex-factory', 'Machine Efficiency', 'Key Figures', 'Chart Data'])
+    expect($book->getSheetNames())->toBe(['Summary', 'Lines Today', 'Daily', 'Lines Month', 'Floors', 'Styles', 'Ex-factory', 'Machine Efficiency', 'Key Figures', 'Chart Data'])
         ->and($text)->toContain('Main reason lines stop')->toContain('SEWING')->toContain('Production of the Day (02 Dec 2026)')->toContain('Zero-output Reasons')->not->toContain('Upcoming Shipments, pcs')
-        ->and($book->getSheet(0)->getChartCollection())->toHaveCount(6)
+        ->and($book->getSheet(0)->getChartCollection())->toHaveCount(8)
         // A zero is written as 0, not left empty.
         ->and($book->getSheetByName('Lines Month')->getCell('F2')->getValue())->toBe(0);
 
@@ -174,6 +176,29 @@ it('shows the machine numbers on the overview, in the mail, in the PDF and in th
     $zip->open($file);
     $xml = $zip->getFromName('xl/charts/chart1.xml');
     expect($xml)->toMatch('#<c:orientation[^>]*/><c:min #')->not->toMatch('#</c:txPr><c:spPr>#');
+});
+
+it('compares the styles of the month from all four uploads', function () {
+    dprRow('2026-12-01', 1, 500, 400);
+    dprRow('2026-12-02', 1, 500, 500);
+    dprRow('2026-12-01', 2, 100, 0);
+    // The other files write the same style with a space and small letters.
+    machineRow('2026-12-01', 1, 400, ['style' => 's 1', 'buyer' => 'MACYS']);
+    ProductionShipmentRow::create(['ex_factory_date' => '2026-12-28', 'buyer' => 'MACYS', 'style' => 's1', 'order_qty' => 1000, 'pack_qty' => 800, 'ship_qty' => 300, 'source' => 'upload']);
+    ProductionShipmentRow::create(['ex_factory_date' => '2026-12-29', 'buyer' => 'ANN', 'style' => 'ONLY SHIP', 'order_qty' => 50, 'ship_qty' => 0, 'source' => 'upload']);
+    ProductionDhuEntry::create(['report_date' => '2026-12-01', 'floor' => '8th', 'line_no' => 1, 'buyer' => 'MACYS', 'style' => 'S1', 'colour' => 'C', 'check_qty' => 200, 'pass_qty' => 190, 'total_defects' => 12, 'defects' => [], 'source' => 'upload', 'status' => 'approved']);
+
+    $d = app(ProductionOverviewService::class)->build('2026-12', '2026-12-02');
+    $rows = $d['styles']['rows'];
+    expect($rows->pluck('style')->all())->toBe(['S1', 'S2', 'ONLY SHIP'])
+        ->and($rows[0])->toMatchArray(['buyer' => 'MACYS', 'plan' => 1000, 'output' => 900, 'pct' => 90.0, 'lines' => 1, 'eff' => 40.0, 'dhu' => 6.0, 'order' => 1000, 'pack' => 800, 'ship' => 300, 'left' => 700])
+        ->and($rows[1])->toMatchArray(['output' => 0, 'zero' => 1, 'eff' => null, 'order' => null])
+        ->and($rows[2])->toMatchArray(['plan' => null, 'output' => null, 'order' => 50, 'left' => 50])
+        ->and($rows->sum('output'))->toBe($d['sewing']['output'])
+        ->and($d['styles']['says']['ship'])->toBe('Most left to ship: S1 (700 of 1,000 pcs).');
+
+    $s = app(ProductionDailySummary::class)->build('2026-12-02');
+    expect(view('emails.production-report-pdf', ['s' => $s])->render())->toContain('Style-wise Comparison')->toContain('Order, Packed and Shipped, pcs')->toContain('ONLY SHIP');
 });
 
 it('leaves the machine parts out when that Excel was never uploaded', function () {

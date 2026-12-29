@@ -32,6 +32,12 @@ class StyleCodeParser
         return ['style_no' => $code, 'child' => null, 'kind' => null];
     }
 
+    /** The code without spaces and in capitals, to match the same style typed in two files: "720193 (Petite)" = "720193(PETITE)". */
+    public static function key(string $code): string
+    {
+        return mb_strtoupper((string) preg_replace('/\s+/u', '', $code));
+    }
+
     /**
      * Split a pasted list on commas, semicolons, "&" and new lines — never
      * inside brackets — and parse each entry. Blank entries are dropped.

@@ -119,6 +119,8 @@ class ProductionReportService
         return [
             'month' => $start->format('Y-m'), 'month_label' => $start->format('F Y'), 'source' => $source,
             'has_data' => $lineDays->isNotEmpty(), 'kpi' => $kpi, 'daily' => $daily, 'lines' => $lines, 'line_days' => $lineDays,
+            // One row per style per line per day, so two styles on one line are not mixed.
+            'style_rows' => $dpr->map(fn ($r) => ['style' => $r->style, 'buyer' => $r->buyer, 'line' => $r->line_no, 'plan' => (int) $r->plan_qty, 'output' => (int) $r->output_qty])->values(),
             'flags' => $this->flags($daily),
             'compare' => $source === 'compare' ? $this->compare($dprAll) : null,
             'counts' => ['upload' => $dprAll->where('source', 'upload')->count(), 'entry' => $dprAll->where('source', 'entry')->count()],

@@ -82,6 +82,7 @@ class ProductionQualityShipmentService
                 'worst_day' => $daily->sortByDesc('dhu')->first(),
             ],
             'daily' => $daily, 'lines' => $lines, 'top_defects' => $top,
+            'style_rows' => $rows->map(fn ($r) => ['style' => $r->style, 'check' => (int) $r->check_qty, 'defects' => (int) $r->total_defects])->values(),
             'worst_lines' => $lines->where('check', '>=', 50)->sortByDesc('dhu')->take(5)->values(),
         ];
     }

@@ -19,7 +19,7 @@ use Illuminate\Support\Collection;
  */
 class ProductionOverviewService
 {
-    public function __construct(private ProductionReportService $reports, private ProductionQualityShipmentService $quality, private ProductionMachineService $machines, private ProductionHeadlines $headlines)
+    public function __construct(private ProductionReportService $reports, private ProductionQualityShipmentService $quality, private ProductionMachineService $machines, private ProductionHeadlines $headlines, private ProductionStyleComparison $styles)
     {
     }
 
@@ -147,7 +147,7 @@ class ProductionOverviewService
         $d = array_merge($base, [
             'has_data' => true, 'range_label' => $this->range($start, $to), 'up_to_label' => $to->format('D, j M Y'), 'sentence' => $sentence,
             'sewing' => $sew, 'floors' => $floors, 'stages' => $stages, 'ship' => $ship, 'dhu' => $dhu, 'daily' => $rep['daily'], 'lines' => $rep['lines'],
-            'machine' => $machine, 'last_day' => $lastDay,
+            'machine' => $machine, 'last_day' => $lastDay, 'styles' => $this->styles->build($rep, $ship['rows'], $dhu, $machine),
             'attention' => $this->attention($rep, $ship, $dhu, $machine, $to),
             'sources' => [
                 'dpr_to' => $to->format('j M'), 'ship_asof' => $to->format('j M'), 'has_ship' => $ship['has'],
@@ -369,7 +369,7 @@ class ProductionOverviewService
         $fobPast = $fob->filter(fn ($r) => $r->ex_factory_date->lte($to));
 
         return [
-            'has' => $rows->isNotEmpty(),
+            'has' => $rows->isNotEmpty(), 'rows' => $rows,
             'upto' => $u + ['pct' => $pc($u['ship'], $u['order']), 'left' => max(0, $u['order'] - $u['ship']), 'var' => $u['ship'] - $u['order'],
                 'fob_plan' => (float) $fobPast->sum('plan_fob'), 'fob_ship' => (float) $fobPast->sum('ship_fob'), 'fob_pct' => $pc((float) $fobPast->sum('ship_fob'), (float) $fobPast->sum('plan_fob'))],
             'month' => $all + ['pct' => $pc($all['ship'], $all['order'])],

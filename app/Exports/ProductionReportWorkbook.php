@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Services\ProductionOverviewService;
+use App\Services\ProductionQualityShipmentService;
 use App\Support\ChartXmlOrder;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
@@ -11,7 +12,7 @@ use Maatwebsite\Excel\Facades\Excel;
 /**
  * The full production report as one Excel file, attached to the daily summary mail. The first sheet, Summary,
  * is a dashboard with the cards of the mail and charts. After it come the tables: Lines Today, Daily (month to
- * date), Lines Month, Floors, Ex-factory and, when the Machine Efficiency Excel is uploaded, one row per line per
+ * date), Lines Month, Floors, Styles, Ex-factory and, when the Machine Efficiency Excel is uploaded, one row per line per
  * day from it. Key Figures lists every number of the dashboard in two columns; Chart Data feeds the charts.
  * The Daily and Lines Month sheets use the same columns as the Sewing page download.
  */
@@ -91,6 +92,8 @@ class ProductionReportWorkbook implements WithMultipleSheets
 
         $ship = collect($has ? $o['ship']['by_date'] : [])->map(fn ($d) => [$d['date'], $d['order'], $d['cutting'], $d['input'], $d['output'], $d['pack'], $d['pack_pct'], $d['left']])->values()->all();
 
+        $styles = collect($has ? $o['styles']['rows'] : [])->map(fn ($r) => [$r['style'], $r['buyer'], $r['lines'], $r['plan'], $r['output'], $r['var'], $r['pct'], $r['zero'], $r['eff'], $r['dhu'], $r['order'], $r['cutting'], $r['pack'], $r['ship'], $r['left'], $r['ship_pct']])->values()->all();
+
         $data = $this->chartData($has ? $o : []);
 
         $sheets = [
@@ -99,6 +102,7 @@ class ProductionReportWorkbook implements WithMultipleSheets
             new ProductionTableSheet('Daily', self::DAILY_HEADINGS, self::dailyRows($has ? $o['daily'] : [])),
             new ProductionTableSheet('Lines Month', self::LINE_HEADINGS, self::lineRows($has ? $o['lines'] : [])),
             new ProductionTableSheet('Floors', ['Floor', 'Lines', 'Plan', 'Output', 'Variance', 'Achieved %', 'Efficiency %', 'Plan Efficiency %', 'Zero-output Days', 'Style Changes'], $floors),
+            new ProductionTableSheet('Styles', ['Style', 'Buyer', 'Lines', 'Plan', 'Output', 'Variance', 'Achieved %', 'Zero-output Days', 'Efficiency %', 'DHU %', 'Order', 'Cutting', 'Packed', 'Shipped', 'Left to Ship', 'Shipped %'], $styles),
             new ProductionTableSheet('Ex-factory', ['Ex-factory Date', 'Order', 'Cutting', 'Sewing Input', 'Sewing Output', 'Packed', 'Packed %', 'Left to Pack'], $ship),
         ];
 
@@ -145,6 +149,18 @@ class ProductionReportWorkbook implements WithMultipleSheets
             // Smallest first: Excel draws the last row of a bar chart at the top.
             'reasons' => ['Zero-output reasons', ['Reason', 'Line-days'], collect($m['has_data'] ? $m['reasons'] : [])->map(fn ($r) => [$r['name'].' ('.$r['count'].')', $r['count']])->reverse()],
             'shipments' => ['Upcoming shipments', ['Ex-factory', 'Order', 'Packed'], collect($o['ship']['by_date'])->take(8)->map(fn ($d) => [$day($d['date']).' ('.($d['pack_pct'] ?? 0).'%)', $d['order'], $d['pack']])],
+        ];
+
+        // The biggest styles by plan or by order, smallest first like the reasons.
+        $top = fn (string $by) => $o['styles']['rows']->whereNotNull($by)->sortByDesc($by)->take(ProductionDashboardSheet::STYLES_IN_CHART)->reverse();
+        $name = fn (array $r, ?float $pct) => mb_strimwidth($r['style'], 0, 24, '…').($pct === null ? '' : ' ('.$pct.'%)');
+        $tone = fn (?float $v) => ProductionQualityShipmentService::dhuTone($v);
+        $byPlan = $top('plan');
+        $blocks += [
+            'style_output' => ['Style-wise plan and output', ['Style', 'Plan', 'Output'], $byPlan->map(fn ($r) => [$name($r, $r['pct']), $r['plan'], $r['output']])],
+            'style_ship' => ['Style-wise order and shipment', ['Style', 'Order', 'Packed', 'Shipped'], $top('order')->map(fn ($r) => [$name($r, $r['ship_pct']), $r['order'], $r['pack'], $r['ship']])],
+            'style_eff' => ['Style-wise efficiency %', ['Style', 'Efficiency'], $byPlan->whereNotNull('eff')->map(fn ($r) => [$name($r, $r['eff']), $r['eff']])],
+            'style_dhu' => ['Style-wise DHU %', ['Style', 'Within target', 'Watch', 'High'], $byPlan->whereNotNull('dhu')->map(fn ($r) => [$name($r, $r['dhu']), ...array_map(fn ($t) => $tone($r['dhu']) === $t ? $r['dhu'] : 0, ['success', 'warning', 'danger'])])],
         ];
 
         $out = [];

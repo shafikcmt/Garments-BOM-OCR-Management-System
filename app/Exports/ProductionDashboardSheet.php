@@ -56,6 +56,11 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
 
     private const BLOCKS = 12;
 
+    /** Styles in each chart; more would be too thin to read. The Styles sheet has all of them. */
+    public const STYLES_IN_CHART = 8;
+
+    private const STYLES_IN_TABLE = 12;
+
     private Worksheet $ws;
 
     private int $row = 1;
@@ -118,6 +123,8 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
         if ($has) {
             $this->space(4);
             $this->drawCharts($o);
+            $this->styles($o);
+            $this->smallCharts($o);
             $this->floors($o);
             $this->shipments($o['ship']);
         }
@@ -250,8 +257,44 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
             $charts[] = ['today', 'Line-wise Production Today, pcs ('.$day.')', $says['last_day'], fn ($d) => $this->plot($d, [self::GREY, self::BLUE])];
         }
         $this->chartRows($charts, 2);
-        $this->ws->setBreak('A'.($this->row - 1), Worksheet::BREAK_ROW); // prints on two pages
+        $this->ws->setBreak('A'.($this->row - 1), Worksheet::BREAK_ROW);
+    }
 
+    /** Every style against the others: made, shipped, efficiency and quality, with one table below. */
+    private function styles(array $o): void
+    {
+        $says = $o['styles']['says'];
+        $m = $o['machine'];
+        $n = self::STYLES_IN_CHART;
+        $tones = [self::TONES['success'][0], self::TONES['warning'][0], self::TONES['danger'][0]];
+        $all = [
+            ['style_output', 'Sewing Plan and Output by Style, pcs', $says['output'], fn ($d) => $this->plot($d, [self::GREY, self::BLUE], bars: true)],
+            ['style_ship', 'Order, Packed and Shipped by Style, pcs', $says['ship'], fn ($d) => $this->plot($d, [self::GREY, '8FB4E0', self::BLUE], bars: true, stacked: false)],
+            ['style_eff', $m['has_data'] ? 'Efficiency of Running Lines by Style, % (target '.$m['target'].'%)' : 'Efficiency by Style, %', $says['eff'], fn ($d) => $this->plot($d, [self::BLUE], format: '0', bars: true)],
+            ['style_dhu', 'DHU by Style, % (target '.$o['dhu']['target'].'%)', $says['dhu'], fn ($d) => $this->plot($d, $tones, format: '0', bars: true)],
+        ];
+        $charts = array_values(array_filter($all, fn ($c) => isset($this->data[$c[0]])));
+        if ($charts === []) {
+            return;
+        }
+
+        $rows = $o['styles']['rows'];
+        $this->heading('Style-wise Comparison ('.$o['range_label'].'), the '.min($n, $rows->count()).' biggest of '.$rows->count().' styles');
+        $this->chartRows($charts, 2);
+
+        $this->table([['Style', 2, 'l'], ['Buyer', 1, 'l'], ['Plan', 1, 'n'], ['Output', 1, 'n'], ['Achieved %', 1, 's'], ['Status', 1, 'b'], ['Efficiency %', 1, 'p'], ['DHU %', 1, 'p'], ['Order', 1, 'n'], ['Packed', 1, 'n'], ['Shipped', 1, 'n']],
+            $rows->take(self::STYLES_IN_TABLE)->map(fn ($r) => [$r['style'], $r['buyer'] ?? '—', $r['plan'], $r['output'], $r['pct'], ProductionOverviewService::status($r['pct']), $r['eff'], $r['dhu'], $r['order'], $r['pack'], $r['ship']])->all());
+        $this->row--; // the note sits right under the table
+        $this->text(1, self::BLOCKS, 'A dash means that upload has no row for the style.'.($rows->count() > self::STYLES_IN_TABLE ? ' All '.$rows->count().' styles are on the Styles sheet.' : ''), ['size' => 9, 'color' => ['rgb' => self::MUTED]]);
+        $this->heights([18]);
+        $this->space(10);
+        $this->ws->setBreak('A'.($this->row - 1), Worksheet::BREAK_ROW);
+    }
+
+    private function smallCharts(array $o): void
+    {
+        $says = $o['says'];
+        $m = $o['machine'];
         $small = [];
         if (isset($this->data['floors'])) {
             $small[] = ['floors', 'Floor-wise Plan and Output, pcs', $says['floors'], fn ($d) => $this->plot($d, [self::GREY, self::BLUE])];
@@ -382,7 +425,7 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
      * @param  array{headings: list<string>, rows: list<list<mixed>>, col: int}  $data
      * @param  list<string>  $colors
      */
-    private function plot(array $data, array $colors, ?int $lineAt = null, string $lineColor = '', string $format = '#,##0', bool $bars = false): Chart
+    private function plot(array $data, array $colors, ?int $lineAt = null, string $lineColor = '', string $format = '#,##0', bool $bars = false, ?bool $stacked = null): Chart
     {
         $n = count($data['rows']);
         $range = function (int $i, int $from, int $to) use ($data) {
@@ -409,7 +452,7 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
             return new DataSeries($type, $grouping, array_keys($values), $labels, $cats, $values);
         };
 
-        $stacked = count($colors) === 3;
+        $stacked ??= count($colors) === 3;
         $columns = $series(DataSeries::TYPE_BARCHART, $stacked ? DataSeries::GROUPING_STACKED : DataSeries::GROUPING_CLUSTERED, array_keys($colors), $colors);
         $columns->setPlotDirection($bars ? DataSeries::DIRECTION_BAR : DataSeries::DIRECTION_COL);
         $groups = [$columns];
