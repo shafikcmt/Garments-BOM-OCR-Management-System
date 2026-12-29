@@ -1,7 +1,7 @@
 {{--
     Department Stock, under General Stock in the sidebar, next to Purchase
     Requisition. Shown to whoever the page itself opens for (a department
-    person, the Store side, Admin, Management), so the link is never offered
+    person, Admin, Management; not the Store), so the link is never offered
     to somebody who would be refused.
 --}}
 @if(\App\Http\Controllers\Store\DepartmentStockController::canOpen(auth()->user()))

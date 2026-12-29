@@ -111,24 +111,29 @@ it('follows what Admin sets: closed switch and custom days', function () {
     winPost($user, 'monthly')->assertSessionHasNoErrors();
 });
 
-it('lets Admin and Store change the window, and nobody else', function () {
+it('lets only Admin change the window, not the Store', function () {
     $this->withoutVite();
     $store = User::factory()->create()->assignRole(Role::findOrCreate('store', 'web'));
     $admin = User::factory()->create()->assignRole(Role::findOrCreate('admin', 'web'));
 
     $this->actingAs(winRaiser())->get(route('store.stock.requisitions.window.edit'))->assertForbidden();
 
-    foreach ([$store, $admin] as $user) {
-        $this->actingAs($user)->get(route('store.stock.requisitions.window.edit'))->assertOk();
-    }
-
+    $this->actingAs($store)->get(route('store.stock.requisitions.window.edit'))->assertForbidden();
+    $before = Window::startDay();
     $this->actingAs($store)->post(route('store.stock.requisitions.window.update'), [
+        'enabled' => '1', 'start_day' => 15, 'end_day' => 0,
+    ])->assertForbidden();
+    expect(Window::startDay())->toBe($before);
+
+    $this->actingAs($admin)->get(route('store.stock.requisitions.window.edit'))->assertOk();
+
+    $this->actingAs($admin)->post(route('store.stock.requisitions.window.update'), [
         'enabled' => '1', 'start_day' => 15, 'end_day' => 0, 'message' => '',
     ])->assertSessionHasNoErrors();
 
     expect(Window::startDay())->toBe(15)->and(Window::endDay())->toBe(0);
 
-    $this->actingAs($store)->post(route('store.stock.requisitions.window.update'), [
+    $this->actingAs($admin)->post(route('store.stock.requisitions.window.update'), [
         'enabled' => '1', 'start_day' => 20, 'end_day' => 10,
     ])->assertSessionHasErrors('end_day');
 });
@@ -180,10 +185,10 @@ it('does not give grace to a sheet dated this month, a new sheet of an older mon
     expect(Window::isOpenFor($dec))->toBeTrue();
 });
 
-it('lets Admin and Store set the grace days', function () {
-    $store = User::factory()->create()->assignRole(Role::findOrCreate('store', 'web'));
+it('lets Admin set the grace days', function () {
+    $admin = User::factory()->create()->assignRole(Role::findOrCreate('admin', 'web'));
 
-    $this->actingAs($store)->post(route('store.stock.requisitions.window.update'), [
+    $this->actingAs($admin)->post(route('store.stock.requisitions.window.update'), [
         'enabled' => '1', 'start_day' => 20, 'end_day' => 0, 'grace_days' => 5,
     ])->assertSessionHasNoErrors();
 
