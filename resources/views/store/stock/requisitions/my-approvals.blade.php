@@ -96,7 +96,7 @@
                                 <tr>
                                     <td class="text-muted small">{{ $all->firstItem() + $loop->index }}</td>
                                     <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
-                                    <td>{{ \App\Models\PurchaseRequisition::levelLabels()[$r->level] ?? $r->level }}</td>
+                                    <td>{{ $r->levelLabel() }}</td>
                                     <td>{{ $r->isDepartmentLevel() ? ($r->indentSection?->name ?: $r->departmentLabel()) : 'Store' }}</td>
                                     <td>
                                         @if((int) $r->current_stage === 1)
@@ -151,7 +151,7 @@
                                 <tr>
                                     <td class="text-muted small">{{ $loop->iteration }}</td>
                                     <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
-                                    <td>{{ \App\Models\PurchaseRequisition::levelLabels()[$r->level] ?? $r->level }}</td>
+                                    <td>{{ $r->levelLabel() }}</td>
                                     <td>{{ $r->isDepartmentLevel() ? ($r->indentSection?->name ?: $r->departmentLabel()) : 'Store' }}</td>
                                     <td>{{ $r->createdBy?->name ?: '—' }}</td>
                                     <td>{{ $r->waitingStage->displayLabel() }}</td>

@@ -16,8 +16,9 @@ use App\Models\User;
  * the save, so the screen and the server agree on every locked value — the
  * server never trusts the posted copy of a field this fixes.
  *
- * For a FINAL-level form (Store / Admin / Management) every method here
- * answers "nothing fixed", and the form behaves exactly as it always has.
+ * A new requisition is always a department's — the Store's own included. A
+ * FINAL sheet is only made by merging; for one opened to edit, every method
+ * here answers "nothing fixed".
  *
  * Built from the same two mappings the workflow already uses — the user's
  * requisition section (Admin > Users) and RequisitionDepartmentHead — so
@@ -41,17 +42,14 @@ final class DepartmentRequisitionDefaults
      * level and department; the section and head are read fresh, so a
      * section set on the user after the draft was saved is picked up.
      */
-    public static function for(?User $user, ?PurchaseRequisition $existing = null, bool $asDepartment = false): self
+    public static function for(?User $user, ?PurchaseRequisition $existing = null): self
     {
-        // A Store-desk user normally raises the Final sheet. $asDepartment lets
-        // them raise their OWN department's Monthly sheet instead — it follows
-        // the same head step, Received step and merge as any department's.
-        // Only a user who belongs to a department can: Admin / Management have
-        // none, so for them the flag is ignored.
-        $level = $existing?->level
-            ?: ($asDepartment && RequisitionDepartmentHead::departmentOf($user)
-                ? PurchaseRequisition::LEVEL_DEPARTMENT
-                : PurchaseRequisition::levelFor($user));
+        // Nobody raises a Final sheet directly (owner, 2026-12-29): the Store, Admin
+        // and Management raise Monthly or Individual like any department. A sheet
+        // saved earlier keeps the level it was raised at.
+        $level = $existing
+            ? ($existing->level ?: PurchaseRequisition::LEVEL_FINAL)
+            : PurchaseRequisition::LEVEL_DEPARTMENT;
 
         if ($level !== PurchaseRequisition::LEVEL_DEPARTMENT) {
             return new self($level, null, null, null);

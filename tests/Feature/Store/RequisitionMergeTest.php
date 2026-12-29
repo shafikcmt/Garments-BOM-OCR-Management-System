@@ -56,7 +56,7 @@ function mgSection(string $name): array
 
 function mgSubmit(User $user, array $lines, string $date = '2026-10-05'): PurchaseRequisition
 {
-    test()->actingAs($user)->post(route('store.stock.requisitions.store'), [
+    postRequisition($user, [
         'action' => 'submit', 'mode' => PurchaseRequisition::MODE_MULTI, 'requisition_date' => $date,
         'items' => collect($lines)->map(function ($qty, $name) {
             $item = StockItem::firstOrCreate(['name' => $name], ['uom' => 'Pcs', 'is_active' => true]);
@@ -378,34 +378,43 @@ it('applies the Store\'s choices: an item hidden, another reduced', function () 
         ->and($cutting->items()->count())->toBe(3);
 });
 
-it('says on the Final Requisitions list which sheets were merged and which the Store raised directly', function () {
+it('lists only merged sheets under Final Requisitions, and the Store\'s old direct ones as Individual', function () {
     $clerk = mgUser('store', ['store.requisition.create']);
     $a = mgReceived('Cutting', ['Machine Oil' => 5], $clerk);
     $b = mgReceived('Sewing', ['Needle' => 10], $clerk);
     mgMerge($clerk, [$a, $b])->assertSessionHasNoErrors();
     $merged = $a->fresh()->mergedInto;
+    // A Final sheet with nothing merged into it: what the Store used to raise directly.
     $direct = mgSubmit($clerk, ['Broom' => 2]);
-    expect($direct->level)->toBe(PurchaseRequisition::LEVEL_FINAL);
+    mgApprove($this->approvers['store_head'], $direct);
+    $before = $direct->fresh()->getAttributes();
 
     // Looked for as a list row (the navbar alerts also name requisitions).
-    $list = fn (array $query = []) => test()->actingAs($clerk)->get(route('store.stock.requisitions.index', ['level' => 'final'] + $query))->assertOk();
+    $list = fn (array $query) => test()->actingAs($clerk)->get(route('store.stock.requisitions.index', $query))->assertOk();
     $row = fn (PurchaseRequisition $r) => 'text-slate-900">'.$r->requisition_no;
 
-    $list()->assertSee($row($merged), false)->assertSee($row($direct), false)
-        ->assertSee('2 requisitions: Cutting, Sewing')->assertSee('By the Store, not merged')
-        ->assertViewHas('originCounts', ['merged' => 1, 'direct' => 1])
+    $list(['level' => 'final'])->assertSee($row($merged), false)->assertDontSee($row($direct), false)
+        ->assertSee('2 requisitions')->assertSee('Cutting, Sewing')
         // Pressing Filter keeps the list on Final Requisitions.
         ->assertSee('name="level" value="final"', false);
-    $list(['origin' => 'merged'])->assertSee($row($merged), false)->assertDontSee($row($direct), false);
-    $list(['origin' => 'direct'])->assertDontSee($row($merged), false)->assertSee($row($direct), false);
 
-    // The ordinary list is unchanged.
-    $this->actingAs($clerk)->get(route('store.stock.requisitions.index', ['origin' => 'direct']))
-        ->assertOk()->assertDontSee('Made From')->assertSee($row($merged), false);
+    $list(['type' => 'individual'])->assertSee($row($direct), false)->assertDontSee($row($merged), false)
+        ->assertViewHas('typeCounts', fn ($c) => $c['individual'] === 1 && $c['monthly'] === 2)
+        ->assertViewHas('typeTotal', 4);
+    $list(['type' => 'monthly'])->assertDontSee($row($direct), false)->assertSee($row($a), false);
+    $list([])->assertSee($row($direct), false)->assertSee($row($merged), false);
+
+    expect($direct->fresh()->kind())->toBe('individual')->and($direct->fresh()->sectionLabel())->toBe('Store')
+        ->and($merged->fresh()->kind())->toBeNull()->and($merged->fresh()->sectionLabel())->toBe('All')
+        // Listed differently, not changed; and never back in the Store's queue.
+        ->and($direct->fresh()->getAttributes())->toBe($before)
+        ->and($direct->fresh()->isReadyToMerge())->toBeFalse();
+    test()->actingAs($clerk)->get(route('store.stock.requisitions.my-approvals'))->assertOk()->assertDontSee($row($direct), false);
+    test()->actingAs($clerk)->get(route('store.stock.requisitions.show', $direct))->assertOk()->assertSee('Individual');
 
     // Cancelled, its sources are released, but it was still a merge.
     $this->actingAs(mgUser('admin'))->post(route('store.stock.requisitions.cancel', $merged), ['comment' => 'Wrong month'])->assertSessionHasNoErrors();
     expect($a->fresh()->merged_into_id)->toBeNull();
-    $list(['origin' => 'merged'])->assertSee($row($merged), false)->assertSee('Its requisitions were released');
-    $list(['origin' => 'direct'])->assertDontSee($row($merged), false);
+    $list(['level' => 'final'])->assertSee($row($merged), false)->assertSee('Its requisitions were released');
+    $list(['type' => 'individual'])->assertDontSee($row($merged), false);
 });

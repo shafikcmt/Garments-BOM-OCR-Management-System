@@ -70,7 +70,7 @@ function submitAs(User $user, array $overrides = [])
 {
     $item = StockItem::create(['name' => 'Machine Oil', 'uom' => 'Ltr', 'is_active' => true]);
 
-    $response = test()->actingAs($user)->post(route('store.stock.requisitions.store'), $overrides + [
+    $response = postRequisition($user, $overrides + [
         'action' => 'submit',
         'mode' => PurchaseRequisition::MODE_MULTI,
         'requisition_date' => '2026-09-21',
@@ -130,15 +130,6 @@ it('goes straight to the Store when the department has no head configured', func
     $this->actingAs(storeReviewer())
         ->get(route('store.stock.requisitions.requested', ['month' => '']))
         ->assertSee($requisition->requisition_no);
-});
-
-it('raises a final-level requisition for a Store user, with no department step', function () {
-    submitAs(storeReviewer())->assertRedirect();
-
-    $requisition = PurchaseRequisition::query()->latest('id')->first();
-
-    expect($requisition->level)->toBe(PurchaseRequisition::LEVEL_FINAL)
-        ->and($requisition->department_review_status)->toBeNull();
 });
 
 // --- The head's decision -----------------------------------------------------

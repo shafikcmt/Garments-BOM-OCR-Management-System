@@ -45,7 +45,7 @@ function engineSubmit(User $user)
 {
     $item = StockItem::firstOrCreate(['name' => 'Machine Oil'], ['uom' => 'Ltr', 'is_active' => true]);
 
-    return test()->actingAs($user)->post(route('store.stock.requisitions.store'), [
+    return postRequisition($user, [
         'action' => 'submit',
         'mode' => PurchaseRequisition::MODE_MULTI,
         'requisition_date' => '2026-09-22',
@@ -155,7 +155,9 @@ it('refuses to submit, and saves nothing, when a stage has no approver', functio
 
     engineSubmit($clerk)->assertSessionHasErrors('workflow');
 
-    expect(PurchaseRequisition::count())->toBe(0)
+    // The merged draft stays a draft, with nothing of the refused submit on it.
+    expect(PurchaseRequisition::sole()->status)->toBe(PurchaseRequisition::STATUS_DRAFT)
+        ->and(PurchaseRequisition::sole()->items()->count())->toBe(0)
         ->and(session('errors')->first('workflow'))->toContain('approver is not set. Ask Admin.');
 });
 
@@ -163,7 +165,7 @@ it('refuses to submit a final sheet when there is no Store head', function () {
     Department::where('key', 'store')->update(['head_user_id' => null]);
 
     engineSubmit(engineUser('store', ['store.requisition.create']))->assertSessionHasErrors('workflow');
-    expect(PurchaseRequisition::count())->toBe(0);
+    expect(PurchaseRequisition::sole()->status)->toBe(PurchaseRequisition::STATUS_DRAFT);
 });
 
 it('still takes a department sheet with no Store head — any Store user receives it', function () {
@@ -181,14 +183,15 @@ it('refuses a final sheet whose raiser holds one of its stages', function () {
     engineSubmit($hr->fresh())->assertSessionHasErrors('workflow');
 
     expect(session('errors')->first('workflow'))->toContain('nobody may approve their own requisition')
-        ->and(PurchaseRequisition::count())->toBe(0);
+        ->and(PurchaseRequisition::sole()->status)->toBe(PurchaseRequisition::STATUS_DRAFT);
 });
 
 it('warns on the create screen before the form is filled', function () {
-    RequisitionSignatureBlock::query()->forLevel('final')->get()->values()[2]->update(['user_id' => null]);
+    // Finance on the Individual chain, which the Store's own one-off sheet follows.
+    RequisitionSignatureBlock::query()->forLevel('individual')->get()->values()[3]->update(['user_id' => null]);
 
     $this->actingAs(engineUser('store', ['store.requisition.create']))
-        ->get(route('store.stock.requisitions.create'))
+        ->get(route('store.stock.requisitions.create', ['type' => 'individual']))
         ->assertOk()
         ->assertSee('This requisition cannot be submitted yet.')
         ->assertSee('approver is not set. Ask Admin.');

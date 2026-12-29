@@ -10,7 +10,7 @@ use Spatie\Permission\Models\Role;
  * Two per-user permissions Admin can tick on Admin > Users, so a person on another role
  * (a General Stock clerk, say) can do the Store's requisition desk work:
  *
- *   store.requisition.final       prepare the Final Requisition (raise it, see Requested, merge)
+ *   store.requisition.final       prepare the Final Requisition (see the Store queue, merge)
  *   store.category_summary.view   open the Category Summary and its exports
  *
  * Roles that already did this (store, admin, management) are unchanged.
@@ -46,8 +46,7 @@ it('creates both permissions and offers them on the Admin permission screen', fu
 it('keeps an ordinary requisition user off the Store desk', function () {
     $user = deskUser();
 
-    expect(PurchaseRequisition::levelFor($user))->toBe(PurchaseRequisition::LEVEL_DEPARTMENT)
-        ->and(PurchaseRequisition::canMerge($user))->toBeFalse()
+    expect(PurchaseRequisition::canMerge($user))->toBeFalse()
         ->and(PurchaseRequisition::worksStoreDesk($user))->toBeFalse()
         ->and(PurchaseRequisition::canViewCategorySummary($user))->toBeFalse();
 
@@ -55,11 +54,10 @@ it('keeps an ordinary requisition user off the Store desk', function () {
     $this->actingAs($user)->get(route('store.stock.requisitions.category-summary'))->assertForbidden();
 });
 
-it('lets a user ticked for Prepare Final Requisition raise the final sheet, see Requested and merge', function () {
+it('lets a user ticked for Prepare Final Requisition see the Store queue and merge', function () {
     $user = deskUser(['store.requisition.final']);
 
-    expect(PurchaseRequisition::levelFor($user))->toBe(PurchaseRequisition::LEVEL_FINAL)
-        ->and(PurchaseRequisition::canMerge($user))->toBeTrue()
+    expect(PurchaseRequisition::canMerge($user))->toBeTrue()
         ->and(PurchaseRequisition::worksStoreDesk($user))->toBeTrue();
 
     $this->actingAs($user)->get(route('store.stock.requisitions.requested'))->assertOk();
@@ -88,8 +86,7 @@ it('lets a user ticked for Category Summary open it, and nothing else of the Sto
 
     expect(PurchaseRequisition::canViewCategorySummary($user))->toBeTrue()
         ->and(PurchaseRequisition::worksStoreDesk($user))->toBeFalse()
-        ->and(PurchaseRequisition::canMerge($user))->toBeFalse()
-        ->and(PurchaseRequisition::levelFor($user))->toBe(PurchaseRequisition::LEVEL_DEPARTMENT);
+        ->and(PurchaseRequisition::canMerge($user))->toBeFalse();
 
     $this->actingAs($user)->get(route('store.stock.requisitions.category-summary'))->assertOk();
     $this->actingAs($user)->get(route('store.stock.requisitions.category-summary.excel'))->assertOk();
@@ -104,7 +101,7 @@ it('leaves the Store, Admin and Management roles exactly as they were', function
     foreach (['store', 'admin', 'management'] as $role) {
         $user = User::factory()->create()->assignRole(Role::findOrCreate($role, 'web'));
 
-        expect(PurchaseRequisition::levelFor($user))->toBe(PurchaseRequisition::LEVEL_FINAL)
+        expect(PurchaseRequisition::seesEveryRequisition($user))->toBeTrue()
             ->and(PurchaseRequisition::canViewCategorySummary($user))->toBeTrue();
     }
 });

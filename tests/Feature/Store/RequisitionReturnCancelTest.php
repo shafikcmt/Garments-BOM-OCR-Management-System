@@ -48,7 +48,7 @@ function rcPayload(string $action = 'submit', float $qty = 5): array
 function rcFinal(?User $clerk = null): array
 {
     $clerk ??= rcUser('store', ['store.requisition.create']);
-    test()->actingAs($clerk)->post(route('store.stock.requisitions.store'), rcPayload())->assertRedirect();
+    postRequisition($clerk, rcPayload())->assertRedirect();
 
     return [$clerk, PurchaseRequisition::latest('id')->firstOrFail()];
 }
@@ -130,7 +130,7 @@ it('returns a department sheet from the Store head to its head, and from the hea
     $section = IndentSection::create(['name' => 'Cutting', 'department_key' => 'production', 'head_user_id' => $head->id, 'is_active' => true]);
     $raiser = rcUser('production', ['store.requisition.create'], ['requisition_section_id' => $section->id]);
 
-    $this->actingAs($raiser)->post(route('store.stock.requisitions.store'), rcPayload())->assertRedirect();
+    postRequisition($raiser, rcPayload())->assertRedirect();
     $sheet = PurchaseRequisition::latest('id')->firstOrFail();
 
     rcApprove($head, $sheet);
@@ -229,7 +229,7 @@ it('lists cancelled sheets under their own status', function () {
 
 it('lets a draft be deleted by its raiser, and a submitted sheet only by Admin', function () {
     $clerk = rcUser('store', ['store.requisition.create']);
-    $this->actingAs($clerk)->post(route('store.stock.requisitions.store'), rcPayload('draft'))->assertRedirect();
+    postRequisition($clerk, rcPayload('draft'))->assertRedirect();
     $draft = PurchaseRequisition::latest('id')->firstOrFail();
 
     [, $submitted] = rcFinal($clerk);

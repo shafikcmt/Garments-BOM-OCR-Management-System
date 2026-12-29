@@ -148,14 +148,6 @@ it('offers a department user both new-requisition buttons and opens the individu
         ->assertOk()->assertSee('New Individual Requisition')->assertSee('value="individual"', false);
 });
 
-it('never makes a Store user\'s own Final Requisition individual', function () {
-    $clerk = indUser('store', ['store.requisition.create']);
-    $this->actingAs($clerk)->get(route('store.stock.requisitions.create', ['type' => 'individual']))
-        ->assertOk()->assertDontSee('New Individual Requisition')->assertSee('New Purchase Requisition');
-
-    $this->actingAs($clerk)->get(route('store.stock.requisitions.index'))->assertDontSee('New Individual Requisition');
-});
-
 it('shows the kind on every department sheet and filters the list by it', function () {
     [, $raiser] = indRaiser();
     $monthly = indRaise($raiser, PurchaseRequisition::TYPE_MONTHLY);
@@ -1074,6 +1066,7 @@ it('shows the department in the Section column for a department with no sections
         'requisition_no' => 'HAPL/ALL/2026/November/01', 'requisition_date' => '2026-11-30', 'mode' => PurchaseRequisition::MODE_MULTI,
         'level' => PurchaseRequisition::LEVEL_FINAL, 'status' => PurchaseRequisition::STATUS_SUBMITTED, 'created_by' => $accounts->id,
     ]);
+    $final->actions()->create(['action' => \App\Models\PurchaseRequisitionAction::MERGED, 'user_id' => $accounts->id]);
     $cutting = \App\Models\IndentSection::create(['name' => 'Cutting', 'department_key' => 'production', 'is_active' => true]);
     $withSection = PurchaseRequisition::create([
         'requisition_no' => 'HAPL/CUTTING/2026/November/01', 'requisition_date' => '2026-11-29', 'mode' => PurchaseRequisition::MODE_MULTI,

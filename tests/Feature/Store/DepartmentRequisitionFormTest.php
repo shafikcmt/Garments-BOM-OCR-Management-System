@@ -169,7 +169,7 @@ it('keeps the open Section and Requested By fields when nothing is configured fo
         ->and($requisition->items->first()->user_dept)->toBe('Commercial');
 });
 
-it('leaves the Store\'s own form exactly as it was', function () {
+it('gives the Store its own department form, with stock and rate still open to it', function () {
     $store = formStoreUser();
     $section = cuttingSection();
     $item = oilItem();
@@ -177,10 +177,7 @@ it('leaves the Store\'s own form exactly as it was', function () {
     $html = $this->actingAs($store)
         ->get(route('store.stock.requisitions.create'))
         ->assertOk()
-        ->assertSee('HAPL/ALL/2026/')
-        ->assertSee('name="indent_section_id"', false)
-        ->assertSee('name="indent_person_id"', false)
-        ->assertSee('name="contact"', false)
+        ->assertSee('HAPL/STORE/2026/')
         ->getContent();
 
     // Figures visible, rate editable, total shown.
@@ -192,17 +189,14 @@ it('leaves the Store\'s own form exactly as it was', function () {
     $this->actingAs($store)
         ->post(route('store.stock.requisitions.store'), requisitionPost($item, [
             'indent_section_id' => $section->id,
-            'contact' => 'store@x.test',
-            'items' => [['stock_item_id' => $item->id, 'qty_requested' => 4, 'user_dept' => 'Sewing', 'rate_appx' => 12.5]],
+            'items' => [['stock_item_id' => $item->id, 'qty_requested' => 4, 'rate_appx' => 12.5]],
         ]))
         ->assertRedirect();
 
     $requisition = PurchaseRequisition::query()->latest('id')->with('items')->first();
 
-    expect($requisition->level)->toBe(PurchaseRequisition::LEVEL_FINAL)
-        ->and($requisition->requisition_no)->toStartWith('HAPL/CUTTING/2026/')
-        ->and($requisition->contact)->toBe('store@x.test')
-        ->and($requisition->items->first()->user_dept)->toBe('Sewing')
+    expect($requisition->level)->toBe(PurchaseRequisition::LEVEL_DEPARTMENT)
+        ->and($requisition->requisition_no)->toStartWith('HAPL/STORE/2026/')
         ->and((float) $requisition->items->first()->rate_appx)->toBe(12.5);
 });
 

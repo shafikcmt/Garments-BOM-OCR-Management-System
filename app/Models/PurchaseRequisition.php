@@ -303,16 +303,6 @@ class PurchaseRequisition extends Model
             : $level;
     }
 
-    /**
-     * The level a requisition raised by this user gets. Store-side users
-     * raise the merged, final sheet; everyone else raises their department's.
-     * The same rule the backfill migration applied to existing rows.
-     */
-    public static function levelFor(?User $user): string
-    {
-        return $user && self::seesEveryRequisition($user) ? self::LEVEL_FINAL : self::LEVEL_DEPARTMENT;
-    }
-
     /*
     |--------------------------------------------------------------------------
     | The head's step — section head or department head
@@ -456,7 +446,11 @@ class PurchaseRequisition extends Model
             return $section;
         }
 
-        return $this->isDepartmentLevel() && $this->department_role ? $this->departmentLabel() : 'All';
+        if ($this->isDepartmentLevel() && $this->department_role) {
+            return $this->departmentLabel();
+        }
+
+        return $this->isRaisedDirectly() ? RequisitionDepartmentHead::departmentLabel('store') : 'All';
     }
 
     public function departmentCheckedBy()
@@ -627,11 +621,65 @@ class PurchaseRequisition extends Model
             ->orWhereHas('actions', fn ($a) => $a->where('action', PurchaseRequisitionAction::MERGED)));
     }
 
-    /** Final sheets the Store raised itself with New Requisition. */
+    /**
+     * Final sheets the Store raised itself, while that was still offered (until
+     * 2026-12-29). Nothing about them is rewritten — number, approvals, documents and
+     * reports stay — but the lists show them with the departments' requisitions, as
+     * Individual: approved on their own, never merged.
+     */
     public function scopeRaisedDirectly(Builder $query): Builder
     {
-        return $query->whereDoesntHave('mergedSources')
+        return $query->where($query->getModel()->getTable().'.level', self::LEVEL_FINAL)
+            ->whereDoesntHave('mergedSources')
             ->whereDoesntHave('actions', fn ($a) => $a->where('action', PurchaseRequisitionAction::MERGED));
+    }
+
+    /** What isRaisedDirectly() needs, loaded with a list so it runs no query per row. */
+    public function scopeWithMergeOrigin(Builder $query): Builder
+    {
+        return $query->withExists([
+            'mergedSources as has_merged_sources',
+            'actions as was_merged' => fn ($a) => $a->where('action', PurchaseRequisitionAction::MERGED),
+        ]);
+    }
+
+    /** The single-record form of raisedDirectly(). */
+    public function isRaisedDirectly(): bool
+    {
+        if ($this->level !== self::LEVEL_FINAL) {
+            return false;
+        }
+
+        if (array_key_exists('was_merged', $this->attributes) && array_key_exists('has_merged_sources', $this->attributes)) {
+            return ! $this->attributes['was_merged'] && ! $this->attributes['has_merged_sources'];
+        }
+
+        return ! $this->mergedSources()->exists()
+            && ! $this->actions()->where('action', PurchaseRequisitionAction::MERGED)->exists();
+    }
+
+    /** Requisitions shown as this kind: the department sheets, and the Store's old direct ones as Individual. */
+    public function scopeOfKind(Builder $query, string $type): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->where(fn (Builder $d) => $d->where('level', self::LEVEL_DEPARTMENT)->where('requisition_type', $type))
+            ->when($type === self::TYPE_INDIVIDUAL, fn ($w) => $w->orWhere(fn (Builder $o) => $o->raisedDirectly())));
+    }
+
+    /** What the Level column and tile say. */
+    public function levelLabel(): string
+    {
+        return $this->isRaisedDirectly()
+            ? 'Raised directly by the Store'
+            : (self::levelLabels()[$this->level] ?? 'Final Purchase Requisition');
+    }
+
+    /** Monthly or Individual, as the lists show it; null for a merged Final Requisition. */
+    public function kind(): ?string
+    {
+        return $this->isDepartmentLevel()
+            ? ($this->isIndividual() ? self::TYPE_INDIVIDUAL : self::TYPE_MONTHLY)
+            : ($this->isRaisedDirectly() ? self::TYPE_INDIVIDUAL : null);
     }
 
     public function mergedBy()
@@ -703,14 +751,13 @@ class PurchaseRequisition extends Model
     }
 
     /**
-     * Who may merge: whoever raises the final sheet (the Store side) and may
-     * create requisitions — the same pair that opens the entry form for a
-     * final sheet.
+     * Who may merge department sheets into a Final one — the only way a Final
+     * sheet is made: the Store side, with the right to create requisitions.
      */
     public static function canMerge(?User $user): bool
     {
         return $user !== null
-            && self::levelFor($user) === self::LEVEL_FINAL
+            && self::seesEveryRequisition($user)
             && ($user->can('store.requisition.create') || $user->can('store.requisition.final'));
     }
 

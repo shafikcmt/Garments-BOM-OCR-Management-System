@@ -109,3 +109,28 @@ function requisitionApprovers(): array
 
     return $approvers;
 }
+
+/**
+ * Submit a requisition as this user. A department user raises theirs with the
+ * form. For a Store-side user it is a FINAL sheet: nobody raises one with the
+ * form, so it starts as the draft a merge leaves them and is submitted from
+ * Edit, the way the Store does it.
+ */
+function postRequisition(\App\Models\User $user, array $payload): \Illuminate\Testing\TestResponse
+{
+    if (! \App\Models\PurchaseRequisition::seesEveryRequisition($user)) {
+        return test()->actingAs($user)->post(route('store.stock.requisitions.store'), $payload);
+    }
+
+    $draft = \App\Models\PurchaseRequisition::create([
+        'requisition_no' => 'HAPL/ALL/TEST/'.(\App\Models\PurchaseRequisition::count() + 1),
+        'requisition_date' => $payload['requisition_date'],
+        'mode' => $payload['mode'],
+        'level' => \App\Models\PurchaseRequisition::LEVEL_FINAL,
+        'unit_name' => config('stock.company_name'),
+        'status' => \App\Models\PurchaseRequisition::STATUS_DRAFT,
+        'created_by' => $user->id,
+    ]);
+
+    return test()->actingAs($user)->put(route('store.stock.requisitions.update', $draft), $payload);
+}

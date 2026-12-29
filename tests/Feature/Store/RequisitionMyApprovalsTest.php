@@ -47,7 +47,7 @@ function rmaSubmit(User $raiser): PurchaseRequisition
 {
     $stock = StockItem::firstOrCreate(['name' => 'Machine Oil'], ['uom' => 'Pcs', 'is_active' => true]);
 
-    test()->actingAs($raiser)->post(route('store.stock.requisitions.store'), [
+    postRequisition($raiser, [
         'action' => 'submit', 'mode' => PurchaseRequisition::MODE_MULTI, 'requisition_date' => '2026-10-05',
         'items' => [['stock_item_id' => $stock->id, 'qty_requested' => 5]],
     ])->assertSessionHasNoErrors();

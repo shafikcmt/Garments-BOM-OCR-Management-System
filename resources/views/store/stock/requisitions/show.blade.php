@@ -170,15 +170,17 @@
             {{-- Key facts as tiles; the approval chain as steps below. --}}
             <div class="gx-facts">
                 <div class="gx-fact"><span>Requisition Date</span><b>{{ optional($requisition->requisition_date)->dmy() ?? '—' }}</b></div>
-@if($requisition->isDepartmentLevel())                <div class="gx-fact"><span>Kind</span><b>{{ \App\Models\PurchaseRequisition::typeLabels()[$requisition->requisition_type] ?? 'Monthly' }}@if($requisition->isIndividual()) <em>· not merged</em>@endif</b></div>@endif
+                @if($kind = $requisition->kind())
+                    <div class="gx-fact"><span>Kind</span><b>{{ \App\Models\PurchaseRequisition::typeLabels()[$kind] }}@if($kind === \App\Models\PurchaseRequisition::TYPE_INDIVIDUAL) <em>· not merged</em>@endif</b></div>
+                @endif
                 <div class="gx-fact"><span>Type</span><b>{{ \App\Models\PurchaseRequisition::modeLabels()[$requisition->mode] ?? $requisition->mode }}</b></div>
                 <div class="gx-fact">
                     <span>Level</span>
-                    <b>{{ \App\Models\PurchaseRequisition::levelLabels()[$requisition->level] ?? 'Final Purchase Requisition' }}@if($requisition->isDepartmentLevel() && $requisition->department_role) <em>· {{ $requisition->departmentLabel() }}</em>@endif</b>
+                    <b>{{ $requisition->levelLabel() }}@if($requisition->isDepartmentLevel() && $requisition->department_role) <em>· {{ $requisition->departmentLabel() }}</em>@endif</b>
                 </div>
                 <div class="gx-fact"><span>Submitted</span><b>{{ $requisition->submitted_at?->local()->dmyTime24() ?: 'Not yet' }}</b></div>
                 <div class="gx-fact"><span>Unit</span><b>{{ $header['unit_name'] ?: '—' }}</b></div>
-                <div class="gx-fact"><span>Section</span><b>{{ $header['section'] ?: 'All' }}</b></div>
+                <div class="gx-fact"><span>Section</span><b>{{ $header['section'] ?: $requisition->sectionLabel() }}</b></div>
                 <div class="gx-fact"><span>Requested by</span><b>{{ $header['user_name'] ?: '—' }}</b></div>
                 <div class="gx-fact"><span>Contact</span><b>{{ $header['contact'] ?: '—' }}</b></div>
             </div>
