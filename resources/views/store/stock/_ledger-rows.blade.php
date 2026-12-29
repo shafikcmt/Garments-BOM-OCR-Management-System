@@ -20,6 +20,15 @@
     // only thing that tells the two apart.
     $date = fn ($v) => $v ? $v->dmy() : '—';
 
+    // Icon plus one short word, so the Order? column stays narrow. The full
+    // status name is the badge's tooltip.
+    $shortLabels = [
+        'out' => 'Out',
+        'place_order' => 'Order',
+        'low' => 'Low',
+        'not_counted' => 'No count',
+    ];
+
     // Only the statuses that need buying get a pill. "ok" is absent on purpose:
     // it is the common case, and a badge on nine rows in ten is decoration that
     // makes the handful of rows that matter harder to find. It renders as a
@@ -83,7 +92,7 @@
             <tr>
                 {{-- Tier classes carry the hierarchy. The column ORDER is the
                      reference sheet's and does not move. --}}
-                <th class="gx-ledger-primary" style="min-width:110px;">Order?</th>
+                <th class="gx-ledger-primary gx-ledger-status">Order?</th>
                 <th class="text-end gx-ledger-quiet">Sl</th>
                 <th class="gx-ledger-quiet text-nowrap">SKU</th>
                 <th class="gx-ledger-primary" style="min-width:200px;">Item Name</th>
@@ -109,7 +118,7 @@
                 <th class="text-end gx-ledger-primary">Stock as on Date</th>
                 <th class="text-end">Unit Price</th>
                 <th class="text-end">Closing Value</th>
-                <th class="text-end" title="Time since the last receiving, for items received and not issued since">Idle Time</th>
+                <th class="text-end" title="Time since the item last moved (last receiving or last issue, whichever is later)">Idle Time</th>
                 <th style="min-width:120px;">Remarks</th>
             </tr>
         </thead>
@@ -130,10 +139,10 @@
                     // reading the Order? column one row at a time.
                     'gx-ledger-flag-'.$r['status'] => $needsAction,
                 ])>
-                    <td>
+                    <td class="gx-ledger-status">
                         @if($isBadged)
                             @php [$badgeClass, $badgeIcon] = $badges[$r['status']]; @endphp
-                            <span class="badge {{ $badgeClass }}"><i class="bi {{ $badgeIcon }} me-1" aria-hidden="true"></i>{{ $statusLabels[$r['status']] }}</span>
+                            <span class="badge {{ $badgeClass }}" title="{{ $statusLabels[$r['status']] }}"><i class="bi {{ $badgeIcon }}" aria-hidden="true"></i>{{ $shortLabels[$r['status']] }}</span>
                         @else
                             {{-- Still says "Ok" in words — the state must never be
                                  carried by colour alone. --}}
@@ -186,7 +195,7 @@
                         @else
                             <span class="badge {{ ['recent' => 'bg-light text-secondary border', 'slow' => 'bg-warning-subtle text-warning-emphasis', 'idle' => 'bg-orange-subtle text-danger-emphasis', 'year' => 'bg-danger text-white'][$idleBand] }}"
                                   @if($idleBand === 'idle') style="background:#ffe0cc;" @endif
-                                  title="{{ number_format($r['idle_days']) }} days. Received {{ $r['last_addition_date']?->format('d-M-Y') }}, nothing issued since">{{ $r['idle_text'] }}</span>
+                                  title="{{ number_format($r['idle_days']) }} days. {{ $r['idle_reason'] }}">{{ $r['idle_text'] }}</span>
                         @endif
                     </td>
                     <td class="gx-stock-micro">{{ $r['remarks'] ?: '—' }}</td>

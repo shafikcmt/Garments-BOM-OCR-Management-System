@@ -63,6 +63,22 @@
         flex: 0 0 5px;
     }
 
+    /* The status column takes only the width of its short badge. */
+    .gx-ledger .gx-stock-table > thead > tr > th.gx-ledger-status,
+    .gx-ledger .gx-stock-table > tbody > tr > td.gx-ledger-status {
+        width: 1%;
+        padding-left: .35rem;
+        padding-right: .25rem;
+        white-space: nowrap;
+    }
+    .gx-ledger .gx-ledger-status .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: .2rem;
+        padding: .2rem .35rem;
+        font-size: .64rem;
+    }
+
     /* The spine. A row that needs action is marked on its left edge, so the
        exceptions are findable by running an eye down the side of the table
        instead of reading the Order? column row by row. 3px is enough to catch
