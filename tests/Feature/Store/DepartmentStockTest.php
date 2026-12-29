@@ -12,7 +12,8 @@ use Spatie\Permission\Models\Role;
 
 /**
  * Department Stock: a department's requested and issued, by section and item.
- * A department person sees their own department; the Store side sees all.
+ * A department person sees their own department; Admin and Management see all;
+ * the Store has no page.
  */
 function deptStockUser(string $role, array $permissions = ['store.requisition.view'], array $attributes = []): User
 {
@@ -40,10 +41,29 @@ it('opens for a department person on their own department only, and not for othe
     $this->actingAs(deptStockUser('requisition_raiser'))->get(route('store.stock.department-stock'))->assertForbidden();
 });
 
-it('lets the Store side choose any department', function () {
-    $this->actingAs(deptStockUser('store'))
+it('lets Admin and Management choose any department', function (string $role) {
+    $this->actingAs(deptStockUser($role))
         ->get(route('store.stock.department-stock', ['department' => 'production']))
         ->assertOk()->assertSee('id="dsDepartment"', false);
+})->with(['admin', 'management']);
+
+it('keeps Department Stock and Monthly Window off the Store panel', function () {
+    $store = deptStockUser('store');
+    // The Store head on another role, holding the permission the head gets automatically.
+    $head = deptStockUser('requisition_raiser', ['store.requisition.view', 'store.requirement_issue.view']);
+    Department::updateOrCreate(['key' => 'store'], ['label' => 'Store', 'is_active' => true, 'head_user_id' => $head->id]);
+
+    foreach ([$store, $head->fresh()] as $user) {
+        $this->actingAs($user)->get(route('store.stock.requisitions.index'))->assertOk()
+            ->assertSee('Monthly Report')
+            ->assertDontSee(route('store.stock.department-stock'), false)
+            ->assertDontSee(route('store.stock.requisitions.window.edit'), false);
+        $this->actingAs($user)->get(route('store.stock.department-stock'))->assertForbidden();
+    }
+
+    $this->actingAs(deptStockUser('admin'))->get(route('store.stock.requisitions.index'))->assertOk()
+        ->assertSee(route('store.stock.department-stock'), false)
+        ->assertSee(route('store.stock.requisitions.window.edit'), false);
 });
 
 it('shows requested against issued per section for the chosen department', function () {

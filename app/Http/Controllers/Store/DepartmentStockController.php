@@ -25,8 +25,10 @@ use Illuminate\Support\Collection;
  * sections filed under it (Admin > Settings > Departments).
  *
  * Who sees which department:
- *   - Store side, Admin, Management and whoever holds
- *     store.requirement_issue.view: every department, one chosen at a time.
+ *   - Admin, Management and whoever holds store.requirement_issue.view or
+ *     store.requisition.final: every department, one chosen at a time.
+ *   - Store's own people: no page. They work from the Stock Report, so this
+ *     is kept off the Store panel (owner's decision).
  *   - Everyone else: their own department, from their role, the department they
  *     head, or the department of their requisition section.
  */
@@ -54,13 +56,30 @@ class DepartmentStockController extends Controller
         return $user->hasAnyRole(['store', 'admin', 'management']) || $user->can('store.requisition.view');
     }
 
+    /** The Store role, the Store department head, or a person whose requisition section is under Store. */
+    private static function belongsToStore(User $user): bool
+    {
+        return $user->hasRole('store')
+            || PurchaseRequisition::isStoreHead($user)
+            || $user->requisitionSection?->department_key === 'store';
+    }
+
     /** @return Collection<string, string> department key => label */
     public static function departmentsFor(User $user): Collection
     {
         $active = Department::query()->active()->ordered()->pluck('label', 'key');
 
+        if ($user->hasAnyRole(['admin', 'management'])) {
+            return $active;
+        }
+
+        // Before the permission check below: the Store head holds
+        // store.requirement_issue.view automatically.
+        if (self::belongsToStore($user)) {
+            return collect();
+        }
+
         if (PurchaseRequisition::seesEveryRequisition($user)
-            || $user->hasAnyRole(['admin', 'management'])
             || RequirementVsIssueService::canView($user)) {
             return $active;
         }
@@ -77,7 +96,9 @@ class DepartmentStockController extends Controller
     {
         $departments = self::departmentsFor($request->user());
 
-        abort_if($departments->isEmpty(), 403, 'Department Stock is for people who belong to a department. Ask Admin to set your role or section.');
+        abort_if($departments->isEmpty(), 403, self::belongsToStore($request->user())
+            ? 'Department Stock is not used by the Store. Please use the Stock Report.'
+            : 'Department Stock is for people who belong to a department. Ask Admin to set your role or section.');
 
         $key = (string) $request->query('department');
         $key = $departments->has($key) ? $key : (string) $departments->keys()->first();

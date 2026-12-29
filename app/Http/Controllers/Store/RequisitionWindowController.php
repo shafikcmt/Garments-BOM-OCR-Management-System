@@ -9,13 +9,13 @@ use Illuminate\Http\Request;
 
 /**
  * The Monthly Requisition Window screen: on/off, the days of the month the
- * window is open, and an optional custom message. For Admin and the Store.
+ * window is open, and an optional custom message. Admin only.
  */
 class RequisitionWindowController extends Controller
 {
     public static function canManage(?\App\Models\User $user): bool
     {
-        return $user !== null && $user->hasAnyRole(['admin', 'store']);
+        return $user !== null && $user->hasRole('admin');
     }
 
     public function edit(Request $request)
