@@ -49,7 +49,7 @@ function aqSheet(): array
     $rope = StockItem::firstOrCreate(['name' => 'Advestor Rope'], ['uom' => 'Coil', 'is_active' => true]);
     $pen = StockItem::firstOrCreate(['name' => 'Bal Pen'], ['uom' => 'Pcs', 'is_active' => true]);
 
-    test()->actingAs($clerk)->post(route('store.stock.requisitions.store'), [
+    postRequisition($clerk, [
         'action' => 'submit', 'mode' => PurchaseRequisition::MODE_MULTI, 'requisition_date' => '2026-09-22',
         'items' => [
             ['stock_item_id' => $rope->id, 'qty_requested' => 10, 'rate_appx' => 120],

@@ -82,29 +82,25 @@ class PurchaseRequisitionController extends Controller
             'section' => ['nullable', 'integer', 'exists:indent_sections,id'],
             'search' => ['nullable', 'string', 'max:100'],
             'level' => ['nullable', 'in:'.PurchaseRequisition::LEVEL_FINAL],
-            'origin' => ['nullable', 'in:merged,direct'],
             'type' => ['nullable', 'in:'.PurchaseRequisition::TYPE_MONTHLY.','.PurchaseRequisition::TYPE_INDIVIDUAL],
         ]);
 
-        // Final Requisitions: merged from department sheets, or raised directly by the
-        // Store. The filter means nothing on any other list, so it is dropped there.
+        // Final Requisitions lists only what a merge made. Ones the Store raised directly
+        // in the past are listed as Individual with the departments' requisitions.
         $isFinal = ($filters['level'] ?? null) === PurchaseRequisition::LEVEL_FINAL;
-        if (! $isFinal) {
-            unset($filters['origin']);
-        }
 
         // Counts for the Monthly / Individual tabs: what this user may see, under
         // the other filters, by kind.
-        $typeCounts = PurchaseRequisition::query()
+        $countBase = PurchaseRequisition::query()
             ->visibleTo($request->user())
-            ->where('level', PurchaseRequisition::LEVEL_DEPARTMENT)
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
-            ->when($filters['section'] ?? null, fn ($q, $id) => $q->where('indent_section_id', $id))
-            ->toBase()->selectRaw('requisition_type, count(*) as total')
-            ->groupBy('requisition_type')->pluck('total', 'requisition_type');
+            ->when($filters['section'] ?? null, fn ($q, $id) => $q->where('indent_section_id', $id));
+        $typeCounts = collect(PurchaseRequisition::typeLabels())->map(fn ($label, $type) => (clone $countBase)->ofKind($type)->count());
+        // All also holds the merged Final sheets, which are neither kind.
+        $typeTotal = $countBase->count();
 
-        $base = PurchaseRequisition::query()
+        $requisitions = PurchaseRequisition::query()
             // Store, Admin and Management still see the whole company. A user
             // from another department, here on store.requisition.view, sees the
             // requisitions they raised themselves.
@@ -112,9 +108,9 @@ class PurchaseRequisitionController extends Controller
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['section'] ?? null, fn ($q, $id) => $q->where('indent_section_id', $id))
-            ->when($filters['level'] ?? null, fn ($q, $level) => $q->where('level', $level))
-            // Monthly / Individual: a department sheet's kind (the Final sheet has none).
-            ->when($filters['type'] ?? null, fn ($q, $type) => $q->where('level', PurchaseRequisition::LEVEL_DEPARTMENT)->where('requisition_type', $type))
+            ->when($isFinal, fn ($q) => $q->where('level', PurchaseRequisition::LEVEL_FINAL)->madeByMerge())
+            // Monthly / Individual (a merged Final sheet is neither).
+            ->when($filters['type'] ?? null, fn ($q, $type) => $q->ofKind($type))
             ->when($filters['search'] ?? null, function ($q, $search) {
                 $like = '%'.$search.'%';
                 // whereLike compiles to ILIKE on PostgreSQL, where a plain LIKE
@@ -127,22 +123,11 @@ class PurchaseRequisitionController extends Controller
                     // otherwise the one item nobody can find in the master is
                     // also the one nobody can find on this screen.
                     ->orWhereHas('items', fn ($i) => $i->whereLike('custom_item_name', $like)));
-            });
-
-        // The All / Merged / Raised directly tabs, counted under the other filters.
-        $originCounts = $isFinal ? [
-            'merged' => (clone $base)->madeByMerge()->count(),
-            'direct' => (clone $base)->raisedDirectly()->count(),
-        ] : null;
-
-        $requisitions = (clone $base)
-            ->when(($filters['origin'] ?? null) === 'merged', fn ($q) => $q->madeByMerge())
-            ->when(($filters['origin'] ?? null) === 'direct', fn ($q) => $q->raisedDirectly())
+            })
             ->with(['indentSection', 'indentPerson', 'createdBy', 'stages'])
-            ->when($isFinal, fn ($q) => $q
-                ->with(['mergedSources' => fn ($s) => $s->with('indentSection')])
-                ->withExists(['actions as was_merged' => fn ($a) => $a->where('action', PurchaseRequisitionAction::MERGED)]))
+            ->when($isFinal, fn ($q) => $q->with(['mergedSources' => fn ($s) => $s->with('indentSection')]))
             ->withCount('items')
+            ->withMergeOrigin()
             ->withSum('items', 'amount')
             ->withSum('items as requested_amount', PurchaseRequisition::requestedAmountAggregate())
             ->orderByDesc('requisition_date')
@@ -172,7 +157,7 @@ class PurchaseRequisitionController extends Controller
             'requisitions' => $requisitions,
             'filters' => $filters,
             'typeCounts' => $typeCounts,
-            'originCounts' => $originCounts,
+            'typeTotal' => $typeTotal,
             'monthOptions' => $this->monthOptions($filters['month'] ?? null),
             'sections' => IndentSection::selectable()->get(['id', 'name']),
             'statusLabels' => PurchaseRequisition::statusLabels(),
@@ -407,6 +392,7 @@ class PurchaseRequisitionController extends Controller
                 ->whereNotNull('current_stage')
                 ->whereNotIn('status', [PurchaseRequisition::STATUS_DRAFT, PurchaseRequisition::STATUS_CANCELLED])
                 ->with(['indentSection', 'createdBy'])
+                ->withMergeOrigin()
                 ->orderBy('submitted_at')
                 ->orderBy('id')
                 ->paginate(25)
@@ -442,6 +428,7 @@ class PurchaseRequisitionController extends Controller
             ->where('current_stage', 1)
             ->whereNotIn('status', [PurchaseRequisition::STATUS_DRAFT, PurchaseRequisition::STATUS_CANCELLED])
             ->with('indentSection')
+            ->withMergeOrigin()
             ->orderByDesc('id')
             ->get();
 
@@ -935,10 +922,8 @@ class PurchaseRequisitionController extends Controller
                 throw \Illuminate\Validation\ValidationException::withMessages(['ids' => 'The selected requisitions have no quantities to merge. Keep at least one item with a quantity.']);
             }
 
-            $defaults = DepartmentRequisitionDefaults::for($user);
-
             $final = PurchaseRequisition::create([
-                'requisition_no' => $this->numbers->next($defaults->numberSection(), $date),
+                'requisition_no' => $this->numbers->next(null, $date),
                 'requisition_date' => $date->toDateString(),
                 'mode' => PurchaseRequisition::MODE_MULTI,
                 'level' => PurchaseRequisition::LEVEL_FINAL,
@@ -2049,22 +2034,19 @@ class PurchaseRequisitionController extends Controller
 
     /** @return array<string, mixed> */
     /**
-     * The form's defaults for the signed-in user. `raise_as=department` (query
-     * on the entry screen, hidden field on save) is how a Store-desk user
-     * raises their own department's sheet rather than the Final one.
+     * The form's defaults for the signed-in user: their own department's sheet.
      */
     private function defaultsFor(Request $request, ?PurchaseRequisition $existing = null): DepartmentRequisitionDefaults
     {
         return DepartmentRequisitionDefaults::for(
             $request->user(),
-            $existing,
-            $request->input('raise_as') === 'department'
+            $existing
         );
     }
 
     /**
-     * Monthly or individual. Only a department's sheet can be individual: a
-     * Store-side user raises the Final Requisition itself, which has no type.
+     * Monthly or individual. Only a department's sheet can be individual; the
+     * Final Requisition, made by merging, has no type.
      */
     private function typeFor(DepartmentRequisitionDefaults $defaults, ?string $asked): string
     {

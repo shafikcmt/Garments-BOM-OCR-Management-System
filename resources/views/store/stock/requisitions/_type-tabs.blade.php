@@ -3,13 +3,13 @@
     the other filters and drops the page number.
 
     Expects: $route (list route name), $current ('' | 'monthly' | 'individual'),
-    $counts (type => count).
+    $counts (type => count), $total (optional: All, when the list also holds merged Final sheets).
 --}}
 @php
     $monthly = (int) ($counts[\App\Models\PurchaseRequisition::TYPE_MONTHLY] ?? 0);
     $individual = (int) ($counts[\App\Models\PurchaseRequisition::TYPE_INDIVIDUAL] ?? 0);
     $pills = [
-        '' => ['All', 'bi-list-ul', $monthly + $individual],
+        '' => ['All', 'bi-list-ul', $total ?? $monthly + $individual],
         \App\Models\PurchaseRequisition::TYPE_MONTHLY => ['Monthly', 'bi-calendar3', $monthly],
         \App\Models\PurchaseRequisition::TYPE_INDIVIDUAL => ['Individual', 'bi-person', $individual],
     ];

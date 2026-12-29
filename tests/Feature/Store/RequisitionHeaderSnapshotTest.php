@@ -43,7 +43,7 @@ function hdrSubmit(User $user, string $action = 'submit')
 {
     $item = StockItem::firstOrCreate(['name' => 'Machine Oil'], ['uom' => 'Ltr', 'is_active' => true]);
 
-    test()->actingAs($user)->post(route('store.stock.requisitions.store'), [
+    postRequisition($user, [
         'action' => $action,
         'mode' => PurchaseRequisition::MODE_MULTI,
         'requisition_date' => '2026-09-22',

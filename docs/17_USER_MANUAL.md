@@ -1275,7 +1275,7 @@ In a Workspace file, **My Columns** (top right of the sheet) jumps to the first 
 
 A department or section raises one of two kinds of requisition. On the Purchase Requisition page press **New Monthly Requisition** or **New Individual Requisition**.
 
-**Store users:** the Purchase Requisition page has two buttons. **New Requisition** raises the Final Requisition, as before. **New Monthly Requisition** raises the Store's own monthly needs (for example stationery or cleaning items) like any other department. The sheet goes to the Store Head first, then a Store colleague (not you) presses **Received**, and it joins the month's merge. It follows the same monthly window as other departments (from the 20th). Admin and Management do not have this button, because they belong to no department.
+**Everyone uses the same two buttons**, the Store, Admin and Management included. There is no button to raise a Final Requisition: it is made only by **merging** the received Monthly requisitions. For the Store's own needs (for example stationery or cleaning items) a Store user presses **New Monthly Requisition**; for an urgent one-off, **New Individual Requisition**. The sheet goes to the Store Head first, then a Store colleague presses **Received** (not the person who raised it, and not the person who approved it as Store Head). A Monthly sheet then joins the month's merge; an Individual sheet goes on to Finance & Commercial Head and Operation Head. The Store follows the same monthly window as other departments (from the 20th); an Individual can be raised on any day.
 
 | | Monthly | Individual |
 |---|---|---|
@@ -1283,7 +1283,7 @@ A department or section raises one of two kinds of requisition. On the Purchase 
 | After the head checks it | The Store receives it and **merges** it with the month's other sheets | The Store receives it. It is **not merged** |
 | Then | Final Requisition: Store Head, Finance & Commercial Head, Operation Head | Finance & Commercial Head, then Operation Head approve this same sheet |
 
-On a **Monthly** and on an **Individual** sheet alike, the stock figures (**Stock in Hand**, **Safety Stock**) are for the Store only; **Cons. (Last Month)** stays visible to everyone. Everyone else, such as the section staff and the head, sees **Qty Requested**, and **To Be Procured**, **Amount** and the **Total Amount** are worked out from that quantity (round quantity x approximate rate), in the screen, the lists, the PDF and the Excel. Only for the Store is **To Be Procured** worked out against the stock (quantity requested minus stock in hand, plus safety stock) and used for purchasing. The Store can still correct quantities as before. Every department requisition shows a **Monthly** or **Individual** badge in the lists. Above the list on **Purchase Requisition** and, for the Store, **Requisition Approvals**, three tabs - **All**, **Monthly** and **Individual** - show each kind on its own, with the number of requisitions in each. The kind is saved with the requisition, so the Category Summary shows Monthly and Individual sheets separately.
+On a **Monthly** and on an **Individual** sheet alike, the stock figures (**Stock in Hand**, **Safety Stock**) are for the Store only; **Cons. (Last Month)** stays visible to everyone. Everyone else, such as the section staff and the head, sees **Qty Requested**, and **To Be Procured**, **Amount** and the **Total Amount** are worked out from that quantity (round quantity x approximate rate), in the screen, the lists, the PDF and the Excel. Only for the Store is **To Be Procured** worked out against the stock (quantity requested minus stock in hand, plus safety stock) and used for purchasing. The Store can still correct quantities as before. Every requisition except a merged Final Requisition shows a **Monthly** or **Individual** badge in the lists. Above the list on **Purchase Requisition** and, for the Store, **Requisition Approvals**, three tabs - **All**, **Monthly** and **Individual** - show each kind on its own, with the number of requisitions in each. The kind is saved with the requisition, so the Category Summary shows Monthly and Individual sheets separately.
 
 **Requisition Approvals (Store).** The Store has one tab for its requisition work. The old **Requested** tab showed the same requisitions, so it is now part of **Requisition Approvals**; a saved link to the old page still opens it.
 
@@ -1368,7 +1368,7 @@ Prepared (section staff) -> Checked by Section / Department Head -> Received by 
 - **Requisition Approvals**: what is waiting for you personally, at the step Admin gave you.
 - **Requisition Approvals** (for the Store): the Store's work queue. By default **Show: Needs Store action** lists only sheets waiting for **Received** and received Monthly sheets waiting to be merged, oldest first. Sheets that have moved on (approved, with Finance, merged) are not repeated here; find them in **All Requisitions**, or choose **Show: Everything sent to Store**. The **Status** filter appears only in that second view, because every row of the queue has the same status. The queue opens on **All months**, so work from an earlier month (for example last month's received Monthly sheets waiting to be merged) is never hidden; the **Everything sent to Store** view opens on the current month. **Ready to Merge** also shows every month, with the tick boxes and **Merge into Final Requisition**.
 
-Store users do not raise sheets for a section. Each section raises its own.
+Store users do not raise sheets for another section. Each section raises its own, and the Store raises only for itself.
 
 **2. The final sheet (one per month)**
 
@@ -1384,14 +1384,9 @@ Store Head -> Finance & Commercial -> Operation Head (final approval)
 
 Each approver finds it under **Requisition Approvals** and presses **Approve** or **Return**. The final sheets are listed under **Final Requisitions**.
 
-**What the Final Requisitions list shows.** Every sheet the Store sends for approval and purchase. The **Made From** column says how each was made:
+**What the Final Requisitions list shows.** Only the sheets made with **Merge into Final Requisition**. The **Merged From** column says how many requisitions are in each one and names their sections. If the sheet was cancelled, it says **Its requisitions were released**.
 
-| Made From | What it is | Usual number |
-|---|---|---|
-| **Merged** | Made with **Merge into Final Requisition** from the departments' received sheets. The sections are named under it. | HAPL/ALL/... |
-| **Raised directly** | A Store user pressed **New Requisition** and entered the items. Nothing was merged. | HAPL/STORE/... (or HAPL/ALL/... if no section was chosen) |
-
-Use the tabs above the list, **All**, **Merged from departments** and **Raised directly by Store**, to see one kind. **Filter** and **Clear** keep you on this list. For the Store's own monthly needs, press **New Monthly Requisition**, not **New Requisition**: it then joins the month's merge and does not become a separate Final Requisition.
+**Older requisitions the Store raised directly.** Before 29 December 2026 a Store user could raise a Final Requisition without merging. Those are no longer under **Final Requisitions**. Find them in **All Requisitions** with an **Individual** badge (also under the **Individual** tab), because they were approved on their own and never merged. Only where they are listed has changed: the number, items, amounts, approvals, PDF and purchases stay as they were. Open one and its **Level** says **Raised directly by the Store**.
 
 If a final sheet is deleted or cancelled, its department sheets become free to merge again.
 
@@ -1430,7 +1425,7 @@ The **Category Summary** is built from the same lines, so its category amounts a
 
 **Stock Report: the Order? column.** The first column is a small sign with one short word, so the table has more room: **Out** (Out of Stock), **Order** (Place Order), **Low** (Low Stock), **No count** (Not Counted Yet) and **Ok**. Hover the sign to see the full name. The PDF and the Excel download still print the full name.
 
-**Large requisitions.** A Final Requisition can have well over a hundred lines. The form sends the lines as one package, so every line, the quantities and the Submit button always reach the server. The Store Head can prepare a Final Requisition; their own Store Head step is then approved when they submit, and Finance & Commercial Head and Operation Head approve it as usual.
+**Large requisitions.** A Final Requisition can have well over a hundred lines. The form sends the lines as one package, so every line, the quantities and the Submit button always reach the server. The Store Head can merge and submit a Final Requisition; their own Store Head step is then approved when they submit, and Finance & Commercial Head and Operation Head approve it as usual.
 
 **3. An Individual requisition**
 
@@ -1460,7 +1455,7 @@ It is never merged. The approvers are set by Admin in **Admin > Requisition Sign
 Admin can give a person these two Store requisition tasks without changing their role.
 
 **Open it:** **Admin, Users**, open the person, in the permission list find **General Stock**.
-- **Purchase Requisition, Prepare Final Requisition**: the person can raise the Final Requisition, see the Store's queue under **Requisition Approvals** and every requisition, and merge the departments' sheets, like the Store team. They also see the stock figures on the lines.
+- **Purchase Requisition, Prepare Final Requisition**: the person can see the Store's queue under **Requisition Approvals** and every requisition, and merge the departments' sheets into the Final Requisition, like the Store team. They also see the stock figures on the lines.
 - **Category Summary (view + export)**: the person can open **Category Summary** and download its PDF and Excel. Nothing else of the Store's desk opens with it.
 
 In the permission list each section (Items, Receiving, Purchase Requisition and so on) is one line with a labelled box for every action it has, so nothing hides off to the right. **Select all** on a line, or at the top of a module, ticks every box you may change there; it turns into **Clear** when all are ticked. Boxes that come with the role stay locked.
