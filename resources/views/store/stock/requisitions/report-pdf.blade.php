@@ -20,6 +20,7 @@
 --}}
 @php
     $forExcel = $forExcel ?? false;
+    $planningMonths = $planningMonths ?? \App\Support\PlanningMonths::DEFAULT;
     $report = app(\App\Services\MonthlyRequisitionReportService::class);
 
     // A caller that hands bare rows ($sections: name => rows, or $rows) gets
@@ -148,7 +149,7 @@
              Type sizes, row heights and alignment come from FormatsStoreSheet;
              HTML cannot carry them into a spreadsheet. --}}
         @php
-            $columns = 23;
+            $columns = 17 + 3 * count($planningMonths);
             $labelSpan = 4;
             $valueSpan = 9;
             $rightSpan = $columns - $labelSpan - $valueSpan;
@@ -177,7 +178,7 @@
 
         @include('store.stock.requisitions._report-rows', ['rows' => $tabRows, 'stockLabel' => $stockLabel])
 
-        @include('store.stock.requisitions._signature-block', ['signatures' => $header['signatures'], 'forExcel' => true, 'columns' => 23])
+        @include('store.stock.requisitions._signature-block', ['signatures' => $header['signatures'], 'forExcel' => true, 'columns' => $columns])
     @endunless
 @endforeach
 

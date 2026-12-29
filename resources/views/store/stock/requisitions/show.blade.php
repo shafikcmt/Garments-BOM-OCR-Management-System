@@ -291,6 +291,15 @@
                 <span class="text-muted small">Total Amount: <strong class="text-slate-900">{{ $money($total) }}</strong></span>
             </div>
 
+            {{-- The planning groups are on the PDF and Excel; the Store picks which. --}}
+            @if($requisition->planningMonthsChangeableBy(auth()->user()))
+                <form method="POST" action="{{ route('store.stock.requisitions.planning-months', $requisition) }}" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    @csrf
+                    <span class="small fw-semibold">To Be Procured on PDF and Excel for</span>
+                    <x-planning-months :value="$requisition->planningMonths()" label="" apply="Save" />
+                </form>
+            @endif
+
             @include('store.stock.requisitions._line-tools')
 
             <div class="gx-line-scroll">

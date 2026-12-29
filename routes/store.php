@@ -517,6 +517,8 @@ Route::prefix('store')
             // The Section / Department Head adds items to their staff's sheet.
             Route::post('/requisitions/{requisition}/stage-add-items', [PurchaseRequisitionController::class, 'stageAddItems'])
                 ->name('requisitions.stage-add-items');
+            Route::post('/requisitions/{requisition}/planning-months', [PurchaseRequisitionController::class, 'planningMonths'])
+                ->name('requisitions.planning-months');
             Route::post('/requisitions/{requisition}/cancel', [PurchaseRequisitionController::class, 'cancel'])
                 ->name('requisitions.cancel');
 

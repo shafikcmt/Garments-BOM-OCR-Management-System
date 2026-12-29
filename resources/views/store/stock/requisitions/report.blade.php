@@ -94,14 +94,15 @@
                     <div class="form-label mb-1">Show</div>
                     <div class="btn-group gx-report-switch" role="group" aria-label="Report view">
                         @foreach($viewLabels as $value => $label)
-                            <a href="{{ route('store.stock.requisitions.report', ['month' => $month, 'view' => $value]) }}"
+                            <a href="{{ route('store.stock.requisitions.report', ['month' => $month, 'view' => $value, 'months' => $filters['months']]) }}"
                                @class(['btn btn-sm', 'btn-primary' => $view === $value, 'btn-outline-primary' => $view !== $value])
                                @if($view === $value) aria-current="page" @endif>{{ $label }}</a>
                         @endforeach
                     </div>
                 </div>
-                <form method="GET" class="d-flex align-items-end gap-2 gx-stock-filter">
+                <form method="GET" class="d-flex flex-wrap align-items-end gap-2 gx-stock-filter">
                     <input type="hidden" name="view" value="{{ $view }}">
+                    <x-planning-months :value="$planningMonths" apply="Show" />
                     <div>
                         <x-month-picker :value="$month" :all="false" />
                     </div>
@@ -197,8 +198,9 @@
                                             <th colspan="4" class="text-center gx-line-group">Stock Details</th>
                                             <th colspan="3" class="text-center gx-line-group">Last Purchase Details</th>
                                             <th colspan="3" class="text-center gx-line-group">To Be Procured for 1 month</th>
-                                            <th colspan="3" class="text-center gx-line-group">To Be Procured for 2 months</th>
-                                            <th colspan="3" class="text-center gx-line-group">To Be Procured for 3 months</th>
+                                            @foreach($planningMonths as $months)
+                                                <th colspan="3" class="text-center gx-line-group">To Be Procured for {{ $months }} months</th>
+                                            @endforeach
                                             <th rowspan="2" style="min-width:120px;">Remarks</th>
                                         </tr>
                                         <tr>
@@ -213,7 +215,7 @@
                                             <th class="text-end">Qty</th>
                                             <th class="text-end">Rate Appx.</th>
                                             <th class="text-end">Amount</th>
-                                            @foreach([2, 3] as $months)
+                                            @foreach($planningMonths as $months)
                                                 <th class="text-end">Qty</th>
                                                 <th class="text-end">Rate</th>
                                                 <th class="text-end">Value</th>
@@ -244,7 +246,7 @@
                                                 <td class="text-end">{{ $money($row['rate_appx']) }}</td>
                                                 <td class="text-end fw-semibold">{{ $money($row['amount']) }}</td>
 
-                                                @foreach([2, 3] as $months)
+                                                @foreach($planningMonths as $months)
                                                     @php($plan = \App\Support\PlanningQty::forRow($row, $months))
                                                     <td class="text-end">{{ $plan ? $qty($plan['qty']) : '' }}</td>
                                                     <td class="text-end">{{ $plan ? $money($plan['rate']) : '' }}</td>
@@ -259,7 +261,7 @@
                                         <tr>
                                             <td colspan="16" class="text-end gx-stock-total-label">Total-</td>
                                             <td class="text-end fw-bold">{{ $money($sectionTotal) }}</td>
-                                            @foreach([2, 3] as $months)
+                                            @foreach($planningMonths as $months)
                                                 <td colspan="2"></td>
                                                 <td class="text-end fw-bold">{{ $money($tabRows->sum(fn ($r) => \App\Support\PlanningQty::forRow($r, $months)['value'] ?? 0)) }}</td>
                                             @endforeach

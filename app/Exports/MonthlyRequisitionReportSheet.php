@@ -76,6 +76,7 @@ class MonthlyRequisitionReportSheet implements FromView, WithEvents, WithTitle
                     $sheet,
                     false,
                     ($this->tab['type'] ?? null) !== \App\Services\MonthlyRequisitionReportService::TAB_SECTION,
+                    $this->data['planningMonths'] ?? \App\Support\PlanningMonths::DEFAULT,
                 );
                 $this->plainPrintLook($sheet);
             },

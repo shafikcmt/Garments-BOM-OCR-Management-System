@@ -18,8 +18,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  *   c+3    Consumption (Last Month)
  *   c+4..6 Last Purchase Qty / Approx Rate / Date
  *   c+7    To Be Procured (for 1 month) Qty   c+8 Rate Appx.   c+9 Amount
- *   c+10..12  for 2 months   Qty / Rate / Value        (Monthly sheets)
- *   c+13..15  for 3 months   Qty / Rate / Value
+ *   c+10..12  for the first chosen month count   Qty / Rate / Value   (Monthly sheets)
+ *   c+13..15  for the next one, and so on (PlanningMonths; 2 and 3 by default)
  *
  * The formulas, as the system works them out:
  *   To Be Procured Qty = MAX(0, ROUND(Requested - Stock + ROUND(Safety)))   (no Safety on an Individual sheet)
@@ -38,8 +38,9 @@ trait RequisitionFormulas
     /**
      * @param  bool  $individual  an Individual sheet: no Safety Stock in the formula, no planning groups
      * @param  bool  $tbpFromStock  false on a Section-wise tab, whose stock is allocated across sections and cannot be re-derived by this formula (its Amount and planning cells still get theirs)
+     * @param  list<int>  $months  the planning groups on the sheet, in printed order
      */
-    protected function writeRequisitionFormulas(Worksheet $sheet, bool $individual = false, bool $tbpFromStock = true): void
+    protected function writeRequisitionFormulas(Worksheet $sheet, bool $individual = false, bool $tbpFromStock = true, array $months = \App\Support\PlanningMonths::DEFAULT): void
     {
         $last = $sheet->getHighestRow();
         $head = null;
@@ -72,7 +73,10 @@ trait RequisitionFormulas
         $col = fn (int $offset) => Coordinate::stringFromColumnIndex($c0 + $offset);
         [$req, $stock, $safety, $cons, $lastRate] = [$col(0), $col(1), $col(2), $col(3), $col(5)];
         [$tbp, $rateAppx, $amount] = [$col(7), $col(8), $col(9)];
-        $plans = $individual ? [] : [2 => [$col(10), $col(11), $col(12)], 3 => [$col(13), $col(14), $col(15)]];
+        $plans = [];
+        foreach ($individual ? [] : array_values($months) as $i => $count) {
+            $plans[$count] = [$col(10 + $i * 3), $col(11 + $i * 3), $col(12 + $i * 3)];
+        }
         $has = fn (string $cell) => ! in_array(trim((string) $sheet->getCell($cell)->getValue()), ['', '-'], true) || is_numeric($sheet->getCell($cell)->getValue());
 
         $itemRows = [];      // every item line
@@ -93,11 +97,11 @@ trait RequisitionFormulas
                 }
                 $sheet->setCellValue($amount.$r, '=N('.$tbp.$r.')*N('.$rateAppx.$r.')');
 
-                foreach ($plans as $months => [$q, $rt, $v]) {
+                foreach ($plans as $count => [$q, $rt, $v]) {
                     if (! $has($q.$r)) {
                         continue; // the Store's figures: empty for everyone else
                     }
-                    $sheet->setCellValue($q.$r, '=ROUND(N('.$cons.$r.')*'.$months.'*1.1,0)');
+                    $sheet->setCellValue($q.$r, '=ROUND(N('.$cons.$r.')*'.$count.'*1.1,0)');
                     $sheet->setCellValue($rt.$r, '=IF(ISNUMBER('.$rateAppx.$r.'),'.$rateAppx.$r.',N('.$lastRate.$r.'))');
                     $sheet->setCellValue($v.$r, '=N('.$q.$r.')*N('.$rt.$r.')');
                 }

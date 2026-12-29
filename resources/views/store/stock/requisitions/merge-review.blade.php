@@ -129,7 +129,11 @@
 
                 <div class="d-flex flex-wrap align-items-center gap-3 mt-3 pt-3 border-top">
                     <span class="small text-muted" id="mergeSummary"></span>
-                    <button type="submit" class="btn btn-primary ms-auto" id="mergeCreate">
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        <span class="small fw-semibold">To Be Procured for</span>
+                        <x-planning-months :value="$planningMonths" label="" :end="true" />
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="mergeCreate">
                         <i class="bi bi-intersect me-1" aria-hidden="true"></i>Create Final Requisition
                     </button>
                 </div>

@@ -6,6 +6,7 @@ use App\Exports\MonthlyRequisitionReportExport;
 use App\Http\Controllers\Controller;
 use App\Models\PurchaseRequisition;
 use App\Services\MonthlyRequisitionReportService;
+use App\Support\PlanningMonths;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
@@ -79,7 +80,14 @@ class MonthlyRequisitionReportController extends Controller
             'month' => ['nullable', 'string'],
             'view' => ['nullable', 'string', 'in:'.implode(',', array_keys(MonthlyRequisitionReportService::viewLabels()))],
             'tab' => ['nullable', 'string', 'max:160'],
-        ]);
+        ] + PlanningMonths::rules(), PlanningMonths::messages());
+
+        // Each user picks the "To Be Procured for N months" groups; the choice
+        // is remembered for the next visit and carried by the download links.
+        $planningMonths = PlanningMonths::fromRequest($request);
+        if (isset($filters['months'])) {
+            PlanningMonths::remember($planningMonths);
+        }
 
         // A sheet belongs to the month of its requisition date; resolveMonth()
         // is the month-end-safe parse.
@@ -111,7 +119,8 @@ class MonthlyRequisitionReportController extends Controller
             'viewLabels' => MonthlyRequisitionReportService::viewLabels(),
             'summary' => $this->report->summary($rows),
             'pending' => $this->notCountedYet($monthStart),
-            'filters' => ['month' => $monthStart->format('Y-m'), 'view' => $view],
+            'filters' => ['month' => $monthStart->format('Y-m'), 'view' => $view, 'months' => PlanningMonths::forUrl($planningMonths)],
+            'planningMonths' => $planningMonths,
             'month' => $monthStart->format('Y-m'),
             'monthLabel' => $monthStart->format('F Y'),
             'title' => 'Purchase Requisition',
