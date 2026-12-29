@@ -208,6 +208,37 @@ it('totals the day table the same way as the overview', function () {
     $page->get(route('production_reports.days', ['month' => '2026-11']))->assertOk()->assertSee('No production data for November 2026');
 });
 
+it('uses one all-lines efficiency on the cards, the day table and the sewing page', function () {
+    $dpr = fn (string $date, int $line, int $out, ?int $operators) => ProductionDprEntry::create(['report_date' => $date, 'line_no' => $line, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => $out,
+        'smv' => 6, 'operators' => $operators, 'work_hours' => $operators ? 10 : null, 'source' => 'upload', 'status' => 'approved']);
+    $dpr('2026-12-01', 1, 100, 10);  // the sheet's Total row (100 h) wins over this line
+    $dpr('2026-12-02', 1, 200, 10);  // no Total row: 20 earned h of 100 h, and it must not drop out of the month
+    $dpr('2026-12-02', 8, 500, null); // no operators: left out, not counted as free output
+    \App\Models\ProductionDprDayTotal::create(['report_date' => '2026-12-01', 'plan_eff' => 0.2174, 'actual_eff' => 0.2166, 'allocated' => 100]);
+
+    $service = app(\App\Services\ProductionOverviewService::class);
+    $overview = $service->build('2026-12');
+    $days = $service->days('2026-12');
+
+    expect($overview['daily']->pluck('eff')->all())->toBe([21.7, 20.0])
+        ->and($overview['sewing']['eff'])->toBe(20.8)
+        ->and($days['rows']->pluck('eff_a')->all())->toBe([21.7, 20.0])
+        ->and($days['total']['eff_a'])->toBe(20.8)
+        ->and(app(\App\Services\ProductionReportService::class)->build('2026-12')['kpi']['eff'])->toBe(20.8)
+        ->and($overview['floors']['9th']['eff'])->toBeNull()
+        ->and(implode(' ', $overview['checks']))->toContain('missing in the DPR for 2 Dec line 8');
+});
+
+it('shows the efficiency gap as the difference of the two shown figures', function () {
+    ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 90, 'source' => 'upload', 'status' => 'approved']);
+    // 20.76 and 21.74 are 0.98 apart, but the card shows 20.8 and 21.7.
+    \App\Models\ProductionDprDayTotal::create(['report_date' => '2026-12-01', 'plan_eff' => 0.2174, 'actual_eff' => 0.2076, 'allocated' => 100]);
+    $service = app(\App\Services\ProductionOverviewService::class);
+    $tile = collect($service->cards($service->build('2026-12'))['tiles'])->firstWhere('key', 'efficiency');
+
+    expect($tile['value'])->toBe('20.8%')->and($tile['of'])->toBe('plan 21.7%')->and($tile['delta'])->toBe('−0.9 pp vs plan');
+});
+
 it('shows every view of the sewing, DHU and shipment pages', function () {
     ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 1000, 'output_qty' => 700, 'source' => 'upload', 'status' => 'approved']);
     ProductionDhuEntry::create(['report_date' => '2026-12-01', 'floor' => '8th', 'line_no' => 1, 'buyer' => 'B', 'style' => 'A', 'colour' => 'C', 'check_qty' => 100, 'pass_qty' => 91, 'total_defects' => 9, 'defects' => ['UPDOWN' => 9], 'source' => 'upload', 'status' => 'approved']);
