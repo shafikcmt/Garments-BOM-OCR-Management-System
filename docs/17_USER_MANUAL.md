@@ -1635,6 +1635,10 @@ Good to know:
 - To take a report away from someone, open the person, switch it off and press **Save**. Only that report is removed.
 - To see who uploads what, open **Users & Roles**, then **Module Access**, and pick **Production Reports**.
 
+After signing in, a person who only has production switches lands on their first production page: the **Overview** if they have **View Production Dashboards**, otherwise the page of their own data. If a person has no access at all yet, they land on their **Profile** with a message to ask Admin.
+
+If a page says **You do not have access to this**, press **Logout** on that page to sign out, or **Back to dashboard** to continue. If the login page was open for a long time, the system opens a fresh login page and asks you to sign in again.
+
 How the person uploads their report:
 1. Sign in and open **Production Reports**, then **Upload Excel**.
 2. In **Report**, choose the report. Only the reports given to you are listed.

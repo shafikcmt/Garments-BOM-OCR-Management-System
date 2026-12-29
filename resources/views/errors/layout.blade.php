@@ -53,6 +53,15 @@
                 @endauth
 
                 <button type="button" class="btn btn-outline-secondary" onclick="history.back()">Go back</button>
+
+                {{-- There is no menu here, so without this a person whose own
+                     start page fails could not sign out. --}}
+                @auth
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="btn btn-outline-secondary">Logout</button>
+                    </form>
+                @endauth
             </div>
 
             @auth
