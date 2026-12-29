@@ -13,6 +13,7 @@
 --}}
 @php
     $forExcel = $forExcel ?? false;
+    $planningMonths = $requisition->isIndividual() ? [] : $requisition->planningMonths();
 
     // Same reasoning as the monthly report: Excel gets bare numbers and blank
     // cells so a column stays numeric, the PDF keeps separators and dashes
@@ -144,7 +145,7 @@
          information pair. Type sizes and alignment come from FormatsStoreSheet;
          HTML cannot carry them into a spreadsheet. --}}
     @php
-        $columns = ($requisition->isIndividual() ? 17 : 23) + ($withCategory ? 1 : 0);
+        $columns = 17 + 3 * count($planningMonths) + ($withCategory ? 1 : 0);
         $labelSpan = 4;
         $valueSpan = 6;
         $rightLabelSpan = 4;
@@ -169,6 +170,7 @@
     'rows' => $rows,
     'withCategory' => $withCategory,
     'individualLayout' => $requisition->isIndividual(),
+    'planningMonths' => $planningMonths,
     'emptyMessage' => 'No items on this requisition.',
 ])
 
@@ -202,7 +204,7 @@
         <span class="right">Generated {{ \App\Support\LocalTime::now()->dmy() }}</span>
     </div>
 @else
-    @include('store.stock.requisitions._signature-block', ['signatures' => $signatures, 'forExcel' => true, 'columns' => $withCategory ? 22 : 21])
+    @include('store.stock.requisitions._signature-block', ['signatures' => $signatures, 'forExcel' => true, 'columns' => ($requisition->isIndividual() ? 21 : 15 + 3 * count($planningMonths)) + ($withCategory ? 1 : 0)])
 @endunless
 @unless($forExcel)</div>@endunless
 @endforeach

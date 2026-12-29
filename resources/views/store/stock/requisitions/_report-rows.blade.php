@@ -10,8 +10,9 @@
 
     $individualLayout: an Individual requisition has no planning columns and no
     acknowledgement blocks. Every other sheet (Monthly, Final, the monthly
-    report) carries "To Be Procured for 2 months" and "for 3 months" (Qty, Rate,
-    Value each: App\Support\PlanningQty), shown to the Store only.
+    report) carries a "To Be Procured for N months" group (Qty, Rate, Value:
+    App\Support\PlanningQty) per month in $planningMonths (2 and 3 by default),
+    shown to the Store only.
 
     $withCategory (the Final Requisition) adds a Category column after Type
     and groups the rows by category — largest spend first, the order of the
@@ -22,7 +23,8 @@
     $withCategory = $withCategory ?? false;
     $individualLayout = $individualLayout ?? false;
     $sectionTotal = $rows->sum('amount');
-    $columns = ($individualLayout ? 17 : 23) + ($withCategory ? 1 : 0);
+    $planningMonths = $individualLayout ? [] : ($planningMonths ?? \App\Support\PlanningMonths::DEFAULT);
+    $columns = 17 + 3 * count($planningMonths) + ($withCategory ? 1 : 0);
 
     // Planning value of a set of rows, for N months (rows that hide it count 0).
     $planValue = fn ($set, int $months) => $set->sum(fn ($r) => \App\Support\PlanningQty::forRow($r, $months)['value'] ?? 0);
@@ -42,8 +44,7 @@
                 'qty' => $group->sum('qty_requested'),
                 'tbp' => $group->sum('to_be_procured'),
                 'amount' => $group->sum('amount'),
-                'v2' => $planValue($group, 2),
-                'v3' => $planValue($group, 3),
+                'plans' => array_map(fn (int $m) => $planValue($group, $m), $planningMonths),
             ];
         }
     } else {
@@ -57,9 +58,16 @@
     // date, a 1,234,567.00 amount and each header word fit on one line. What a
     // sheet leaves out (Category, the planning columns) goes to the text
     // columns. Excel sizes its own columns.
+    //
+    // The widths are drawn for two planning groups. Fewer give their room to
+    // the text columns; more shrink every column, and the type with them, so
+    // the sheet still fits one A4 page across.
     $widths = [];
+    $shrink = 1;
     if (! $forExcel) {
-        $spare = ($withCategory ? 0 : 5.2) + ($individualLayout ? 23.4 : 0);
+        $spare = ($withCategory ? 0 : 5.2) + 11.7 * (2 - count($planningMonths));
+        $shrink = 100 / max(100, 100 - min(0, $spare));
+        $spare = max(0, $spare);
         $widths = array_merge(
             [2, 9 + $spare * 0.4, 4.1, 5.7 + $spare * 0.25, 4],     // SL, Item, Uom, Specification, Type
             $withCategory ? [5.2] : [],
@@ -67,12 +75,21 @@
             [4, 2.9, 2.9, 4.7],                                       // Requested, Stock, Safety, Consumption
             [2.9, 3.7, 5.1],                                          // Last purchase: Qty, Rate, Date
             [2.9, 3.7, 5.1],                                          // To be procured: Qty, Rate, Amount
-            $individualLayout ? [] : [2.9, 3.7, 5.1, 2.9, 3.7, 5.1],  // 2 and 3 months: Qty, Rate, Value
+            array_merge(...array_fill(0, count($planningMonths), [2.9, 3.7, 5.1])), // each planning group: Qty, Rate, Value
             [3.9 + $spare * 0.25],                                    // Remarks
         );
+        $widths = array_map(fn ($w) => $w * $shrink, $widths);
     }
 @endphp
 
+@if($shrink < 1)
+    <style>
+        .report-table.requisition-table th { font-size: {{ round(6.4 * $shrink, 2) }}px; }
+        .report-table.requisition-table th.num { font-size: {{ round(5.8 * $shrink, 2) }}px; }
+        .report-table.requisition-table td { font-size: {{ round(6.6 * $shrink, 2) }}px; padding-left: 1px; padding-right: 1px; }
+        .report-table.requisition-table tr.widths th { font-size: 0; }
+    </style>
+@endif
 <table class="report-table requisition-table">
     <thead>
         @if($widths)
@@ -91,12 +108,11 @@
             <th rowspan="2">User Dept./ Section</th>
             <th colspan="4">Stock Details</th>
             <th colspan="3">Last Purchase Details</th>
-            {{-- On a Monthly sheet the stock-based figure is the first of three horizons. --}}
+            {{-- On a Monthly sheet the stock-based figure is the first horizon. --}}
             <th colspan="3">{{ $individualLayout ? 'To Be Procured' : 'To Be Procured for 1 month' }}</th>
-            @unless($individualLayout)
-                <th colspan="3">To Be Procured for 2 months</th>
-                <th colspan="3">To Be Procured for 3 months</th>
-            @endunless
+            @foreach($planningMonths as $months)
+                <th colspan="3">To Be Procured for {{ $months }} months</th>
+            @endforeach
             <th rowspan="2">Remarks</th>
         </tr>
         <tr>
@@ -112,13 +128,11 @@
             <th class="num">Qty</th>
             <th class="num">Rate Appx.</th>
             <th class="num">Amount</th>
-            @unless($individualLayout)
-                @foreach([2, 3] as $months)
-                    <th class="num">Qty</th>
-                    <th class="num">Rate</th>
-                    <th class="num">Value</th>
-                @endforeach
-            @endunless
+            @foreach($planningMonths as $months)
+                <th class="num">Qty</th>
+                <th class="num">Rate</th>
+                <th class="num">Value</th>
+            @endforeach
         </tr>
     </thead>
     <tbody>
@@ -132,10 +146,9 @@
                     <td class="num">{{ $qty($entry['tbp']) }}</td>
                     <td></td>
                     <td class="num">{{ $money($entry['amount']) }}</td>
-                    @unless($individualLayout)
-                        <td colspan="2"></td><td class="num">{{ $planMoney($entry['v2']) }}</td>
-                        <td colspan="2"></td><td class="num">{{ $planMoney($entry['v3']) }}</td>
-                    @endunless
+                    @foreach($entry['plans'] as $planTotal)
+                        <td colspan="2"></td><td class="num">{{ $planMoney($planTotal) }}</td>
+                    @endforeach
                     <td></td>
                 </tr>
                 @continue
@@ -172,14 +185,12 @@
                 <td class="num">{{ $money($row['rate_appx']) }}</td>
                 <td class="num">{{ $money($row['amount']) }}</td>
 
-                @unless($individualLayout)
-                    @foreach([2, 3] as $months)
-                        @php($plan = \App\Support\PlanningQty::forRow($row, $months))
-                        <td class="num">{{ $plan ? $qty($plan['qty']) : '' }}</td>
-                        <td class="num">{{ $plan ? $money($plan['rate']) : '' }}</td>
-                        <td class="num">{{ $plan ? $money($plan['value']) : '' }}</td>
-                    @endforeach
-                @endunless
+                @foreach($planningMonths as $months)
+                    @php($plan = \App\Support\PlanningQty::forRow($row, $months))
+                    <td class="num">{{ $plan ? $qty($plan['qty']) : '' }}</td>
+                    <td class="num">{{ $plan ? $money($plan['rate']) : '' }}</td>
+                    <td class="num">{{ $plan ? $money($plan['value']) : '' }}</td>
+                @endforeach
 
                 <td>{{ $row['remarks'] ?: '-' }}</td>
             </tr>
@@ -194,11 +205,10 @@
             <tr class="total">
                 <td colspan="{{ $withCategory ? 16 : 15 }}" class="total-label">Total-</td>
                 <td class="num">{{ $money($sectionTotal) }}</td>
-                @unless($individualLayout)
-                    {{-- The value of each planning horizon, one under its own Value column. --}}
-                    <td colspan="2"></td><td class="num">{{ $planMoney($planValue($rows, 2)) }}</td>
-                    <td colspan="2"></td><td class="num">{{ $planMoney($planValue($rows, 3)) }}</td>
-                @endunless
+                {{-- The value of each planning horizon, one under its own Value column. --}}
+                @foreach($planningMonths as $months)
+                    <td colspan="2"></td><td class="num">{{ $planMoney($planValue($rows, $months)) }}</td>
+                @endforeach
                 <td></td>
             </tr>
         </tfoot>

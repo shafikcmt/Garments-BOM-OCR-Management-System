@@ -80,7 +80,7 @@ class RequisitionDocumentExport implements FromView, WithEvents, WithTitle
                 $sheet = $event->sheet->getDelegate();
                 $this->formatStoreSheet($sheet);
                 // Click a figure to see how it is worked out (see RequisitionFormulas).
-                $this->writeRequisitionFormulas($sheet, $this->requisition->isIndividual());
+                $this->writeRequisitionFormulas($sheet, $this->requisition->isIndividual(), true, $this->requisition->planningMonths());
                 $this->plainPrintLook($sheet);
             },
         ];

@@ -108,6 +108,7 @@ class PurchaseRequisition extends Model
         'approved_by',
         'approved_at',
         'remarks',
+        'planning_months',
         'created_by',
     ];
 
@@ -128,6 +129,7 @@ class PurchaseRequisition extends Model
         'current_stage' => 'integer',
         // Written only by the merge — not fillable.
         'merged_at' => 'datetime',
+        'planning_months' => 'array',
     ];
 
     /** @return array<string, string> status => label */
@@ -741,6 +743,28 @@ class PurchaseRequisition extends Model
         return $user !== null
             && self::seesEveryRequisition($user)
             && ($user->can('store.requisition.create') || $user->can('store.requisition.final'));
+    }
+
+    /**
+     * The extra "To Be Procured for N months" groups this sheet prints. A sheet
+     * from before the months could be chosen keeps 2 and 3.
+     *
+     * @return list<int>
+     */
+    public function planningMonths(): array
+    {
+        return \App\Support\PlanningMonths::clean($this->planning_months);
+    }
+
+    /**
+     * Whoever may merge may change those months, until the sheet is approved:
+     * an approved document keeps the layout that was approved.
+     */
+    public function planningMonthsChangeableBy(?User $user): bool
+    {
+        return ! $this->isIndividual()
+            && in_array($this->status, [self::STATUS_DRAFT, self::STATUS_SUBMITTED, self::STATUS_STORE_REVIEWED], true)
+            && self::canMerge($user);
     }
 
     /** Every cycle's approval plan. */

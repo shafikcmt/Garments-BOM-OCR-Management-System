@@ -27,6 +27,7 @@ use App\Services\RequisitionWorkflow;
 use App\Services\RequirementVsIssueService;
 use App\Services\StockSummaryService;
 use App\Support\LocalTime;
+use App\Support\PlanningMonths;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -904,7 +905,7 @@ class PurchaseRequisitionController extends Controller
             'lines' => ['nullable', 'array'],
             'lines.*.include' => ['nullable', 'in:0,1'],
             'lines.*.qty' => ['nullable', 'numeric', 'min:0'],
-        ], [
+        ] + PlanningMonths::rules(), PlanningMonths::messages() + [
             'ids.required' => 'Select at least one received requisition to merge.',
             'ids.min' => 'Select at least one received requisition to merge.',
         ]);
@@ -957,6 +958,7 @@ class PurchaseRequisitionController extends Controller
                 'unit_name' => config('stock.company_name'),
                 'status' => PurchaseRequisition::STATUS_DRAFT,
                 'remarks' => 'Merged from '.$sources->pluck('requisition_no')->implode(', ').'.',
+                'planning_months' => isset($data['months']) ? PlanningMonths::clean($data['months']) : null,
                 'created_by' => $user->id,
             ]);
 
@@ -988,6 +990,10 @@ class PurchaseRequisitionController extends Controller
 
             return $final;
         });
+
+        if (isset($data['months'])) {
+            PlanningMonths::remember($final->planningMonths());
+        }
 
         return redirect()
             ->route('store.stock.requisitions.edit', $final)
@@ -1225,6 +1231,7 @@ class PurchaseRequisitionController extends Controller
         return view('store.stock.requisitions.merge-review', [
             'sources' => $sources,
             'rows' => $rows,
+            'planningMonths' => PlanningMonths::fromRequest($request),
         ]);
     }
 
@@ -1577,6 +1584,25 @@ class PurchaseRequisitionController extends Controller
                 && PurchaseRequisition::seesEveryRequisition(auth()->user())
                 && $this->storeCorrectionAbilities()['edit'],
         ]);
+    }
+
+    /** Which "To Be Procured for N months" groups this sheet's PDF and Excel print. */
+    public function planningMonths(Request $request, PurchaseRequisition $requisition)
+    {
+        $this->authorizeVisible($requisition);
+        abort_unless($requisition->planningMonthsChangeableBy($request->user()), 403,
+            'The months can be changed by the Store team only, before the requisition is approved.');
+
+        $data = $request->validate(
+            ['months' => ['required', 'array', 'max:'.(PlanningMonths::MAX_GROUPS + 1)]] + PlanningMonths::rules(),
+            PlanningMonths::messages(),
+        );
+
+        $months = PlanningMonths::clean($data['months']);
+        $requisition->update(['planning_months' => $months]);
+        PlanningMonths::remember($months);
+
+        return back()->with('success', 'The PDF and Excel now show To Be Procured for '.PlanningMonths::label($months).' month'.($months ? 's' : '').'.');
     }
 
     /**
