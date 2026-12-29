@@ -298,7 +298,7 @@
                     </select>
                 </div>
                 <div class="col-6 col-md-4 col-xl-2">
-                    <label class="form-label" for="ledgerFilterIdle" title="Received, and nothing issued since">Idle stock</label>
+                    <label class="form-label" for="ledgerFilterIdle" title="No receiving and no issue for this long">Idle stock</label>
                     <select id="ledgerFilterIdle" name="idle" class="form-select">
                         <option value="">All items</option>
                         @foreach($idleFilters as $key => $label)

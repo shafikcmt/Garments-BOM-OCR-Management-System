@@ -187,8 +187,8 @@ class GeneralStockReportService
             $rows = $this->filterByStatus($rows, $filters['status']);
         }
 
-        // Idle stock: received and not issued since. "any" lists every idle item; a number keeps only
-        // items idle at least that many days. The longest idle comes first.
+        // Idle stock: "any" lists every item in stock; a number keeps only items with no movement
+        // for at least that many days. The longest idle comes first.
         if (! empty($filters['idle'])) {
             $min = $filters['idle'] === 'any' ? 0 : (int) $filters['idle'];
             $rows = $rows->filter(fn ($r) => $r['idle_days'] !== null && $r['idle_days'] >= $min)
@@ -652,8 +652,9 @@ class GeneralStockReportService
     }
 
     /**
-     * Days an item has been sitting since it was received, when nothing has been issued after that receipt.
-     * Null when it is not idle: never received, issued since the last receipt, or nothing in stock.
+     * Days since an item last moved: the later of its last receiving and its last issue. An item with
+     * neither is counted from its stock count date, or from the day it was added to the Item Master.
+     * Every item in stock gets a figure; null only when there is no stock or it was not counted yet.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -663,19 +664,26 @@ class GeneralStockReportService
         $received = $row['last_addition_date'];
         $issued = $row['last_consumption_date'];
 
-        $idle = $received !== null
-            && ($issued === null || $issued->lt($received))
-            && (float) $row['stock_as_on'] > 0;
+        [$since, $reason] = match (true) {
+            $received !== null && ($issued === null || $issued->lt($received)) => [$received, 'Last received'],
+            $issued !== null => [$issued, 'Last issued'],
+            $row['item']->opening_as_on !== null => [$row['item']->opening_as_on, 'No receiving or issue recorded. Stock counted'],
+            default => [$row['item']->created_at, 'No receiving or issue recorded. Item added'],
+        };
 
-        $row['idle_days'] = $idle ? max(0, (int) $received->copy()->startOfDay()->diffInDays($asOn, false)) : null;
-        $row['idle_text'] = $idle ? self::idleText($received->copy()->startOfDay(), $asOn) : null;
+        $idle = $since !== null && ! $row['not_counted'] && (float) $row['stock_as_on'] > 0;
+        $since = $idle ? $since->copy()->startOfDay() : null;
+
+        $row['idle_days'] = $idle ? max(0, (int) $since->diffInDays($asOn, false)) : null;
+        $row['idle_text'] = $idle ? self::idleText($since, $asOn) : null;
+        $row['idle_reason'] = $idle ? $reason.' '.$since->format('d-M-Y') : null;
 
         return $row;
     }
 
     /**
      * "3 y 9 m 13 d" for a year or more, "5 m 12 d" under a year, "20 d" under a month.
-     * Zero parts are left out ("1 y 2 d"), and a same-day receiving reads "0 d".
+     * Zero parts are left out ("1 y 2 d"), and a same-day movement reads "0 d".
      */
     public static function idleText(Carbon $from, Carbon $to): string
     {
@@ -714,7 +722,7 @@ class GeneralStockReportService
     public static function idleFilters(): array
     {
         return [
-            'any' => 'All idle items',
+            'any' => 'All in stock',
             '30' => '30+ days',
             '90' => '90+ days',
             '180' => '180+ days',
