@@ -28,7 +28,11 @@
     @include('store.stock._stock-ui')
 
     <x-page-header icon="inbox" eyebrow="General Stock" title="Requisition Approvals"
-                   copy="Mark each requisition as received, then merge the received ones of a month into the Final Requisition." />
+                   copy="Receive each requisition, then merge the month.">
+        <x-slot:actions>
+            @include('store.stock.requisitions._page-links', ['current' => 'approvals'])
+        </x-slot:actions>
+    </x-page-header>
 
     @include('store._flash')
 

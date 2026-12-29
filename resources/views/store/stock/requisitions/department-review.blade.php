@@ -19,9 +19,7 @@
     <x-page-header icon="person-check" eyebrow="General Stock" title="Department Review"
                    copy="Requisitions waiting for your check before they go to Store.">
         <x-slot:actions>
-            <a href="{{ route('store.stock.requisitions.index') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{{ \App\Models\PurchaseRequisition::listLabelFor(auth()->user()) }}
-            </a>
+            @include('store.stock.requisitions._page-links', ['current' => 'department'])
         </x-slot:actions>
     </x-page-header>
 

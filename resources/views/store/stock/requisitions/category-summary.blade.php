@@ -29,17 +29,12 @@
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2">
+                @include('store.stock.requisitions._page-links', ['current' => 'category', 'tabs' => false, 'raise' => false, 'monthQuery' => \Illuminate\Support\Arr::only($exportQuery, ['month'])])
                 <a href="{{ route('store.stock.requisitions.category-summary.pdf', $exportQuery) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                     <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Open PDF
                 </a>
                 <a href="{{ route('store.stock.requisitions.category-summary.excel', $exportQuery) }}" class="btn btn-outline-secondary">
                     <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Download Excel
-                </a>
-                <a href="{{ route('store.stock.requisitions.report', $exportQuery) }}" class="btn btn-outline-secondary">
-                    <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Monthly Report
-                </a>
-                <a href="{{ route('store.stock.requisitions.index') }}" class="btn btn-outline-secondary">
-                    <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{{ \App\Models\PurchaseRequisition::listLabelFor(auth()->user()) }}
                 </a>
             </div>
         </div>

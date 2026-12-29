@@ -111,19 +111,7 @@ class PurchaseRequisitionController extends Controller
             ->when($isFinal, fn ($q) => $q->where('level', PurchaseRequisition::LEVEL_FINAL)->madeByMerge())
             // Monthly / Individual (a merged Final sheet is neither).
             ->when($filters['type'] ?? null, fn ($q, $type) => $q->ofKind($type))
-            ->when($filters['search'] ?? null, function ($q, $search) {
-                $like = '%'.$search.'%';
-                // whereLike compiles to ILIKE on PostgreSQL, where a plain LIKE
-                // is case-sensitive, and stays LIKE everywhere else.
-                $q->where(fn ($w) => $w->whereLike('requisition_no', $like)
-                    ->orWhereHas('indentPerson', fn ($p) => $p->whereLike('name', $like))
-                    ->orWhereHas('items.stockItem', fn ($i) => $i->where(fn ($n) => $n->whereLike('name', $like)->orWhereLike('sku', $like)))
-                    // A line naming something not in the Item Master has no
-                    // stockItem to search, so its typed name is searched too —
-                    // otherwise the one item nobody can find in the master is
-                    // also the one nobody can find on this screen.
-                    ->orWhereHas('items', fn ($i) => $i->whereLike('custom_item_name', $like)));
-            })
+            ->when($filters['search'] ?? null, fn ($q, $search) => $q->searching($search))
             ->with(['indentSection', 'indentPerson', 'createdBy', 'stages'])
             ->when($isFinal, fn ($q) => $q->with(['mergedSources' => fn ($s) => $s->with('indentSection')]))
             ->withCount('items')
@@ -268,14 +256,7 @@ class PurchaseRequisitionController extends Controller
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['section'] ?? null, fn ($q, $id) => $q->where('indent_section_id', $id))
-            ->when($filters['search'] ?? null, function ($q, $search) {
-                $like = '%'.$search.'%';
-                $q->where(fn ($w) => $w->whereLike('requisition_no', $like)
-                    ->orWhereHas('indentPerson', fn ($p) => $p->whereLike('name', $like))
-                    ->orWhereHas('createdBy', fn ($u) => $u->whereLike('name', $like))
-                    ->orWhereHas('items.stockItem', fn ($i) => $i->where(fn ($n) => $n->whereLike('name', $like)->orWhereLike('sku', $like)))
-                    ->orWhereHas('items', fn ($i) => $i->whereLike('custom_item_name', $like)));
-            });
+            ->when($filters['search'] ?? null, fn ($q, $search) => $q->searching($search));
 
         $typeCounts = (clone $base)->toBase()->selectRaw('requisition_type, count(*) as total')
             ->groupBy('requisition_type')->pluck('total', 'requisition_type');
@@ -352,10 +333,13 @@ class PurchaseRequisitionController extends Controller
         // Done by me: the sheets this user has already approved, newest first —
         // so a user with nothing waiting can still look back at earlier ones.
         if ($request->query('tab') === 'done') {
-            $done = PurchaseRequisitionStage::query()
+            $filters = $this->approvalFilters($request);
+            $approved = PurchaseRequisitionStage::query()
                 ->where('acted_by', $user->id)
-                ->where('status', PurchaseRequisitionStage::STATUS_APPROVED)
-                ->whereHas('requisition')
+                ->where('status', PurchaseRequisitionStage::STATUS_APPROVED);
+            $matching = fn (?string $type) => (clone $approved)->whereHas('requisition', fn ($q) => $this->narrow($q, $filters, $type));
+
+            $done = $matching($filters['type'] ?? null)
                 ->with(['requisition.indentSection', 'requisition.createdBy'])
                 ->orderByDesc('acted_at')
                 ->orderByDesc('id')
@@ -371,7 +355,7 @@ class PurchaseRequisitionController extends Controller
                 'all' => null,
                 'done' => $done,
                 'details' => [],
-            ]);
+            ] + $this->approvalFilterData($filters, fn (?string $type) => $matching($type)->count()));
         }
 
         // The Store works one list: what waits for Received and what waits to be
@@ -380,23 +364,34 @@ class PurchaseRequisitionController extends Controller
             return $this->requested($request);
         }
 
+        $filters = $this->approvalFilters($request);
         $waiting = $this->workflow->waitingForOnce($user);
+        $waitingTotal = $waiting->count();
         [$returned, $returnNotes] = $this->returnedTo($user);
 
         $all = null;
+        $matching = fn (?string $type) => $this->narrow(PurchaseRequisition::query()->whereIn('id', $waiting->pluck('id')), $filters, $type);
 
         if ($tab === 'all') {
-            $all = PurchaseRequisition::query()
+            $matching = fn (?string $type) => $this->narrow(PurchaseRequisition::query()
                 ->visibleTo($user)
                 ->whereNotNull('workflow_version')
                 ->whereNotNull('current_stage')
-                ->whereNotIn('status', [PurchaseRequisition::STATUS_DRAFT, PurchaseRequisition::STATUS_CANCELLED])
+                ->whereNotIn('status', [PurchaseRequisition::STATUS_DRAFT, PurchaseRequisition::STATUS_CANCELLED]), $filters, $type);
+
+            $all = $matching($filters['type'] ?? null)
                 ->with(['indentSection', 'createdBy'])
                 ->withMergeOrigin()
                 ->orderBy('submitted_at')
                 ->orderBy('id')
                 ->paginate(25)
                 ->withQueryString();
+        }
+
+        $filterData = $this->approvalFilterData($filters, fn (?string $type) => $matching($type)->count());
+
+        if ($tab === 'mine' && $filterData['hasFilters']) {
+            $waiting = $waiting->whereIn('id', $matching($filters['type'] ?? null)->pluck('id')->all())->values();
         }
 
         $details = $this->workflow->waitingDetails(
@@ -407,12 +402,49 @@ class PurchaseRequisitionController extends Controller
             'tab' => $tab,
             'overview' => $overview,
             'waiting' => $waiting,
+            'waitingTotal' => $waitingTotal,
             'returned' => $returned,
             'returnNotes' => $returnNotes,
             'all' => $all,
             'done' => null,
             'details' => $details,
+        ] + $filterData);
+    }
+
+    /** The filters of Waiting for me, Approved by me and All Pending. */
+    private function approvalFilters(Request $request): array
+    {
+        return $request->validate([
+            'month' => ['nullable', 'date_format:Y-m'],
+            'status' => ['nullable', 'string', 'in:'.implode(',', array_keys(PurchaseRequisition::statusLabels()))],
+            'section' => ['nullable', 'integer', 'exists:indent_sections,id'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'type' => ['nullable', 'in:'.PurchaseRequisition::TYPE_MONTHLY.','.PurchaseRequisition::TYPE_INDIVIDUAL],
         ]);
+    }
+
+    /** Those filters, on a requisition query; $type is apart so its tabs can be counted. */
+    private function narrow($query, array $filters, ?string $type)
+    {
+        return $query
+            ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
+            ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($filters['section'] ?? null, fn ($q, $id) => $q->where('indent_section_id', $id))
+            ->when($filters['search'] ?? null, fn ($q, $search) => $q->searching($search))
+            ->when($type, fn ($q, $kind) => $q->ofKind($kind));
+    }
+
+    /** @param  callable(?string): int  $count  how many match the filters, for one kind or (null) for all */
+    private function approvalFilterData(array $filters, callable $count): array
+    {
+        return [
+            'filters' => $filters,
+            'hasFilters' => array_filter($filters, fn ($v) => $v !== null && $v !== '') !== [],
+            'typeCounts' => collect(PurchaseRequisition::typeLabels())->map(fn ($label, $type) => $count($type)),
+            'typeTotal' => $count(null),
+            'sections' => IndentSection::selectable()->get(['id', 'name']),
+            'statusLabels' => collect(PurchaseRequisition::statusLabels())->except(PurchaseRequisition::STATUS_DRAFT)->all(),
+        ];
     }
 
     /**
@@ -476,13 +508,7 @@ class PurchaseRequisitionController extends Controller
             ->withSum('items', 'amount')
             ->withSum('items as requested_amount', PurchaseRequisition::requestedAmountAggregate())
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
-            ->when($filters['search'] ?? null, function ($q, $search) {
-                $like = '%'.$search.'%';
-                $q->where(fn ($w) => $w->whereLike('requisition_no', $like)
-                    ->orWhereHas('createdBy', fn ($u) => $u->whereLike('name', $like))
-                    ->orWhereHas('items.stockItem', fn ($i) => $i->where(fn ($n) => $n->whereLike('name', $like)->orWhereLike('sku', $like)))
-                    ->orWhereHas('items', fn ($i) => $i->whereLike('custom_item_name', $like)));
-            })
+            ->when($filters['search'] ?? null, fn ($q, $search) => $q->searching($search))
             ->orderBy('requisition_date')
             ->orderBy('id')
             ->paginate(25)

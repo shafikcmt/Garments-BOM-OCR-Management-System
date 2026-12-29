@@ -924,6 +924,22 @@ class PurchaseRequisition extends Model
     }
 
     /**
+     * The search box of every requisition list: number, requester, who raised it,
+     * item name, SKU, or a typed item that is not in the Item Master.
+     * whereLike is ILIKE on PostgreSQL, where a plain LIKE is case-sensitive.
+     */
+    public function scopeSearching(Builder $query, string $search): Builder
+    {
+        $like = '%'.$search.'%';
+
+        return $query->where(fn (Builder $w) => $w->whereLike('requisition_no', $like)
+            ->orWhereHas('indentPerson', fn ($p) => $p->whereLike('name', $like))
+            ->orWhereHas('createdBy', fn ($u) => $u->whereLike('name', $like))
+            ->orWhereHas('items.stockItem', fn ($i) => $i->where(fn ($n) => $n->whereLike('name', $like)->orWhereLike('sku', $like)))
+            ->orWhereHas('items', fn ($i) => $i->whereLike('custom_item_name', $like)));
+    }
+
+    /**
      * Sheets whose quantities count as demand — the Stock Summary and the
      * Monthly Requisition report both read this, so the two can never
      * disagree on what "requested" means.
@@ -1282,6 +1298,15 @@ class PurchaseRequisition extends Model
     {
         return $user !== null
             && (self::worksStoreDesk($user) || $user->can('store.category_summary.view'));
+    }
+
+    /** Whether this user may open the New Requisition form: the same rule as its route. */
+    public static function canRaise(?User $user): bool
+    {
+        return $user !== null
+            && ($user->hasAnyRole(['store', 'admin', 'management'])
+                || $user->can('store.requisition.create')
+                || $user->can('store.requisition.final'));
     }
 
     /**
