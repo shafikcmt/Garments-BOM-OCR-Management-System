@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'General Stock — Requested Requisitions')
+@section('title', 'General Stock — Requisition Approvals')
 
 @php
     $hasFilters = collect($filters)->except(['type', 'scope'])->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty() || ($filters['scope'] ?? 'open') === 'all';
@@ -22,26 +22,63 @@
         ['label' => 'Store', 'url' => \App\Models\PurchaseRequisition::seesEveryRequisition(auth()->user()) ? route('store.dashboard') : null],
         ['label' => 'General Stock'],
         ['label' => 'Purchase Requisition', 'url' => route('store.stock.requisitions.index')],
-        ['label' => 'Requested'],
+        ['label' => 'Requisition Approvals'],
     ]" />
 
     @include('store.stock._stock-ui')
 
-    <x-page-header icon="inbox" eyebrow="General Stock" title="Requested Requisitions"
-                   copy="What is waiting for the Store, oldest first: press Received, then merge each month's into the final requisition. Sheets that have moved on are in {{ \App\Models\PurchaseRequisition::listLabelFor(auth()->user()) }}.">
-        <x-slot:actions>
-            <a href="{{ route('store.stock.requisitions.index') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{{ \App\Models\PurchaseRequisition::listLabelFor(auth()->user()) }}
-            </a>
-        </x-slot:actions>
-    </x-page-header>
+    <x-page-header icon="inbox" eyebrow="General Stock" title="Requisition Approvals"
+                   copy="Mark each requisition as received, then merge the received ones of a month into the Final Requisition." />
 
     @include('store._flash')
 
-    {{-- Two tabs over one list. The queue is a separate screen rather than a
-         status filter because it answers a different question: not "what has
-         been raised" but "what is waiting on me". --}}
-    @include('store.stock.requisitions._tabs', ['active' => 'requested'])
+    @include('store.stock.requisitions._tabs', ['active' => 'approvals'])
+    @include('store.stock.requisitions._approval-tabs', ['current' => 'mine'])
+
+    @include('store.stock.requisitions._returned-to-you')
+
+    {{-- Waiting for this person by name, outside the Store's own queue. --}}
+    @if($personal->isNotEmpty())
+        <div class="card gx-stock-card mb-4">
+            <div class="gx-stock-card-body">
+                <div class="gx-stock-card-head">
+                    <h5 class="mb-0">Waiting for your approval <span class="badge bg-danger-subtle text-danger ms-1">{{ $personal->count() }}</span></h5>
+                    <span class="text-muted small">Oldest first.</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle gx-stock-table">
+                        <thead>
+                            <tr>
+                                <th style="width:48px;">SL</th>
+                                <th>Requisition No</th>
+                                <th>Level</th>
+                                <th>Raised by</th>
+                                <th>Your stage</th>
+                                <th>Waiting since</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($personal as $r)
+                                @php([$sinceText, $sinceClass] = \App\Models\PurchaseRequisition::waitingSinceBadge($details[$r->id]['days'] ?? null))
+                                <tr>
+                                    <td class="text-muted small">{{ $loop->iteration }}</td>
+                                    <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
+                                    <td>{{ \App\Models\PurchaseRequisition::levelLabels()[$r->level] ?? $r->level }}</td>
+                                    <td>{{ $r->createdBy?->name ?: '—' }}</td>
+                                    <td>{{ $r->waitingStage->displayLabel() }}</td>
+                                    <td><span class="{{ $sinceClass }}">{{ $sinceText }}</span></td>
+                                    <td class="text-end">
+                                        <a href="{{ route('store.stock.requisitions.show', $r) }}" class="btn btn-sm btn-primary"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Review</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <div class="card gx-stock-card" id="reqRegion">
         <div class="gx-stock-card-body">
@@ -51,7 +88,7 @@
                     <span class="badge bg-primary-subtle text-primary ms-1">{{ $requisitions->total() }}</span>
                 </h5>
                 @if($readyCount > 0 || ($filters['ready'] ?? false))
-                    <a href="{{ ($filters['ready'] ?? false) ? route('store.stock.requisitions.requested') : route('store.stock.requisitions.requested', ['ready' => 1]) }}"
+                    <a href="{{ ($filters['ready'] ?? false) ? route('store.stock.requisitions.my-approvals') : route('store.stock.requisitions.my-approvals', ['ready' => 1]) }}"
                        class="btn btn-sm {{ ($filters['ready'] ?? false) ? 'btn-info' : 'btn-outline-info' }}">
                         <i class="bi bi-intersect me-1" aria-hidden="true"></i>Ready to Merge
                         <span class="badge bg-white text-info-emphasis ms-1">{{ number_format($readyCount) }}</span>
@@ -59,7 +96,7 @@
                 @endif
             </div>
 
-            @include('store.stock.requisitions._type-tabs', ['route' => 'store.stock.requisitions.requested', 'current' => $filters['type'] ?? '', 'counts' => $typeCounts])
+            @include('store.stock.requisitions._type-tabs', ['route' => 'store.stock.requisitions.my-approvals', 'current' => $filters['type'] ?? '', 'counts' => $typeCounts])
 
             <form method="GET" class="row g-3 gx-stock-filter mb-4">
                 <div class="col-12 col-md-6 col-xl-3">
@@ -92,11 +129,11 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-12 col-md-6 col-xl-4">
+                <div class="col-12 col-md-6 col-xl">
                     <label class="form-label" for="search">Search</label>
                     <input type="text" name="search" id="search" value="{{ $filters['search'] ?? '' }}" class="form-control" placeholder="Requisition no, requester, SKU or item">
                 </div>
-                <div class="col-12 col-xl-2 gx-stock-filter-actions">
+                <div class="col-12 col-md-auto gx-stock-filter-actions">
                     @if($filters['ready'] ?? false)
                         <input type="hidden" name="ready" value="1">
                     @endif
@@ -105,7 +142,7 @@
                     @endif
                     <button class="btn btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
                     @if($hasFilters)
-                        <a href="{{ route('store.stock.requisitions.requested') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
+                        <a href="{{ route('store.stock.requisitions.my-approvals') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
                     @endif
                 </div>
             </form>
@@ -157,17 +194,37 @@
                             @endif
                             <th style="width:48px;">SL</th>
                             <th style="min-width:240px;">Requisition No</th>
-                            <th style="min-width:110px;">Date</th>
-                            <th style="min-width:140px;">Section</th>
+                            <th style="min-width:100px;">Date</th>
+                            <th style="min-width:110px;">Section</th>
                             <th style="min-width:150px;">Raised By</th>
-                            <th class="text-end" style="min-width:80px;">Items</th>
-                            <th class="text-end" style="min-width:130px;">Total Amount</th>
+                            <th class="text-end" style="min-width:60px;">Items</th>
+                            <th class="text-end" style="min-width:110px;">Total Amount</th>
                             <th style="min-width:150px;">Status</th>
                             <th class="text-end gx-stock-actions" style="min-width:280px;">Action</th>
                         </tr>
                     </thead>
                     <tbody>
+                        @php($group = null)
                         @forelse($requisitions as $r)
+                            {{-- The queue holds two kinds of work. A heading over each says why a
+                                 sheet is here: one already received stays until it is merged. --}}
+                            @if(($filters['scope'] ?? 'open') === 'open')
+                                @php($rowGroup = $r->isReadyToMerge() ? 'merge' : 'receive')
+                                @if($rowGroup !== $group)
+                                    @php($group = $rowGroup)
+                                    <tr class="table-light">
+                                        <td colspan="{{ $pickColumn ? 10 : 9 }}" class="small">
+                                            @if($group === 'merge')
+                                                <strong>Received, waiting to be merged</strong>
+                                                <span class="text-muted ms-1">Already received. Each one stays here until it is merged into a Final Requisition.</span>
+                                            @else
+                                                <strong>Waiting for Received</strong>
+                                                <span class="text-muted ms-1">Check the requisition, then press Received or Return.</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endif
+                            @endif
                             <tr>
                                 @if($pickColumn)
                                     <td>
@@ -193,7 +250,7 @@
                                         </div>
                                     @endif
                                 </td>
-                                <td class="small">{{ optional($r->requisition_date)->dmy() ?? '—' }}</td>
+                                <td class="small text-nowrap">{{ optional($r->requisition_date)->dmy() ?? '—' }}</td>
                                 <td class="small">{{ $r->sectionLabel() }}</td>
                                 <td class="small">
                                     {{ optional($r->createdBy)->name ?: '—' }}
@@ -206,6 +263,10 @@
                                 <td>
                                     @php([$class, $icon] = $badges[$r->status] ?? ['bg-light text-dark', 'bi-dot'])
                                     <span class="badge {{ $class }}"><i class="bi {{ $icon }} me-1" aria-hidden="true"></i>{{ $r->progressLabel() }}</span>
+                                    @if(($filters['scope'] ?? 'open') === 'open')
+                                        @php([$sinceText, $sinceClass] = \App\Models\PurchaseRequisition::waitingSinceBadge($details[$r->id]['days'] ?? null))
+                                        <div class="gx-stock-spec">Waiting: <span class="{{ $sinceClass }}">{{ $sinceText }}</span></div>
+                                    @endif
                                 </td>
                                 <td class="text-end gx-stock-actions">
                                     <a href="{{ route('store.stock.requisitions.show', $r) }}" class="btn btn-sm btn-outline-primary">

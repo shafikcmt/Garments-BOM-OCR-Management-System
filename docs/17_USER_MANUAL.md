@@ -1283,17 +1283,26 @@ A department or section raises one of two kinds of requisition. On the Purchase 
 | After the head checks it | The Store receives it and **merges** it with the month's other sheets | The Store receives it. It is **not merged** |
 | Then | Final Requisition: Store Head, Finance & Commercial Head, Operation Head | Finance & Commercial Head, then Operation Head approve this same sheet |
 
-On a **Monthly** and on an **Individual** sheet alike, the stock figures (**Stock in Hand**, **Safety Stock**) are for the Store only; **Cons. (Last Month)** stays visible to everyone. Everyone else, such as the section staff and the head, sees **Qty Requested**, and **To Be Procured**, **Amount** and the **Total Amount** are worked out from that quantity (round quantity x approximate rate), in the screen, the lists, the PDF and the Excel. Only for the Store is **To Be Procured** worked out against the stock (quantity requested minus stock in hand, plus safety stock) and used for purchasing. The Store can still correct quantities as before. Every department requisition shows a **Monthly** or **Individual** badge in the lists. Above the list on **Purchase Requisition** and **Requested**, three tabs - **All**, **Monthly** and **Individual** - show each kind on its own, with the number of requisitions in each. The kind is saved with the requisition, so the Category Summary shows Monthly and Individual sheets separately.
+On a **Monthly** and on an **Individual** sheet alike, the stock figures (**Stock in Hand**, **Safety Stock**) are for the Store only; **Cons. (Last Month)** stays visible to everyone. Everyone else, such as the section staff and the head, sees **Qty Requested**, and **To Be Procured**, **Amount** and the **Total Amount** are worked out from that quantity (round quantity x approximate rate), in the screen, the lists, the PDF and the Excel. Only for the Store is **To Be Procured** worked out against the stock (quantity requested minus stock in hand, plus safety stock) and used for purchasing. The Store can still correct quantities as before. Every department requisition shows a **Monthly** or **Individual** badge in the lists. Above the list on **Purchase Requisition** and, for the Store, **Requisition Approvals**, three tabs - **All**, **Monthly** and **Individual** - show each kind on its own, with the number of requisitions in each. The kind is saved with the requisition, so the Category Summary shows Monthly and Individual sheets separately.
 
-**The Requested page opens on the current month.** Choose **All months** in the Month filter to see every month.
+**Requisition Approvals (Store).** The Store has one tab for its requisition work. The old **Requested** tab showed the same requisitions, so it is now part of **Requisition Approvals**; a saved link to the old page still opens it.
+
+1. Open **Purchase Requisition > Requisition Approvals**. The red number is how many wait for you to act.
+2. **Needs action** lists the work in two groups, for all months:
+   - **Waiting for Received**: check the requisition, then press **Received** or **Return**.
+   - **Received, waiting to be merged**: already received, but not yet in a Final Requisition. A requisition stays here, even from an old month, until it is merged.
+3. To clear the second group, tick the requisitions of one month and press **Merge into Final Requisition**. Check the items, create the Final Requisition, then submit it.
+4. If an old requisition is no longer needed, ask Admin to open it and **Cancel** it with a reason. It then leaves the list and stays on record.
+
+A Final Requisition waiting for the Store Head shows above the list under **Waiting for your approval**. **Approved by me** lists what you have already approved. To see requisitions that have moved on, set **Show** to **Everything sent to Store**; that view opens on the current month, and **All months** shows every month. Other departments see **Waiting for me** and **Approved by me**, as before.
 
 **Merging Individual requisitions.** When several Individual requisitions are waiting, the **Store Head** or a **Store Admin** (a Store user marked Department Admin on Users & Roles) can join them into one before receiving them. Other Store users do not see this option.
 
 1. Open **Purchase Requisition > Requisition Approvals**.
 2. Tick two or more **Individual** requisitions waiting at **Received by (Store)**. They can be from the same section or from different sections and departments. A tick box shows only on these rows.
-3. Press **Merge Selected**.
+3. Press **Merge Individual**.
 
-You can also do this on **Purchase Requisition > Requested**: press **Ready to Merge**, which now lists the Individual requisitions waiting at the Store as well as the received Monthly ones. Tick two or more Individual rows and press **Merge Individual**.
+**Ready to Merge**, at the top right of the list, shows only what can be merged: the Individual requisitions waiting at the Store and the received Monthly ones.
 
 The oldest requisition is kept. The items of the others are added to it, and the same item is shown once with the quantities added up. The kept requisition then goes on as before: **Received by Store**, Finance & Commercial Head, Operation Head. The other requisitions show **Merged** and a link to the kept one.  Each item keeps its own **User Dept./ Section**, so you can still see which section asked for it.
 

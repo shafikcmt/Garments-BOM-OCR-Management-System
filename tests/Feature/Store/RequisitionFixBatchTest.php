@@ -453,7 +453,7 @@ it('shows a Store clerk on another role what has reached the Store, their own sh
     }
 
     $this->actingAs($clerk)->get(route('store.stock.requisitions.index'))
-        ->assertOk()->assertSee('All Requisitions')->assertSee(route('store.stock.requisitions.requested'), false)
+        ->assertOk()->assertSee('All Requisitions')->assertSee(route('store.stock.requisitions.my-approvals'), false)
         ->assertSee('REACHED/1')->assertDontSee('DRAFT/1')->assertDontSee('HEAD/1');
 
     $this->actingAs($clerk)->get(route('store.stock.requisitions.requested', ['month' => '']))

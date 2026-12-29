@@ -154,7 +154,7 @@ class PurchaseRequisitionController extends Controller
             'monthOptions' => $this->monthOptions($filters['month'] ?? null),
             'sections' => IndentSection::selectable()->get(['id', 'name']),
             'statusLabels' => PurchaseRequisition::statusLabels(),
-            // Drives the "Requested" tab's badge. Counted only for whoever can
+            // Drives the Requisition Approvals badge for Admin. Counted only for whoever can
             // open that queue, so a department user's screen runs no extra
             // query for a tab they never see.
             // The Store may correct a department's sheet (and add items to it) from the list.
@@ -203,6 +203,9 @@ class PurchaseRequisitionController extends Controller
      * raised OUTSIDE the Store. It is a separate screen rather than a filter on
      * the main list because it is a work queue: the Store opens it to find what
      * is waiting on them, not to browse.
+     *
+     * This is what Requisition Approvals opens for the Store (myApprovals() calls
+     * it). The old /requested address still works for saved links.
      */
     public function requested(Request $request)
     {
@@ -212,6 +215,8 @@ class PurchaseRequisitionController extends Controller
             403,
             'Only the Store team can review incoming requisitions.'
         );
+
+        $user = $request->user();
 
         $filters = $request->validate([
             'month' => ['nullable', 'date_format:Y-m'],
@@ -282,8 +287,24 @@ class PurchaseRequisitionController extends Controller
             ->paginate(25)
             ->withQueryString();
 
+        // Waiting for this person by name but not in the Store's queue: a Final
+        // Requisition at the Store Head's step, or a section they head. Listed
+        // above the queue so the one screen holds everything they must act on.
+        $waiting = $this->workflow->waitingForOnce($user);
+        $inQueue = $waiting->isEmpty() ? collect() : PurchaseRequisition::query()
+            ->whereIn('id', $waiting->pluck('id'))->awaitingStore(false)->pluck('id');
+        $personal = $waiting->whereNotIn('id', $inQueue->all())->values();
+        [$returned, $returnNotes] = $this->returnedTo($user);
+
         return view('store.stock.requisitions.requested', [
             'requisitions' => $requisitions,
+            'overview' => $user->hasAnyRole(['admin', 'management']),
+            'personal' => $personal,
+            'returned' => $returned,
+            'returnNotes' => $returnNotes,
+            'details' => $this->workflow->waitingDetails(
+                collect($requisitions->items())->concat($personal)->concat($returned)
+            ),
             'filters' => $filters,
             'typeCounts' => $typeCounts,
             'monthOptions' => $this->monthOptions($filters['month'] ?? null),
@@ -346,21 +367,14 @@ class PurchaseRequisitionController extends Controller
             ]);
         }
 
+        // The Store works one list: what waits for Received and what waits to be
+        // merged. Everyone else gets the plain "Waiting for you" list below.
+        if ($tab === 'mine' && PurchaseRequisition::worksStoreDesk($user) && PurchaseRequisition::readsEveryReachedSheet($user)) {
+            return $this->requested($request);
+        }
+
         $waiting = $this->workflow->waitingForOnce($user);
-
-        $returned = PurchaseRequisition::query()
-            ->where('created_by', $user->id)
-            ->whereNotNull('workflow_version')
-            ->where('current_stage', 1)
-            ->whereNotIn('status', [PurchaseRequisition::STATUS_DRAFT, PurchaseRequisition::STATUS_CANCELLED])
-            ->with('indentSection')
-            ->orderByDesc('id')
-            ->get();
-
-        $returnNotes = $returned->isEmpty() ? collect() : PurchaseRequisitionAction::query()
-            ->whereIn('purchase_requisition_id', $returned->pluck('id'))
-            ->whereIn('action', [PurchaseRequisitionAction::RETURNED, PurchaseRequisitionAction::HEAD_RETURNED])
-            ->orderBy('id')->get()->keyBy('purchase_requisition_id');
+        [$returned, $returnNotes] = $this->returnedTo($user);
 
         $all = null;
 
@@ -391,6 +405,30 @@ class PurchaseRequisitionController extends Controller
             'done' => null,
             'details' => $details,
         ]);
+    }
+
+    /**
+     * The sheets sent back to this user to amend, and the latest return note of each.
+     *
+     * @return array{0: \Illuminate\Support\Collection, 1: \Illuminate\Support\Collection}
+     */
+    private function returnedTo(User $user): array
+    {
+        $returned = PurchaseRequisition::query()
+            ->where('created_by', $user->id)
+            ->whereNotNull('workflow_version')
+            ->where('current_stage', 1)
+            ->whereNotIn('status', [PurchaseRequisition::STATUS_DRAFT, PurchaseRequisition::STATUS_CANCELLED])
+            ->with('indentSection')
+            ->orderByDesc('id')
+            ->get();
+
+        $notes = $returned->isEmpty() ? collect() : PurchaseRequisitionAction::query()
+            ->whereIn('purchase_requisition_id', $returned->pluck('id'))
+            ->whereIn('action', [PurchaseRequisitionAction::RETURNED, PurchaseRequisitionAction::HEAD_RETURNED])
+            ->orderBy('id')->get()->keyBy('purchase_requisition_id');
+
+        return [$returned, $notes];
     }
 
     /*
@@ -1122,7 +1160,7 @@ class PurchaseRequisitionController extends Controller
         };
 
         if ($problem) {
-            return redirect()->route('store.stock.requisitions.requested')->withErrors(['ids' => $problem]);
+            return redirect()->route('store.stock.requisitions.my-approvals')->withErrors(['ids' => $problem]);
         }
 
         $merged = collect($this->requisitions->mergeLines($this->mergeSourceLines($sources)));

@@ -537,7 +537,7 @@ class PurchaseRequisition extends Model
         return $isHead ? self::query()->awaitingDepartmentHead($user)->count() : null;
     }
 
-    /** The Requested tab's badge: department sheets waiting for the Store. */
+    /** Department sheets waiting for the Store, for the Requisition Approvals badge. */
     public static function awaitingStoreCountFor(?User $user): int
     {
         return $user && self::seesEveryRequisition($user)
@@ -645,8 +645,8 @@ class PurchaseRequisition extends Model
     }
 
     /**
-     * Department sheets waiting on the Store right now — the "Requested" tab's
-     * badge. Submitted alone is not enough: a stage-engine sheet keeps status
+     * Department sheets waiting on the Store right now — the Store's queue on
+     * Requisition Approvals. Submitted alone is not enough: a stage-engine sheet keeps status
      * Submitted while it sits with a later approver (Finance & Commercial Head
      * and so on), and those are not the Store's to act on. For such a sheet the
      * current pending stage must be the Store Received step.
@@ -1277,6 +1277,24 @@ class PurchaseRequisition extends Model
             && (! $this->isDepartmentLevel()
                 || $this->department_review_status === null
                 || $this->department_review_status === self::DEPT_REVIEW_APPROVED);
+    }
+
+    /**
+     * How long a sheet has waited, and the class it is shown in: plain up to
+     * three days, red after that.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function waitingSinceBadge(?int $days): array
+    {
+        if ($days === null) {
+            return ['—', 'text-muted'];
+        }
+
+        return [
+            $days === 0 ? 'Today' : $days.' '.\Illuminate\Support\Str::plural('day', $days),
+            $days > 3 ? 'badge bg-danger-subtle text-danger' : 'text-muted',
+        ];
     }
 
     /**

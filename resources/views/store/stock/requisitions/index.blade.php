@@ -89,7 +89,7 @@
 
     @include('store._flash')
 
-    {{-- The Requested queue is Store-only and Department Review is for a
+    {{-- The Store's queue is Store-only and Department Review is for a
          department head, so the tab strip shows only to someone who has at
          least one of those queues, or who holds the Requirement vs Issue
          permission — a plain department user sees this screen with no tabs at

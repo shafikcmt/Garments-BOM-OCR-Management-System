@@ -358,7 +358,7 @@ it('merges individual requisitions of one section at the Store step into the old
     // The Store Head (Admin > Departments) does.
     $store = $this->approvers['store_head']->assignRole(Role::findOrCreate('store', 'web'));
     $this->actingAs($store)->get(route('store.stock.requisitions.my-approvals'))
-        ->assertOk()->assertSee('mergeIndividualForm', false)->assertSee('Merge Selected');
+        ->assertOk()->assertSee('mergeIndividualForm', false)->assertSee('Merge Individual');
 
     $this->actingAs($store)->post(route('store.stock.requisitions.merge-individual'), ['ids' => [$first->id, $second->id]])
         ->assertSessionHasNoErrors()->assertRedirect(route('store.stock.requisitions.show', $first));
@@ -409,7 +409,7 @@ it('lets a Store Admin (Department Admin on the Store) merge individual requisit
         ->and(PurchaseRequisition::canMergeIndividual($storeAdmin))->toBeTrue();
 
     $this->actingAs($storeAdmin)->get(route('store.stock.requisitions.my-approvals'))
-        ->assertOk()->assertSee('Merge Selected');
+        ->assertOk()->assertSee('Merge Individual');
     $this->actingAs($storeAdmin)->post(route('store.stock.requisitions.merge-individual'), ['ids' => [$a->id, $b->id]])
         ->assertSessionHasNoErrors();
 

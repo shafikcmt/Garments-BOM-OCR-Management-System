@@ -28,13 +28,13 @@
         ['label' => 'Store', 'url' => route('store.dashboard')],
         ['label' => 'General Stock'],
         ['label' => 'Purchase Requisition', 'url' => route('store.stock.requisitions.index')],
-        ['label' => 'Requested', 'url' => route('store.stock.requisitions.requested')],
+        ['label' => 'Requisition Approvals', 'url' => route('store.stock.requisitions.my-approvals')],
         ['label' => 'Review before merge'],
     ]" />
 
     @include('store.stock._stock-ui')
 
-    @section('back_url', route('store.stock.requisitions.requested'))
+    @section('back_url', route('store.stock.requisitions.my-approvals'))
     <x-page-header icon="intersect" eyebrow="General Stock" title="Review Before Merge"
                    copy="Items already in stock are highlighted. Keep each one, reduce its quantity, or hide it from the Final requisition.">
     </x-page-header>
