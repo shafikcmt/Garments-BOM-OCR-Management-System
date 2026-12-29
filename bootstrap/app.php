@@ -5,6 +5,8 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
 use App\Http\Middleware\RoleCheck;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 
@@ -51,6 +53,21 @@ return Application::configure(basePath: dirname(__DIR__))
 
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // A sign-in or sign-out sent from a page that sat open too long (or was
+        // reached with the browser's Back button) carries an old token. Nothing
+        // is lost by starting again, so go to a fresh login page instead of the
+        // 419 page. Someone still signed in is sent on to their dashboard.
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if ($e->getStatusCode() !== 419 || $request->expectsJson() || ! $request->is('login', 'logout')) {
+                return null;
+            }
+
+            $redirect = redirect()->route('login');
+
+            return $request->is('login')
+                ? $redirect->withInput($request->only('email', 'remember'))
+                    ->withErrors(['email' => 'The login page was open too long. Please sign in again.'])
+                : $redirect;
+        });
     })
     ->create();

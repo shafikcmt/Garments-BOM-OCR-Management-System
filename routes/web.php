@@ -123,7 +123,31 @@ Route::middleware(['auth'])->group(function () {
             return redirect()->route('store.stock.requisitions.index');
         }
 
-        abort(403, 'No dashboard route assigned for this role.');
+        // Someone whose role gives nothing by itself and who was only given
+        // Production Reports switches (IE & Planning): the first of those
+        // pages they may open, in menu order.
+        $productionPages = [
+            'production_reports.view' => 'production_reports.index',
+            'production_reports.dhu.view' => 'production_reports.dhu',
+            'production_reports.shipment.view' => 'production_reports.shipment',
+            'production_reports.machine.view' => 'production_reports.machine',
+            'production_reports.line_plan.view' => 'production_reports.plan',
+            'production_reports.upload.any' => 'production_reports.upload',
+            'production_reports.mail.manage' => 'production_reports.mail.index',
+        ];
+
+        foreach ($productionPages as $ability => $route) {
+            if ($user->can($ability)) {
+                return redirect()->route($route);
+            }
+        }
+
+        // Never a 403 here: this is where every sign-in lands, and an error
+        // page has no menu, so the person could neither work nor sign out.
+        return redirect()->route('profile.edit')->with(
+            'warning',
+            'Your account has no start page yet. Use the menu, or ask your administrator to give you access.'
+        );
     })->name('dashboard');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
