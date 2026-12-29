@@ -4,7 +4,8 @@
 
 @php
     // Drives the Clear button only — the filtering itself is the controller's.
-    $hasFilters = collect($filters)->except('type')->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty();
+    $isFinal = ($filters['level'] ?? null) === \App\Models\PurchaseRequisition::LEVEL_FINAL;
+    $hasFilters = collect($filters)->except(['type', 'level', 'origin'])->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty();
 
     // One badge style per status, worst-to-best left to right in the flow.
     $badges = [
@@ -27,8 +28,8 @@
 
     @include('store.stock._stock-ui')
 
-    <x-page-header icon="clipboard-check" eyebrow="General Stock" title="Purchase Requisition"
-                   copy="Purchase requests and where each one stands.">
+    <x-page-header icon="clipboard-check" eyebrow="General Stock" :title="$isFinal ? 'Final Requisitions' : 'Purchase Requisition'"
+                   :copy="$isFinal ? 'The Store\'s sheets that go for approval and purchase: merged from the departments, or raised directly by the Store.' : 'Purchase requests and where each one stands.'">
         <x-slot:actions>
             {{-- The month compiled across the whole company — the Store's
                  view, offered only to whoever works the Store's side
@@ -119,10 +120,27 @@
     <div class="card gx-stock-card" id="reqRegion">
         <div class="gx-stock-card-body">
             <div class="gx-stock-card-head">
-                <h5 class="mb-0">Requisitions <span class="badge bg-primary-subtle text-primary ms-1">{{ $requisitions->total() }}</span></h5>
+                <h5 class="mb-0">{{ $isFinal ? 'Final Requisitions' : 'Requisitions' }} <span class="badge bg-primary-subtle text-primary ms-1">{{ $requisitions->total() }}</span></h5>
             </div>
 
-            @if(request('level') !== 'final')
+            @if($isFinal)
+                @php($origins = [
+                    '' => ['All', 'bi-list-ul', array_sum($originCounts)],
+                    'merged' => ['Merged from departments', 'bi-intersect', $originCounts['merged']],
+                    'direct' => ['Raised directly by Store', 'bi-pencil-square', $originCounts['direct']],
+                ])
+                <ul class="nav nav-pills gap-1 mb-3" aria-label="How the Final Requisition was made">
+                    @foreach($origins as $value => [$label, $icon, $count])
+                        <li class="nav-item">
+                            <a class="nav-link py-1 px-3 {{ ($filters['origin'] ?? '') === (string) $value ? 'active' : '' }}"
+                               href="{{ route('store.stock.requisitions.index', array_filter(request()->except(['origin', 'page']) + ['origin' => $value], fn ($v) => $v !== null && $v !== '')) }}">
+                                <i class="bi {{ $icon }} me-1" aria-hidden="true"></i>{{ $label }}
+                                <span class="badge bg-white text-body ms-1">{{ number_format($count) }}</span>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
                 @include('store.stock.requisitions._type-tabs', ['route' => 'store.stock.requisitions.index', 'current' => $filters['type'] ?? '', 'counts' => $typeCounts])
             @endif
 
@@ -153,12 +171,19 @@
                     <input type="text" name="search" id="search" value="{{ $filters['search'] ?? '' }}" class="form-control" placeholder="Requisition no, requester, SKU or item">
                 </div>
                 <div class="col-12 col-xl-2 gx-stock-filter-actions">
+                    {{-- Filter and Clear stay on the Final Requisitions list. --}}
+                    @if($isFinal)
+                        <input type="hidden" name="level" value="final">
+                    @endif
+                    @if($filters['origin'] ?? false)
+                        <input type="hidden" name="origin" value="{{ $filters['origin'] }}">
+                    @endif
                     @if($filters['type'] ?? false)
                         <input type="hidden" name="type" value="{{ $filters['type'] }}">
                     @endif
                     <button class="btn btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
                     @if($hasFilters)
-                        <a href="{{ route('store.stock.requisitions.index') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
+                        <a href="{{ route('store.stock.requisitions.index', $isFinal ? ['level' => 'final'] : []) }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
                     @endif
                 </div>
             </form>
@@ -174,8 +199,10 @@
                                  requisition itself. --}}
                             <th style="width:48px;">SL</th>
                             <th style="min-width:240px;">Requisition No</th>
+                            @if($isFinal)<th style="min-width:190px;">Made From</th>@endif
                             <th style="min-width:110px;">Date</th>
-                            <th style="min-width:140px;">Section</th>
+                            {{-- Made From already says whose needs a final sheet holds. --}}
+                            @unless($isFinal)<th style="min-width:140px;">Section</th>@endunless
                             {{-- In the order it happens: Raised By is the account that
                                  typed the sheet, Requested By the head it then goes to. --}}
                             <th style="min-width:150px;">Raised By</th>
@@ -193,8 +220,22 @@
                                 <td>
                                     <div class="fw-bold text-slate-900">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</div>
                                 </td>
-                                <td class="small">{{ optional($r->requisition_date)->dmy() ?? '—' }}</td>
-                                <td class="small">{{ $r->sectionLabel() }}</td>
+                                @if($isFinal)
+                                    <td class="small">
+                                        @if($r->mergedSources->isNotEmpty())
+                                            <span class="badge bg-info-subtle text-info-emphasis"><i class="bi bi-intersect me-1" aria-hidden="true"></i>Merged</span>
+                                            <div class="gx-stock-spec">{{ $r->mergedSources->count() }} {{ \Illuminate\Support\Str::plural('requisition', $r->mergedSources->count()) }}: {{ $r->mergedSources->map(fn ($s) => $s->sectionLabel())->unique()->implode(', ') }}</div>
+                                        @elseif($r->was_merged)
+                                            <span class="badge bg-info-subtle text-info-emphasis"><i class="bi bi-intersect me-1" aria-hidden="true"></i>Merged</span>
+                                            <div class="gx-stock-spec">Its requisitions were released</div>
+                                        @else
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Raised directly</span>
+                                            <div class="gx-stock-spec">By the Store, not merged</div>
+                                        @endif
+                                    </td>
+                                @endif
+                                <td class="small text-nowrap">{{ optional($r->requisition_date)->dmy() ?? '—' }}</td>
+                                @unless($isFinal)<td class="small">{{ $r->sectionLabel() }}</td>@endunless
                                 <td class="small text-muted">{{ optional($r->createdBy)->name ?: '—' }}</td>
                                 <td class="small">{{ $r->requestedByName() ?: '—' }}</td>
                                 <td class="text-end fw-semibold">{{ $r->items_count }}</td>

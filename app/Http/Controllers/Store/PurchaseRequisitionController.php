@@ -82,8 +82,16 @@ class PurchaseRequisitionController extends Controller
             'section' => ['nullable', 'integer', 'exists:indent_sections,id'],
             'search' => ['nullable', 'string', 'max:100'],
             'level' => ['nullable', 'in:'.PurchaseRequisition::LEVEL_FINAL],
+            'origin' => ['nullable', 'in:merged,direct'],
             'type' => ['nullable', 'in:'.PurchaseRequisition::TYPE_MONTHLY.','.PurchaseRequisition::TYPE_INDIVIDUAL],
         ]);
+
+        // Final Requisitions: merged from department sheets, or raised directly by the
+        // Store. The filter means nothing on any other list, so it is dropped there.
+        $isFinal = ($filters['level'] ?? null) === PurchaseRequisition::LEVEL_FINAL;
+        if (! $isFinal) {
+            unset($filters['origin']);
+        }
 
         // Counts for the Monthly / Individual tabs: what this user may see, under
         // the other filters, by kind.
@@ -96,15 +104,11 @@ class PurchaseRequisitionController extends Controller
             ->toBase()->selectRaw('requisition_type, count(*) as total')
             ->groupBy('requisition_type')->pluck('total', 'requisition_type');
 
-        $requisitions = PurchaseRequisition::query()
+        $base = PurchaseRequisition::query()
             // Store, Admin and Management still see the whole company. A user
             // from another department, here on store.requisition.view, sees the
             // requisitions they raised themselves.
             ->visibleTo($request->user())
-            ->with(['indentSection', 'indentPerson', 'createdBy', 'stages'])
-            ->withCount('items')
-            ->withSum('items', 'amount')
-            ->withSum('items as requested_amount', PurchaseRequisition::requestedAmountAggregate())
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['section'] ?? null, fn ($q, $id) => $q->where('indent_section_id', $id))
@@ -123,7 +127,24 @@ class PurchaseRequisitionController extends Controller
                     // otherwise the one item nobody can find in the master is
                     // also the one nobody can find on this screen.
                     ->orWhereHas('items', fn ($i) => $i->whereLike('custom_item_name', $like)));
-            })
+            });
+
+        // The All / Merged / Raised directly tabs, counted under the other filters.
+        $originCounts = $isFinal ? [
+            'merged' => (clone $base)->madeByMerge()->count(),
+            'direct' => (clone $base)->raisedDirectly()->count(),
+        ] : null;
+
+        $requisitions = (clone $base)
+            ->when(($filters['origin'] ?? null) === 'merged', fn ($q) => $q->madeByMerge())
+            ->when(($filters['origin'] ?? null) === 'direct', fn ($q) => $q->raisedDirectly())
+            ->with(['indentSection', 'indentPerson', 'createdBy', 'stages'])
+            ->when($isFinal, fn ($q) => $q
+                ->with(['mergedSources' => fn ($s) => $s->with('indentSection')])
+                ->withExists(['actions as was_merged' => fn ($a) => $a->where('action', PurchaseRequisitionAction::MERGED)]))
+            ->withCount('items')
+            ->withSum('items', 'amount')
+            ->withSum('items as requested_amount', PurchaseRequisition::requestedAmountAggregate())
             ->orderByDesc('requisition_date')
             ->orderByDesc('id')
             ->paginate(25)
@@ -151,6 +172,7 @@ class PurchaseRequisitionController extends Controller
             'requisitions' => $requisitions,
             'filters' => $filters,
             'typeCounts' => $typeCounts,
+            'originCounts' => $originCounts,
             'monthOptions' => $this->monthOptions($filters['month'] ?? null),
             'sections' => IndentSection::selectable()->get(['id', 'name']),
             'statusLabels' => PurchaseRequisition::statusLabels(),

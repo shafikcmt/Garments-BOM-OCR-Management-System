@@ -377,3 +377,35 @@ it('applies the Store\'s choices: an item hidden, another reduced', function () 
     expect($cutting->fresh()->merged_into_id)->toBe($final->id)
         ->and($cutting->items()->count())->toBe(3);
 });
+
+it('says on the Final Requisitions list which sheets were merged and which the Store raised directly', function () {
+    $clerk = mgUser('store', ['store.requisition.create']);
+    $a = mgReceived('Cutting', ['Machine Oil' => 5], $clerk);
+    $b = mgReceived('Sewing', ['Needle' => 10], $clerk);
+    mgMerge($clerk, [$a, $b])->assertSessionHasNoErrors();
+    $merged = $a->fresh()->mergedInto;
+    $direct = mgSubmit($clerk, ['Broom' => 2]);
+    expect($direct->level)->toBe(PurchaseRequisition::LEVEL_FINAL);
+
+    // Looked for as a list row (the navbar alerts also name requisitions).
+    $list = fn (array $query = []) => test()->actingAs($clerk)->get(route('store.stock.requisitions.index', ['level' => 'final'] + $query))->assertOk();
+    $row = fn (PurchaseRequisition $r) => 'text-slate-900">'.$r->requisition_no;
+
+    $list()->assertSee($row($merged), false)->assertSee($row($direct), false)
+        ->assertSee('2 requisitions: Cutting, Sewing')->assertSee('By the Store, not merged')
+        ->assertViewHas('originCounts', ['merged' => 1, 'direct' => 1])
+        // Pressing Filter keeps the list on Final Requisitions.
+        ->assertSee('name="level" value="final"', false);
+    $list(['origin' => 'merged'])->assertSee($row($merged), false)->assertDontSee($row($direct), false);
+    $list(['origin' => 'direct'])->assertDontSee($row($merged), false)->assertSee($row($direct), false);
+
+    // The ordinary list is unchanged.
+    $this->actingAs($clerk)->get(route('store.stock.requisitions.index', ['origin' => 'direct']))
+        ->assertOk()->assertDontSee('Made From')->assertSee($row($merged), false);
+
+    // Cancelled, its sources are released, but it was still a merge.
+    $this->actingAs(mgUser('admin'))->post(route('store.stock.requisitions.cancel', $merged), ['comment' => 'Wrong month'])->assertSessionHasNoErrors();
+    expect($a->fresh()->merged_into_id)->toBeNull();
+    $list(['origin' => 'merged'])->assertSee($row($merged), false)->assertSee('Its requisitions were released');
+    $list(['origin' => 'direct'])->assertDontSee($row($merged), false);
+});
