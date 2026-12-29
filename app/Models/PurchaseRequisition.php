@@ -733,24 +733,6 @@ class PurchaseRequisition extends Model
     }
 
     /**
-     * Individual sheets waiting at the Store's Received step, not merged —
-     * what the Store Head / Store Admin can merge into one (mergeIndividual).
-     */
-    public function scopeIndividualAtStore(Builder $query): Builder
-    {
-        $table = $query->getModel()->getTable();
-
-        return $query->where($table.'.level', self::LEVEL_DEPARTMENT)
-            ->where($table.'.requisition_type', self::TYPE_INDIVIDUAL)
-            ->where($table.'.status', self::STATUS_SUBMITTED)
-            ->whereNull($table.'.merged_into_id')
-            ->whereHas('stages', fn ($s) => $s
-                ->where('purchase_requisition_stages.status', PurchaseRequisitionStage::STATUS_PENDING)
-                ->where('purchase_requisition_stages.stamp_source', RequisitionSignatureBlock::STAMP_STORE_HEAD)
-                ->whereColumn('purchase_requisition_stages.sequence', $table.'.current_stage'));
-    }
-
-    /**
      * Who may merge department sheets into a Final one — the only way a Final
      * sheet is made: the Store side, with the right to create requisitions.
      */
@@ -1328,13 +1310,14 @@ class PurchaseRequisition extends Model
     }
 
     /**
-     * Who may merge Individual requisitions of one section: the Store Head on
-     * Admin > Departments, or a Store Admin (a Store user marked Department
-     * Admin on Users & Roles — shown as "Store Head" on their profile).
+     * Who may merge Individual requisitions into one: whoever may merge the monthly
+     * ones (owner, 2026-12-29), the Store Head on Admin > Departments, or a Store
+     * Admin (a Store user marked Department Admin on Users & Roles). They can merge
+     * only sheets that wait for them at the Store's Received step.
      */
     public static function canMergeIndividual(?User $user): bool
     {
-        return self::isStoreHead($user) || StockItem::isStoreAdmin($user);
+        return self::canMerge($user) || self::isStoreHead($user) || StockItem::isStoreAdmin($user);
     }
 
     /** The Store department head on Admin > Departments — Store, whatever their role. */

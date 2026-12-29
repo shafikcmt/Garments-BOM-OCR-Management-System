@@ -1296,13 +1296,13 @@ On a **Monthly** and on an **Individual** sheet alike, the stock figures (**Stoc
 
 A Final Requisition waiting for the Store Head shows above the list under **Waiting for your approval**. **Approved by me** lists what you have already approved. To see requisitions that have moved on, set **Show** to **Everything sent to Store**; that view opens on the current month, and **All months** shows every month. Other departments see **Waiting for me** and **Approved by me**, as before.
 
-**Merging Individual requisitions.** When several Individual requisitions are waiting, the **Store Head** or a **Store Admin** (a Store user marked Department Admin on Users & Roles) can join them into one before receiving them. Other Store users do not see this option.
+**Merging Individual requisitions.** When several Individual requisitions are waiting, any Store user who may merge requisitions (and the Store Head or a Store Admin) can join them into one before receiving them. You can merge only the ones waiting for you: not one you raised yourself or already approved. Once a requisition is **Received** it goes to Finance and can no longer be merged.
 
-1. Open **Purchase Requisition > Requisition Approvals**.
-2. Tick two or more **Individual** requisitions waiting at **Received by (Store)**. They can be from the same section or from different sections and departments. A tick box shows only on these rows.
+1. Open **Purchase Requisition > Requisition Approvals > Ready to Merge**.
+2. Press **Select all**, or tick two or more **Individual** requisitions waiting at **Received by (Store)**. They can be from the same section or from different sections and departments. A tick box shows only on these rows.
 3. Press **Merge Individual**.
 
-**Ready to Merge**, at the top right of the list, shows only what can be merged: the Individual requisitions waiting at the Store and the received Monthly ones.
+**The Ready to Merge tab.** It sits beside **Needs action** and is always there, with the number that can be merged. **0** means nothing is ready yet. Requisitions come here by themselves: a **Monthly** one when the Store presses **Received**, and **Individual** ones when two or more wait for you at the **Received** step. **Select all** ticks every Monthly requisition of one month (the oldest month first, because one Final Requisition holds one month); press it again to clear. Monthly and Individual requisitions are merged separately: Monthly into the Final Requisition, Individual into one Individual.
 
 The oldest requisition is kept. The items of the others are added to it, and the same item is shown once with the quantities added up. The kept requisition then goes on as before: **Received by Store**, Finance & Commercial Head, Operation Head. The other requisitions show **Merged** and a link to the kept one.  Each item keeps its own **User Dept./ Section**, so you can still see which section asked for it.
 
@@ -1374,7 +1374,7 @@ Store users do not raise sheets for another section. Each section raises its own
 
 The same items come every month, so the Store joins one month's received sheets into one final sheet.
 
-1. In **Requisition Approvals**, tick the received sheets of **one month** (marked **Ready to Merge**) and press **Merge into Final Requisition**.
+1. In **Requisition Approvals**, open **Ready to Merge**, press **Select all** (or tick the received sheets of **one month**) and press **Merge into Final Requisition**.
 2. Check the list on **Review Before Merge** and press **Create Final Requisition**. The Store user who merges is shown as **Prepared by**.
 3. The final sheet then goes through the approvers set by Admin, normally:
 

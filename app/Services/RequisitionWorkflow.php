@@ -752,6 +752,33 @@ class RequisitionWorkflow
     }
 
     /**
+     * The Individual sheets this user may merge into one: those waiting for them at the
+     * Store's Received step. Empty with fewer than two, since one has nothing to join.
+     *
+     * @return Collection<int, int> requisition ids
+     */
+    public function individualToMerge(User $user): Collection
+    {
+        if (! PurchaseRequisition::canMergeIndividual($user)) {
+            return collect();
+        }
+
+        $ids = $this->waitingForOnce($user)
+            ->filter(fn (PurchaseRequisition $r) => $r->isIndividual()
+                && $r->waitingStage?->stamp_source === RequisitionSignatureBlock::STAMP_STORE_HEAD)
+            ->pluck('id')->values();
+
+        return $ids->count() > 1 ? $ids : collect();
+    }
+
+    /** The number on the Ready to Merge tab: received Monthly sheets, and the Individual ones above. */
+    public function readyToMergeCount(User $user): int
+    {
+        return PurchaseRequisition::query()->fromDepartments()->readyToMerge()->count()
+            + $this->individualToMerge($user)->count();
+    }
+
+    /**
      * Where each of these sheets waits and since when, for My Approvals and
      * its All Pending tab — two queries however many sheets there are.
      * 'since' is the last time the sheet moved (submitted, approved, returned

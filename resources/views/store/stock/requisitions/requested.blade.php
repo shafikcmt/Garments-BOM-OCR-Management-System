@@ -3,7 +3,7 @@
 @section('title', 'General Stock — Requisition Approvals')
 
 @php
-    $hasFilters = collect($filters)->except(['type', 'scope'])->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty() || ($filters['scope'] ?? 'open') === 'all';
+    $hasFilters = collect($filters)->except(['type', 'scope', 'ready'])->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty() || ($filters['scope'] ?? 'open') === 'all';
 
     // Same badge set as the main list, so one status never reads two ways.
     $badges = [
@@ -37,7 +37,7 @@
     @include('store._flash')
 
     @include('store.stock.requisitions._tabs', ['active' => 'approvals'])
-    @include('store.stock.requisitions._approval-tabs', ['current' => 'mine'])
+    @include('store.stock.requisitions._approval-tabs', ['current' => ($filters['ready'] ?? false) ? 'ready' : 'mine'])
 
     @include('store.stock.requisitions._returned-to-you')
 
@@ -88,16 +88,9 @@
         <div class="gx-stock-card-body">
             <div class="gx-stock-card-head">
                 <h5 class="mb-0">
-                    From the departments
+                    {{ ($filters['ready'] ?? false) ? 'Ready to Merge' : 'From the departments' }}
                     <span class="badge bg-primary-subtle text-primary ms-1">{{ $requisitions->total() }}</span>
                 </h5>
-                @if($readyCount > 0 || ($filters['ready'] ?? false))
-                    <a href="{{ ($filters['ready'] ?? false) ? route('store.stock.requisitions.my-approvals') : route('store.stock.requisitions.my-approvals', ['ready' => 1]) }}"
-                       class="btn btn-sm {{ ($filters['ready'] ?? false) ? 'btn-info' : 'btn-outline-info' }}">
-                        <i class="bi bi-intersect me-1" aria-hidden="true"></i>Ready to Merge
-                        <span class="badge bg-white text-info-emphasis ms-1">{{ number_format($readyCount) }}</span>
-                    </a>
-                @endif
             </div>
 
             @include('store.stock.requisitions._type-tabs', ['route' => 'store.stock.requisitions.my-approvals', 'current' => $filters['type'] ?? '', 'counts' => $typeCounts])
@@ -146,7 +139,7 @@
                     @endif
                     <button class="btn btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
                     @if($hasFilters)
-                        <a href="{{ route('store.stock.requisitions.my-approvals') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
+                        <a href="{{ route('store.stock.requisitions.my-approvals', ($filters['ready'] ?? false) ? ['ready' => 1] : []) }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
                     @endif
                 </div>
             </form>
@@ -164,13 +157,16 @@
                     <i class="bi bi-intersect text-info-emphasis" aria-hidden="true"></i>
                     <span class="small"><strong>Merge:</strong> tick the received requisitions of one month, then review them before the final requisition is made.</span>
                     <span class="small text-muted ms-auto" data-merge-count>0 selected</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-merge-pick>
+                        <i class="bi bi-check2-all me-1" aria-hidden="true"></i><span>Select all</span>
+                    </button>
                     <button type="submit" class="btn btn-sm btn-info" data-merge-submit disabled>
                         <i class="bi bi-intersect me-1" aria-hidden="true"></i>Merge into Final Requisition
                     </button>
                 </form>
             @endif
-            {{-- Individual sheets waiting at the Store: the Store Head or a
-                 Store Admin merges two or more into one (the oldest is kept). --}}
+            {{-- Individual sheets waiting at the Store: whoever may
+                 merge joins two or more into one (the oldest is kept). --}}
             @php($individualPick = $individualAtStore->count() > 1 ? $individualAtStore : collect())
             @if($individualPick->isNotEmpty())
                 <form id="mergeIndividualForm" method="POST" action="{{ route('store.stock.requisitions.merge-individual') }}"
@@ -179,6 +175,9 @@
                     <i class="bi bi-person-lines-fill text-primary" aria-hidden="true"></i>
                     <span class="small"><strong>Merge Individual:</strong> tick two or more individual requisitions waiting at the Store to merge them into one.</span>
                     <span class="small text-muted ms-auto" data-ind-count>0 selected</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-ind-pick>
+                        <i class="bi bi-check2-all me-1" aria-hidden="true"></i><span>Select all</span>
+                    </button>
                     <button type="submit" class="btn btn-sm btn-primary" data-ind-submit disabled>
                         <i class="bi bi-intersect me-1" aria-hidden="true"></i>Merge Individual
                     </button>
@@ -223,7 +222,7 @@
                                                 <span class="text-muted ms-1">Already received. Each one stays here until it is merged into a Final Requisition.</span>
                                             @else
                                                 <strong>Waiting for Received</strong>
-                                                <span class="text-muted ms-1">Check the requisition, then press Received or Return.</span>
+                                                <span class="text-muted ms-1">{{ ($filters['ready'] ?? false) ? 'Individual requisitions. Merge two or more into one before they are received, or receive each one on its own.' : 'Check the requisition, then press Received or Return.' }}</span>
                                             @endif
                                         </td>
                                     </tr>
@@ -301,8 +300,8 @@
                         @empty
                             <tr><td colspan="{{ $pickColumn ? 10 : 9 }}" class="gx-stock-empty">
                                 <span class="gx-stock-empty-icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
-                                <div class="gx-stock-empty-title">{{ $hasFilters ? 'Nothing matches this filter' : 'Nothing waiting for the Store' }}</div>
-                                <div class="gx-stock-empty-hint">{{ $hasFilters ? 'Try a different month or status.' : 'Nothing is waiting for the Store. Choose Show: Everything sent to Store to see the ones that have moved on.' }}</div>
+                                <div class="gx-stock-empty-title">{{ $hasFilters ? 'Nothing matches this filter' : (($filters['ready'] ?? false) ? 'Nothing is ready to merge' : 'Nothing waiting for the Store') }}</div>
+                                <div class="gx-stock-empty-hint">{{ $hasFilters ? 'Try a different month or status.' : (($filters['ready'] ?? false) ? 'A Monthly requisition comes here by itself when the Store presses Received. Individual requisitions come here when two or more wait for Received.' : 'Nothing is waiting for the Store. Choose Show: Everything sent to Store to see the ones that have moved on.') }}</div>
                             </td></tr>
                         @endforelse
                     </tbody>
@@ -325,12 +324,19 @@
             const indCount = document.querySelector('[data-ind-count]');
             const indSubmit = document.querySelector('[data-ind-submit]');
             if (indCount && indSubmit) {
+                const indPick = document.querySelector('[data-ind-pick]');
                 const refreshInd = () => {
                     const n = ind.filter(r => r.checked).length;
                     indCount.textContent = n + ' selected';
                     indSubmit.disabled = n < 2;
+                    if (indPick) indPick.querySelector('span').textContent = n === ind.length ? 'Clear selection' : 'Select all';
                 };
                 ind.forEach(r => r.addEventListener('change', refreshInd));
+                indPick?.addEventListener('click', () => {
+                    const on = !ind.every(r => r.checked);
+                    ind.forEach(r => { r.checked = on; });
+                    refreshInd();
+                });
                 refreshInd();
             }
 
@@ -341,20 +347,27 @@
             const count = document.querySelector('[data-merge-count]');
             const submit = document.querySelector('[data-merge-submit]');
             if (count && submit) {
+                const pick = document.querySelector('[data-merge-pick]');
                 const refresh = () => {
                     const ticked = rows.filter(r => r.checked);
                     const month = ticked.length ? ticked[0].dataset.month : null;
                     rows.forEach(r => { r.disabled = month !== null && r.dataset.month !== month; });
                     count.textContent = ticked.length + ' selected';
                     submit.disabled = ticked.length === 0;
-                    if (all) all.checked = ticked.length > 0 && ticked.length === rows.filter(r => !r.disabled).length;
+                    const full = ticked.length > 0 && ticked.length === rows.filter(r => !r.disabled).length;
+                    if (all) all.checked = full;
+                    if (pick) pick.querySelector('span').textContent = full ? 'Clear selection' : 'Select all';
                 };
                 rows.forEach(r => r.addEventListener('change', refresh));
-                all?.addEventListener('change', () => {
+                // One month: the month already ticked, else the oldest on the list.
+                const tickMonth = (on) => {
                     const month = (rows.find(r => r.checked) || rows[0])?.dataset.month;
-                    rows.forEach(r => { if (r.dataset.month === month) r.checked = all.checked; });
+                    rows.forEach(r => { if (r.dataset.month === month) r.checked = on; });
                     refresh();
-                });
+                };
+                all?.addEventListener('change', () => tickMonth(all.checked));
+                pick?.addEventListener('click', () => tickMonth(rows.some(r => !r.disabled && !r.checked
+                    && r.dataset.month === (rows.find(x => x.checked) || rows[0]).dataset.month)));
                 refresh();
             }
 
