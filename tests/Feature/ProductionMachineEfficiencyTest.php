@@ -156,8 +156,24 @@ it('shows the machine numbers on the overview, in the mail, in the PDF and in th
 
     $file = tempnam(sys_get_temp_dir(), 'mac').'.xlsx';
     file_put_contents($file, $mail->excel());
-    $sheet = IOFactory::load($file)->getSheetByName('Machine Efficiency');
+    $reader = IOFactory::createReader('Xlsx')->setIncludeCharts(true);
+    $book = $reader->load($file);
+    $sheet = $book->getSheetByName('Machine Efficiency');
     expect($sheet->getCell('F3')->getValue())->toBe(0)->and($sheet->getCell('J3')->getValue())->toBe('Input not available');
+
+    // The first sheet is the dashboard: the cards of the mail, and charts that read the Chart Data sheet.
+    $text = collect($book->getSheet(0)->toArray())->flatten()->filter()->implode(' | ');
+    expect($book->getSheetNames())->toBe(['Summary', 'Lines Today', 'Daily', 'Lines Month', 'Floors', 'Ex-factory', 'Machine Efficiency', 'Key Figures', 'Chart Data'])
+        ->and($text)->toContain('Main reason lines stop')->toContain('SEWING')->toContain('Production of the Day (02 Dec 2026)')->toContain('Zero-output Reasons')->not->toContain('Upcoming Shipments, pcs')
+        ->and($book->getSheet(0)->getChartCollection())->toHaveCount(6)
+        // A zero is written as 0, not left empty.
+        ->and($book->getSheetByName('Lines Month')->getCell('F2')->getValue())->toBe(0);
+
+    // Excel is strict about the order inside a chart: direction before the fixed start, shape style before text style.
+    $zip = new ZipArchive;
+    $zip->open($file);
+    $xml = $zip->getFromName('xl/charts/chart1.xml');
+    expect($xml)->toMatch('#<c:orientation[^>]*/><c:min #')->not->toMatch('#</c:txPr><c:spPr>#');
 });
 
 it('leaves the machine parts out when that Excel was never uploaded', function () {

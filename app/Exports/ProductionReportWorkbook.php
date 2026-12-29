@@ -2,14 +2,18 @@
 
 namespace App\Exports;
 
+use App\Services\ProductionOverviewService;
+use App\Support\ChartXmlOrder;
+use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
-use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
- * The full production report as one Excel file, attached to the daily summary mail:
- * Summary, Lines (that day), Daily (month to date), Lines (month to date), Floors, Ex-factory and,
- * when the Machine Efficiency Excel is uploaded, one row per line per day from it.
- * The Daily and Lines sheets use the same columns as the Sewing page download.
+ * The full production report as one Excel file, attached to the daily summary mail. The first sheet, Summary,
+ * is a dashboard with the cards of the mail and charts. After it come the tables: Lines Today, Daily (month to
+ * date), Lines Month, Floors, Ex-factory and, when the Machine Efficiency Excel is uploaded, one row per line per
+ * day from it. Key Figures lists every number of the dashboard in two columns; Chart Data feeds the charts.
+ * The Daily and Lines Month sheets use the same columns as the Sewing page download.
  */
 class ProductionReportWorkbook implements WithMultipleSheets
 {
@@ -20,6 +24,12 @@ class ProductionReportWorkbook implements WithMultipleSheets
     /** @param array<string, mixed> $s output of ProductionDailySummary::build() */
     public function __construct(private array $s)
     {
+    }
+
+    /** The finished file. Use this, not Excel::raw() on its own: it also puts the chart parts in the order Excel asks for. */
+    public function xlsx(): string
+    {
+        return ChartXmlOrder::fix(Excel::raw($this, \Maatwebsite\Excel\Excel::XLSX));
     }
 
     public static function dailyRows(iterable $daily): array
@@ -81,21 +91,72 @@ class ProductionReportWorkbook implements WithMultipleSheets
 
         $ship = collect($has ? $o['ship']['by_date'] : [])->map(fn ($d) => [$d['date'], $d['order'], $d['cutting'], $d['input'], $d['output'], $d['pack'], $d['pack_pct'], $d['left']])->values()->all();
 
+        $data = $this->chartData($has ? $o : []);
+
         $sheets = [
-            new VendorSheetExport('Summary', ['Item', 'Value'], $summary),
-            new VendorSheetExport('Lines Today', ['Line', 'Style', 'Plan', 'Output', 'Achieved %', 'Zero-output Reason'], $today),
-            new VendorSheetExport('Daily', self::DAILY_HEADINGS, self::dailyRows($has ? $o['daily'] : [])),
-            new VendorSheetExport('Lines Month', self::LINE_HEADINGS, self::lineRows($has ? $o['lines'] : [])),
-            new VendorSheetExport('Floors', ['Floor', 'Lines', 'Plan', 'Output', 'Variance', 'Achieved %', 'Efficiency %', 'Plan Efficiency %', 'Zero-output Days', 'Style Changes'], $floors),
-            new VendorSheetExport('Ex-factory', ['Ex-factory Date', 'Order', 'Cutting', 'Sewing Input', 'Sewing Output', 'Packed', 'Packed %', 'Left to Pack'], $ship),
+            new ProductionDashboardSheet($s, $data),
+            new ProductionTableSheet('Lines Today', ['Line', 'Style', 'Plan', 'Output', 'Achieved %', 'Zero-output Reason'], $today),
+            new ProductionTableSheet('Daily', self::DAILY_HEADINGS, self::dailyRows($has ? $o['daily'] : [])),
+            new ProductionTableSheet('Lines Month', self::LINE_HEADINGS, self::lineRows($has ? $o['lines'] : [])),
+            new ProductionTableSheet('Floors', ['Floor', 'Lines', 'Plan', 'Output', 'Variance', 'Achieved %', 'Efficiency %', 'Plan Efficiency %', 'Zero-output Days', 'Style Changes'], $floors),
+            new ProductionTableSheet('Ex-factory', ['Ex-factory Date', 'Order', 'Cutting', 'Sewing Input', 'Sewing Output', 'Packed', 'Packed %', 'Left to Pack'], $ship),
         ];
 
         if ($machine['has_data']) {
             $rows = $machine['line_days']->map(fn ($d) => [$d['date'], self::line($d['line']), $d['buyer'], $d['style'], $d['machines'], $d['output'], round($d['available']), round($d['earned']),
-                $d['output'] > 0 && $d['available'] > 0 ? round($d['earned'] / $d['available'] * 100, 1) : null, $d['output'] > 0 ? null : $machine['reasons'][$d['reason']]['name']])->all();
-            $sheets[] = new class('Machine Efficiency', ['Date', 'Line', 'Buyer', 'Style', 'Machines', 'Output', 'Available Min', 'Earned Min', 'Efficiency %', 'Zero-output Reason'], $rows) extends VendorSheetExport implements WithStrictNullComparison {}; // an output of 0 must show as 0, not blank
+                $d['output'] > 0 && $d['available'] > 0 ? round($d['earned'] / $d['available'] * 100, 1) : null, $d['output'] > 0 ? null : $machine['reasons'][$d['reason']]['name']])->values()->all();
+            $sheets[] = new ProductionTableSheet('Machine Efficiency', ['Date', 'Line', 'Buyer', 'Style', 'Machines', 'Output', 'Available Min', 'Earned Min', 'Efficiency %', 'Zero-output Reason'], $rows);
+        }
+
+        $sheets[] = new ProductionTableSheet('Key Figures', ['Item', 'Value'], $summary, '94A3B8');
+        if ($data !== []) {
+            $sheets[] = new ProductionChartDataSheet($data);
         }
 
         return $sheets;
+    }
+
+    /**
+     * The numbers behind each chart of the dashboard, as blocks next to each other on the Chart Data sheet.
+     * A chart without data has no block, and the dashboard leaves it out.
+     *
+     * @return array<string, array{title: string, headings: list<string>, rows: list<list<mixed>>, col: int}>
+     */
+    private function chartData(array $o): array
+    {
+        if ($o === []) {
+            return [];
+        }
+
+        $day = fn (string $d) => Carbon::parse($d)->format('j M');
+        // One column per status, so each status has its own colour and its own name in the legend. The other two are 0 and draw nothing.
+        $split = fn (?float $pct, int|float|null $v) => array_map(fn ($tone) => ProductionOverviewService::status($pct)[1] === $tone ? ($v ?? 0) : 0, ['success', 'warning', 'danger']);
+        $status = ['On track', 'Watch', 'Behind'];
+        $m = $o['machine'];
+
+        $blocks = [
+            'output' => ['Daily output', ['Day', ...$status, 'Plan'], collect($o['daily'])->map(fn ($r) => [$day($r['date']), ...$split($r['pct'] ?? 100.0, $r['output']), $r['dpr_plan']])],
+            'efficiency' => $m['has_data']
+                ? ['Efficiency of running lines %', ['Day', 'Efficiency', 'Target'], $m['daily']->map(fn ($r) => [$r['label'], $r['eff'] ?? 0, $m['target']])]
+                : ['Efficiency %', ['Day', 'Efficiency', 'Plan'], collect($o['daily'])->contains(fn ($r) => $r['eff'] !== null) ? collect($o['daily'])->map(fn ($r) => [$day($r['date']), $r['eff'] ?? 0, $r['eff_plan'] ?? 0]) : collect()],
+            'lines' => ['Line-wise achieved %', ['Line', ...$status, 'Plan (100%)'], collect($o['lines'])->map(fn ($l) => [(string) $l['line'], ...$split($l['pct'], $l['pct']), 100])],
+            'today' => ['Lines on the last day', ['Line', 'Plan', 'Output'], collect($o['last_day'])->map(fn ($l) => [(string) $l['line'], $l['plan'], $l['output']])],
+            'floors' => ['Floors', ['Floor', 'Plan', 'Output'], collect($o['floors'])->map(fn ($f) => [$f['label'].($f['pct'] === null ? '' : ' ('.$f['pct'].'%)'), $f['plan'], $f['output']])],
+            // Smallest first: Excel draws the last row of a bar chart at the top.
+            'reasons' => ['Zero-output reasons', ['Reason', 'Line-days'], collect($m['has_data'] ? $m['reasons'] : [])->map(fn ($r) => [$r['name'].' ('.$r['count'].')', $r['count']])->reverse()],
+            'shipments' => ['Upcoming shipments', ['Ex-factory', 'Order', 'Packed'], collect($o['ship']['by_date'])->take(8)->map(fn ($d) => [$day($d['date']).' ('.($d['pack_pct'] ?? 0).'%)', $d['order'], $d['pack']])],
+        ];
+
+        $out = [];
+        $col = 1;
+        foreach ($blocks as $key => [$title, $headings, $rows]) {
+            if ($rows->isEmpty()) {
+                continue;
+            }
+            $out[$key] = ['title' => $title, 'headings' => $headings, 'rows' => $rows->values()->all(), 'col' => $col];
+            $col += count($headings) + 1;
+        }
+
+        return $out;
     }
 }
