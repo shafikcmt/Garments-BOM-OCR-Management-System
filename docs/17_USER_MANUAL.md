@@ -1660,7 +1660,7 @@ A person sees the box only for their own data on their own pages. The Overview, 
   - The report date, the date range and the floor show under the page title. A small amber tag appears there if the shipment, cutting/finishing or DHU file is missing.
   - If any data is missing, an amber strip above the filters lists the missing days, with a button to upload the Excel.
   1. **At a glance:** four boxes that say the main points in words: sewing against plan, the biggest delay, the main reason lines stop, and the shipment at risk.
-  2. **Six cards:** Cutting, Sewing, Finishing, Shipped, Efficiency and DHU. Each shows the number, the plan, a ring or bar, the gap and a status (green = On track 95% or more, amber = Watch 85 to 95%, red = Behind under 85%). A card shows **No data** when its Excel file is not uploaded. The **Efficiency** card has two figures: the big one is all lines from the DPR against plan; the one below is only the lines that ran, from the Machine Efficiency Excel, against the 35% target.
+  2. **Six cards:** Cutting, Sewing, Finishing, Shipped, Efficiency and DHU. Each shows the number, the plan, a ring or bar, the gap and a status (green = On track 95% or more, amber = Watch 85 to 95%, red = Behind under 85%). A card shows **No data** when its Excel file is not uploaded. The **Efficiency, all lines** card has two figures: the big one is all lines from the DPR against plan, with stopped lines counted; the one below is only the lines that ran, from the Machine Efficiency Excel, against the 35% target.
   3. **Quick numbers:** output per day, output per running line, zero-output days and style changes, each with a small trend.
   4. **Daily Sewing Output** and **Daily Efficiency** charts. The sentence above each chart says what it shows. Move the mouse over a chart to see the exact numbers.
   5. **Zero-output Reasons** and **Zero-output Lines per Day:** why lines made nothing, and on which days. You see these after the Machine Efficiency Excel is uploaded.
@@ -1754,7 +1754,7 @@ Write the reason in the **Remarks** column when a line has no output, for exampl
 
 Use the Month, Up to date and Floor filters as on the other pages.
 
-**Why this efficiency differs from the DPR:** the DPR figure includes lines with no output. **Data checks** on the Overview lists the days where the two files have different output, machines, hours or SMV, so you can correct the wrong file.
+**Why this efficiency differs from the DPR:** the DPR figure includes the operators of lines with no output, so it is lower. The two can also run to different dates; the card shows the last date of the Machine Efficiency Excel. To compare the same days, see **All lines efficiency % for the same days** in the **Key Figures** sheet of the Excel report. If the operators or hours of a stopped line are left blank in the DPR, the DPR efficiency comes out too high; **Data checks** names those lines. **Data checks** on the Overview lists the days where the two files have different output, machines, hours or SMV, so you can correct the wrong file.
 
 ### Daily summary mail to management
 - Every day the system emails the full production report for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).

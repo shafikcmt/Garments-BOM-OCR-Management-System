@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ProductionDprDayTotal;
 use App\Models\ProductionDprEntry;
 use App\Models\ProductionLinePlan;
 use App\Models\ProductionOffDay;
@@ -25,7 +26,10 @@ use Illuminate\Support\Collection;
  *   planned, zero    the DPR plan had pcs and output was 0
  *   style change     a line runs a different style from its previous DPR day
  *   avg output       total output / line-days where output was above 0
- *   efficiency       earned minutes (output x SMV) / allocated minutes (operators x hours x 60)
+ *   efficiency       earned minutes (output x SMV) / allocated minutes (operators x hours x 60), stopped lines included;
+ *                    a line without operators or hours is left out of both sides
+ *   all lines        for an uploaded day, the Total row of its DPR sheet; without one, the lines of that day.
+ *                    The month is the days weighted by allocated hours, so the cards and the day tables agree.
  */
 class ProductionReportService
 {
@@ -66,7 +70,13 @@ class ProductionReportService
         $planByDate = $plan->groupBy(fn ($r) => $r->plan_date->toDateString())->map(fn ($g) => (int) $g->sum('plan_qty'));
         $dates = $lineDays->pluck('date')->unique()->sort()->values();
 
-        $daily = $dates->map(function (string $date) use ($lineDays, $planByDate) {
+        // One floor has no Total row of its own, so it always uses its lines.
+        $uploaded = $dpr->where('source', 'upload')->map(fn ($r) => $r->report_date->toDateString())->unique()->flip();
+        $sheet = $lineNos !== null ? collect() : ProductionDprDayTotal::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $end->toDateString())->get()
+            ->filter(fn ($t) => $t->allocated > 0 && $uploaded->has($t->report_date->toDateString()))->keyBy(fn ($t) => $t->report_date->toDateString());
+        $effDays = $dates->mapWithKeys(fn (string $date) => [$date => $this->dayEfficiency($sheet->get($date), $lineDays->where('date', $date))]);
+
+        $daily = $dates->map(function (string $date) use ($lineDays, $planByDate, $effDays) {
             $rows = $lineDays->where('date', $date);
             $dprPlan = (int) $rows->sum('plan');
             $out = (int) $rows->sum('output');
@@ -78,7 +88,7 @@ class ProductionReportService
                 'variance' => $out - $dprPlan, 'pct' => $dprPlan > 0 ? round($out / $dprPlan * 100, 1) : null,
                 'zero' => $rows->where('output', 0)->count(), 'running' => $rows->where('output', '>', 0)->count(),
                 'lines' => $rows->count(), 'gap' => $linePlan === null ? null : $dprPlan - $linePlan,
-                'eff' => $this->efficiency($rows), 'eff_plan' => $this->planEfficiency($rows),
+                'eff' => $this->monthEfficiency($effDays->only([$date]), 'actual'), 'eff_plan' => $this->monthEfficiency($effDays->only([$date]), 'plan'),
             ];
         })->values();
 
@@ -114,7 +124,7 @@ class ProductionReportService
             'days' => $daily->count(), 'zero_days' => (int) $lines->sum('zero'),
             'planned_zero' => (int) $lines->sum('planned_zero'), 'style_changes' => (int) $lines->sum('changes'),
             'avg_output' => $runLineDays ? (int) round($out_total / $runLineDays) : 0,
-            'eff' => $this->efficiency($lineDays), 'eff_plan' => $this->planEfficiency($lineDays), 'lines' => $lines->count(),
+            'eff' => $this->monthEfficiency($effDays, 'actual'), 'eff_plan' => $this->monthEfficiency($effDays, 'plan'), 'lines' => $lines->count(),
             'avg_daily' => $daily->count() ? (int) round($out_total / $daily->count()) : 0,
         ];
 
@@ -169,7 +179,7 @@ class ProductionReportService
     {
         $allocated = (float) $lineDays->sum('allocated');
 
-        return $allocated > 0 ? round($lineDays->sum('earned') / $allocated * 100, 1) : null;
+        return $allocated > 0 ? round($lineDays->where('allocated', '>', 0)->sum('earned') / $allocated * 100, 1) : null;
     }
 
     /** The efficiency the DPR plan quantity would give: planned pieces x SMV / allocated minutes. */
@@ -177,7 +187,28 @@ class ProductionReportService
     {
         $allocated = (float) $lineDays->sum('allocated');
 
-        return $allocated > 0 ? round($lineDays->sum('plan_earned') / $allocated * 100, 1) : null;
+        return $allocated > 0 ? round($lineDays->where('allocated', '>', 0)->sum('plan_earned') / $allocated * 100, 1) : null;
+    }
+
+    /** Hours and earned hours of all lines on one day. @return array{hours: float, actual: float, plan: float} */
+    private function dayEfficiency(?ProductionDprDayTotal $sheet, Collection $rows): array
+    {
+        if ($sheet) {
+            $hours = (float) $sheet->allocated;
+
+            return ['hours' => $hours, 'actual' => $sheet->actual_eff * $hours, 'plan' => $sheet->plan_eff * $hours];
+        }
+        $rows = $rows->where('allocated', '>', 0);
+
+        return ['hours' => $rows->sum('allocated') / 60, 'actual' => $rows->sum('earned') / 60, 'plan' => $rows->sum('plan_earned') / 60];
+    }
+
+    /** Efficiency of one or more days in %, weighted by hours. */
+    private function monthEfficiency(Collection $days, string $key): ?float
+    {
+        $hours = (float) $days->sum('hours');
+
+        return $hours > 0 ? round($days->sum($key) / $hours * 100, 1) : null;
     }
 
     /** Things a manager should look at first, in plain words. @return list<string> */

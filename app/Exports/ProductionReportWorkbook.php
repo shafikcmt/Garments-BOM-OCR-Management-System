@@ -62,7 +62,7 @@ class ProductionReportWorkbook implements WithMultipleSheets
             ['Running lines today', $t['running']], ['Zero-output lines today', $t['zero']],
             ['Month', $s['month_label']],
             ['Output month to date (pcs)', $m['output']], ['Plan month to date (pcs)', $m['plan']], ['Achieved month to date %', $m['pct']],
-            ['Short against plan (pcs)', $m['short']], ['Efficiency %', $has ? $o['sewing']['eff'] : $m['eff']],
+            ['Short against plan (pcs)', $m['short']], ['Efficiency, all lines %', $has ? $o['sewing']['eff'] : $m['eff']],
             ['DHU today %', $s['dhu_today']['dhu'] ?? null], ['DHU month to date %', $s['dhu_mtd']['dhu'] ?? null], ['DHU target (below) %', $s['dhu_target']],
             ['Shipped this month (pcs)', $s['ship']['ship']], ['Ordered this month (pcs)', $s['ship']['order']], ['Shipped %', $s['ship']['pct']],
         ];
@@ -74,7 +74,7 @@ class ProductionReportWorkbook implements WithMultipleSheets
         }
         $machine = $has ? $o['machine'] : ['has_data' => false];
         if ($machine['has_data']) {
-            array_push($summary, ['Running lines efficiency % (to '.$machine['last_label'].')', $machine['kpi']['eff']], ['Running lines target %', $machine['target']], ['Zero-output line-days', $machine['kpi']['zero']], ['Estimated loss (pcs)', $machine['kpi']['loss']]);
+            array_push($summary, ['Running lines efficiency % (to '.$machine['last_label'].')', $machine['kpi']['eff']], ['Running lines target %', $machine['target']], ['All lines efficiency % for the same days (Machine Efficiency Excel)', $machine['kpi']['eff_all']], ['Zero-output line-days', $machine['kpi']['zero']], ['Estimated loss (pcs)', $machine['kpi']['loss']]);
             foreach ($machine['reasons'] as $r) {
                 $summary[] = ['Zero-output reason: '.$r['name'].' (line-days)', $r['count']];
             }
