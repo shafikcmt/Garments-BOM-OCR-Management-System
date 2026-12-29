@@ -271,7 +271,7 @@
                                  report, then the master data. --}}
                             {{-- Named in full to keep it distinct from the
                                  material Requisitions under Buyer/Style Stock. --}}
-                            <a href="{{ route('store.stock.requisitions.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.requisitions.*') && ! request()->routeIs('store.stock.requisitions.my-approvals') ? 'is-active' : '' }}">Purchase Requisition</a>
+                            <a href="{{ route('store.stock.requisitions.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.requisitions.*') && ! request()->routeIs('store.stock.requisitions.my-approvals', 'store.stock.requisitions.requested') ? 'is-active' : '' }}">Purchase Requisition</a>
                             @if(\App\Http\Controllers\Store\DepartmentStockController::canOpen(auth()->user()))
                             <a href="{{ route('store.stock.department-stock') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.department-stock') ? 'is-active' : '' }}">Department Stock</a>
                             @endif
@@ -570,7 +570,7 @@
                     {{-- Named in full to keep it distinct from the material
                          Requisitions under Buyer/Style Stock. --}}
                     <li class="sidebar-item">
-                        <a href="{{ route('store.stock.requisitions.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.stock.requisitions.*') && ! request()->routeIs('store.stock.requisitions.my-approvals') ? 'is-active' : '' }}">
+                        <a href="{{ route('store.stock.requisitions.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.stock.requisitions.*') && ! request()->routeIs('store.stock.requisitions.my-approvals', 'store.stock.requisitions.requested') ? 'is-active' : '' }}">
                             <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span><span class="sidebar-link-text">Purchase Requisition</span></span>
                         </a>
                     </li>

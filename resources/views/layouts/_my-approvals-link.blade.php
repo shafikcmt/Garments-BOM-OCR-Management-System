@@ -11,7 +11,7 @@
 @if($gate ?? true)
 @php
     $approvalsCount = app(\App\Services\RequisitionWorkflow::class)->waitingForOnce(auth()->user())->count();
-    $approvalsActive = request()->routeIs('store.stock.requisitions.my-approvals');
+    $approvalsActive = request()->routeIs('store.stock.requisitions.my-approvals', 'store.stock.requisitions.requested');
 @endphp
     <li class="sidebar-item">
         <a href="{{ route('store.stock.requisitions.my-approvals') }}" class="sidebar-nav-link {{ $approvalsActive ? 'is-active' : '' }}">

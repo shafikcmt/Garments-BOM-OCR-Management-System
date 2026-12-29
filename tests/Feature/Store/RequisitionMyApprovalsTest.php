@@ -128,10 +128,10 @@ it('gives Admin and Management a read-only All Pending tab and nobody else', fun
     $admin = rmaUser('admin');
     $management = rmaUser('management');
 
-    foreach ([$admin, $management] as $viewer) {
-        // Nothing for them to approve...
+    // Nothing for them to approve: Admin sees the Store's queue (empty here), Management their own list...
+    foreach ([[$admin, 'Nothing waiting for the Store'], [$management, 'Nothing is waiting for you.']] as [$viewer, $empty]) {
         $this->actingAs($viewer)->get(route('store.stock.requisitions.my-approvals'))
-            ->assertOk()->assertSee('All Pending')->assertSee('Nothing is waiting for you.');
+            ->assertOk()->assertSee('All Pending')->assertSee($empty);
     }
 
     // ...Admin sees everything pending, with where it waits. Management, like the Store, is shown a
@@ -242,4 +242,47 @@ it('counts waiting days as calendar days on the Dhaka clock, across Dhaka midnig
     // Same Dhaka day, 23 hours apart in the other direction: still Today.
     Carbon::setTestNow('2026-09-30 17:30:00');
     $this->actingAs($head)->get(route('store.stock.requisitions.my-approvals'))->assertOk()->assertSee('Today');
+});
+
+it('gives the Store one Requisition Approvals tab holding the whole queue, with why each sheet is there', function () {
+    [$head, $raiser] = rmaSection('Cutting');
+    $received = rmaSubmit($raiser);
+    $waiting = rmaSubmit($raiser);
+    $clerk = rmaUser('store', [], ['store.requisition.view', 'store.requisition.create']);
+
+    foreach ([$received, $waiting] as $sheet) {
+        $this->actingAs($head)->post(route('store.stock.requisitions.stage-approve', $sheet))->assertSessionHasNoErrors();
+    }
+    $this->actingAs($clerk)->post(route('store.stock.requisitions.stage-approve', $received))->assertSessionHasNoErrors();
+    expect($received->fresh()->isReadyToMerge())->toBeTrue();
+
+    // A month later the received sheet is still listed, under its own heading.
+    Carbon::setTestNow('2026-11-20 10:00:00');
+    $html = $this->actingAs($clerk)->get(route('store.stock.requisitions.my-approvals'))->assertOk()
+        ->assertSeeInOrder(['Needs action', 'Approved by me'])
+        ->assertSeeInOrder(['<strong>Waiting for Received</strong>', 'text-slate-900">'.$waiting->requisition_no,
+            '<strong>Received, waiting to be merged</strong>', 'text-slate-900">'.$received->requisition_no], false)
+        ->assertSee('Merge into Final Requisition')
+        ->assertSee('Mark Received')
+        ->getContent();
+
+    // One tab, not two; and the old address opens the same screen for saved links.
+    expect($html)->not->toContain('requisitions/requested')
+        ->and(preg_match_all('/<a class="nav-link[^>]*requisitions\/my-approvals">\s*Requisition Approvals/', $html))->toBe(1);
+    $this->actingAs($clerk)->get(route('store.stock.requisitions.requested'))->assertOk()
+        ->assertSee('text-slate-900">'.$waiting->requisition_no, false)->assertSee('Requisition Approvals');
+
+    // What they approved is still one click away.
+    $this->actingAs($clerk)->get(route('store.stock.requisitions.my-approvals', ['tab' => 'done']))
+        ->assertOk()->assertSee('Needs action')->assertSee($received->requisition_no);
+});
+
+it('still shows the Store Head a Final Requisition waiting for them, above the Store queue', function () {
+    $clerk = rmaUser('store', [], ['store.requisition.view', 'store.requisition.create']);
+    $final = rmaSubmit($clerk);
+    expect($final->level)->toBe(PurchaseRequisition::LEVEL_FINAL);
+
+    $storeHead = $this->approvers['store_head']->assignRole(Role::findOrCreate('store', 'web'));
+    $this->actingAs($storeHead)->get(route('store.stock.requisitions.my-approvals'))->assertOk()
+        ->assertSeeInOrder(['Waiting for your approval', $final->requisition_no, 'Review', 'From the departments']);
 });
