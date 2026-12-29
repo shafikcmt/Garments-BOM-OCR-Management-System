@@ -151,7 +151,7 @@ it('shows the machine numbers on the overview, in the mail, in the PDF and in th
         ->and(strpos($html, 'Whole Factory, This Month So Far'))->toBeLessThan(strpos($html, 'Production of the Day'));
 
     $pdf = view('emails.production-report-pdf', ['s' => $mail->s])->render();
-    expect(strpos($pdf, 'Humana Apparels, Whole Factory: December 2026'))->toBeLessThan(strpos($pdf, 'Line-wise Production Today'))
+    expect(strpos($pdf, 'Whole Factory, December 2026'))->toBeLessThan(strpos($pdf, 'Production of the Day'))
         ->and($pdf)->toContain('Zero-output Reasons')->and(substr($mail->pdf(), 0, 4))->toBe('%PDF');
 
     $file = tempnam(sys_get_temp_dir(), 'mac').'.xlsx';
@@ -159,7 +159,7 @@ it('shows the machine numbers on the overview, in the mail, in the PDF and in th
     $reader = IOFactory::createReader('Xlsx')->setIncludeCharts(true);
     $book = $reader->load($file);
     $sheet = $book->getSheetByName('Machine Efficiency');
-    expect($sheet->getCell('F3')->getValue())->toBe(0)->and($sheet->getCell('J3')->getValue())->toBe('Input not available');
+    expect($sheet->getCell('F6')->getValue())->toBe(0)->and($sheet->getCell('J6')->getValue())->toBe('Input not available');
 
     // The first sheet is the dashboard: the cards of the mail, and charts that read the Chart Data sheet.
     $text = collect($book->getSheet(0)->toArray())->flatten()->filter()->implode(' | ');
@@ -167,7 +167,10 @@ it('shows the machine numbers on the overview, in the mail, in the PDF and in th
         ->and($text)->toContain('Main reason lines stop')->toContain('SEWING')->toContain('Production of the Day (02 Dec 2026)')->toContain('Zero-output Reasons')->not->toContain('Upcoming Shipments, pcs')
         ->and($book->getSheet(0)->getChartCollection())->toHaveCount(6)
         // A zero is written as 0, not left empty.
-        ->and($book->getSheetByName('Lines Month')->getCell('F2')->getValue())->toBe(0);
+        ->and($book->getSheetByName('Lines Month')->getCell('F5')->getValue())->toBe(0)
+        // The other sheets have a title band, headings in row 4 and their own charts.
+        ->and($book->getSheetByName('Daily')->getCell('A1')->getValue())->toBe('Daily Production, 1–2 Dec')->and($book->getSheetByName('Daily')->getCell('A4')->getValue())->toBe('Date')
+        ->and($book->getSheetByName('Daily')->getChartCollection())->toHaveCount(2)->and($sheet->getChartCollection())->toHaveCount(3)->and($book->getSheetByName('Ex-factory')->getChartCollection())->toHaveCount(0);
 
     // Excel is strict about the order inside a chart: direction before the fixed start, shape style before text style.
     $zip = new ZipArchive;

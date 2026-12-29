@@ -102,6 +102,54 @@ final class ProductionCharts
             });
     }
 
+    /** Output of each day as a column in its status colour, with the plan as a line over it. */
+    public static function outputColumns(iterable $daily, int $w, int $h): string
+    {
+        $rows = collect($daily)->values();
+        $points = [];
+
+        return self::columns($w, $h, 'Daily sewing output against plan', $rows->map(fn ($r) => Carbon::parse($r['date'])->format('j'))->all(),
+            $rows->map(fn ($r) => $r['label']."\nOutput ".number_format($r['output'])."\nPlan ".number_format($r['dpr_plan']))->all(),
+            max(1, (float) $rows->max('output'), (float) $rows->max('dpr_plan')), fn ($v) => $v >= 1000 ? rtrim(rtrim(number_format($v / 1000, 1), '0'), '.').'k' : (string) $v,
+            function (int $i, float $mid, float $band, callable $y) use ($rows, &$points) {
+                $points[] = round($mid, 1).','.round($y($rows[$i]['dpr_plan']), 1);
+
+                return self::bar($mid, min(24, $band - 5), $y($rows[$i]['output']), $y(0), self::STATUS[ProductionOverviewService::status($rows[$i]['pct'])[1]]);
+            },
+            function (callable $y) use (&$points) {
+                return count($points) < 2 ? '' : '<polyline points="'.implode(' ', $points).'" fill="none" stroke="#0f1b4d" stroke-width="2" stroke-dasharray="5 4"/>';
+            });
+    }
+
+    /**
+     * Names on the left with one bar per number, for names too long to stand under a column.
+     *
+     * @param  list<array{name: string, bars: list<array{value: int|float|null, color: string, label: string}>}>  $rows
+     */
+    public static function rows(array $rows, string $name, int $w, int $h, int $left = 150): string
+    {
+        $right = 62; // room for the number at the end of the longest bar
+        $max = max(1, ...array_map(fn ($r) => max(0, ...array_map(fn ($b) => (float) $b['value'], $r['bars'])), $rows ?: [['bars' => [['value' => 0]]]]));
+        $band = min(46, $h / max(1, count($rows)));
+        $svg = sprintf('<line x1="%d" x2="%d" y1="0" y2="%.1f" stroke="#cfd9ec" stroke-width="1"/>', $left, $left, $band * count($rows));
+        foreach ($rows as $i => $row) {
+            $bh = min(15, ($band - 6) / max(1, count($row['bars'])));
+            $size = $bh < 11 ? 9 : 11;
+            $top = $band * $i + ($band - $bh * count($row['bars'])) / 2;
+            $svg .= self::text($left - 7, $band * ($i + .5) + 4, mb_strimwidth($row['name'], 0, 23, '…'), 'end', '#1b2b4f', false, 11);
+            foreach ($row['bars'] as $j => $b) {
+                $y = $top + $bh * $j;
+                $width = (float) $b['value'] / $max * ($w - $left - $right);
+                if ($width >= 0.5) {
+                    $svg .= sprintf('<rect x="%d" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>', $left, $y, $width, $bh - 1.5, $b['color']);
+                }
+                $svg .= self::text($left + $width + 5, $y + $bh / 2 + $size * .3, $b['label'], 'start', '#34456b', false, $size);
+            }
+        }
+
+        return self::svg($w, $h, $name, $svg);
+    }
+
     /** Efficiency of the days each line ran, against the target. */
     public static function runningByLine(array $machine, int $w, int $h): string
     {
