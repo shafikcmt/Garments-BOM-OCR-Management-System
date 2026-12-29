@@ -196,6 +196,7 @@ class ProductionReportImport
         $rows = [];
         $warnings = [];
         $buildup = [];
+        $buildupBlank = [];
         $totals = [];
         $sheets = 0;
 
@@ -204,7 +205,7 @@ class ProductionReportImport
             $headRow = null;
 
             if (preg_match('/build\s*-?\s*up/i', $sheet->getTitle())) {
-                $buildup = array_merge($buildup, $this->buildup($grid));
+                $buildup = array_merge($buildup, $this->buildup($grid, $buildupBlank));
 
                 continue;
             }
@@ -319,6 +320,7 @@ class ProductionReportImport
 
         $result = $this->result($rows, $warnings, 'report_date');
         $result['buildup'] = $buildup;
+        $result['buildup_blank'] = $buildupBlank;
         $result['day_totals'] = array_values($totals);
 
         return $result;
@@ -326,11 +328,13 @@ class ProductionReportImport
 
     /**
      * The "Build up plan Vs. actual" sheet: blocks headed Cutting / Sewing / Finishing, dates across,
-     * with a Plan row and an Actual row under each. Days with neither are left out.
+     * with a Plan row and an Actual row under each. Days with neither are left out,
+     * and listed in $blank so a plan that was taken out of the Excel can be taken out here too.
      *
+     * @param  list<array{report_date: string, stage: string}>  $blank
      * @return list<array{report_date: string, stage: string, plan_qty: int, actual_qty: int}>
      */
-    private function buildup(array $grid): array
+    private function buildup(array $grid, array &$blank = []): array
     {
         $out = [];
         $stages = ['cutting', 'sewing', 'finishing'];
@@ -348,11 +352,16 @@ class ProductionReportImport
                 }
             }
 
-            $plan = $actual = [];
+            $plan = $actual = $unread = [];
+            $seen = 0;
             for ($j = $i + 1; $j <= $i + 4; $j++) {
                 $label = $this->norm($grid[$j][0] ?? '');
+                $seen += in_array($label, ['plan', 'actual'], true) ? 1 : 0;
                 foreach ($dates as $c => $d) {
                     $n = $grid[$j][$c] ?? null;
+                    if (in_array($label, ['plan', 'actual'], true) && ! is_numeric($n) && ! in_array(trim((string) $n), ['', '-'], true)) {
+                        $unread[$d] = true; // #REF! or text: not the same as blank
+                    }
                     if ($label === 'plan') {
                         $plan[$d] = is_numeric($n) ? (int) round($n) : 0;
                     } elseif ($label === 'actual') {
@@ -364,6 +373,8 @@ class ProductionReportImport
             foreach ($dates as $d) {
                 if (($plan[$d] ?? 0) > 0 || ($actual[$d] ?? 0) > 0) {
                     $out[] = ['report_date' => $d, 'stage' => $stage, 'plan_qty' => $plan[$d] ?? 0, 'actual_qty' => $actual[$d] ?? 0];
+                } elseif ($seen === 2 && ! isset($unread[$d])) {
+                    $blank[] = ['report_date' => $d, 'stage' => $stage];
                 }
             }
         }

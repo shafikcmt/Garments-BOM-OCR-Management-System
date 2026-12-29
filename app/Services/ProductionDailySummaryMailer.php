@@ -52,8 +52,12 @@ class ProductionDailySummaryMailer
     /** @return array{ok: bool, message: string} */
     public function send(?string $date = null, ?int $sentBy = null): array
     {
+        $newest = $date === null;
         $date ??= $this->summary->latestDate();
         $data = $date ? $this->summary->build($date) : null;
+        if ($data && $newest) {
+            $data['off_note'] = $this->summary->offDayNote($date);
+        }
 
         if (! $data) {
             return ['ok' => false, 'message' => 'There is no DPR data to report yet, so no mail was sent.'];

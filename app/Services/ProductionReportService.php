@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ProductionDprDayTotal;
 use App\Models\ProductionDprEntry;
 use App\Models\ProductionLinePlan;
+use App\Models\ProductionOffDay;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -44,6 +45,7 @@ class ProductionReportService
         $dprAll = ProductionDprEntry::whereBetween('report_date', [$start->toDateString(), $end->toDateString()])
             ->counted()
             ->get();
+        $dprAll = ProductionOffDay::withoutIdle($dprAll, 'report_date', 'output_qty');
         $planAll = ProductionLinePlan::whereBetween('plan_date', [$start->toDateString(), $end->toDateString()])->get();
 
         // Optional narrowing: only some lines (one floor) and/or only days up to a date.

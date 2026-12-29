@@ -46,6 +46,9 @@
     <div style="font-size:20px;font-weight:bold;margin-top:4px;">Daily Production Report</div>
     <div style="font-size:13px;opacity:.85;margin-top:2px;">{{ $s['date_label'] }}@if($has) · This month: {{ $o['range_label'] }}@endif</div>
 </td></tr>
+@if(! empty($s['off_note']))
+<tr><td style="padding:16px 26px 0;"><div style="background:#fff7e6;border-left:4px solid #f59e0b;border-radius:6px;padding:10px 13px;font-size:13px;color:#5b4310;">{{ $s['off_note'] }}</div></td></tr>
+@endif
 
 @if($has)
 {{-- At a glance --}}

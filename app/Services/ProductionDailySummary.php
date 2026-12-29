@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ProductionDprEntry;
+use App\Models\ProductionOffDay;
 use Carbon\Carbon;
 
 /** Everything the daily management mail says, for one date, as plain arrays. */
@@ -17,9 +18,19 @@ class ProductionDailySummary
     {
         $today = Carbon::now('Asia/Dhaka')->toDateString();
 
-        return ProductionDprEntry::where('report_date', '<=', $today)->counted()->max('report_date')
-            ? Carbon::parse(ProductionDprEntry::where('report_date', '<=', $today)->counted()->max('report_date'))->toDateString()
+        return ProductionDprEntry::where('report_date', '<=', $today)->counted()->notIdleOffDay()->max('report_date')
+            ? Carbon::parse(ProductionDprEntry::where('report_date', '<=', $today)->counted()->notIdleOffDay()->max('report_date'))->toDateString()
             : null;
+    }
+
+    /** For the mail of today: says which off days passed since the report date, or null. */
+    public function offDayNote(string $date): ?string
+    {
+        $days = ProductionOffDay::between(Carbon::parse($date)->addDay()->toDateString(), Carbon::now('Asia/Dhaka')->toDateString())->keys()->sort()
+            ->map(fn ($d) => Carbon::parse($d)->format('l, j F'));
+
+        return $days->isEmpty() ? null
+            : $days->join('; ', ' and ').($days->count() === 1 ? ' was an off day.' : ' were off days.').' This report is for '.Carbon::parse($date)->format('l, j F').', the last day with production data.';
     }
 
     /** @return array<string, mixed>|null null when there is no DPR for that date */

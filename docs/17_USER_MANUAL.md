@@ -1619,7 +1619,7 @@ Different people can upload different data, for example one person the DHU, anot
 
 1. Open **Admin, Users** and press **Create User** (or open a person and press **Edit**).
 2. Find the box **Production Data Entry**. Switch on what this person uploads:
-   - **Line Plan Upload**: upload the Line Plan Excel and mark off days.
+   - **Line Plan Upload**: upload the Line Plan Excel and mark off days and duty days.
    - **Daily Production Upload (DPR)**: upload the DPR Excel.
    - **DHU Quality Upload**: upload the DHU Excel, and see the DHU Quality page.
    - **Shipment Plan Upload**: upload the Shipment Plan Excel, and see the Shipment page.
@@ -1647,7 +1647,7 @@ How the person uploads their report:
 
 ### Missing data alert
 A yellow **Missing data** box tells people what has not been uploaded yet. Press **Upload Excel** next to a line to open the upload page with that report already chosen:
-- **DPR** and **DHU**: each working day (a day the Line Plan has pieces) in the last 30 days, up to yesterday, with no uploaded data.
+- **DPR** and **DHU**: each working day (a day the Line Plan has pieces, or a marked duty day) in the last 30 days, up to yesterday, with no uploaded data.
 - **Line Plan**: when the plan ends before today.
 - **Shipment Plan**: when the current month has no shipment rows.
 - **Machine Efficiency**: working days that are not in the uploaded Excel. This starts after the first Machine Efficiency Excel is uploaded.
@@ -1681,13 +1681,24 @@ A person sees the box only for their own data on their own pages. The Overview, 
 - **Cutting and Finishing:** they come from the "Build up plan Vs. actual" sheets of the DPR workbook. Upload the DPR Excel again once to load them.
 - **Floors:** 8th Floor = lines 1 to 6, 9th Floor = lines 7 to 17, 6th Floor = lines 18 to 24.
 
-### Off days (holiday or closure)
-The missing-data alert asks for DPR and DHU on every day that has a Line Plan. If the factory did not work on a planned day, mark it as an off day so the alert stops asking for it.
-1. In the amber **Missing data** strip, press **17 Dec was an off day** (the date changes). Or open **Line Plan** and go to the **Off days** box.
-2. Check the date, type a short reason (for example: Holiday) and press **Mark off day**.
-3. The date shows as a tag in the **Off days** box. Press **Remove** on the tag to make it a working day again.
-- Only people who can upload the Line Plan (the **Line Plan Upload** switch) can mark or remove off days.
-- Marking an off day does not change any production number. Plan, output, averages and day counts come from the DPR, so a day with no DPR is never counted anyway. If a DPR was uploaded for that day, it still counts.
+### Off days and duty days (holiday, or Friday swapped with another day)
+A day counts in the reports when its DPR is uploaded, also on a Friday. Two marks on the **Line Plan** page tell the system about unusual days:
+- **Off day:** the factory was closed. The missing-data alert does not ask for data. A plan, or lines with 0 output, left in the Excel for that day do not count.
+- **Duty day:** the factory worked on a day that is usually off, such as a Friday. The missing-data alert asks for DPR, DHU and Machine Efficiency even when the Line Plan has nothing on that day.
+
+**Example: Friday 11 December was worked, and Thursday 17 December was off instead**
+1. Open **Production Reports**, then **Line Plan**, and choose the month. Go to the box **Off days and duty days**.
+2. Choose 17 December, type a reason (for example: Swapped with Friday 11 Dec) and press **Mark off day**.
+3. Choose 11 December, type a reason and press **Mark duty day**.
+4. Upload the DPR, DHU and Machine Efficiency Excel of 11 December as on any other day.
+
+Good to know:
+- Each mark shows as a tag in the box. Press **Remove** on the tag to take it away. A date has one mark only: marking it the other way replaces the first.
+- In the amber **Missing data** strip you can also press **17 Dec was an off day** (the date changes).
+- Only people who can upload the Line Plan (the **Line Plan Upload** switch) can add or remove marks.
+- If something was made on an off day, that output and its plan still count.
+- If a Cutting or Finishing day is made blank in the "Build up" sheet, uploading the DPR Excel again removes the old figures of that day.
+- On an off day the daily mail still goes out with the last report. A line at the top says that the day was an off day.
 
 ### Upload your Excel file
 1. Open **Production Reports**, then **Upload Excel**.

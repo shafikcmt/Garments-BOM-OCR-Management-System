@@ -31,6 +31,8 @@ Route::prefix('production-reports')
                 Route::delete('/line-plan/{plan}', [ProductionReportController::class, 'planDestroy'])->name('plan.destroy');
                 Route::post('/line-plan/off-days', [ProductionReportController::class, 'offDayStore'])->name('off_days.store');
                 Route::delete('/line-plan/off-days/{offDay}', [ProductionReportController::class, 'offDayDestroy'])->name('off_days.destroy');
+                Route::post('/line-plan/duty-days', [ProductionReportController::class, 'dutyDayStore'])->name('duty_days.store');
+                Route::delete('/line-plan/duty-days/{dutyDay}', [ProductionReportController::class, 'dutyDayDestroy'])->name('duty_days.destroy');
             });
         });
 
