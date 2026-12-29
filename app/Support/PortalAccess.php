@@ -70,7 +70,7 @@ final class PortalAccess
             'production_line_plan' => [
                 'group' => 'Production Data Entry',
                 'label' => 'Line Plan Upload',
-                'description' => 'Upload the Line Plan Excel, mark off days, and see the Line Plan page.',
+                'description' => 'Upload the Line Plan Excel, mark off days and duty days, and see the Line Plan page.',
                 'icon' => 'bi-calendar3',
                 'permissions' => ['production_reports.line_plan.view', 'production_reports.line_plan.create'],
             ],

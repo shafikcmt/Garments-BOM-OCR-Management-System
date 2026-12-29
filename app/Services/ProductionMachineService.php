@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ProductionMachineEntry;
+use App\Models\ProductionOffDay;
 use App\Support\ProductionFloors;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -32,6 +33,7 @@ class ProductionMachineService
         $rows = ProductionMachineEntry::whereDate('report_date', '>=', $start->toDateString())
             ->whereDate('report_date', '<=', $upTo ?? $start->copy()->endOfMonth()->toDateString())
             ->orderBy('report_date')->orderBy('line_no')->get();
+        $rows = ProductionOffDay::withoutIdle($rows, 'report_date', 'output_qty');
         if ($lineNos !== null) {
             $rows = $rows->filter(fn ($r) => in_array($r->line_no, $lineNos, true))->values();
         }

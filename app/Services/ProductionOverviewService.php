@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\ProductionBuildupDay;
 use App\Models\ProductionDprEntry;
+use App\Models\ProductionDutyDay;
 use App\Models\ProductionLinePlan;
+use App\Models\ProductionOffDay;
 use App\Models\ProductionShipmentFob;
 use App\Models\ProductionShipmentRow;
 use App\Support\ProductionFloors;
@@ -31,7 +33,7 @@ class ProductionOverviewService
     /** Newest day that has DPR numbers, inside a month when one is given. */
     public function latestDate(?string $month = null): ?string
     {
-        $q = ProductionDprEntry::query()->counted();
+        $q = ProductionDprEntry::query()->counted()->notIdleOffDay();
         if ($month) {
             $s = Carbon::createFromFormat('!Y-m', $month);
             $q->whereDate('report_date', '>=', $s->toDateString())->whereDate('report_date', '<=', $s->copy()->endOfMonth()->toDateString());
@@ -103,6 +105,7 @@ class ProductionOverviewService
 
         $stages = [];
         $bu = ProductionBuildupDay::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $upTo)->get();
+        $bu = ProductionOffDay::withoutIdle($bu, 'report_date', 'actual_qty', 'stage');
         foreach (ProductionBuildupDay::STAGES as $key => $label) {
             $g = $bu->where('stage', $key)->filter(fn ($r) => $r->plan_qty > 0 || $r->actual_qty > 0);
             if ($key === 'sewing') {
@@ -125,7 +128,11 @@ class ProductionOverviewService
         $lastDpr = $this->latestDate();
         $missing = $lastDpr ? ProductionLinePlan::whereDate('plan_date', '>', $lastDpr)->whereDate('plan_date', '<=', Carbon::now('Asia/Dhaka')->toDateString())
             ->where('plan_qty', '>', 0)->orderBy('plan_date')->pluck('plan_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()->values()->all() : [];
-        $missing = array_values(array_diff($missing, \App\Models\ProductionOffDay::between($lastDpr ?? '1900-01-01', Carbon::now('Asia/Dhaka')->toDateString())->keys()->all()));
+        if ($lastDpr) {
+            $now = Carbon::now('Asia/Dhaka')->toDateString();
+            $missing = collect($missing)->merge(ProductionDutyDay::between(Carbon::parse($lastDpr)->addDay()->toDateString(), $now))
+                ->diff(ProductionOffDay::between($lastDpr, $now)->keys())->unique()->sort()->values()->all();
+        }
 
         $cut = $stages['cutting'] ?? null;
         $fin = $stages['finishing'] ?? null;
@@ -186,6 +193,7 @@ class ProductionOverviewService
         $bu = ProductionBuildupDay::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $upTo)->get()->groupBy(fn ($b) => $b->report_date->toDateString());
         $dhuMonth = $this->quality->dhu($month, $lines, $upTo);
         $dhu = $dhuMonth['daily']->keyBy('date');
+        $bu = $bu->map(fn ($g) => ProductionOffDay::withoutIdle($g, 'report_date', 'actual_qty', 'stage'));
         $ship = ProductionShipmentRow::whereDate('ex_factory_date', '>=', $start->toDateString())->whereDate('ex_factory_date', '<=', $upTo)->get()
             ->groupBy(fn ($r) => $r->ex_factory_date->toDateString());
 
