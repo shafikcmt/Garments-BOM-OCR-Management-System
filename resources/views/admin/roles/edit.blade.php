@@ -19,9 +19,7 @@
                     <h3 class="app-hero-title mb-0">Edit Role</h3>
                 </div>
             </div>
-            <a href="{{ route('admin.roles.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Roles
-            </a>
+            @section('back_url', route('admin.roles.index'))
         </div>
     </div>
 

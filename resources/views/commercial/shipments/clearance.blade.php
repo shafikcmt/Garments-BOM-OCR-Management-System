@@ -5,8 +5,8 @@
 @section('content')
 <div class="container-fluid">
     <x-breadcrumb :items="[['label' => 'Commercial', 'url' => route('commercial.shipments.index')], ['label' => 'Inbound Shipments', 'url' => route('commercial.shipments.index')], ['label' => 'Clearance Summary']]" />
+    @section('back_url', route('commercial.shipments.index'))
     <x-page-header icon="clipboard-check" eyebrow="Commercial" title="Clearance Summary" copy="What is on its way, what needs chasing at the port, and what is cleared but not yet delivered.">
-        <x-slot:actions><a href="{{ route('commercial.shipments.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Shipments</a></x-slot:actions>
     </x-page-header>
 
     <div class="row g-3 mb-3">

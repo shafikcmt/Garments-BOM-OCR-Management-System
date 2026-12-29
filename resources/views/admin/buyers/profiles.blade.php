@@ -11,11 +11,9 @@
         ['label' => 'Import Profiles'],
     ]" />
 
+    @section('back_url', route('admin.buyers.columns.edit', $buyer))
     <x-page-header icon="file-earmark-spreadsheet" :eyebrow="$buyer->buyer_name" title="Import Profiles"
                    copy="Saved from Import Buyer Excel. A profile remembers the sheet, title row, column matching and how mother and child styles are worked out for this buyer.">
-        <x-slot:actions>
-            <a href="{{ route('admin.buyers.columns.edit', $buyer) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Workspace Columns</a>
-        </x-slot:actions>
     </x-page-header>
 
     <x-flash />

@@ -125,5 +125,5 @@ it('lets Supply Chain General open a supplier page with its purchase history', f
 
     $this->actingAs($admin)->get(route('store.purchasing.suppliers.show', $supplier))->assertOk()
         ->assertSee('Iqbal Traders')->assertSee('Purchase History')->assertSee('City Bank')
-        ->assertSee('Back to Suppliers')->assertDontSee('Edit Supplier');
+        ->assertSee('href="' . route('store.purchasing.suppliers.index') . '" class="app-icon-btn app-icon-btn-labelled" id="appBack"', false)->assertDontSee('Edit Supplier');
 });

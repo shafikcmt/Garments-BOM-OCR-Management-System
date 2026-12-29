@@ -17,7 +17,7 @@
     <x-page-header icon="sliders" eyebrow="Buyer / Style Stock" title="Types &amp; Categories"
                    copy="The list every Material Item is filed under. Each category decides which details are asked.">
         <x-slot:actions>
-            <a href="{{ route('production_items.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to Items</a>
+            @section('back_url', route('production_items.index'))
             <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#typeModal" data-mode="new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add Item Type</button>
         </x-slot:actions>
     </x-page-header>

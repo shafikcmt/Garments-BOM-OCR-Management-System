@@ -406,9 +406,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <p class="po-control-copy mb-0">Control generated PO, re-generated PO, edit access, user authorization, lock status, delete action and before/after audit history.</p>
                 </div>
             </div>
-            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-primary rounded-pill fw-bold px-4">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Admin Dashboard
-            </a>
+            @section('back_url', route('admin.dashboard'))
         </div>
     </div>
 

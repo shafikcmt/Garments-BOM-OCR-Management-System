@@ -13,11 +13,9 @@
 <div class="container-fluid">
     <x-breadcrumb :items="[['label' => 'Admin', 'url' => route('admin.dashboard')], ['label' => 'TnA Templates', 'url' => route('admin.tna.index')], ['label' => $template->exists ? 'Edit' : 'New']]" />
 
+    @section('back_url', route('admin.tna.index'))
     <x-page-header icon="calendar2-check" eyebrow="Admin / TnA Templates" :title="$template->exists ? 'Edit TnA Template' : 'New TnA Template'"
                    copy="Days before an anchor date are negative (-21 = 21 days before ship date); after are positive.">
-        <x-slot:actions>
-            <a href="{{ route('admin.tna.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Templates</a>
-        </x-slot:actions>
     </x-page-header>
 
     @if($errors->any())

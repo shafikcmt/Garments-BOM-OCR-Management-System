@@ -9,6 +9,7 @@ import { initBulkIssueTable } from './modules/bulk-issue-table';
 import { initStockLedgerTable } from './modules/stock-ledger-table';
 import { initStockListTable } from './modules/stock-list-table';
 import { initSheetRangeSelect } from './modules/sheet-range-select';
+import { initBackButton } from './modules/back-button';
 import { initDateFormat } from './date-format';
 
 import Alpine from 'alpinejs';
@@ -34,6 +35,9 @@ AOS.init({
 // prefers reduced motion).
 document.addEventListener('DOMContentLoaded', initDateFormat);
 document.addEventListener('DOMContentLoaded', initCountUp);
+
+// Back button in the top bar, the same on every page.
+initBackButton();
 
 // Upgrades the plain upload form to drag-and-drop with real byte progress.
 document.addEventListener('DOMContentLoaded', initFileUpload);

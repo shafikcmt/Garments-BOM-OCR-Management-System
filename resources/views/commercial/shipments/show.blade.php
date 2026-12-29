@@ -10,8 +10,8 @@
 @endphp
 <div class="container-fluid">
     <x-breadcrumb :items="[['label' => 'Commercial', 'url' => route('commercial.shipments.index')], ['label' => 'Inbound Shipments', 'url' => route('commercial.shipments.index')], ['label' => $shipment->shipment_no]]" />
+    @section('back_url', route('commercial.shipments.index'))
     <x-page-header icon="truck" :eyebrow="$shipment->buyer?->buyer_name" :title="'Shipment ' . $shipment->shipment_no . ($shipment->bl_awb_no ? ' — ' . $shipment->bl_awb_no : '')" copy="Route, dates and the POs on this BL / AWB.">
-        <x-slot:actions><a href="{{ route('commercial.shipments.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Shipments</a></x-slot:actions>
     </x-page-header>
     <x-flash />
     @if($errors->any())<div class="alert alert-danger py-2">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif

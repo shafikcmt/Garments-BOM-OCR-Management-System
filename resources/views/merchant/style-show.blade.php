@@ -30,9 +30,7 @@
                     <i class="bi bi-journal-plus me-1" aria-hidden="true"></i>{{ $kpis['materials'] > 0 ? 'Add to BOM' : 'Create BOM' }}
                 </a>
             @endif
-            <a href="{{ $backUrl }}" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>{{ $backLabel }}
-            </a>
+            @section('back_url', $backUrl)
         </x-slot:actions>
     </x-page-header>
 

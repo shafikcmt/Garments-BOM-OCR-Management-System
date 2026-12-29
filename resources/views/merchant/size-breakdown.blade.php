@@ -14,12 +14,10 @@
         ['label' => 'Size Breakdown'],
     ]" />
 
+    @section('back_url', $backUrl)
     <x-page-header icon="grid-3x3" :eyebrow="$mother->buyer?->buyer_name . ' · ' . $mother->season?->code"
                    :title="'Size Breakdown — style ' . $mother->style_no"
                    copy="Pieces per size for each colour and customer PO. The row total is checked against the order quantity.">
-        <x-slot:actions>
-            <a href="{{ $backUrl }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Style</a>
-        </x-slot:actions>
     </x-page-header>
 
     <x-flash />

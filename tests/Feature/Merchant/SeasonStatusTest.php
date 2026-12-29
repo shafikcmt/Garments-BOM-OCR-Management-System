@@ -97,7 +97,7 @@ it('lets Admin and Management read it, with working links, but not the editable 
         $this->actingAs($viewer)->get(route('merchant.status.season', $season))->assertOk()
             ->assertSee(route('merchant.status.style', $mother), false);
         $this->actingAs($viewer)->get(route('merchant.status.style', $mother))->assertOk()
-            ->assertSee('Back to Season Status')->assertSee('HB1');
+            ->assertSee('href="' . route('merchant.status.season', $season) . '" class="app-icon-btn app-icon-btn-labelled" id="appBack"', false)->assertSee('HB1');
         $this->actingAs($viewer)->get(route('merchant.styles.index'))->assertForbidden();
     }
 

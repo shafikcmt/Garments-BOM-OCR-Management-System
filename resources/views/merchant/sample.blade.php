@@ -11,9 +11,9 @@
 <div class="container-fluid">
     <x-breadcrumb :items="[['label' => 'Merchandising', 'url' => route('merchant.status.index')], ['label' => 'Samples', 'url' => route('merchant.samples.index')], ['label' => $sample->tag_id ?: 'Sample']]" />
 
+    @section('back_url', route('merchant.samples.index'))
     <x-page-header icon="scissors" :eyebrow="$m->buyer?->buyer_name . ' · ' . $m->season?->code" :title="($sample->type?->name ?? 'Sample') . ' — style ' . $m->style_no"
                    :copy="'Tag ID ' . ($sample->tag_id ?: '—') . '. Every status change and buyer comment of this sample.'">
-        <x-slot:actions><a href="{{ route('merchant.samples.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Samples</a></x-slot:actions>
     </x-page-header>
 
     <x-card class="mb-3" body-class="p-3">

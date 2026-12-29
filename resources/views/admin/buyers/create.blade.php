@@ -20,9 +20,7 @@
                     <h3 class="app-hero-title mb-0">Create Buyer</h3>
                 </div>
             </div>
-            <a href="{{ route('admin.buyers.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Buyers
-            </a>
+            @section('back_url', route('admin.buyers.index'))
         </div>
     </div>
 

@@ -11,11 +11,9 @@
 <div class="container-fluid">
     <x-breadcrumb :items="[['label' => 'Merchandising', 'url' => route('merchant.status.index')], ['label' => 'Inquiries', 'url' => route('merchant.inquiries.index')], ['label' => $inquiry->reference]]" />
 
+    @section('back_url', route('merchant.inquiries.index'))
     <x-page-header icon="chat-left-text" :eyebrow="$inquiry->buyer?->buyer_name" :title="'Inquiry ' . $inquiry->reference . ' — ' . $inquiry->style_ref"
                    copy="Cost the style, record the quotation, then mark the result.">
-        <x-slot:actions>
-            <a href="{{ route('merchant.inquiries.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Inquiries</a>
-        </x-slot:actions>
     </x-page-header>
 
     <x-flash />

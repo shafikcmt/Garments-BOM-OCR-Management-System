@@ -19,9 +19,7 @@
                     <h1 class="app-hero-title mb-0">Create User</h1>
                 </div>
             </div>
-            <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Users
-            </a>
+            @section('back_url', route('admin.users.index'))
         </div>
     </div>
 

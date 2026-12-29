@@ -113,7 +113,7 @@
         {{-- Buttons unchanged: same routes, labels, classes and disabled states. --}}
         <div class="po-control-actionbar mb-3">
             <div class="d-flex gap-2 flex-wrap align-items-center">
-                <a href="{{ route('admin.po-generate-control.index') }}" class="btn btn-outline-secondary btn-sm rounded-pill fw-bold"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</a>
+                @section('back_url', route('admin.po-generate-control.index'))
                 <button type="button" class="btn btn-primary btn-sm fw-bold rounded-pill booking-show-edit-start" data-url="{{ route('admin.po-generate-control.edit_preview', $bookingPo) }}" {{ $poLocked ? 'disabled' : '' }} title="{{ $poLocked ? 'Unlock this PO first' : 'Edit PO' }}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edit PO</button>
                 <button type="button" class="btn btn-warning btn-sm fw-bold rounded-pill booking-show-regenerate-start" data-url="{{ route('admin.po-generate-control.regenerate_preview', $bookingPo) }}" {{ $poLocked ? 'disabled' : '' }} title="{{ $poLocked ? 'Unlock this PO first' : 'Re-generate PO' }}"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Re-generate PO</button>
                 <a href="{{ route('admin.po-generate-control.print', $bookingPo) }}" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill fw-bold"><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</a>

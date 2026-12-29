@@ -2,6 +2,8 @@
 
 @section('title', 'Upload old Excel')
 
+@section('back_url', route('po_tracking.index'))
+
 @section('content')
 @include('po-tracking._ui')
 @php $rowsText = fn (array $rows) => (count($rows) === 1 ? 'Row ' : 'Rows ') . implode(', ', array_slice($rows, 0, 8)) . (count($rows) > 8 ? ' and ' . (count($rows) - 8) . ' more' : ''); @endphp

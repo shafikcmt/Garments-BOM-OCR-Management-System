@@ -4,13 +4,9 @@
 
 @section('content')
 <div class="container-fluid">
+    @section('back_url', route('merchant.vendors.index'))
     <x-page-header icon="buildings" eyebrow="Merchandising" title="Add Vendor"
                    copy="Vendor details and bank details. The vendor becomes available for bookings and payment requests.">
-        <x-slot:actions>
-            <a href="{{ route('merchant.vendors.index') }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i>Back to Vendors
-            </a>
-        </x-slot:actions>
     </x-page-header>
 
     <div class="card border-0 shadow-sm" style="border-radius:var(--gx-radius);">

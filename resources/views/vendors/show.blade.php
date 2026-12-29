@@ -15,7 +15,7 @@
     <x-page-header icon="buildings" eyebrow="Vendor Master" :title="$supplier->supplier_name"
                    :copy="($supplier->supplier_code ?: 'No code yet') . ($supplier->legal_name ? ' · ' . $supplier->legal_name : '')">
         <x-slot:actions>
-            <a href="{{ $listRoute }}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to Vendors</a>
+            @section('back_url', $listRoute)
             @if($canEdit)
                 <a href="{{ $editRoute }}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2"><i class="bi bi-pencil-square" aria-hidden="true"></i>Edit Details</a>
             @endif

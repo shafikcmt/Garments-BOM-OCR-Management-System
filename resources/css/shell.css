@@ -38,7 +38,8 @@ html { scroll-padding-top: calc(var(--app-header) + 8px); }
     background: #fff;
     border-bottom: 1px solid var(--gx-border);
 }
-.header #sidebarToggle { justify-self: start; }
+.header-start { justify-self: start; display: flex; align-items: center; gap: 8px; }
+.header-start [hidden] { display: none; }
 .header-title-link {
     min-width: 0;
     color: var(--gx-secondary);
@@ -81,13 +82,16 @@ html { scroll-padding-top: calc(var(--app-header) + 8px); }
     .header { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 0 10px; }
     .header-title-link { font-size: 15px; }
     .header-actions { gap: 8px; }
-    .header .app-icon-btn-labelled { padding: 0 10px; gap: 6px; }
+    .header-start { gap: 6px; }
+    .header .app-icon-btn-labelled { padding: 0 8px; gap: 5px; }
     .app-account-text > span { max-width: 72px; }
     .app-account-text > span:last-child { display: none !important; }
 }
 /* Narrow phones: the bell keeps its count but drops the word, and the first
    name stands in for the full one. */
 @media (max-width: 430px) {
+    /* No room for the product name beside Menu and Back; Dashboard is in the menu. */
+    .header-title-link { visibility: hidden; }
     .header .app-icon-btn-labelled[aria-label^="Alerts"] .app-icon-btn-text { display: none; }
     .app-account-name-full { display: none; }
     .app-account-name-short { display: inline; }
