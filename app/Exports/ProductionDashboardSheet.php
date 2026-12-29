@@ -159,7 +159,8 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
             $b = $i * 2 + 1;
             [$strong, $dark, $light] = self::TONES[$k['tone']];
             $this->box($b, 2, $r, $r + 4, 'FFFFFF', self::LINE, $strong);
-            $this->text($b, 1, mb_strtoupper($k['label']), ['size' => 9, 'bold' => true, 'color' => ['rgb' => self::MUTED]], $r);
+            // The Excel card is narrow: the full label would be cut by the status badge.
+            $this->text($b, 1, mb_strtoupper($k['key'] === 'efficiency' ? 'Eff., all lines' : $k['label']), ['size' => 9, 'bold' => true, 'color' => ['rgb' => self::MUTED]], $r);
             if (! $k['has']) {
                 $this->text($b, 2, 'No data', ['size' => 14, 'bold' => true, 'color' => ['rgb' => '94A3B8']], $r + 1);
 

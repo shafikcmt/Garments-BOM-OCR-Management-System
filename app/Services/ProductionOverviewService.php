@@ -82,15 +82,11 @@ class ProductionOverviewService
         $days = max(1, $rep['daily']->count());
         $sew = $this->metrics($ld, $days);
 
-        // All lines together: use the Total row of each DPR sheet (what the printed report does), weighted by allocated hours.
+        // All lines together: the same figure as the day table (the Total row of each DPR sheet, weighted by hours).
         if ($floor === null) {
-            $tot = \App\Models\ProductionDprDayTotal::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $upTo)->get();
-            if ($e = $this->sheetEfficiency($tot)) {
-                [$ea, $ep] = $e;
-                $sew['eff'] = round($ea, 1);
-                $sew['eff_plan'] = round($ep, 1);
-                $sew['eff_gap'] = round($ea - $ep, 1);
-            }
+            $sew['eff'] = $rep['kpi']['eff'];
+            $sew['eff_plan'] = $rep['kpi']['eff_plan'];
+            $sew['eff_gap'] = $this->gap($sew['eff'], $sew['eff_plan']);
         }
 
         $floors = [];
@@ -182,14 +178,13 @@ class ProductionOverviewService
         }
 
         $ld = $rep['line_days']->groupBy('date');
-        $totals = $floor === null ? \App\Models\ProductionDprDayTotal::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $upTo)->get()->keyBy(fn ($t) => $t->report_date->toDateString()) : collect();
         $bu = ProductionBuildupDay::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $upTo)->get()->groupBy(fn ($b) => $b->report_date->toDateString());
         $dhuMonth = $this->quality->dhu($month, $lines, $upTo);
         $dhu = $dhuMonth['daily']->keyBy('date');
         $ship = ProductionShipmentRow::whereDate('ex_factory_date', '>=', $start->toDateString())->whereDate('ex_factory_date', '<=', $upTo)->get()
             ->groupBy(fn ($r) => $r->ex_factory_date->toDateString());
 
-        $rows = $rep['daily']->map(function (array $d) use ($ld, $totals, $bu, $dhu, $ship) {
+        $rows = $rep['daily']->map(function (array $d) use ($ld, $bu, $dhu, $ship) {
             $g = $ld->get($d['date'], collect());
             $fp = [];
             foreach (ProductionFloors::MAP as $key => $f) {
@@ -198,12 +193,11 @@ class ProductionOverviewService
                 $fp[$key] = $fg->isEmpty() || $p <= 0 ? null : round($fg->sum('output') / $p * 100, 1);
             }
             $stage = fn (string $k) => ($b = $bu->get($d['date'])?->firstWhere('stage', $k)) ? ['plan' => $b->plan_qty, 'actual' => $b->actual_qty, 'pct' => $b->plan_qty > 0 ? round($b->actual_qty / $b->plan_qty * 100, 1) : null] : null;
-            $t = $totals->get($d['date']);
             $sh = $ship->get($d['date']);
 
             return $d + [
                 'floors' => $fp, 'cutting' => $stage('cutting'), 'finishing' => $stage('finishing'),
-                'eff_a' => $t ? round($t->actual_eff * 100, 1) : $d['eff'], 'eff_p' => $t ? round($t->plan_eff * 100, 1) : $d['eff_plan'],
+                'eff_a' => $d['eff'], 'eff_p' => $d['eff_plan'],
                 'dhu' => ($x = $dhu->get($d['date'])) ? $x['dhu'] : null,
                 'ship_order' => $sh ? (int) $sh->sum('order_qty') : null, 'ship_qty' => $sh ? (int) $sh->sum('ship_qty') : null,
             ];
@@ -214,13 +208,12 @@ class ProductionOverviewService
         $stageTotal = fn (string $k) => ($g = $bu->flatten(1)->where('stage', $k))->sum('plan_qty') > 0
             ? ['plan' => (int) $g->sum('plan_qty'), 'actual' => (int) $g->sum('actual_qty'), 'pct' => $pc($g->sum('actual_qty'), $g->sum('plan_qty'))] : null;
         $byFloor = $rep['line_days']->groupBy(fn ($r) => ProductionFloors::of($r['line']) ?? '');
-        $eff = $this->sheetEfficiency($totals);
         $shipped = $ship->flatten(1);
         $total = [
             'line_plan' => $rows->whereNotNull('line_plan')->isEmpty() ? null : (int) $rows->sum('line_plan'),
             'dpr_plan' => $rep['kpi']['plan'], 'output' => $rep['kpi']['output'], 'pct' => $rep['kpi']['pct'],
             'floors' => array_map(fn ($key) => $pc($byFloor->get($key, collect())->sum('output'), $byFloor->get($key, collect())->sum('plan')), array_combine(array_keys(ProductionFloors::MAP), array_keys(ProductionFloors::MAP))),
-            'eff_a' => $eff ? round($eff[0], 1) : $rep['kpi']['eff'], 'eff_p' => $eff ? round($eff[1], 1) : $rep['kpi']['eff_plan'],
+            'eff_a' => $rep['kpi']['eff'], 'eff_p' => $rep['kpi']['eff_plan'],
             'cutting' => $stageTotal('cutting'), 'finishing' => $stageTotal('finishing'), 'dhu' => $dhuMonth['kpi']['dhu'] ?? null,
             'ship_order' => $shipped->isEmpty() ? null : (int) $shipped->sum('order_qty'), 'ship_qty' => $shipped->isEmpty() ? null : (int) $shipped->sum('ship_qty'),
         ];
@@ -287,7 +280,7 @@ class ProductionOverviewService
                     'line_plan' => $hasLp ? (int) $rows->sum(fn ($r) => (int) $r['line_plan']) : null, 'plan' => $plan, 'output' => $out, 'var' => $out - $plan,
                     'pct' => $plan > 0 ? round($out / $plan * 100, 1) : null, 'cum_pct' => $cmPlan > 0 ? round($cm->sum('output') / $cmPlan * 100, 1) : null,
                     'running' => $rows->where('output', '>', 0)->count(), 'lines' => $rows->count(),
-                    'eff_a' => $alloc > 0 ? round($rows->sum('earned') / $alloc * 100, 1) : null, 'eff_p' => $alloc > 0 ? round($rows->sum('plan_earned') / $alloc * 100, 1) : null,
+                    'eff_a' => $alloc > 0 ? round($rows->where('allocated', '>', 0)->sum('earned') / $alloc * 100, 1) : null, 'eff_p' => $alloc > 0 ? round($rows->where('allocated', '>', 0)->sum('plan_earned') / $alloc * 100, 1) : null,
                 ],
             ];
         }
@@ -334,23 +327,21 @@ class ProductionOverviewService
             'empty_actual' => round($ld->where('output', 0)->count() / $days, 1), 'empty_plan' => round($ld->where('planned', false)->count() / $days, 1),
             'lines' => $lineCount, 'top_zero' => $zeroByLine->take(4)->map(fn ($n, $l) => ['line' => (int) $l, 'days' => $n])->values()->all(),
             'changes' => $changes, 'changes_avg' => round($changes / $lineCount, 1), 'change_lines' => $changeLines,
-            'eff' => $effA, 'eff_plan' => $effP, 'eff_gap' => $effA !== null && $effP !== null ? round($effA - $effP, 1) : null,
+            'eff' => $effA, 'eff_plan' => $effP, 'eff_gap' => $this->gap($effA, $effP),
         ];
     }
 
-    /** Actual and plan efficiency from the Total rows of the DPR sheets, weighted by allocated hours. @return array{0: float, 1: float}|null */
-    private function sheetEfficiency(Collection $totals): ?array
+    /** Points between two shown percentages, taken from the rounded figures so the reader's own subtraction agrees. */
+    private function gap(?float $actual, ?float $plan): ?float
     {
-        $w = (float) $totals->sum('allocated');
-
-        return $w > 0 ? [$totals->sum(fn ($t) => $t->actual_eff * $t->allocated) / $w * 100, $totals->sum(fn ($t) => $t->plan_eff * $t->allocated) / $w * 100] : null;
+        return $actual === null || $plan === null ? null : round($actual - $plan, 1);
     }
 
     private function eff(Collection $ld, string $key): ?float
     {
         $alloc = (float) $ld->sum('allocated');
 
-        return $alloc > 0 ? round($ld->sum($key) / $alloc * 100, 1) : null;
+        return $alloc > 0 ? round($ld->where('allocated', '>', 0)->sum($key) / $alloc * 100, 1) : null;
     }
 
     /** @return array<string, mixed> */
@@ -425,6 +416,12 @@ class ProductionOverviewService
             }
         }
 
+        // Efficiency needs all three; without them the line is left out or counts as nothing made.
+        $gaps = $ld->filter(fn ($r) => $r['output'] > 0 && ($r['allocated'] <= 0 || $r['earned'] <= 0))->map(fn ($r) => Carbon::parse($r['date'])->format('j M').' line '.$r['line'])->values();
+        if ($gaps->isNotEmpty()) {
+            $c[] = 'Efficiency: operators, hours or SMV are missing in the DPR for '.$gaps->take(6)->implode(', ').($gaps->count() > 6 ? ' and '.($gaps->count() - 6).' more' : '').'.';
+        }
+
         return $c;
     }
 
@@ -469,7 +466,7 @@ class ProductionOverviewService
 
         $gap = $sew['eff_gap'];
         $effTone = $gap === null ? 'secondary' : ($gap >= -0.5 ? 'success' : ($gap >= -3 ? 'warning' : 'danger'));
-        $tiles[] = ['key' => 'efficiency', 'label' => 'Efficiency', 'icon' => 'speedometer', 'has' => $sew['eff'] !== null, 'value' => $this->pct($sew['eff']), 'of' => 'plan '.$this->pct($sew['eff_plan']),
+        $tiles[] = ['key' => 'efficiency', 'label' => 'Efficiency, all lines', 'icon' => 'speedometer', 'has' => $sew['eff'] !== null, 'value' => $this->pct($sew['eff']), 'of' => 'plan '.$this->pct($sew['eff_plan']),
             'pct' => null, 'bar' => $sew['eff_plan'] ? min(100, $sew['eff'] / $sew['eff_plan'] * 100) : 0, 'status' => ['success' => 'On plan', 'warning' => 'Watch', 'danger' => 'Below plan', 'secondary' => 'No data'][$effTone], 'tone' => $effTone,
             'delta' => $gap === null ? '' : ($gap < 0 ? '−' : '+').rtrim(rtrim(number_format(abs($gap), 1), '0'), '.').' pp vs plan', 'delta_tone' => ($gap ?? 0) < 0 ? 'neg' : 'pos',
             // Second line of the card: the lines that ran, from the Machine Efficiency Excel.
