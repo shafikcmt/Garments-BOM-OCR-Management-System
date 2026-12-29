@@ -41,6 +41,9 @@ it('leaves plans and zero rows of an off day out of the results', function () {
         ProductionBuildupDay::create(['report_date' => $d, 'stage' => 'cutting', 'plan_qty' => 100, 'actual_qty' => $made]);
         ProductionMachineEntry::create(['report_date' => $d, 'line_no' => 1, 'style' => 'A', 'machines' => 10, 'smv' => 10, 'output_qty' => $made * 10, 'available_min' => 6000]);
     }
+    foreach (['2026-12-16' => 0.2, '2026-12-17' => 0] as $d => $eff) {
+        \App\Models\ProductionDprDayTotal::create(['report_date' => $d, 'plan_eff' => 0.25, 'actual_eff' => $eff, 'allocated' => 100]);
+    }
     $svc = app(ProductionOverviewService::class);
     expect($svc->latestDate())->toBe('2026-12-17')->and($svc->build('2026-12')['sewing']['zero'])->toBe(1);
 
@@ -51,6 +54,7 @@ it('leaves plans and zero rows of an off day out of the results', function () {
     expect($svc->latestDate())->toBe('2026-12-16')
         ->and(app(ProductionDailySummary::class)->latestDate())->toBe('2026-12-16')
         ->and($o['sewing']['days'])->toBe(1)->and($o['sewing']['plan'])->toBe(1000)->and($o['sewing']['zero'])->toBe(0)
+        ->and($o['sewing']['eff'])->toBe(20.0)->and($days['total']['eff_a'])->toBe(20.0)
         ->and($o['stages']['cutting']['plan'])->toBe(100)
         ->and($o['machine']['kpi']['zero'])->toBe(0)
         ->and($days['rows'])->toHaveCount(1)->and($days['total']['cutting']['plan'])->toBe(100);
