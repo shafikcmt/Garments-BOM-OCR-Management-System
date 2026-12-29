@@ -340,12 +340,12 @@ it('merges individual requisitions of one section at the Store step into the old
     indApprove($head, $first);
     indApprove($head, $second);
 
-    // A Store clerk sees no merge, and is refused if they try.
+    // A Store user without the merge right sees no merge, and is refused if they try.
     $clerk = indUser('store', [], ['name' => 'Store Clerk']);
     $this->actingAs($clerk)->get(route('store.stock.requisitions.my-approvals'))
         ->assertOk()->assertDontSee('mergeIndividualForm', false);
     $this->actingAs($clerk)->post(route('store.stock.requisitions.merge-individual'), ['ids' => [$first->id, $second->id]])
-        ->assertSessionHasErrors(['ids' => 'Only the Store Head or Store Admin can merge individual requisitions.']);
+        ->assertSessionHasErrors(['ids' => 'Only a Store user who may merge requisitions can merge individual requisitions.']);
 
     // The Store Head (Admin > Departments) does.
     $store = $this->approvers['store_head']->assignRole(Role::findOrCreate('store', 'web'));
@@ -433,6 +433,33 @@ it('lists individual sheets under Ready to Merge on Requested, and merges them t
     $this->actingAs($storeHead)->post(route('store.stock.requisitions.merge-individual'), ['ids' => [$a->id, $b->id]])
         ->assertSessionHasNoErrors();
     expect($b->fresh()->merged_into_id)->toBe($a->id);
+});
+
+it('lets every merge user merge individual sheets, but only those waiting for them', function () {
+    [$head, $raiser] = indRaiser();
+    $a = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
+    $b = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
+    $clerk = indUser('store', ['store.requisition.create'], ['name' => 'Merge Clerk']);
+    $ready = fn () => $this->actingAs($clerk)->get(route('store.stock.requisitions.my-approvals', ['ready' => 1]))->assertOk();
+
+    // The tab is there with nothing in it, and says when something comes.
+    $ready()->assertSee('Ready to Merge')->assertSee('Nothing is ready to merge')->assertSee('comes here by itself');
+    $this->actingAs($clerk)->get(route('store.stock.requisitions.my-approvals', ['tab' => 'done']))->assertOk()->assertSee('Ready to Merge');
+
+    // One alone has nothing to join.
+    indApprove($head, $a);
+    $ready()->assertDontSee('mergeIndividualForm', false)->assertSee('Nothing is ready to merge');
+
+    indApprove($head, $b);
+    $ready()->assertSee('mergeIndividualForm', false)->assertSee('Select all');
+    $this->actingAs($clerk)->post(route('store.stock.requisitions.merge-individual'), ['ids' => [$a->id, $b->id]])->assertSessionHasNoErrors();
+    expect($b->fresh()->merged_into_id)->toBe($a->id);
+
+    // Received, it is with Finance: too late to merge.
+    $c = indRaise($raiser, PurchaseRequisition::TYPE_INDIVIDUAL);
+    indApprove($head, $c);
+    indApprove($clerk, $a)->assertSessionHasNoErrors();
+    $this->actingAs($clerk)->post(route('store.stock.requisitions.merge-individual'), ['ids' => [$a->id, $c->id]])->assertSessionHasErrors('ids');
 });
 
 it('opens the Requested queue on all months, so older work is not hidden, and the history view on the current month', function () {

@@ -241,6 +241,8 @@ class PurchaseRequisitionController extends Controller
                 : '';
         }
 
+        $individualToMerge = $this->workflow->individualToMerge($user);
+
         // Every filter except Monthly / Individual: the type tabs count against
         // this, so each tab shows how many of ITS kind match the rest.
         $base = PurchaseRequisition::query()
@@ -252,7 +254,7 @@ class PurchaseRequisitionController extends Controller
             // Individual sheets waiting at the Store (into one another).
             ->when($filters['ready'] ?? false, fn ($q) => $q->where(fn ($w) => $w
                 ->where(fn ($m) => $m->readyToMerge())
-                ->orWhere(fn ($i) => $i->individualAtStore())))
+                ->orWhereIn('id', $individualToMerge)))
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->forMonth($month))
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['section'] ?? null, fn ($q, $id) => $q->where('indent_section_id', $id))
@@ -272,7 +274,8 @@ class PurchaseRequisitionController extends Controller
             ->orderByRaw("CASE WHEN status = ? THEN 0 ELSE 1 END", [PurchaseRequisition::STATUS_SUBMITTED])
             ->orderBy('requisition_date')
             ->orderBy('id')
-            ->paginate(25)
+            // Select all ticks what is on the page, so a month's sheets stay on one page.
+            ->paginate(($filters['ready'] ?? false) ? 200 : 25)
             ->withQueryString();
 
         // Waiting for this person by name but not in the Store's queue: a Final
@@ -306,12 +309,9 @@ class PurchaseRequisitionController extends Controller
             'departmentReviewCount' => $this->departmentReviewCount($request->user()),
             // Step 4: received sheets waiting to go into a final sheet.
             'canMerge' => PurchaseRequisition::canMerge($request->user()),
-            'readyCount' => PurchaseRequisition::query()->fromDepartments()->readyToMerge()->count()
-                + PurchaseRequisition::query()->fromDepartments()->individualAtStore()->count(),
-            // Individual rows on this page the Store Head / Store Admin may merge.
-            'individualAtStore' => PurchaseRequisition::canMergeIndividual($request->user())
-                ? PurchaseRequisition::query()->whereIn('id', $requisitions->pluck('id'))->individualAtStore()->pluck('id')
-                : collect(),
+            'readyCount' => $this->workflow->readyToMergeCount($user),
+            // Individual rows on this page this user may merge.
+            'individualAtStore' => $requisitions->pluck('id')->intersect($individualToMerge)->values(),
         ]);
     }
 
@@ -1014,9 +1014,8 @@ class PurchaseRequisitionController extends Controller
     {
         $user = $request->user();
 
-        // The Store Head's (or Store Admin's) decision — not every Store user's.
         if (! PurchaseRequisition::canMergeIndividual($user)) {
-            return back()->withErrors(['ids' => 'Only the Store Head or Store Admin can merge individual requisitions.']);
+            return back()->withErrors(['ids' => 'Only a Store user who may merge requisitions can merge individual requisitions.']);
         }
 
         $data = $request->validate([

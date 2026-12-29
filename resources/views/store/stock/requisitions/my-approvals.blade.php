@@ -39,6 +39,7 @@
                             <tr>
                                 <th style="width:48px;">SL</th>
                                 <th>Requisition No</th>
+                                <th>Month</th>
                                 <th>Department</th>
                                 <th>Raised by</th>
                                 <th>My stage</th>
@@ -53,6 +54,7 @@
                                 <tr>
                                     <td class="text-muted small">{{ $done->firstItem() + $loop->index }}</td>
                                     <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
+                                    <td class="small text-nowrap">{{ $r->monthLabel() }}</td>
                                     <td>{{ $r->isDepartmentLevel() ? ($r->indentSection?->name ?: $r->departmentLabel()) : 'Store' }}</td>
                                     <td>{{ $r->createdBy?->name ?: '—' }}</td>
                                     <td>{{ $s->displayLabel() }}</td>
@@ -63,7 +65,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="8" class="text-center text-muted py-4">{{ $hasFilters ? 'No requisitions match this filter.' : 'You have not approved any requisition yet.' }}</td></tr>
+                                <tr><td colspan="9" class="text-center text-muted py-4">{{ $hasFilters ? 'No requisitions match this filter.' : 'You have not approved any requisition yet.' }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -85,6 +87,7 @@
                             <tr>
                                 <th style="width:48px;">SL</th>
                                 <th>Requisition No</th>
+                                <th>Month</th>
                                 <th>Level</th>
                                 <th>Department</th>
                                 <th>Waiting at</th>
@@ -101,6 +104,7 @@
                                 <tr>
                                     <td class="text-muted small">{{ $all->firstItem() + $loop->index }}</td>
                                     <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
+                                    <td class="small text-nowrap">{{ $r->monthLabel() }}</td>
                                     <td>{{ $r->levelLabel() }}</td>
                                     <td>{{ $r->isDepartmentLevel() ? ($r->indentSection?->name ?: $r->departmentLabel()) : 'Store' }}</td>
                                     <td>
@@ -117,7 +121,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7" class="text-center text-muted py-4">{{ $hasFilters ? 'No requisitions match this filter.' : 'Nothing is waiting.' }}</td></tr>
+                                <tr><td colspan="8" class="text-center text-muted py-4">{{ $hasFilters ? 'No requisitions match this filter.' : 'Nothing is waiting.' }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -143,6 +147,7 @@
                             <tr>
                                 <th style="width:48px;">SL</th>
                                 <th>Requisition No</th>
+                                <th>Month</th>
                                 <th>Level</th>
                                 <th>Department</th>
                                 <th>Raised by</th>
@@ -159,6 +164,7 @@
                                 <tr>
                                     <td class="text-muted small">{{ $loop->iteration }}</td>
                                     <td class="fw-semibold">{{ $r->requisition_no }} @include('store.stock.requisitions._type-badge', ['r' => $r])</td>
+                                    <td class="small text-nowrap">{{ $r->monthLabel() }}</td>
                                     <td>{{ $r->levelLabel() }}</td>
                                     <td>{{ $r->isDepartmentLevel() ? ($r->indentSection?->name ?: $r->departmentLabel()) : 'Store' }}</td>
                                     <td>{{ $r->createdBy?->name ?: '—' }}</td>
@@ -169,7 +175,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="8" class="text-center text-muted py-4">@if($waitingTotal > 0) No requisitions match this filter. @else Nothing is waiting for you. <a href="{{ route('store.stock.requisitions.my-approvals', ['tab' => 'done']) }}">See requisitions you approved earlier</a>.@endif</td></tr>
+                                <tr><td colspan="9" class="text-center text-muted py-4">@if($waitingTotal > 0) No requisitions match this filter. @else Nothing is waiting for you. <a href="{{ route('store.stock.requisitions.my-approvals', ['tab' => 'done']) }}">See requisitions you approved earlier</a>.@endif</td></tr>
                             @endforelse
                         </tbody>
                     </table>

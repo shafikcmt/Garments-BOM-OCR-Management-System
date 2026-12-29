@@ -340,3 +340,21 @@ it('puts the same page buttons on every requisition page, only those the user ca
     }
     $this->actingAs($viewer)->get(route('store.stock.requisitions.create'))->assertForbidden();
 });
+
+it('shows the requisition month on every requisition list', function () {
+    [$head, $raiser] = rmaSection('Cutting');
+    $sheet = rmaSubmit($raiser);
+    $sheet->update(['requisition_date' => '2026-09-28']);   // approved in October below
+    $see = fn (User $u, string $page, array $q = []) => $this->actingAs($u)->get(route('store.stock.requisitions.'.$page, $q))->assertOk()
+        ->assertSee('Month</th>', false)->assertSee('<td class="small text-nowrap">Sep 2026</td>', false);
+    $admin = rmaUser('admin');
+    $store = rmaUser('store');
+
+    $see($head, 'my-approvals');
+    $see($raiser, 'index');
+    $see($admin, 'my-approvals', ['tab' => 'all']);
+    $this->actingAs($head)->post(route('store.stock.requisitions.stage-approve', $sheet))->assertSessionHasNoErrors();
+    $see($head, 'my-approvals', ['tab' => 'done']);
+    $see($store, 'my-approvals');
+    $see($store, 'index');
+});
