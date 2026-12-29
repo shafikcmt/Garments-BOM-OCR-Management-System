@@ -617,6 +617,23 @@ class PurchaseRequisition extends Model
         return $this->hasMany(self::class, 'merged_into_id')->orderBy('requisition_no');
     }
 
+    /**
+     * Final sheets made by merging department sheets. The history counts too, so a
+     * merged sheet later cancelled (its sources released) is not read as a direct one.
+     */
+    public function scopeMadeByMerge(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereHas('mergedSources')
+            ->orWhereHas('actions', fn ($a) => $a->where('action', PurchaseRequisitionAction::MERGED)));
+    }
+
+    /** Final sheets the Store raised itself with New Requisition. */
+    public function scopeRaisedDirectly(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('mergedSources')
+            ->whereDoesntHave('actions', fn ($a) => $a->where('action', PurchaseRequisitionAction::MERGED));
+    }
+
     public function mergedBy()
     {
         return $this->belongsTo(User::class, 'merged_by');
