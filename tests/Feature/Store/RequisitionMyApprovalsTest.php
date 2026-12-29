@@ -286,3 +286,57 @@ it('still shows the Store Head a Final Requisition waiting for them, above the S
     $this->actingAs($storeHead)->get(route('store.stock.requisitions.my-approvals'))->assertOk()
         ->assertSeeInOrder(['Waiting for your approval', $final->requisition_no, 'Review', 'From the departments']);
 });
+
+it('searches and filters what I approved, what waits for me and All Pending', function () {
+    [$head, $raiser] = rmaSection('Cutting');
+    $first = rmaSubmit($raiser);
+    $second = rmaSubmit($raiser);
+    $second->update(['requisition_type' => 'individual', 'requisition_date' => '2026-09-05']);
+    $list = fn (User $u, array $q) => $this->actingAs($u)->get(route('store.stock.requisitions.my-approvals', $q))->assertOk();
+    $nos = fn ($rows) => collect($rows)->map(fn ($r) => ($r->requisition ?? $r)->requisition_no)->all();
+
+    // Waiting for me: any case, by number, raiser or item.
+    foreach ([strtolower($first->requisition_no), 'machine oil', 'cutting raiser'] as $search) {
+        expect($nos($list($head, ['search' => $search])->viewData('waiting')))->toContain($first->requisition_no);
+    }
+    expect($nos($list($head, ['type' => 'individual'])->viewData('waiting')))->toBe([$second->requisition_no]);
+    $list($head, ['search' => 'zzz'])->assertSee('No requisitions match this filter.')->assertSee('Clear');
+
+    // All Pending.
+    $admin = rmaUser('admin');
+    expect($nos($list($admin, ['tab' => 'all', 'month' => '2026-09'])->viewData('all')->items()))->toBe([$second->requisition_no]);
+
+    foreach ([$first, $second] as $sheet) {
+        $this->actingAs($head)->post(route('store.stock.requisitions.stage-approve', $sheet))->assertSessionHasNoErrors();
+    }
+
+    // Approved by me: the filter stays on this tab, and the counts follow it.
+    $done = $list($head, ['tab' => 'done', 'month' => '2026-09'])->assertSee('name="tab" value="done"', false);
+    expect($nos($done->viewData('done')->items()))->toBe([$second->requisition_no])
+        ->and($done->viewData('typeTotal'))->toBe(1)
+        ->and($done->viewData('typeCounts')->all())->toBe(['monthly' => 0, 'individual' => 1]);
+    expect($nos($list($head, ['tab' => 'done', 'type' => 'monthly'])->viewData('done')->items()))->toBe([$first->requisition_no])
+        ->and($list($head, ['tab' => 'done', 'section' => $first->indent_section_id])->viewData('done')->total())->toBe(2)
+        ->and($list($head, ['tab' => 'done', 'status' => 'approved'])->viewData('done')->total())->toBe(0);
+});
+
+it('puts the same page buttons on every requisition page, only those the user can open', function () {
+    $store = rmaUser('store');
+    $labels = ['Monthly Report', 'Category Summary', 'Final Requisitions', 'New Individual Requisition', 'New Monthly Requisition'];
+    foreach (['index' => [], 'my-approvals' => [], 'my-approvals ' => ['tab' => 'done']] as $page => $query) {
+        $this->actingAs($store)->get(route('store.stock.requisitions.'.trim($page), $query))->assertOk()->assertSee($labels);
+    }
+    $this->actingAs($store)->get(route('store.stock.requisitions.category-summary', ['month' => '2026-09']))->assertSee(route('store.stock.requisitions.report', ['month' => '2026-09']), false);
+    foreach (['report', 'category-summary'] as $page) {
+        $this->actingAs($store)->get(route('store.stock.requisitions.'.$page))->assertOk()
+            ->assertSee(route('store.stock.requisitions.my-approvals'), false)->assertSee('Final Requisitions');
+    }
+
+    // An approver who neither works for the Store nor raises: no button that would refuse them.
+    $viewer = rmaUser('requisition_viewer');
+    $html = $this->actingAs($viewer)->get(route('store.stock.requisitions.my-approvals', ['tab' => 'done']))->assertOk()->getContent();
+    foreach ([route('store.stock.requisitions.report'), route('store.stock.requisitions.category-summary'), route('store.stock.requisitions.create')] as $url) {
+        expect($html)->not->toContain('href="'.$url);
+    }
+    $this->actingAs($viewer)->get(route('store.stock.requisitions.create'))->assertForbidden();
+});

@@ -73,6 +73,7 @@
     <x-page-header icon="clipboard-data" eyebrow="General Stock" title="Requirement vs Issue"
                    copy="Requested quantities against what the Store issued, by section and item.">
         <x-slot:actions>
+            @include('store.stock.requisitions._page-links', ['current' => 'requirement', 'raise' => false])
             <a href="{{ route('store.stock.requisitions.requirement-vs-issue.excel', $query) }}" class="btn btn-outline-secondary">
                 <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Download Excel
             </a>

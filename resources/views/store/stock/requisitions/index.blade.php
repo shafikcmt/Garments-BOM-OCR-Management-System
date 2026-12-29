@@ -31,48 +31,7 @@
     <x-page-header icon="clipboard-check" eyebrow="General Stock" :title="$isFinal ? 'Final Requisitions' : 'Purchase Requisition'"
                    :copy="$isFinal ? 'Made by merging the received monthly requisitions, then sent for approval and purchase.' : 'Purchase requests and where each one stands.'">
         <x-slot:actions>
-            {{-- The month compiled across the whole company — the Store's
-                 view, offered only to whoever works the Store's side
-                 (worksStoreDesk). The controller refuses everyone else. --}}
-            @if(\App\Models\PurchaseRequisition::worksStoreDesk(auth()->user()))
-            <a href="{{ route('store.stock.requisitions.report') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Monthly Report
-            </a>
-            @endif
-            @if(\App\Models\PurchaseRequisition::canViewCategorySummary(auth()->user()))
-            <a href="{{ route('store.stock.requisitions.category-summary') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-pie-chart me-1" aria-hidden="true"></i>Category Summary
-            </a>
-            @endif
-            @if(\App\Models\PurchaseRequisition::worksStoreDesk(auth()->user()))
-            @if(\App\Http\Controllers\Store\RequisitionWindowController::canManage(auth()->user()))
-            <a href="{{ route('store.stock.requisitions.window.edit') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Monthly Window
-            </a>
-            @endif
-            @if(request('level') !== 'final')
-            <a href="{{ route('store.stock.requisitions.index', ['level' => 'final']) }}" class="btn btn-outline-secondary">
-                <i class="bi bi-files me-1" aria-hidden="true"></i>Final Requisitions
-            </a>
-            @endif
-            @endif
-            @if(\App\Http\Controllers\Store\DepartmentStockController::canOpen(auth()->user()))
-                <a href="{{ route('store.stock.department-stock') }}" class="btn btn-outline-secondary">
-                    <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Department Stock
-                </a>
-            @endif
-            {{-- One entry form covers both cases: a one-item requisition is
-                 simply this form with a single line, so there is nothing for
-                 a separate "Single Item" button to open. --}}
-            {{-- Everyone raises the same two kinds, the Store included: Monthly is merged
-                 by the Store with the month's others; Individual is a one-off that is not
-                 merged. A Final Requisition is only made by merging. --}}
-            <a href="{{ route('store.stock.requisitions.create', ['type' => 'individual']) }}" class="btn btn-outline-primary">
-                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Individual Requisition
-            </a>
-            <a href="{{ route('store.stock.requisitions.create', ['type' => 'monthly']) }}" class="btn btn-primary">
-                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Monthly Requisition
-            </a>
+            @include('store.stock.requisitions._page-links', ['current' => $isFinal ? 'final' : 'index'])
         </x-slot:actions>
     </x-page-header>
 
