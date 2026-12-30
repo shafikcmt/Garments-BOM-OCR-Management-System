@@ -83,12 +83,11 @@
     .gx-sku-name { min-width: 0; }
     .ts-wrapper .ts-control > .item { max-width: 100%; }
 
-    /* Focused but not yet typing: keep showing what is selected, greyed like a
-       placeholder. Without this the box went blank the moment it was clicked or
+    /* Focused but not yet typing: keep showing what is selected. Without this the box went blank the moment it was clicked or
        tabbed into while the SKU and Uom beside it were still filled, and the
        name only came back on leaving the field — it looked as though nothing
        had been chosen. The label is hidden again as soon as something is typed
-       (gx-typing, set below). */
+       (gx-typing, set below), and is back the moment an option is picked. */
     .ts-wrapper.single.input-active:not(.gx-typing) .ts-control { position: relative; }
     .ts-wrapper.single.input-active:not(.gx-typing) .ts-control > .item {
         display: block;
@@ -100,9 +99,11 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        color: #64748b;
         pointer-events: none;
     }
+    /* Only the empty choice ("Select supplier…") reads as a placeholder. A real
+       choice keeps the normal text colour, so it is plainly chosen right away. */
+    .ts-wrapper.single.input-active:not(.gx-typing) .ts-control > .item[data-value=""] { color: #64748b; }
 
     /* The dropdown is rendered on <body> (see dropdownParent below) so it can
        never be clipped by a scrolling ancestor. It therefore needs to sit
@@ -223,7 +224,7 @@
                 // whatever is already selected.
                 onFocus: function () {
                     this.setTextboxValue('');
-                    // Nothing typed yet: the selected label stays visible, greyed.
+                    // Nothing typed yet: the selected label stays visible.
                     this.wrapper.classList.remove('gx-typing');
                 },
                 // With the dropdown rendered on <body> it is no longer a child
@@ -263,9 +264,20 @@
 
                     // The selected label gives way once the user types, and comes
                     // back if they clear what they typed.
-                    this.control_input.addEventListener('input', function () {
+                    var syncTyping = function () {
                         self.wrapper.classList.toggle('gx-typing', self.control_input.value !== '');
-                    });
+                    };
+                    this.control_input.addEventListener('input', syncTyping);
+
+                    // Picking an option empties the search box from code, which
+                    // fires no "input" event. Without this the box stayed marked
+                    // as typing, and the choice was hidden until the user moved
+                    // on to the next field.
+                    var parentSetTextboxValue = this.setTextboxValue;
+                    this.setTextboxValue = function () {
+                        parentSetTextboxValue.apply(self, arguments);
+                        syncTyping();
+                    };
                 },
             };
 

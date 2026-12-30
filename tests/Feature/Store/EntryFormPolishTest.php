@@ -127,3 +127,14 @@ it('lets Supply Chain General open a supplier page with its purchase history', f
         ->assertSee('Iqbal Traders')->assertSee('Purchase History')->assertSee('City Bank')
         ->assertSee('href="' . route('store.purchasing.suppliers.index') . '" class="app-icon-btn app-icon-btn-labelled" id="appBack"', false)->assertDontSee('Edit Supplier');
 });
+
+it('shows a picked dropdown value at once, without waiting for the next field', function () {
+    GeneralStockSupplier::firstOrCreate(['name' => 'Coats Bangladesh']);
+
+    $this->actingAs(polishUser())->get(route('store.stock.purchases.index'))->assertOk()
+        // Picking empties the search box from code (no "input" event), so the
+        // "typing" mark that hides the chosen label is refreshed there too.
+        ->assertSee('parentSetTextboxValue.apply(self, arguments);', false)
+        // A real choice is not greyed like a placeholder.
+        ->assertSee('.ts-control > .item[data-value=""] { color: #64748b; }', false);
+});
