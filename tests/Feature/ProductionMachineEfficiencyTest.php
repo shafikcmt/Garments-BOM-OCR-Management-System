@@ -237,3 +237,27 @@ it('draws charts from empty or single values without failing', function () {
         ->and(ProductionCharts::ring(null, '#000'))->toContain('—')
         ->and(ProductionCharts::achievement([['line' => 1, 'pct' => null, 'output' => 0, 'plan' => 0, 'zero' => 1]], 500, 200))->toContain('Line 1: —');
 });
+
+it('counts the zero-output days of each line by reason, with every line under the chart', function () {
+    foreach (range(1, 24) as $line) {
+        foreach (['2026-12-01', '2026-12-02', '2026-12-03'] as $date) {
+            $stop = ['2026-12-01|5' => 'Input not available', '2026-12-02|5' => 'Layout running', '2026-12-03|5' => 'Input not available', '2026-12-02|8' => 'Layout running'][$date.'|'.$line] ?? null;
+            machineRow($date, $line, $stop ? 0 : 300, ['remarks' => $stop]);
+            dprRow($date, $line, 300, $stop ? 0 : 300);
+        }
+    }
+
+    $m = app(ProductionMachineService::class)->build('2026-12');
+    expect($m['lines'][5]['stopped'])->toBe(['input not available' => ['2026-12-01', '2026-12-03'], 'layout running' => ['2026-12-02']])
+        ->and($m['lines'][8]['zero'])->toBe(1)->and($m['lines'][1]['stopped'])->toBe([]);
+
+    $svg = ProductionCharts::stopped($m, 500, 200);
+    expect($svg)->toContain('Line 5: 3 of 3 days')->toContain('Input not available: 2 (date 1, 3)')->toContain('No zero-output day');
+    foreach (range(1, 24) as $line) {
+        expect($svg)->toContain('>'.$line.'</text>');
+    }
+
+    $this->actingAs(machineUser(['production_reports.view', 'production_reports.machine.view']))
+        ->get(route('production_reports.index', ['month' => '2026-12']))->assertOk()
+        ->assertSee('Zero-output Days per Line')->assertSee('Line 5 stood still the most (3 days).')->assertDontSee('Zero-output Lines per Day');
+});

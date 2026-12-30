@@ -1736,7 +1736,7 @@ A person sees the box only for their own data on their own pages. The Overview, 
   2. **Six smaller cards in one row:** the main reason lines stop with the **Zero-output days** next to it, the shipment at risk, output per day, output per running line and style changes. **Style changes** also shows the plan: the changes in the Line Plan, for the days that have a DPR.
   3. **Responsible Persons:** one card for each PM, with the Head and the lines. It shows the output of those lines against plan, the efficiency, the zero-output days and the result of the last day. Names and lines are set in **Report Settings**.
   4. **Daily Sewing Output** and **Daily Efficiency** charts. The sentence above each chart says what it shows. Move the mouse over a chart to see the exact numbers.
-  5. **Zero-output Reasons** and **Zero-output Lines per Day:** why lines made nothing, and on which days. You see these after the Machine Efficiency Excel is uploaded.
+  5. **Zero-output Reasons** and **Zero-output Days per Line:** why lines made nothing, and how many days each line stood still. Each column is one line; its colours are the reasons. Move the mouse over a column to see the dates. You see these after the Machine Efficiency Excel is uploaded.
   6. **Floor-wise Performance** and **Line Achievement:** each floor and each line against its plan.
   7. **Line-wise Production** of the last day. Open **View line table** for the PM, the numbers and the reason of each zero-output line. **Waiting for Excel** means the Machine Efficiency Excel for that day is not uploaded yet.
   8. **Upcoming Shipments** and **Needs Attention**. Open **Data checks** to see where two files do not agree, and **View daily numbers** for the table behind the charts.

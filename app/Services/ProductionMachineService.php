@@ -67,9 +67,12 @@ class ProductionMachineService
             'daily' => $days->groupBy('date')->sortKeys()->map(fn (Collection $g, string $date) => [
                 'date' => $date, 'day' => (int) substr($date, 8), 'label' => Carbon::parse($date)->format('j M'),
                 'eff' => $this->efficiency($g->where('output', '>', 0)), 'zero' => $g->where('output', 0)->count(), 'lines' => $g->count(),
-                'stopped' => $g->where('output', 0)->groupBy('reason')->map(fn ($x) => $x->pluck('line')->sort()->values()->all())->all(),
             ]),
-            'lines' => $days->groupBy('line')->sortKeys()->map(fn (Collection $g, $line) => ['line' => (int) $line] + $group($g)),
+            'lines' => $days->groupBy('line')->sortKeys()->map(fn (Collection $g, $line) => [
+                'line' => (int) $line,
+                // reason key => the days it stopped this line
+                'stopped' => $g->where('output', 0)->groupBy('reason')->map(fn ($x) => $x->pluck('date')->sort()->values()->all())->all(),
+            ] + $group($g)),
             'floors' => collect(ProductionFloors::MAP)->map(fn ($f, $key) => $days->filter(fn ($d) => ProductionFloors::of($d['line']) === $key))->reject->isEmpty()->map($group),
             'buyers' => $days->groupBy('buyer')->map(fn (Collection $g, $buyer) => ['buyer' => $buyer] + $group($g))->sortByDesc('output')->values(),
             'styles' => $days->groupBy('style')->map(fn (Collection $g, $style) => ['style' => (string) $style, 'buyer' => $g->first()['buyer'], 'lines' => $g->pluck('line')->unique()->sort()->values()->all()] + $group($g))->sortByDesc('output')->values(),
