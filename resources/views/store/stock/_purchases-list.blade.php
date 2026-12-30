@@ -144,7 +144,7 @@
                                         @if($line->purchaseOrder)
                                             <span class="text-nowrap">{{ $line->purchaseOrder->po_no }}</span>
                                         @elseif($line->no_po_reason)
-                                            <span class="badge bg-warning-subtle text-warning-emphasis">No PO</span>
+                                            <span class="badge bg-warning-subtle text-warning-emphasis">Independent</span>
                                             <div class="gx-stock-spec">{{ $line->no_po_reason }}</div>
                                         @else
                                             —
@@ -428,7 +428,7 @@
                                             $fixedPo[] = ['', 'Not linked to a PO'];
                                         }
                                         if ($poRules['mayNoPo'] || $isNoPo) {
-                                            $fixedPo[] = ['none', 'No PO'];
+                                            $fixedPo[] = ['none', 'Independent'];
                                         }
                                         $poValue = (string) $value('gs_purchase_order_id', $po ? $po->id : ($isNoPo ? 'none' : ''));
                                         // A refused choice of another PO comes back chosen.
@@ -450,13 +450,13 @@
                                             <label class="form-label">Against PO<span class="gx-lock-tag">Locked</span></label>
                                             <div class="gx-edit-locked">
                                                 <i class="bi bi-lock-fill" aria-hidden="true"></i>
-                                                <span class="gx-edit-locked-value">{{ $po?->po_no ?? ($isNoPo ? 'No PO' : '—') }}</span>
+                                                <span class="gx-edit-locked-value">{{ $po?->po_no ?? ($isNoPo ? 'Independent' : '—') }}</span>
                                             </div>
                                         @endif
                                     </div>
                                     @if($poRules['mayChange'])
                                         <div class="col-12 @if($poValue !== 'none') d-none @endif" data-no-po-reason>
-                                            <label class="form-label" for="editPurchaseNoPo{{ $line->id }}">No PO Reason @if($poRules['required'])<span class="text-danger">*</span>@endif</label>
+                                            <label class="form-label" for="editPurchaseNoPo{{ $line->id }}">Independent Reason @if($poRules['required'])<span class="text-danger">*</span>@endif</label>
                                             <input type="text" id="editPurchaseNoPo{{ $line->id }}" name="no_po_reason" maxlength="255"
                                                    class="form-control @if($wasSubmitted && $errors->has('no_po_reason')) is-invalid @endif"
                                                    value="{{ $value('no_po_reason', $line->no_po_reason) }}">

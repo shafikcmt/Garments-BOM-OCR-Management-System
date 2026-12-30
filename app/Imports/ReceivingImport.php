@@ -70,7 +70,7 @@ class ReceivingImport implements ToArray, WithCustomCsvSettings
         'Total Value',
         'Remarks',
         'PO No',
-        'No PO Reason',
+        'Independent Reason',
     ];
 
     /**
@@ -103,7 +103,8 @@ class ReceivingImport implements ToArray, WithCustomCsvSettings
         'total_value' => ['totalvalue', 'total', 'amount'],
         'remarks' => ['remarks', 'remark', 'note', 'notes'],
         'po_no' => ['pono', 'purchaseorderno', 'againstpo'],
-        'no_po_reason' => ['noporeason', 'reasonfornopo'],
+        // The first template called it "No PO Reason"; those files still upload.
+        'no_po_reason' => ['independentreason', 'noporeason', 'reasonfornopo'],
     ];
 
     /** Fields without which a row cannot be read at all. */
@@ -376,7 +377,7 @@ class ReceivingImport implements ToArray, WithCustomCsvSettings
                 'qty' => $qty,
                 'unit_price' => $unitPrice,
                 'remarks' => self::text($cell('remarks'), 1000),
-                'po_no' => self::text($cell('po_no'), 100),
+                'po_no' => self::poNo($cell('po_no')),
                 'no_po_reason' => self::text($cell('no_po_reason'), 255),
                 'line' => $line,
             ];
@@ -474,6 +475,14 @@ class ReceivingImport implements ToArray, WithCustomCsvSettings
         }
 
         return ['challans' => $challans, 'errors' => $errors, 'skipped' => $skipped, 'notes' => $notes];
+    }
+
+    /** The PO No cell. "Independent", as the reports print it, means there is none. */
+    private static function poNo(mixed $value): ?string
+    {
+        $text = self::text($value, 100);
+
+        return $text !== null && in_array(self::key($text), ['independent', 'nopo'], true) ? null : $text;
     }
 
     /** How a delivery is named in every message about it. */

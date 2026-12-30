@@ -128,7 +128,7 @@
                     <select name="po" id="po" class="form-select">
                         <option value="">All</option>
                         <option value="with" @selected(($filters['po'] ?? '') === 'with')>With PO</option>
-                        <option value="without" @selected(($filters['po'] ?? '') === 'without')>No PO</option>
+                        <option value="without" @selected(($filters['po'] ?? '') === 'without')>Independent</option>
                     </select>
                 </div>
                 <div class="col-12 col-md-6 col-xl-3">
@@ -190,7 +190,7 @@
                                         <td class="text-center text-muted small">{{ $sl }}</td>
                                         <td class="fw-semibold text-slate-900">{{ $row->rv_no ?: '—' }}</td>
                                         <td class="small">{{ $row->challan_no ?: '—' }}</td>
-                                        <td class="small text-nowrap">{{ $line->purchaseOrder?->po_no ?? ($line->no_po_reason ? 'No PO' : '—') }}</td>
+                                        <td class="small text-nowrap">{{ $line->purchaseOrder?->po_no ?? ($line->no_po_reason ? 'Independent' : '—') }}</td>
                                         <td class="small">{{ $fmt($row->purchase_date) }}</td>
                                         <td class="small">{{ $fmt($row->rcv_date) }}</td>
                                         <td class="small">{{ $row->supplier_name ?: '—' }}</td>

@@ -71,7 +71,7 @@ it('carries one merged reference column between Item Name and Uom', function () 
         'Total Value',
         'Remarks',
         'PO No',
-        'No PO Reason',
+        'Independent Reason',
     ]);
 });
 

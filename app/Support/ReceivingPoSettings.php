@@ -10,7 +10,7 @@ use App\Models\User;
  * (Admin > Requisition Setup > Receiving PO Rules).
  *
  * Until something is saved: a PO is required, every user who can record a
- * receiving may choose "No PO" with a reason, and every user who can edit a
+ * receiving may choose "Independent" with a reason, and every user who can edit a
  * receiving may change its PO. Admin may always do both.
  */
 final class ReceivingPoSettings

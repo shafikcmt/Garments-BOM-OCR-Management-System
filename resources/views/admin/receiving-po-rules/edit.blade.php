@@ -26,7 +26,7 @@
             <div class="card-body p-4">
                 <fieldset class="mb-4">
                     <legend class="fs-6 fw-bold">Against PO</legend>
-                    @foreach([1 => ['Required', 'Every item needs a PO, or No PO with a reason.'], 0 => ['Optional', 'A receiving can be saved without a PO or a reason.']] as $optionValue => [$label, $hint])
+                    @foreach([1 => ['Required', 'Every item needs a PO, or Independent with a reason.'], 0 => ['Optional', 'A receiving can be saved without a PO or a reason.']] as $optionValue => [$label, $hint])
                         <div class="form-check mb-2">
                             <input class="form-check-input" type="radio" name="required" id="required{{ $optionValue }}" value="{{ $optionValue }}" @checked((int) old('required', $rules['required']) === $optionValue)>
                             <label class="form-check-label" for="required{{ $optionValue }}"><span class="fw-semibold">{{ $label }}</span><span class="d-block small text-muted">{{ $hint }}</span></label>
@@ -35,7 +35,7 @@
                 </fieldset>
 
                 @foreach([
-                    'no_po' => ['Who can receive without a PO', 'Everyone who can record a receiving', 'Applies while Against PO is Required.'],
+                    'no_po' => ['Who can receive as Independent (without a PO)', 'Everyone who can record a receiving', 'Applies while Against PO is Required.'],
                     'change_po' => ['Who can change the PO of a saved receiving', 'Everyone who can edit a receiving', 'The person also needs the Receiving, Edit right.'],
                 ] as $key => [$title, $allLabel, $hint])
                     @php($who = old($key.'_who', $rules[$key.'_who']))
