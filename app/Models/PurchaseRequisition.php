@@ -109,6 +109,7 @@ class PurchaseRequisition extends Model
         'approved_at',
         'remarks',
         'planning_months',
+        'uses_adjustment',
         'created_by',
     ];
 
@@ -130,6 +131,7 @@ class PurchaseRequisition extends Model
         // Written only by the merge — not fillable.
         'merged_at' => 'datetime',
         'planning_months' => 'array',
+        'uses_adjustment' => 'boolean',
     ];
 
     /** @return array<string, string> status => label */
@@ -244,6 +246,8 @@ class PurchaseRequisition extends Model
                 'sum' => $category,
                 'qty' => $group->sum('qty_requested'),
                 'tbp' => $group->sum('to_be_procured_qty'),
+                'calculated' => $group->sum(fn ($l) => $l->calculatedProcureQty()),
+                'lines' => $group,
                 'amount' => $group->sum('amount'),
             ];
         }
@@ -765,6 +769,12 @@ class PurchaseRequisition extends Model
         return ! $this->isIndividual()
             && in_array($this->status, [self::STATUS_DRAFT, self::STATUS_SUBMITTED, self::STATUS_STORE_REVIEWED], true)
             && self::canMerge($user);
+    }
+
+    /** Whether this viewer sees the Adj. Qty columns: a Final merged since they exist, on the Store's side. */
+    public function showsAdjustmentTo(?User $user): bool
+    {
+        return (bool) $this->uses_adjustment && $this->showsStockTo($user);
     }
 
     /** Every cycle's approval plan. */

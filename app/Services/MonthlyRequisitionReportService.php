@@ -455,7 +455,10 @@ class MonthlyRequisitionReportService
             'last_purchase_qty' => $line->last_purchase_qty_snapshot === null ? null : (float) $line->last_purchase_qty_snapshot,
             'last_purchase_rate' => $line->last_purchase_rate_snapshot === null ? null : (float) $line->last_purchase_rate_snapshot,
             'last_purchase_date' => $line->last_purchase_date_snapshot,
+            // The quantity to buy: the Store's Adj. Qty when there is one.
             'to_be_procured' => (float) $line->to_be_procured_qty,
+            'calculated_procure' => $line->calculatedProcureQty(),
+            'adjustment_qty' => $line->adjustment_qty === null ? null : (float) $line->adjustment_qty,
             'rate_appx' => $line->rate_appx === null ? null : (float) $line->rate_appx,
             'amount' => (float) $line->amount,
             'store_pending_qty' => $line->store_pending_qty,
@@ -552,9 +555,26 @@ class MonthlyRequisitionReportService
             $last['to_be_procured'] = max(0.0, $last['to_be_procured'] + $extra);
             $last['amount'] = $last['rate_appx'] !== null ? $last['to_be_procured'] * $last['rate_appx'] : 0.0;
             $rows->push($last);
+
+            // An Adj. Qty can take the item below the sections' shortfalls by
+            // more than the last one holds: the rest comes off the ones before it.
+            $over = (float) $rows->sum('to_be_procured') - $item['to_be_procured'];
+            $rows = $rows->reverse()->map(function (array $row) use (&$over) {
+                $cut = min(max(0.0, $over), $row['to_be_procured']);
+                if ($cut > 0.00001) {
+                    $over -= $cut;
+                    $row['to_be_procured'] -= $cut;
+                    $row['amount'] = $row['rate_appx'] !== null ? $row['to_be_procured'] * $row['rate_appx'] : 0.0;
+                }
+
+                return $row;
+            })->reverse()->values();
         }
 
-        return $rows;
+        // The extra month groups of an adjusted item follow each section's own part.
+        return $rows->map(fn (array $row) => array_merge($row, [
+            'adjustment_qty' => $item['adjustment_qty'] === null ? null : $row['to_be_procured'],
+        ]));
     }
 
     /**
@@ -611,7 +631,13 @@ class MonthlyRequisitionReportService
         // Recomputed from the combined quantity against ONE stock
         // figure — not the sum of the per-requisition shortfalls, which
         // would each have subtracted that same stock again.
-        $toBeProcured = $this->requisitions->toBeProcured($qty, $stock, $latest['safety_stock'] ?? null);
+        $calculated = $this->requisitions->toBeProcured($qty, $stock, $latest['safety_stock'] ?? null);
+
+        // The Store's Adj. Qty, carried as what it added to or took off its own
+        // line's figure: one adjusted line alone reads exactly its Adj. Qty.
+        $adjusted = $ordered->filter(fn (array $row) => $row['adjustment_qty'] !== null);
+        $toBeProcured = $adjusted->isEmpty() ? $calculated : max(0.0, $calculated
+            + (float) $adjusted->sum(fn (array $row) => $row['adjustment_qty'] - $row['calculated_procure']));
 
         $rate = $newestFirst->pluck('rate_appx')->first(fn ($value) => $value !== null)
             ?? $newestFirst->pluck('last_purchase_rate')->first(fn ($value) => $value !== null);
@@ -621,6 +647,8 @@ class MonthlyRequisitionReportService
             'first_date' => $ordered->first()['requisition_date']?->timestamp,
             'qty_requested' => $qty,
             'to_be_procured' => $toBeProcured,
+            'calculated_procure' => $calculated,
+            'adjustment_qty' => $adjusted->isEmpty() ? null : $toBeProcured,
             'rate_appx' => $rate,
             'amount' => $rate !== null ? $toBeProcured * $rate : 0.0,
 

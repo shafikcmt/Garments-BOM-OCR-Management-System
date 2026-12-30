@@ -14,6 +14,10 @@
     App\Support\PlanningQty) per month in $planningMonths (2 and 3 by default),
     shown to the Store only.
 
+    $withAdjustment (a Final Requisition, for the Store): an Adj. Qty column after
+    To Be Procured Qty. It holds the quantity to buy, the calculated one until
+    the Store changes it, and the Amount is Adj. Qty x Rate.
+
     $withCategory (the Final Requisition) adds a Category column after Type
     and groups the rows by category — largest spend first, the order of the
     Category Summary — each group closed by a highlighted "Category Sum" row.
@@ -24,7 +28,8 @@
     $individualLayout = $individualLayout ?? false;
     $sectionTotal = $rows->sum('amount');
     $planningMonths = $individualLayout ? [] : ($planningMonths ?? \App\Support\PlanningMonths::DEFAULT);
-    $columns = 17 + 3 * count($planningMonths) + ($withCategory ? 1 : 0);
+    $adjust = ($withAdjustment ?? false) ? 1 : 0;
+    $columns = 17 + $adjust + 3 * count($planningMonths) + ($withCategory ? 1 : 0);
 
     // Planning value of a set of rows, for N months (rows that hide it count 0).
     $planValue = fn ($set, int $months) => $set->sum(fn ($r) => \App\Support\PlanningQty::forRow($r, $months)['value'] ?? 0);
@@ -43,6 +48,7 @@
                 'sum' => $category,
                 'qty' => $group->sum('qty_requested'),
                 'tbp' => $group->sum('to_be_procured'),
+                'calculated' => $group->sum('calculated_procure'),
                 'amount' => $group->sum('amount'),
                 'plans' => array_map(fn (int $m) => $planValue($group, $m), $planningMonths),
             ];
@@ -65,7 +71,8 @@
     $widths = [];
     $shrink = 1;
     if (! $forExcel) {
-        $spare = ($withCategory ? 0 : 5.2) + 11.7 * (2 - count($planningMonths));
+        $spare = ($withCategory ? 0 : 5.2) + 11.7 * (2 - count($planningMonths)) - 2.9 * $adjust;
+        $adjCol = $adjust ? [2.9] : [];
         $shrink = 100 / max(100, 100 - min(0, $spare));
         $spare = max(0, $spare);
         $widths = array_merge(
@@ -74,7 +81,7 @@
             [4.8 + $spare * 0.1],                                     // User Dept.
             [4, 2.9, 2.9, 4.7],                                       // Requested, Stock, Safety, Consumption
             [2.9, 3.7, 5.1],                                          // Last purchase: Qty, Rate, Date
-            [2.9, 3.7, 5.1],                                          // To be procured: Qty, Rate, Amount
+            [2.9, ...$adjCol, 3.7, 5.1],                              // To be procured: Qty, (Adj. Qty), Rate, Amount
             array_merge(...array_fill(0, count($planningMonths), [2.9, 3.7, 5.1])), // each planning group: Qty, Rate, Value
             [3.9 + $spare * 0.25],                                    // Remarks
         );
@@ -109,7 +116,7 @@
             <th colspan="4">Stock Details</th>
             <th colspan="3">Last Purchase Details</th>
             {{-- On a Monthly sheet the stock-based figure is the first horizon. --}}
-            <th colspan="3">{{ $individualLayout ? 'To Be Procured' : 'To Be Procured for 1 month' }}</th>
+            <th colspan="{{ 3 + $adjust }}">{{ $individualLayout ? 'To Be Procured' : 'To Be Procured for 1 month' }}</th>
             @foreach($planningMonths as $months)
                 <th colspan="3">To Be Procured for {{ $months }} months</th>
             @endforeach
@@ -126,6 +133,7 @@
             <th class="num">Approx Rate</th>
             <th class="num">Date</th>
             <th class="num">Qty</th>
+            @if($adjust)<th class="num">Adj. Qty</th>@endif
             <th class="num">Rate Appx.</th>
             <th class="num">Amount</th>
             @foreach($planningMonths as $months)
@@ -143,6 +151,7 @@
                     <td colspan="7" class="total-label">Category Sum: {{ $entry['sum'] }}</td>
                     <td class="num">{{ $qty($entry['qty']) }}</td>
                     <td colspan="6"></td>
+                    @if($adjust)<td class="num">{{ $qty($entry['calculated']) }}</td>@endif
                     <td class="num">{{ $qty($entry['tbp']) }}</td>
                     <td></td>
                     <td class="num">{{ $money($entry['amount']) }}</td>
@@ -181,6 +190,7 @@
                 <td class="num">{{ $money($row['last_purchase_rate']) }}</td>
                 <td class="num nowrap">{{ $date($row['last_purchase_date']) }}</td>
 
+                @if($adjust)<td class="num">{{ $qty($row['calculated_procure']) }}</td>@endif
                 <td class="num">{{ $qty($row['to_be_procured']) }}</td>
                 <td class="num">{{ $money($row['rate_appx']) }}</td>
                 <td class="num">{{ $money($row['amount']) }}</td>
@@ -203,7 +213,7 @@
             {{-- "Total-" with the Amount sum, exactly where the reference
                  workbook puts it (column P). --}}
             <tr class="total">
-                <td colspan="{{ $withCategory ? 16 : 15 }}" class="total-label">Total-</td>
+                <td colspan="{{ ($withCategory ? 16 : 15) + $adjust }}" class="total-label">Total-</td>
                 <td class="num">{{ $money($sectionTotal) }}</td>
                 {{-- The value of each planning horizon, one under its own Value column. --}}
                 @foreach($planningMonths as $months)

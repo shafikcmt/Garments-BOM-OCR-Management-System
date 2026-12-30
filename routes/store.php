@@ -519,6 +519,9 @@ Route::prefix('store')
                 ->name('requisitions.stage-add-items');
             Route::post('/requisitions/{requisition}/planning-months', [PurchaseRequisitionController::class, 'planningMonths'])
                 ->name('requisitions.planning-months');
+            // Adj. Qty on a Final Requisition; who may is RequisitionWorkflow::mayAdjust().
+            Route::post('/requisitions/{requisition}/adjustments', [PurchaseRequisitionController::class, 'adjustments'])
+                ->name('requisitions.adjustments');
             Route::post('/requisitions/{requisition}/cancel', [PurchaseRequisitionController::class, 'cancel'])
                 ->name('requisitions.cancel');
 

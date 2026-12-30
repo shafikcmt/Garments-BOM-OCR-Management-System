@@ -1412,17 +1412,37 @@ On a phone, these buttons are at the end of the form.
 
 **Choosing the months of To Be Procured (Store).** A Monthly sheet shows **To Be Procured for 1 month** and, beside it, the extra months you choose. Until you choose, they are 2 and 3 months.
 
-1. Press the **Months** button. It is on **Review Before Merge** (beside **Create Final Requisition**), on the page of a Monthly or Final requisition (above the items) and on the **Monthly Report** (beside **Month**).
+1. Press the **Months** button. It is on **Review Before Merge** (above the items), on the page of a Monthly or Final requisition (above the items) and on the **Monthly Report** (beside **Month**).
 2. Press the months you want, from 2 to 12, up to four. Press a month again to take it out. 1 month always shows, because it is the quantity to buy.
 3. On the Monthly Report press **Show**. On a requisition press **Save**. On Review Before Merge the choice is saved when you create the Final Requisition.
 
 The PDF and Excel follow your choice. With three or four extra months the PDF text is a little smaller, so the sheet still fits on A4. The Monthly Report and Review Before Merge remember your last choice in your browser. The months of a requisition can be changed until it is approved; after that they stay as approved. Older requisitions keep 2 and 3 months. On the screen the items table fills the page for any number of months; with more months than the page can hold, scroll it sideways.
 
+**Adj. Qty: buy more or less than calculated (Final Requisition, Store only).** **To Be Procured for 1 month** has an **Adj. Qty** column beside the calculated **Qty**. It starts with the calculated quantity. Change it and the **Amount** follows: Amount = Adj. Qty x Rate. The extra months of that item follow too: **Qty for 2 months = Adj. Qty x 2**, for 3 months x 3, and so on. Example: Adj. Qty 300 at rate 396 gives 118,800 for 1 month, 600 pieces and 237,600 for 2 months, 900 pieces and 356,400 for 3 months.
+
+*While merging:*
+
+1. Open **Purchase Requisition > Requisition Approvals > Ready to Merge**, tick the requisitions and press **Merge into Final Requisition**. The **Review Before Merge** page opens.
+2. In **Adj. Qty**, type the quantity you want to buy: lower, higher, or 0 to buy nothing. A changed box turns yellow, and the Amount and the Total change at once. Press **Enter** to go to the next item.
+3. Choose the **Months** you want to see. You type Adj. Qty once, for 1 month; the extra months are worked out from it.
+4. Clear a box to go back to the calculated quantity. **Reset** does this for every item.
+5. Press **Create Final Requisition**.
+
+*After merging:* open the Final Requisition, change **Adj. Qty** in the items table and press **Save Adj. Qty**. The Store team can do this until the requisition is submitted. After that the approver it is waiting for, for example the **Store Head**, can do it at their step and must write a reason. Every change is kept in the **History** with the old and new quantity.
+
+- An item whose Adj. Qty you did not change keeps the usual planning quantity for the extra months (last month's consumption plus 10%).
+- **Qty Requested** is never changed, so you can always see what the sections asked for.
+- Purchasing, the PO, the Category Summary and the Monthly Report use the Adj. Qty. The PDF and Excel of the Final Requisition print both quantities.
+- If the **Qty Requested** of an item is changed later, its Adj. Qty is cleared and calculated again. Check it once more.
+- Only the Store side sees Adj. Qty. Other approvers see Qty Requested and its amount, as before.
+- It is on Final Requisitions merged from this update on. Older ones stay as they were.
+- **Final qty** and **Needed qty** are no longer on Review Before Merge; Adj. Qty takes their place.
+
 **To Be Procured for 2 months, 3 months and more (Monthly sheets, Store only).** On a **Monthly** requisition, the **Final Requisition** and the **Monthly Report** (screen, PDF and Excel) the two old blocks **Store Acknowledgement on GRN** and **Accounts Acknowledgement on Pmt** are replaced by planning groups, one for each extra month you choose (2 and 3 to begin with), each with **Qty**, **Rate** and **Value**:
 - **Qty** = Consumption (Last Month) x the number of months, plus 10%, rounded to a whole number. Example: consumption 4 gives 9 for 2 months (8.8) and 13 for 3 months (13.2).
 - **Rate** is the **Rate Appx.** of the line, or its last purchase rate when none is set. **Value** = Qty x Rate.
 - The **Total** row (and each **Category Sum**) shows the value of each group on its own.
-- It is for planning only. **To Be Procured** and purchasing are not changed. Because 1 month comes from the quantity requested and the other groups from last month's consumption, a longer period can show a smaller quantity than 1 month. Only the Store sees these figures; for everyone else the cells are empty.
+- The extra month groups are for planning only. Purchasing follows **To Be Procured for 1 month**. Because 1 month comes from the quantity requested and the other groups from last month's consumption, a longer period can show a smaller quantity than 1 month. Only the Store sees these figures; for everyone else the cells are empty.
 - An **Individual** requisition has neither the planning groups nor the acknowledgement blocks: its table is shorter by those four columns.
 
 **Formulas in the Excel download.** The Excel of a requisition (single sheet, Final Requisition and Monthly Report) shows how each figure is worked out: click a cell and read its formula. **To Be Procured** (for 1 month on a Monthly sheet) = Requested - Stock in Hand + Safety Stock (no Safety Stock on an Individual sheet), never below 0; **Amount** = To Be Procured x Rate Appx.; **Qty for 2 or more months** = Consumption (Last Month) x the number of months, plus 10%, rounded; **Rate** = Rate Appx., else the last purchase rate; **Value** = Qty x Rate; **Category Sum** and **Total** add the lines. Change a quantity in Excel and the rest follows. The first group on a Monthly sheet is headed **To Be Procured for 1 month**. (On a Section-wise tab, To Be Procured stays a plain figure because the stock there is shared out between sections.) Figures the Store alone sees are empty for everyone else, so no formula gives the stock away.

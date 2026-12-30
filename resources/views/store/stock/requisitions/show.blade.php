@@ -23,6 +23,9 @@
 
     // To Be Procured and Amount are worked out from the Store's stock: a viewer
     // who may not see stock gets the requested quantity and its amount instead.
+    $showAdjustment = $showAdjustment ?? false;
+    $canAdjust = $canAdjust ?? false;
+    $adjustMonths = $showAdjustment ? $requisition->planningMonths() : [];
     $total = $requisition->items->sum(fn ($l) => $l->amountFor($showStockFigures));
 @endphp
 
@@ -288,7 +291,7 @@
         <div class="gx-stock-card-body">
             <div class="gx-stock-card-head">
                 <h5 class="mb-0">Items</h5>
-                <span class="text-muted small">Total Amount: <strong class="text-slate-900">{{ $money($total) }}</strong></span>
+                <span class="text-muted small">Total Amount: <strong class="text-slate-900" data-adj-total="1">{{ $money($total) }}</strong></span>
             </div>
 
             {{-- The planning groups are on the PDF and Excel; the Store picks which. --}}
@@ -302,9 +305,13 @@
 
             @include('store.stock.requisitions._line-tools')
 
+            @if($canAdjust)
+                @include('store.stock.requisitions._adjust-bar', ['requisition' => $requisition])
+            @endif
+
             <div class="gx-line-scroll">
                 <table class="table align-middle mb-0 gx-line-table">
-                    @include('store.stock.requisitions._line-cols', ['withCategory' => true, 'scale' => 1.12])
+                    @include('store.stock.requisitions._line-cols', ['withCategory' => true, 'scale' => 1.12, 'adjust' => $showAdjustment, 'groups' => count($adjustMonths)])
                     <thead>
                         <tr>
                             <th class="text-center" rowspan="2" style="width:44px;">SL</th>
@@ -319,7 +326,14 @@
                             @php($showStockFigures = $showStockFigures ?? false)
                             <th colspan="4" class="text-center gx-line-group">Stock Details</th>
                             <th colspan="3" class="text-center gx-line-group">Last Purchase Details</th>
-                            <th colspan="3" class="text-center gx-line-group">To Be Procured</th>
+                            @if($showAdjustment)
+                                <th colspan="4" class="text-center gx-line-group">To Be Procured{{ $adjustMonths ? ' for 1 month' : '' }}</th>
+                                @foreach($adjustMonths as $months)
+                                    <th colspan="3" class="text-center gx-line-group">To Be Procured for {{ $months }} months</th>
+                                @endforeach
+                            @else
+                                <th colspan="3" class="text-center gx-line-group">To Be Procured</th>
+                            @endif
                             <th rowspan="2" style="min-width:120px;">Remarks</th>
                         </tr>
                         <tr>
@@ -331,8 +345,14 @@
                             <th class="text-end">Rate</th>
                             <th class="text-end gx-line-date">Date</th>
                             <th class="text-end">Qty</th>
+                            @if($showAdjustment)<th class="text-end">Adj. Qty</th>@endif
                             <th class="text-end">Rate Appx.</th>
                             <th class="text-end">Amount</th>
+                            @foreach($adjustMonths as $months)
+                                <th class="text-end">Qty</th>
+                                <th class="text-end">Rate</th>
+                                <th class="text-end">Value</th>
+                            @endforeach
                         </tr>
                     </thead>
                     <tbody>
@@ -347,9 +367,14 @@
                                     <td colspan="8" class="text-end">Category Sum: {{ $entry['sum'] }}</td>
                                     <td class="text-end">{{ $qty($entry['qty']) }}</td>
                                     <td colspan="6"></td>
-                                    <td class="text-end">{{ $qty($entry['tbp']) }}</td>
+                                    @if($showAdjustment)<td class="text-end">{{ $qty($entry['calculated']) }}</td>@endif
+                                    <td class="text-end" @if($showAdjustment) data-adj-sum-qty="1" @endif>{{ $qty($entry['tbp']) }}</td>
                                     <td></td>
-                                    <td class="text-end">{{ $money($entry['amount']) }}</td>
+                                    <td class="text-end" @if($showAdjustment) data-adj-sum="1" @endif>{{ $money($entry['amount']) }}</td>
+                                    @foreach($adjustMonths as $months)
+                                        <td colspan="2"></td>
+                                        <td class="text-end" data-adj-sum="{{ $months }}">{{ $money($entry['lines']->sum(fn ($l) => $l->planFor($months)['value'] ?? 0)) }}</td>
+                                    @endforeach
                                     <td></td>
                                 </tr>
                                 @continue
@@ -404,9 +429,20 @@
                                 <td class="text-end">{{ $money($line->last_purchase_rate_snapshot) }}</td>
                                 <td class="text-end small gx-line-date">{{ $date($line->last_purchase_date_snapshot) }}</td>
 
-                                <td class="text-end fw-bold">{{ $qty($line->procureQtyFor($showStockFigures)) }}</td>
+                                @if($showAdjustment)
+                                    <td class="text-end">{{ $qty($line->calculatedProcureQty()) }}</td>
+                                    @include('store.stock.requisitions._adjust-cell', ['calculated' => $line->calculatedProcureQty(), 'value' => $line->to_be_procured_qty, 'rate' => $line->rate_appx, 'editable' => $canAdjust && ! $notApproved])
+                                @else
+                                    <td class="text-end fw-bold">{{ $qty($line->procureQtyFor($showStockFigures)) }}</td>
+                                @endif
                                 <td class="text-end">{{ $money($line->rate_appx) }}</td>
-                                <td class="text-end fw-semibold">{{ $money($line->amountFor($showStockFigures)) }}</td>
+                                <td class="text-end fw-semibold" @if($showAdjustment) data-adj-amount="1" @endif>{{ $money($line->amountFor($showStockFigures)) }}</td>
+                                @foreach($adjustMonths as $months)
+                                    @php($plan = $line->planFor($months))
+                                    <td class="text-end" data-adj-plan="{{ $months }}" data-formula="{{ \App\Support\PlanningQty::qty($line->consumption_last_month_snapshot === null ? null : (float) $line->consumption_last_month_snapshot, $months) }}">{{ $qty($plan['qty'] ?? null) }}</td>
+                                    <td class="text-end">{{ $money($line->rate_appx ?? $line->last_purchase_rate_snapshot) }}</td>
+                                    <td class="text-end fw-semibold" data-adj-amount="{{ $months }}" data-rate="{{ (float) ($line->rate_appx ?? $line->last_purchase_rate_snapshot) }}">{{ $plan ? $money($plan['value']) : '—' }}</td>
+                                @endforeach
 
                                 <td class="small text-muted">{{ $line->remarks ?: '—' }}</td>
                             </tr>
@@ -414,8 +450,12 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="17" class="text-end gx-stock-total-label">Total-</td>
-                            <td class="text-end fw-bold">{{ $money($total) }}</td>
+                            <td colspan="{{ $showAdjustment ? 18 : 17 }}" class="text-end gx-stock-total-label">Total-</td>
+                            <td class="text-end fw-bold" data-adj-total="1">{{ $money($total) }}</td>
+                            @foreach($adjustMonths as $months)
+                                <td colspan="2"></td>
+                                <td class="text-end fw-bold" data-adj-total="{{ $months }}">{{ $money($requisition->items->sum(fn ($l) => $l->planFor($months)['value'] ?? 0)) }}</td>
+                            @endforeach
                             <td></td>
                         </tr>
                     </tfoot>

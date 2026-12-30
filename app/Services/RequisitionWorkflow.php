@@ -1064,6 +1064,76 @@ class RequisitionWorkflow
     }
 
     /**
+     * Who may set Adj. Qty on a Final Requisition: the Store team while it is a
+     * draft (or sent back), then the approver it waits for, at their stage. The
+     * Store side only, since the figures are worked out from its stock.
+     */
+    public function mayAdjust(PurchaseRequisition $requisition, ?User $user): bool
+    {
+        if (! $requisition->showsAdjustmentTo($user)) {
+            return false;
+        }
+
+        return $requisition->isEditable()
+            ? PurchaseRequisition::canMerge($user)
+            : $this->canAct($requisition, $user);
+    }
+
+    /**
+     * Save the Store's Adj. Qty figures: the quantity to buy. A blank, or the
+     * calculated figure itself, clears the adjustment. The Amount and the extra
+     * month groups (PlanningQty) follow. Recorded in the history. The caller
+     * holds the row lock and has checked mayAdjust().
+     *
+     * @param  array<int|string, int|string|null>  $adjustments  line id => quantity; only what is sent changes
+     * @return int how many quantities changed
+     */
+    public function adjustQuantities(PurchaseRequisition $requisition, array $adjustments, ?string $reason): int
+    {
+        $lines = $requisition->items()->with('stockItem')->get()->keyBy('id');
+        $diff = [];
+
+        foreach ($adjustments as $id => $qty) {
+            $line = $lines->get((int) $id);
+
+            if ($line === null) {
+                throw ValidationException::withMessages(['adjustments' => 'A line on this form is not on the requisition. Reload the page and try again.']);
+            }
+
+            if ((float) $line->qty_requested <= 0) {
+                throw ValidationException::withMessages(['adjustments' => $line->displayName().' was not approved, so it cannot be adjusted.']);
+            }
+
+            $old = (float) $line->to_be_procured_qty;
+            $calculated = $line->calculatedProcureQty();
+            $new = ($qty === null || $qty === '') ? $calculated : (float) $qty;
+
+            $line->adjustment_qty = abs($new - $calculated) < 0.00005 ? null : $new;
+            $line->to_be_procured_qty = $new;
+            $line->amount = $line->rate_appx !== null ? $new * (float) $line->rate_appx : 0;
+
+            if (abs($new - $old) > 0.00005) {
+                $diff[] = ['item' => $line->displayName(), 'change' => 'changed', 'old_qty' => $old, 'new_qty' => $new];
+            }
+
+            $line->save();
+        }
+
+        if ($diff !== []) {
+            $stage = $requisition->isEditable() ? null : $this->currentStage($requisition);
+
+            $this->history->record($requisition, PurchaseRequisitionAction::QTY_CHANGED, [
+                'stage' => $stage ? $this->historyStage($stage, $requisition) : PurchaseRequisitionAction::STAGE_RAISER,
+                'from' => $requisition->status,
+                'comment' => trim('Adj. Qty changed. '.$reason),
+                'meta' => ['stage_sequence' => $stage?->sequence, 'stage_label' => $stage?->displayLabel(), 'lines' => $diff],
+            ]);
+        }
+
+        return count($diff);
+    }
+
+    /**
      * The approver the sheet waits for changes line quantities at their stage
      * (Step 3d) — up or down, 0 meaning "not approved", with ONE reason for
      * the save. Only quantities: no line is added, removed or re-pointed; a
@@ -1117,6 +1187,9 @@ class RequisitionWorkflow
             $line->update([
                 'qty_requested' => $qty,
                 'to_be_procured_qty' => $toBeProcured,
+                // An Adj. Qty was set against the old quantity: it is cleared,
+                // so a lowered or refused line is not still bought in full.
+                'adjustment_qty' => null,
                 'amount' => $line->rate_appx !== null ? $toBeProcured * (float) $line->rate_appx : 0,
             ]);
 

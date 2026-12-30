@@ -10,6 +10,9 @@ namespace App\Support;
  *   Qty   = round(Consumption (Last Month) x months x 1.10)
  *   Rate  = Rate Appx., else the last purchase rate
  *   Value = Qty x Rate
+ *
+ * An item whose To Be Procured the Store adjusted (Adj. Qty, on a Final
+ * Requisition) follows that instead: Qty = Adj. Qty x months (owner, 2026-12-30).
  */
 class PlanningQty
 {
@@ -41,8 +44,9 @@ class PlanningQty
             return null;
         }
 
+        $adjustment = $row['adjustment_qty'] ?? null;
         $consumption = ($row['consumption_last_month'] ?? null) === null ? null : (float) $row['consumption_last_month'];
-        $qty = self::qty($consumption, $months);
+        $qty = $adjustment !== null ? (float) $adjustment * $months : self::qty($consumption, $months);
 
         if ($qty === null) {
             return null;

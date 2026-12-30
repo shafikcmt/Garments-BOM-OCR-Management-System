@@ -899,13 +899,17 @@ class PurchaseRequisitionController extends Controller
         abort_unless(PurchaseRequisition::canMerge($request->user()), 403,
             'Only the Store team can merge requisitions into a final requisition.');
 
+        // One JSON field, as on the entry form: see readCompactLines().
+        $this->readJsonField($request, 'lines_json', 'lines');
+
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer', 'distinct'],
             'lines' => ['nullable', 'array'],
             'lines.*.include' => ['nullable', 'in:0,1'],
             'lines.*.qty' => ['nullable', 'numeric', 'min:0'],
-        ] + PlanningMonths::rules(), PlanningMonths::messages() + [
+            'lines.*.adjustment' => self::ADJUSTMENT_RULE,
+        ] + PlanningMonths::rules(), PlanningMonths::messages() + self::adjustmentMessages('lines.*.adjustment') + [
             'ids.required' => 'Select at least one received requisition to merge.',
             'ids.min' => 'Select at least one received requisition to merge.',
         ]);
@@ -941,8 +945,10 @@ class PurchaseRequisitionController extends Controller
 
             // The Store's own choices from the review screen: an item hidden,
             // or its quantity changed. Nothing is hidden by stock on its own.
+            $adjustments = [];
             if (is_array($request->input('lines'))) {
                 $lines = $this->applyMergeChoices($lines, $request->input('lines'));
+                $adjustments = $request->input('lines');
             }
 
             if ($lines === []) {
@@ -959,10 +965,11 @@ class PurchaseRequisitionController extends Controller
                 'status' => PurchaseRequisition::STATUS_DRAFT,
                 'remarks' => 'Merged from '.$sources->pluck('requisition_no')->implode(', ').'.',
                 'planning_months' => isset($data['months']) ? PlanningMonths::clean($data['months']) : null,
+                'uses_adjustment' => true,
                 'created_by' => $user->id,
             ]);
 
-            $this->syncItems($final, $lines, $date);
+            $this->syncItems($final, $lines, $date, false, $adjustments);
 
             foreach ($sources as $source) {
                 $source->forceFill([
@@ -1223,6 +1230,14 @@ class PurchaseRequisitionController extends Controller
                 'requested' => $requested,
                 'stock' => $stock,
                 'needed' => $needed,
+                // As syncItems() will save it, and as PlanningQty reads it.
+                'rate' => ($line['rate_appx'] ?? null) !== null && $line['rate_appx'] !== ''
+                    ? (float) $line['rate_appx']
+                    : ($line['stock_item_id'] ? ($snapshots[$line['stock_item_id']]['last_purchase_rate'] ?? null) : null),
+                // Months => calculated planning quantity, for whichever months are ticked.
+                'plans' => collect(range(PlanningMonths::MIN, PlanningMonths::MAX))->mapWithKeys(fn (int $m) => [$m => \App\Support\PlanningQty::qty(
+                    $line['stock_item_id'] ? ($snapshots[$line['stock_item_id']]['consumption_last_month'] ?? null) : null, $m
+                )])->all(),
                 'covered' => $stock !== null && $stock >= $requested,
                 'partial' => $stock !== null && $stock > 0 && $stock < $requested,
             ];
@@ -1568,6 +1583,8 @@ class PurchaseRequisitionController extends Controller
             // person the sheet waits for, at their stage).
             'originalQty' => $this->workflow->originalQuantities($requisition),
             'canChangeQty' => $this->workflow->canAct($requisition, $user),
+            'showAdjustment' => $requisition->showsAdjustmentTo($user),
+            'canAdjust' => $this->workflow->mayAdjust($requisition, $user),
             // The head the sheet waits for may also add items; the picker lists the Item Master.
             'canAddItems' => $this->workflow->canAddItems($requisition, $user) || $this->storeMayCorrect($requisition, $user),
             'addableItems' => ($this->workflow->canAddItems($requisition, $user) || $this->storeMayCorrect($requisition, $user))
@@ -1603,6 +1620,51 @@ class PurchaseRequisitionController extends Controller
         PlanningMonths::remember($months);
 
         return back()->with('success', 'The PDF and Excel now show To Be Procured for '.PlanningMonths::label($months).' month'.($months ? 's' : '').'.');
+    }
+
+    /** Adj. Qty is a whole figure, as To Be Procured is. Blank: use the calculated one. */
+    private const ADJUSTMENT_RULE = ['nullable', 'integer', 'min:0', 'max:9999999999'];
+
+    /** @return array<string, string> */
+    private static function adjustmentMessages(string $field): array
+    {
+        return [
+            $field.'.integer' => 'Adj. Qty must be a whole number.',
+            $field.'.min' => 'Adj. Qty cannot be below 0.',
+            $field.'.max' => 'Adj. Qty is too large.',
+        ];
+    }
+
+    /** Save the Adj. Qty figures typed on a Final Requisition's items table. */
+    public function adjustments(Request $request, PurchaseRequisition $requisition)
+    {
+        $this->authorizeVisible($requisition);
+        $user = $request->user();
+        abort_unless($this->workflow->mayAdjust($requisition, $user), 403,
+            'Adj. Qty is changed by the Store team before the requisition is submitted, then by the approver it waits for.');
+
+        $this->readJsonField($request, 'adjustments_json', 'adjustments');
+
+        $data = $request->validate([
+            'adjustments' => ['required', 'array'],
+            'adjustments.*' => self::ADJUSTMENT_RULE,
+            'adjustment_reason' => [$requisition->isEditable() ? 'nullable' : 'required', 'string', 'max:1000'],
+        ], self::adjustmentMessages('adjustments.*') + [
+            'adjustments.required' => 'No Adj. Qty was changed.',
+            'adjustment_reason.required' => 'Give a reason for the change.',
+        ]);
+
+        $count = DB::transaction(function () use ($requisition, $user, $data) {
+            $locked = $this->lockRequisition($requisition);
+            abort_unless($this->workflow->mayAdjust($locked, $user), 422,
+                'This requisition has already moved on. Reload the page to see where it is now.');
+
+            return $this->workflow->adjustQuantities($locked, $data['adjustments'], $data['adjustment_reason'] ?? null);
+        });
+
+        return back()->with('success', $count === 0
+            ? 'No Adj. Qty was changed.'
+            : $count.' Adj. Qty figure'.($count === 1 ? '' : 's').' saved on '.$requisition->requisition_no.'. The amounts follow.');
     }
 
     /**
@@ -2359,6 +2421,16 @@ class PurchaseRequisitionController extends Controller
         }
     }
 
+    /** Unpack one JSON field into an array input, for the same max_input_vars reason. */
+    private function readJsonField(Request $request, string $field, string $into): void
+    {
+        $value = is_string($request->input($field)) ? json_decode($request->input($field), true) : null;
+
+        if (is_array($value)) {
+            $request->merge([$into => $value]);
+        }
+    }
+
     private function dropBlankLines(Request $request): void
     {
         $items = $request->input('items');
@@ -2412,8 +2484,9 @@ class PurchaseRequisitionController extends Controller
      * has to be what the server can vouch for on the requisition date.
      *
      * @param  array<int, array<string, mixed>>  $lines
+     * @param  array<string, array{adjustment?: mixed}>  $adjustments  the merge review's Adj. Qty figures, by lineKey()
      */
-    private function syncItems(PurchaseRequisition $requisition, array $lines, Carbon $on, bool $onlyAdd = false): void
+    private function syncItems(PurchaseRequisition $requisition, array $lines, Carbon $on, bool $onlyAdd = false, array $adjustments = []): void
     {
         // The form may carry a line per department; the DOCUMENT carries a line
         // per item, the way the company's requisition workbook has always been
@@ -2504,6 +2577,25 @@ class PurchaseRequisitionController extends Controller
 
             $posted = $existing->get((int) ($line['id'] ?? 0));
             $match = ($posted && $sameItem($posted)) ? $posted : $existing->first($sameItem);
+
+            if ($requisition->uses_adjustment) {
+                $sent = $adjustments[$this->requisitions->lineKey($line)] ?? null;
+                $adjustment = null;
+
+                if (isset($sent['adjustment']) && $sent['adjustment'] !== '') {
+                    $adjustment = (float) $sent['adjustment'];
+                } elseif ($match && abs((float) $match->qty_requested - $qty) < 0.00005) {
+                    // Saved again with the same quantity: its Adj. Qty stands.
+                    // A changed quantity starts from the calculated figure.
+                    $adjustment = $match->adjustment_qty === null ? null : (float) $match->adjustment_qty;
+                }
+
+                $attributes['adjustment_qty'] = $adjustment;
+                if ($adjustment !== null) {
+                    $attributes['to_be_procured_qty'] = $adjustment;
+                    $attributes['amount'] = $rate !== null ? $adjustment * $rate : 0;
+                }
+            }
 
             if ($match) {
                 $match->update($attributes);
