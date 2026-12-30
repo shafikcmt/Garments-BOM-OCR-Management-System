@@ -94,6 +94,36 @@
 </tr></table>
 </td></tr>
 
+{{-- Who is responsible: the result of the lines of each PM, two cards in a row --}}
+@if(count($cards['people']))
+<tr><td style="padding:16px 26px 0;"><div style="{{ $h }}">Responsible Persons ({{ $o['range_label'] }})</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+@foreach(array_chunk($cards['people'], 2) as $row)
+<tr>
+    @foreach($row as $i => $x)
+        @php [$c1, $c2, $c3] = $tc($x['tone']); @endphp
+        <td width="50%" valign="top" style="padding:{{ $i ? '0 0 10px 5px' : '0 5px 10px 0' }};">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e8f4;border-left:4px solid {{ $c1 }};border-radius:8px;border-collapse:separate;"><tr><td style="padding:10px 12px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+                    <td width="42" valign="middle"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="34" height="34" align="center" valign="middle" style="width:34px;height:34px;background:#0f1b4d;border-radius:17px;color:#ffffff;font-size:15px;font-weight:bold;">{{ mb_strtoupper(mb_substr($x['pm'], 0, 1)) }}</td></tr></table></td>
+                    <td valign="middle"><div style="font-size:15px;font-weight:bold;color:#0f1b4d;">{{ $x['pm'] }} <span style="font-size:11px;font-weight:normal;color:#5d6a89;">PM</span></div>@if($x['head'])<div style="font-size:12px;color:#5d6a89;">Head: {{ $x['head'] }}</div>@endif</td>
+                    <td align="right" valign="middle" style="white-space:nowrap;"><span style="font-size:11px;font-weight:bold;color:#1f4fa3;background:#eaf0fb;padding:3px 8px;border-radius:6px;">{{ $x['range'] }}</span></td>
+                </tr></table>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;"><tr>
+                    <td style="font-size:20px;font-weight:bold;color:{{ $c2 }};">{{ $x['pct'] }} <span style="font-size:11px;font-weight:normal;color:#5d6a89;">{{ $x['output'] }} of {{ $x['plan'] }}</span></td>
+                    <td align="right"><span style="font-size:10px;font-weight:bold;color:{{ $c2 }};background:{{ $c3 }};padding:2px 7px;border-radius:9px;">{{ $x['status'] }}</span></td>
+                </tr></table>
+                <div style="margin:6px 0;">{!! $bar($x['bar'], $c1) !!}</div>
+                <div style="font-size:11px;color:#5d6a89;">Efficiency <b style="color:#0f1b4d;">{{ $x['eff'] }}</b> &nbsp;·&nbsp; Zero days <b style="color:#0f1b4d;">{{ $x['zero'] }}</b> &nbsp;·&nbsp; {{ \Carbon\Carbon::parse($s['date'])->format('j M') }} <b style="color:{{ $tc($x['last_tone'])[1] }};">{{ $x['last_pct'] }}</b></div>
+            </td></tr></table>
+        </td>
+    @endforeach
+    @if(count($row) === 1)<td width="50%"></td>@endif
+</tr>
+@endforeach
+</table></td></tr>
+@endif
+
 <tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Daily Sewing Output, pcs</div><div style="{{ $say }}">{{ $says['output'] }}</div>
 {!! $columns(collect($o['daily'])->map(fn ($r) => [(int) substr($r['date'], 8), $r['output'], $tc(\App\Services\ProductionOverviewService::status($r['pct'])[1])[0]]), (float) collect($o['daily'])->max('output')) !!}
 <div style="font-size:11px;color:#5d6a89;margin-top:4px;">Green: 95% of plan or more. Amber: 85–95%. Red: below 85%.</div></td></tr>
@@ -151,11 +181,11 @@
 
 @if(count($s['all_lines']))
 <tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Line-wise Production Today ({{ \Carbon\Carbon::parse($s['date'])->format('d M Y') }})</div>
-<table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Line</td><td>Style</td><td align="right">Plan</td><td align="right">Output</td><td align="right">%</td>@if($m['has_data'])<td>Zero-output reason</td>@endif</tr>
+<table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Line</td><td>PM</td><td>Style</td><td align="right">Plan</td><td align="right">Output</td><td align="right">%</td>@if($m['has_data'])<td>Zero-output reason</td>@endif</tr>
 @foreach($s['all_lines'] as $l)
-<tr><td style="{{ $td }}">{{ $ln($l['line']) }}</td><td style="{{ $td }}">{{ \Illuminate\Support\Str::limit($l['style'], 34) }}</td><td align="right" style="{{ $td }}">{{ $n($l['plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['output']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($l['pct']) }};">{{ $p($l['pct']) }}</td>@if($m['has_data'])<td style="{{ $td }}color:#5d6a89;">{{ $l['reason'] }}</td>@endif</tr>
+<tr><td style="{{ $td }}">{{ $ln($l['line']) }}</td><td style="{{ $td }}">{{ $l['pm'] ?? '—' }}</td><td style="{{ $td }}">{{ \Illuminate\Support\Str::limit($l['style'], 34) }}</td><td align="right" style="{{ $td }}">{{ $n($l['plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['output']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($l['pct']) }};">{{ $p($l['pct']) }}</td>@if($m['has_data'])<td style="{{ $td }}color:#5d6a89;">{{ $l['reason'] }}</td>@endif</tr>
 @endforeach
-<tr><td colspan="2" style="font-weight:bold;">Total</td><td align="right" style="font-weight:bold;">{{ $n($t['dpr_plan']) }}</td><td align="right" style="font-weight:bold;">{{ $n($t['output']) }}</td><td align="right" style="font-weight:bold;">{{ $p($t['pct']) }}</td>@if($m['has_data'])<td></td>@endif</tr>
+<tr><td colspan="3" style="font-weight:bold;">Total</td><td align="right" style="font-weight:bold;">{{ $n($t['dpr_plan']) }}</td><td align="right" style="font-weight:bold;">{{ $n($t['output']) }}</td><td align="right" style="font-weight:bold;">{{ $p($t['pct']) }}</td>@if($m['has_data'])<td></td>@endif</tr>
 </table></td></tr>
 @endif
 
@@ -170,9 +200,9 @@
 
 @if($has && count($o['lines']))
 <tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Line-wise Production This Month ({{ $o['range_label'] }})</div>
-<table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Line</td><td align="right">Plan</td><td align="right">Output</td><td align="right">%</td><td align="right">Run days</td><td align="right">Zero days</td><td align="right">Style chg.</td><td align="right">Avg / day</td><td align="right">Eff.</td></tr>
+<table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Line</td><td>PM</td><td align="right">Plan</td><td align="right">Output</td><td align="right">%</td><td align="right">Run days</td><td align="right">Zero days</td><td align="right">Style chg.</td><td align="right">Avg / day</td><td align="right">Eff.</td></tr>
 @foreach($o['lines'] as $l)
-<tr><td style="{{ $td }}">{{ $ln($l['line']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['output']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($l['pct']) }};">{{ $p($l['pct']) }}</td><td align="right" style="{{ $td }}">{{ $l['run'] }}</td><td align="right" style="{{ $td }}">{{ $l['zero'] }}</td><td align="right" style="{{ $td }}">{{ $l['changes'] }}</td><td align="right" style="{{ $td }}">{{ $n($l['avg']) }}</td><td align="right" style="{{ $td }}">{{ $p($l['eff']) }}</td></tr>
+<tr><td style="{{ $td }}">{{ $ln($l['line']) }}</td><td style="{{ $td }}">{{ $l['pm'] ?? '—' }}</td><td align="right" style="{{ $td }}">{{ $n($l['plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['output']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($l['pct']) }};">{{ $p($l['pct']) }}</td><td align="right" style="{{ $td }}">{{ $l['run'] }}</td><td align="right" style="{{ $td }}">{{ $l['zero'] }}</td><td align="right" style="{{ $td }}">{{ $l['changes'] }}</td><td align="right" style="{{ $td }}">{{ $n($l['avg']) }}</td><td align="right" style="{{ $td }}">{{ $p($l['eff']) }}</td></tr>
 @endforeach
 </table></td></tr>
 @endif

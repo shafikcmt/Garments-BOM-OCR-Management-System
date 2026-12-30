@@ -11,7 +11,7 @@
         ['production_reports.plan', 'Line Plan', 'calendar3', 'production_reports.line_plan.view'],
         ['production_reports.entry', 'Daily Entry', 'pencil-square', 'production_reports.dpr.view'],
         ['production_reports.upload', 'Upload Excel', 'upload', 'production_reports.upload.any'],
-        ['production_reports.mail.index', 'Mail Recipients', 'envelope-at', 'production_reports.mail.manage'],
+        ['production_reports.mail.index', 'Report Settings', 'sliders', 'production_reports.mail.manage'],
     ];
     if (! config('production.manual_entry')) {
         $items = array_filter($items, fn ($i) => $i[0] !== 'production_reports.entry');

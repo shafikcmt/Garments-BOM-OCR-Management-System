@@ -88,10 +88,27 @@
         @endforeach
     </tr></table>
 
+    @php $peopleRows = array_chunk($cards['people'], 4); $plotH = [340, 285, 185][count($peopleRows)]; @endphp
+    @foreach($peopleRows as $peopleRow)
+        <table class="row"><tr>
+            @foreach($peopleRow as $x)
+                @unless($loop->first)<td class="gap"></td>@endunless
+                <td width="24.1%"><div class="card" style="height:80px;padding:8px 11px">
+                    <table><tr><td><b style="font-size:13px">{{ $short($x['pm'], 14) }}</b> <span class="sub">PM</span></td><td class="r"><span class="pill" style="color:#1f4fa3;background:#eaf0fb;white-space:nowrap">{{ $x['range'] }}</span></td></tr></table>
+                    <div class="sub">@if($x['head'])Head: {{ $short($x['head'], 24) }}@else&nbsp;@endif</div>
+                    <table style="margin-top:2px"><tr><td><span class="v" style="font-size:15px;color:{{ $ink[$x['tone']] }}">{{ $x['pct'] }}</span> <span class="sub">{{ $x['output'] }} of {{ $x['plan'] }}</span></td><td class="r" style="vertical-align:middle">{!! $pill($x['status'], $x['tone']) !!}</td></tr></table>
+                    {!! $bar($x['bar'], $color[$x['tone']], 5) !!}
+                    <div class="sub" style="font-size:9.5px;white-space:nowrap">Efficiency <b>{{ $x['eff'] }}</b> · Zero days <b>{{ $x['zero'] }}</b> · {{ \Carbon\Carbon::parse($s['date'])->format('j M') }} <b style="color:{{ $ink[$x['last_tone']] }}">{{ $x['last_pct'] }}</b></div>
+                </div></td>
+            @endforeach
+            @for($i = count($peopleRow); $i < 4; $i++)<td class="gap"></td><td width="24.1%"></td>@endfor
+        </tr></table>
+    @endforeach
+
     <table><tr>
-        <td width="49.5%"><div class="card"><h2>Daily Sewing Output, pcs</h2><p class="say">{{ $says['output'] }}</p>{!! $legend($statusLegend + ['Plan (dashed)' => '#0f1b4d']) !!}{!! $img($chart::outputColumns($o['daily'], 500, 340), 500, 340) !!}</div></td>
+        <td width="49.5%"><div class="card"><h2>Daily Sewing Output, pcs</h2><p class="say">{{ $says['output'] }}</p>{!! $legend($statusLegend + ['Plan (dashed)' => '#0f1b4d']) !!}{!! $img($chart::outputColumns($o['daily'], 500, $plotH), 500, $plotH) !!}</div></td>
         <td class="gap"></td>
-        <td><div class="card"><h2>Daily Efficiency</h2><p class="say">{{ $says['efficiency'] }}</p>{!! $legend($effLegend) !!}{!! $img($chart::efficiency($o['daily'], $m, 500, 340), 500, 340) !!}</div></td>
+        <td><div class="card"><h2>Daily Efficiency</h2><p class="say">{{ $says['efficiency'] }}</p>{!! $legend($effLegend) !!}{!! $img($chart::efficiency($o['daily'], $m, 500, $plotH), 500, $plotH) !!}</div></td>
     </tr></table>
 @elseif($page === 'stops')
     @if($hasStops)
@@ -165,8 +182,8 @@
     <table><tr>
         @foreach($lineHalves as $half)
             @unless($loop->first)<td class="gap"></td>@endunless
-            <td width="49.5%"><table class="num"><tr><th>Line</th><th>Style</th><th class="r">Plan</th><th class="r">Output</th><th class="r">Achieved</th><th>Zero-output reason</th></tr>
-                @foreach($half as $l)<tr class="{{ $loop->even ? 'alt' : '' }}"><td><b>{{ $l['line'] }}</b></td><td>{{ $short($l['style'], 24) }}</td><td class="r">{{ $n($l['plan']) }}</td><td class="r" @if(! $l['output']) style="color:#b42318;font-weight:bold" @endif>{{ $n($l['output']) }}</td>{!! $pctCell($l['pct']) !!}<td class="sub">{{ $short($l['reason'], 28) }}</td></tr>@endforeach
+            <td width="49.5%"><table class="num"><tr><th>Line</th><th>PM</th><th>Style</th><th class="r">Plan</th><th class="r">Output</th><th class="r">Achieved</th><th>Zero-output reason</th></tr>
+                @foreach($half as $l)<tr class="{{ $loop->even ? 'alt' : '' }}"><td><b>{{ $l['line'] }}</b></td><td>{{ $short($l['pm'] ?? '—', 10) }}</td><td>{{ $short($l['style'], 20) }}</td><td class="r">{{ $n($l['plan']) }}</td><td class="r" @if(! $l['output']) style="color:#b42318;font-weight:bold" @endif>{{ $n($l['output']) }}</td>{!! $pctCell($l['pct']) !!}<td class="sub">{{ $short($l['reason'], 24) }}</td></tr>@endforeach
             </table></td>
         @endforeach
     </tr></table>
@@ -179,9 +196,9 @@
             </table></td>
         <td class="gap"></td>
         <td><h3>Line-wise Production This Month</h3>
-            <table class="num"><tr><th>Line</th><th class="r">Plan</th><th class="r">Output</th><th class="r">Achieved</th><th class="r">Run days</th><th class="r">Zero</th><th class="r">Changes</th><th class="r">Avg / day</th><th class="r">Eff.</th></tr>
-                @foreach($o['lines'] as $l)<tr class="{{ $loop->even ? 'alt' : '' }}"><td><b>{{ $l['line'] }}</b></td><td class="r">{{ $n($l['plan']) }}</td><td class="r">{{ $n($l['output']) }}</td>{!! $pctCell($l['pct']) !!}<td class="r">{{ $l['run'] }}</td><td class="r">{{ $l['zero'] }}</td><td class="r">{{ $l['changes'] }}</td><td class="r">{{ $n($l['avg']) }}</td><td class="r">{{ $p($l['eff']) }}</td></tr>@endforeach
-                <tr class="tot"><td>Total</td><td class="r">{{ $n($sew['plan']) }}</td><td class="r">{{ $n($sew['output']) }}</td><td class="r">{{ $p($sew['pct']) }}</td><td></td><td class="r">{{ $sew['zero'] }}</td><td class="r">{{ $sew['changes'] }}</td><td class="r">{{ $n($sew['avg_line']) }}</td><td class="r">{{ $p($sew['eff']) }}</td></tr>
+            <table class="num"><tr><th>Line</th><th>PM</th><th class="r">Plan</th><th class="r">Output</th><th class="r">Achieved</th><th class="r">Run days</th><th class="r">Zero</th><th class="r">Changes</th><th class="r">Avg / day</th><th class="r">Eff.</th></tr>
+                @foreach($o['lines'] as $l)<tr class="{{ $loop->even ? 'alt' : '' }}"><td><b>{{ $l['line'] }}</b></td><td>{{ $short($l['pm'] ?? '—', 12) }}</td><td class="r">{{ $n($l['plan']) }}</td><td class="r">{{ $n($l['output']) }}</td>{!! $pctCell($l['pct']) !!}<td class="r">{{ $l['run'] }}</td><td class="r">{{ $l['zero'] }}</td><td class="r">{{ $l['changes'] }}</td><td class="r">{{ $n($l['avg']) }}</td><td class="r">{{ $p($l['eff']) }}</td></tr>@endforeach
+                <tr class="tot"><td colspan="2">Total</td><td class="r">{{ $n($sew['plan']) }}</td><td class="r">{{ $n($sew['output']) }}</td><td class="r">{{ $p($sew['pct']) }}</td><td></td><td class="r">{{ $sew['zero'] }}</td><td class="r">{{ $sew['changes'] }}</td><td class="r">{{ $n($sew['avg_line']) }}</td><td class="r">{{ $p($sew['eff']) }}</td></tr>
             </table></td>
     </tr></table>
 @endif

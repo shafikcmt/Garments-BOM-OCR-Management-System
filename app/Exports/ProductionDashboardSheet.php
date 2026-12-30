@@ -47,6 +47,8 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
 
     private int $row = 1;
 
+    private ?int $pageBreak = null;
+
     /**
      * @param  array<string, mixed>  $s  output of ProductionDailySummary::build()
      * @param  array<string, array{headings: list<string>, rows: list<list<mixed>>, col: int}>  $data  blocks of the Chart Data sheet
@@ -99,6 +101,7 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
             $this->heading('Whole Factory, This Month So Far ('.$o['range_label'].')');
             $this->tiles($this->s['cards']['tiles']);
             $this->stats($this->s['cards']['stats']);
+            $this->people($this->s['cards']['people']);
         }
         $this->today();
         if ($has) {
@@ -110,10 +113,22 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
         $this->notes($has ? $o['attention'] : [], $this->s['checks']);
         $this->text(1, self::BLOCKS, 'On track: 95% of plan or more.  Watch: 85–95%.  Behind: below 85%.  The full tables are on the next sheets.', ['size' => 9, 'color' => ['rgb' => self::MUTED]]);
 
-        $ws->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)->setPaperSize(PageSetup::PAPERSIZE_A4)->setScale(58)->setHorizontalCentered(true)
+        $ws->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)->setPaperSize(PageSetup::PAPERSIZE_A4)->setScale($this->scale())->setHorizontalCentered(true)
             ->setPrintArea('A1:'.$this->col(self::BLOCKS).$this->row);
         $ws->getPageMargins()->setTop(0.3)->setBottom(0.3)->setLeft(0.25)->setRight(0.25);
         $ws->setSelectedCell('A1');
+    }
+
+    /** Print scale: 58%, or smaller when the rows above the page break (more PM cards) would not fit one A4 landscape page. */
+    private function scale(): int
+    {
+        $break = $this->pageBreak ?? 0;
+        $height = 0.0;
+        for ($r = 1; $r <= $break; $r++) {
+            $height += $this->ws->getRowDimension($r)->getRowHeight();
+        }
+
+        return $height > 0 ? max(40, min(58, (int) floor(545 / $height * 100))) : 58; // 595 pt high, less the margins
     }
 
     // ------------------------------------------------------------- parts of the page
@@ -184,6 +199,40 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
         $this->space(8);
     }
 
+    /** One card for each PM, four in a row: name and lines, Head, percentage of plan, bar, and three small figures. */
+    private function people(array $people): void
+    {
+        $day = Carbon::parse($this->s['date'])->format('j M');
+        foreach (array_chunk($people, 4) as $group) {
+            $r = $this->row;
+            foreach ($group as $i => $x) {
+                $b = $i * 3 + 1;
+                [$strong, $dark, $light] = self::TONES[$x['tone']];
+                $this->box($b, 3, $r, $r + 4, 'FFFFFF', self::LINE, self::NAVY);
+                $name = new RichText;
+                $this->run($name, $x['pm'], self::NAVY, 13, true);
+                $this->run($name, '  PM', self::MUTED, 9);
+                $this->text($b, 2, $name, [], $r);
+                $this->text($b + 2, 1, $x['range'], ['size' => 9, 'bold' => true, 'color' => ['rgb' => '1F4FA3']], $r, Alignment::HORIZONTAL_RIGHT);
+                $this->text($b, 3, $x['head'] ? 'Head: '.$x['head'] : '', ['size' => 9, 'color' => ['rgb' => self::MUTED]], $r + 1);
+                $v = new RichText;
+                $this->run($v, $x['pct'], $dark, 15, true);
+                $this->run($v, '   '.$x['output'].' of '.$x['plan'], self::MUTED, 9);
+                $this->text($b, 2, $v, [], $r + 2);
+                $this->badge($b + 2, $r + 2, $x['status'], $dark, $light);
+                $this->text($b, 3, $this->bar((float) $x['bar'], $strong, 50), [], $r + 3);
+                $facts = new RichText;
+                foreach (['Efficiency ' => [$x['eff'], self::NAVY], '   Zero days ' => [(string) $x['zero'], self::NAVY], '   '.$day.' ' => [$x['last_pct'], self::TONES[$x['last_tone']][1]]] as $label => [$value, $color]) {
+                    $this->run($facts, $label, self::MUTED, 9);
+                    $this->run($facts, $value, $color, 9, true);
+                }
+                $this->text($b, 3, $facts, [], $r + 4);
+            }
+            $this->heights([22, 15, 24, 12, 19]);
+            $this->space(8);
+        }
+    }
+
     /** Four small boxes in one row. @param list<array{0: string, 1: string, 2: string, 3: string}> $cells label, value, note, tone */
     private function strip(array $cells): void
     {
@@ -233,7 +282,8 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
             $charts[] = ['today', 'Line-wise Production Today, pcs ('.$day.')', $says['last_day'], fn ($d) => ProductionReportChart::plot($d, [ProductionReportChart::GREY, ProductionReportChart::BLUE])];
         }
         $this->chartRows($charts, 2);
-        $this->ws->setBreak('A'.($this->row - 1), Worksheet::BREAK_ROW); // prints on two pages
+        $this->pageBreak = $this->row - 1;
+        $this->ws->setBreak('A'.$this->pageBreak, Worksheet::BREAK_ROW); // prints on two pages
 
         $small = [];
         if (isset($this->data['floors'])) {

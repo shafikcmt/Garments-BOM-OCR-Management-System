@@ -614,3 +614,59 @@ it('has one user switch for every report that can be uploaded', function () {
 
     expect($switchTypes)->toBe(collect(array_keys(ProductionReportUpload::TYPES))->sort()->values()->all());
 });
+
+it('lets a manager set the PM and Head of each line range, one PM per line', function () {
+    $m = prodUser(['production_reports.mail.manage']);
+    $row = fn ($from, $to, $pm, $head = null) => ['from_line' => $from, 'to_line' => $to, 'pm_name' => $pm, 'head_name' => $head];
+    $save = fn (array $people) => $this->actingAs($m)->post(route('production_reports.mail.responsibles'), ['people' => $people]);
+    $names = fn () => \App\Models\ProductionResponsible::ordered()->map(fn ($x) => $x->range().' '.$x->pm_name.' / '.$x->head_name)->all();
+    $start = ['Lines 1–7 Mamun / Liton', 'Lines 8–11 Yousuf / Liton', 'Lines 12–17 Md Ali / Liton', 'Lines 18–24 Sujon / Jahangir'];
+
+    $this->actingAs($m)->get(route('production_reports.mail.index'))->assertOk()->assertSee('Report Settings')->assertSee('Jahangir')->assertDontSee('No PM is set');
+    expect($names())->toBe($start);
+
+    // A line in two rows, a range the wrong way round and a missing name are refused, and nothing changes.
+    $save([$row(1, 8, 'Mamun'), $row(8, 11, 'Yousuf')])->assertSessionHasErrorsIn('people', ['people']);
+    $save([$row(9, 3, 'Mamun')])->assertSessionHasErrorsIn('people', ['people.0.to_line']);
+    $save([$row(1, 3, '')])->assertSessionHasErrorsIn('people', ['people.0.pm_name']);
+    expect($names())->toBe($start);
+
+    // Rows are kept in line order and an empty row is ignored.
+    $save([$row(10, 24, 'Rahim', 'Liton'), $row('', '', '', ''), $row(1, 8, 'Karim')])->assertSessionHasNoErrors()->assertSessionHas('success');
+    expect($names())->toBe(['Lines 1–8 Karim / ', 'Lines 10–24 Rahim / Liton']);
+    $this->actingAs($m)->get(route('production_reports.mail.index'))->assertSee('No PM is set for line 9.');
+
+    $this->actingAs(prodUser(['production_reports.view']))->post(route('production_reports.mail.responsibles'), ['people' => []])->assertForbidden();
+});
+
+it('shows each PM with the result of their lines on the overview, in the mail, the PDF and the Excel', function () {
+    foreach ([[1, 1000, 800], [7, 1000, 1000], [18, 500, 500]] as [$line, $plan, $out]) {
+        ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => $line, 'style' => 'A', 'plan_qty' => $plan, 'output_qty' => $out, 'source' => 'upload', 'status' => 'approved']);
+    }
+
+    $svc = app(\App\Services\ProductionOverviewService::class);
+    $d = $svc->build('2026-12', '2026-12-01');
+    $people = $svc->cards($d)['people'];
+    // Yousuf and Md Ali have no line in the DPR, so they have no card.
+    expect(array_column($people, 'pm'))->toBe(['Mamun', 'Sujon'])
+        ->and($people[0]['pct'])->toBe('90%')->and($people[0]['status'])->toBe('Watch')->and($people[1]['head'])->toBe('Jahangir')
+        ->and($d['last_day']->pluck('pm', 'line')->all())->toBe([1 => 'Mamun', 7 => 'Mamun', 18 => 'Sujon']);
+
+    $this->actingAs(prodUser(['production_reports.view']))->get(route('production_reports.index', ['month' => '2026-12']))->assertOk()->assertSee('Responsible Persons')->assertSee('Head: Jahangir');
+    $this->get(route('production_reports.days', ['month' => '2026-12', 'date' => '2026-12-01']))->assertOk()->assertSee('Mamun');
+
+    $mail = new \App\Mail\ProductionDailySummaryMail(app(\App\Services\ProductionDailySummary::class)->build('2026-12-01'));
+    expect($mail->render())->toContain('Responsible Persons')->toContain('Head: Liton')
+        ->and(view('emails.production-report-pdf', ['s' => $mail->s])->render())->toContain('Head: Jahangir');
+
+    $path = tempnam(sys_get_temp_dir(), 'rep').'.xlsx';
+    file_put_contents($path, $mail->excel());
+    $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+    expect(collect($book->getSheet(0)->toArray())->flatten()->filter()->implode(' | '))->toContain('Head: Liton')
+        ->and($book->getSheetByName('Lines Month')->getCell('K4')->getValue())->toBe('PM')->and($book->getSheetByName('Lines Month')->getCell('K5')->getValue())->toBe('Mamun')
+        ->and($book->getSheetByName('Lines Today')->getCell('G7')->getValue())->toBe('Sujon');
+
+    // With an empty list the section is left out.
+    \App\Models\ProductionResponsible::query()->delete();
+    expect((new \App\Mail\ProductionDailySummaryMail(app(\App\Services\ProductionDailySummary::class)->build('2026-12-01')))->render())->not->toContain('Responsible Persons');
+});

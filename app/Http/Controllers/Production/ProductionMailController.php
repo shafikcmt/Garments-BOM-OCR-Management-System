@@ -5,11 +5,15 @@ namespace App\Http\Controllers\Production;
 use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
 use App\Models\ProductionMailRecipient as R;
+use App\Models\ProductionResponsible;
 use App\Models\User;
+use App\Support\ProductionFloors;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
-/** Who receives the daily production summary mail, and when it goes out. */
+/** Who receives the daily production summary mail, when it goes out, and who is responsible for which lines in it. */
 class ProductionMailController extends Controller
 {
     public function index(Request $request)
@@ -29,7 +33,12 @@ class ProductionMailController extends Controller
         $users = User::where('status', 1)->whereNotNull('email')->orderBy('name')->get(['id', 'name', 'email'])
             ->reject(fn ($u) => in_array(strtolower($u->email), $listed, true))->values();
 
+        $people = ProductionResponsible::ordered();
+        $lines = range(1, max(array_column(ProductionFloors::MAP, 'to')));
+
         return view('production-reports.mail', [
+            'people' => $people, 'maxPeople' => ProductionResponsible::MAX_ROWS,
+            'uncovered' => array_values(array_filter($lines, fn ($l) => ! $people->contains(fn ($p) => $p->covers($l)))),
             'rows' => $rows, 'users' => $users, 'types' => R::TYPES,
             'filters' => ['q' => $q, 'type' => $type, 'status' => $status],
             'counts' => ['active' => R::active()->count(), 'total' => R::where('report_type', R::REPORT)->count()],
@@ -123,6 +132,44 @@ class ProductionMailController extends Controller
         return back()->with('success', $request->boolean('enabled')
             ? 'The summary mail will go out every day at '.$data['send_time'].'.'
             : 'Daily sending is switched off. "Send summary mail now" still works.');
+    }
+
+    /** Saves the whole PM / Head list at once: what is on the screen replaces what was stored. */
+    public function responsibles(Request $request)
+    {
+        // A row left completely empty is not a mistake, it is just not used.
+        $request->merge(['people' => collect((array) $request->input('people', []))->filter(fn ($r) => is_array($r) && trim(implode('', array_filter($r, 'is_scalar'))) !== '')->values()->all()]);
+
+        $rows = $request->validateWithBag('people', [
+            'people' => ['present', 'array', 'max:'.ProductionResponsible::MAX_ROWS],
+            'people.*.from_line' => ['required', 'integer', 'between:1,99'],
+            'people.*.to_line' => ['required', 'integer', 'between:1,99', 'gte:people.*.from_line'],
+            'people.*.pm_name' => ['required', 'string', 'max:60'],
+            'people.*.head_name' => ['nullable', 'string', 'max:60'],
+        ], [
+            'people.max' => 'You can add up to :max rows.',
+            'people.*.to_line.gte' => 'In row :position, "To line" must be the same as "From line" or higher.',
+            'people.*.*.required' => 'Row :position needs From line, To line and PM name.',
+            'people.*.*.between' => 'In row :position, line numbers must be from 1 to 99.',
+            'people.*.*.integer' => 'In row :position, line numbers must be whole numbers.',
+            'people.*.*.max' => 'In row :position, a name can have up to 60 letters.',
+        ])['people'];
+
+        usort($rows, fn ($a, $b) => $a['from_line'] <=> $b['from_line']);
+        foreach ($rows as $i => $r) {
+            if ($i && $r['from_line'] <= $rows[$i - 1]['to_line']) {
+                throw ValidationException::withMessages(['people' => "Line {$r['from_line']} is in two rows: {$rows[$i - 1]['pm_name']} and {$r['pm_name']}. One line can have only one PM."])->errorBag('people');
+            }
+        }
+
+        DB::transaction(function () use ($rows) {
+            ProductionResponsible::query()->delete();
+            foreach ($rows as $r) {
+                ProductionResponsible::create($r);
+            }
+        });
+
+        return back()->with('success', $rows === [] ? 'The list is empty. The report will not show responsible persons.' : 'Responsible persons saved. The report shows them from now on.');
     }
 
     private function sendTime(): string

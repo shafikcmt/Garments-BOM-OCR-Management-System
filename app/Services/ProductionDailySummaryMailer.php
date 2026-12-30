@@ -66,7 +66,7 @@ class ProductionDailySummaryMailer
         $groups = $this->recipientGroups();
         $to = $this->recipients();
         if ($to === []) {
-            return ['ok' => false, 'message' => 'Nobody is set to receive the summary mail. Add people on the Mail Recipients screen.'];
+            return ['ok' => false, 'message' => 'Nobody is set to receive the summary mail. Add people on the Report Settings screen.'];
         }
 
         if (self::deliveryDisabled()) {

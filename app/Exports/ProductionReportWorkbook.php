@@ -15,7 +15,7 @@ use Maatwebsite\Excel\Facades\Excel;
  * is a dashboard with the cards of the mail and charts. After it come the tables: Lines Today, Daily (month to
  * date), Lines Month, Floors, Ex-factory and, when the Machine Efficiency Excel is uploaded, one row per line per
  * day from it. Key Figures lists every number of the dashboard in two columns; Chart Data feeds the charts.
- * The Daily and Lines Month sheets use the same columns as the Sewing page download.
+ * The Daily and Lines Month sheets use the same columns as the Sewing page download; Lines Month adds the PM.
  */
 class ProductionReportWorkbook implements WithMultipleSheets
 {
@@ -74,6 +74,9 @@ class ProductionReportWorkbook implements WithMultipleSheets
                 $summary[] = [$st['label'].' plan (pcs)', $st['plan']];
             }
         }
+        foreach ($has ? $o['people'] : [] as $x) {
+            $summary[] = [$x['range'].' achieved %: PM '.$x['pm'].($x['head'] ? ', Head '.$x['head'] : ''), $x['pct']];
+        }
         $machine = $has ? $o['machine'] : ['has_data' => false];
         if ($machine['has_data']) {
             array_push($summary, ['Zero-output line-days', $machine['kpi']['zero']], ['Estimated loss (pcs)', $machine['kpi']['loss']]);
@@ -88,7 +91,7 @@ class ProductionReportWorkbook implements WithMultipleSheets
             $summary[] = ['Data check', $c];
         }
 
-        $today = collect($s['all_lines'])->map(fn ($l) => [self::line($l['line']), $l['style'], $l['plan'], $l['output'], $l['pct'], $l['reason']])->all();
+        $today = collect($s['all_lines'])->map(fn ($l) => [self::line($l['line']), $l['style'], $l['plan'], $l['output'], $l['pct'], $l['reason'], $l['pm'] ?? null])->all();
 
         $floors = collect($has ? $o['floors'] : [])->map(fn ($f) => [$f['label'], $f['range'], $f['plan'], $f['output'], $f['var'], $f['pct'], $f['eff'], $f['zero'], $f['changes']])->values()->all();
 
@@ -105,7 +108,7 @@ class ProductionReportWorkbook implements WithMultipleSheets
 
         $sheets = [
             new ProductionDashboardSheet($s, $data),
-            new ProductionTableSheet('Lines Today', ['Line', 'Style', 'Plan', 'Output', 'Achieved %', 'Zero-output Reason'], $today, 'Line-wise Production, '.$s['date_label'], $says['last_day'] ?? '', [
+            new ProductionTableSheet('Lines Today', ['Line', 'Style', 'Plan', 'Output', 'Achieved %', 'Zero-output Reason', 'PM'], $today, 'Line-wise Production, '.$s['date_label'], $says['last_day'] ?? '', [
                 ...$chart('today', 'Plan and output by line, pcs', [$grey, $blue]),
                 ...$chart('today_pct', 'Achieved % by line', $status, 3, $grey, '0'),
             ]),
@@ -114,7 +117,7 @@ class ProductionReportWorkbook implements WithMultipleSheets
                 ...$chart('efficiency', 'Efficiency, %', [$blue], 1, $orange, '0'),
                 ...$chart('dhu', 'DHU by day, %', $status, 3, $grey, '0'),
             ]),
-            new ProductionTableSheet('Lines Month', self::LINE_HEADINGS, self::lineRows($has ? $o['lines'] : []), 'Line-wise Production, '.$range, $says['lines'] ?? '', [
+            new ProductionTableSheet('Lines Month', [...self::LINE_HEADINGS, 'PM'], $has ? array_map(fn ($row, $pm) => [...$row, $pm], self::lineRows($o['lines']), collect($o['lines'])->pluck('pm')->all()) : [], 'Line-wise Production, '.$range, $says['lines'] ?? '', [
                 ...$chart('lines', 'Achieved % by line', $status, 3, $grey, '0'),
                 ...$chart('line_zero', 'Zero-output days by line', [$status[2]], format: '0'),
             ]),
