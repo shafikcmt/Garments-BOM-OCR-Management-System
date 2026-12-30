@@ -69,6 +69,8 @@ class ReceivingImport implements ToArray, WithCustomCsvSettings
         'Unit Price',
         'Total Value',
         'Remarks',
+        'PO No',
+        'No PO Reason',
     ];
 
     /**
@@ -100,6 +102,8 @@ class ReceivingImport implements ToArray, WithCustomCsvSettings
         'unit_price' => ['unitprice', 'rate', 'unitrate', 'price'],
         'total_value' => ['totalvalue', 'total', 'amount'],
         'remarks' => ['remarks', 'remark', 'note', 'notes'],
+        'po_no' => ['pono', 'purchaseorderno', 'againstpo'],
+        'no_po_reason' => ['noporeason', 'reasonfornopo'],
     ];
 
     /** Fields without which a row cannot be read at all. */
@@ -113,7 +117,7 @@ class ReceivingImport implements ToArray, WithCustomCsvSettings
     public const SAMPLE_ROW = [
         '2026-08-01', '2026-08-02', 'Aug-26', '', 'CH-862', 'Pioneer Sewing',
         'EXAMPLE — delete this row', 'Groz-Beckert DBx1 90/14, ball point',
-        'Pkt', 'Needle', 10, 145, 1450, 'Optional note',
+        'Pkt', 'Needle', 10, 145, 1450, 'Optional note', '', 'Only when there is no PO',
     ];
 
     /** Item names starting with this are treated as template placeholders. */
@@ -372,6 +376,8 @@ class ReceivingImport implements ToArray, WithCustomCsvSettings
                 'qty' => $qty,
                 'unit_price' => $unitPrice,
                 'remarks' => self::text($cell('remarks'), 1000),
+                'po_no' => self::text($cell('po_no'), 100),
+                'no_po_reason' => self::text($cell('no_po_reason'), 255),
                 'line' => $line,
             ];
 

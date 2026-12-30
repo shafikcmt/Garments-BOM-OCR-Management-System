@@ -2,7 +2,7 @@
     $isAdminMerch = request()->routeIs('merchant.status.*') || request()->routeIs('merchant.ocr.*') || request()->routeIs('merchant.samples.*') || request()->routeIs('merchant.inquiries.*') || request()->routeIs('merchant.meetings.*') || request()->routeIs('merchant.analytics.*') || request()->routeIs('merchant.consumption.*') || request()->routeIs('merchant.costing_templates.*') || request()->routeIs('merchant.reports.*');
     $isAdminSupply = request()->routeIs('store.purchasing.*') || request()->routeIs('supply_chain.supplier_delivery') || request()->routeIs('supply_chain.reports.*');
     $isAdminCommercial = request()->routeIs('commercial.shipments.*') || request()->routeIs('commercial.reports.*');
-    $isAdminRequisitionSetup = request()->routeIs('admin.departments.*') || request()->routeIs('admin.requisition-signatures.*') || request()->routeIs('admin.cs-signatures.*') || request()->routeIs('store.stock.requisitions.window.*') || request()->routeIs('admin.item-sku.*') || request()->routeIs('store.purchasing.po.settings*');
+    $isAdminRequisitionSetup = request()->routeIs('admin.departments.*') || request()->routeIs('admin.requisition-signatures.*') || request()->routeIs('admin.cs-signatures.*') || request()->routeIs('admin.receiving-po-rules.*') || request()->routeIs('store.stock.requisitions.window.*') || request()->routeIs('admin.item-sku.*') || request()->routeIs('store.purchasing.po.settings*');
     $isMerchDesk = request()->routeIs('merchant.inquiries.*') || request()->routeIs('merchant.samples.*') || request()->routeIs('merchant.meetings.*');
     $isMerchCosting = request()->routeIs('merchant.consumption.*') || request()->routeIs('merchant.costing_templates.*') || request()->routeIs('merchant.vendors.*');
     $isMerchReports = request()->routeIs('merchant.status.*') || request()->routeIs('merchant.reports.*') || request()->routeIs('merchant.analytics.*') || request()->routeIs('merchant.ocr.*') || request()->routeIs('store.reports.*');
@@ -359,6 +359,7 @@
                             <a href="{{ route('store.stock.requisitions.window.edit') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.requisitions.window.*') ? 'is-active' : '' }}">Monthly Requisition Window</a>
                             <a href="{{ route('admin.item-sku.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.item-sku.*') ? 'is-active' : '' }}">Item SKU</a>
                             <a href="{{ route('store.purchasing.po.settings') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchasing.po.settings*') ? 'is-active' : '' }}">PO Format &amp; Approvers</a>
+                            <a href="{{ route('admin.receiving-po-rules.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.receiving-po-rules.*') ? 'is-active' : '' }}">Receiving PO Rules</a>
                         </div>
                     </li>
 

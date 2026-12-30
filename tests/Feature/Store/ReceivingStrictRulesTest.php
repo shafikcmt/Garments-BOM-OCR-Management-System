@@ -49,6 +49,7 @@ function rsPayload(StockItem $item, array $lines, array $overrides = []): array
         'rcv_date' => now()->toDateString(),
         'challan_no' => 'CH-48699',
         'general_stock_supplier_id' => rsSupplier()->id,
+        'gs_purchase_order_id' => 'none', 'no_po_reason' => 'Cash purchase',
         'items' => array_map(fn ($line) => $line + ['stock_item_id' => $item->id, 'qty' => 5, 'unit_price' => 120], $lines),
     ], $overrides);
 }

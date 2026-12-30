@@ -121,22 +121,22 @@ it('repeats the delivery on each item row, in the agreed column order', function
     // Brand/Specification, UOM, Category, Received Qty, Unit Price,
     // Received Value, Remarks — the Receiving Report's order, with SKU in a
     // column of its own ahead of the item name.
-    foreach (array_column($ch100, 6) as $sku) {
+    foreach (array_column($ch100, 7) as $sku) {
         expect($sku)->not->toBe('—')->not->toBeEmpty();
     }
-    expect(array_column($ch100, 7))
+    expect(array_column($ch100, 8))
         ->toBe(['Needle DBx1 90/14', 'Machine Oil', 'Sewing Thread 40/2']);
-    expect(array_column($ch100, 8))->toBe(['Organ', 'Shell', 'Coats']);
-    expect(array_column($ch100, 9))->toBe(['Pcs', 'Ltr', 'Cone']);
-    expect(array_column($ch100, 10))->toBe(['Machine Needles', 'Lubricants', 'Threads']);
-    expect(array_column($ch100, 11))->toBe(['10', '5', '25']);
+    expect(array_column($ch100, 9))->toBe(['Organ', 'Shell', 'Coats']);
+    expect(array_column($ch100, 10))->toBe(['Pcs', 'Ltr', 'Cone']);
+    expect(array_column($ch100, 11))->toBe(['Machine Needles', 'Lubricants', 'Threads']);
+    expect(array_column($ch100, 12))->toBe(['10', '5', '25']);
 
     // The delivery's own fields repeat on every one of its item rows.
     foreach ($ch100 as $row) {
         expect($row[2])->toBe('CH-100')
-            ->and($row[3])->toBe('10-AUG-2026')
-            ->and($row[4])->toBe('11-AUG-2026')
-            ->and($row[5])->toBe('Star Traders');
+            ->and($row[4])->toBe('10-AUG-2026')
+            ->and($row[5])->toBe('11-AUG-2026')
+            ->and($row[6])->toBe('Star Traders');
     }
 
     // SL runs across the whole table, not per delivery.

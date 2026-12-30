@@ -181,6 +181,7 @@ it('records a further delivery against the same challan when it carries its own 
         'rcv_date' => '2026-08-15',
         'challan_no' => '48699',
         'general_stock_supplier_id' => $supplier->id,
+        'gs_purchase_order_id' => 'none', 'no_po_reason' => 'Cash purchase',
         'items' => [['stock_item_id' => $item->id, 'qty' => 3, 'unit_price' => 750, 'remarks' => '2nd delivery']],
     ])->assertRedirect()->assertSessionHas('success');
 

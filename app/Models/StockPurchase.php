@@ -58,6 +58,8 @@ class StockPurchase extends Model
         // The Internal PO (and its line) this receiving answers, when there is one.
         'gs_purchase_order_id',
         'gs_purchase_order_item_id',
+        // Why there is none. Empty on receivings recorded before a PO was required.
+        'no_po_reason',
     ];
 
     protected $casts = [

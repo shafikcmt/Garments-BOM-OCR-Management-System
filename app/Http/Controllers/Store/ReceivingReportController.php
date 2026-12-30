@@ -73,6 +73,7 @@ class ReceivingReportController extends Controller
             'rv_no' => ['nullable', 'string', 'max:100'],
             'supplier' => ['nullable', 'string', 'max:255'],
             'search' => ['nullable', 'string', 'max:100'],
+            'po' => ['nullable', 'in:with,without'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'rcv_from' => ['nullable', 'date'],

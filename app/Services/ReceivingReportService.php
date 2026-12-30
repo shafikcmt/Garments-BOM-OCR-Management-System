@@ -97,7 +97,7 @@ class ReceivingReportService
 
         $key = StockPurchase::groupKeyExpr();
 
-        return StockPurchase::with(['stockItem'])
+        return StockPurchase::with(['stockItem', 'purchaseOrder:id,po_no'])
             ->selectRaw('*, '.$key.' as group_key')
             ->whereIn(DB::raw($key), $keys)
             ->orderBy('id')
@@ -215,11 +215,13 @@ class ReceivingReportService
             ->when($filters['challan_no'] ?? null, fn ($q, $v) => $q->whereLike('challan_no', '%'.$v.'%'))
             ->when($filters['rv_no'] ?? null, fn ($q, $v) => $q->whereLike('rv_no', '%'.$v.'%'))
             ->when($filters['supplier'] ?? null, fn ($q, $v) => $q->whereLike('supplier_name', '%'.$v.'%'))
+            ->when($filters['po'] ?? null, fn ($q, $v) => $v === 'with' ? $q->whereNotNull('gs_purchase_order_id') : $q->whereNull('gs_purchase_order_id'))
             ->when($filters['search'] ?? null, function ($q, $search) {
                 $like = '%'.$search.'%';
                 $q->where(fn ($w) => $w->whereLike('challan_no', $like)
                     ->orWhereLike('rv_no', $like)
                     ->orWhereLike('supplier_name', $like)
+                    ->orWhereHas('purchaseOrder', fn ($p) => $p->whereLike('po_no', $like))
                     ->orWhereHas('stockItem', fn ($i) => $i->where(fn ($n) => $n->whereLike('name', $like)->orWhereLike('sku', $like))));
             })
             ->when($filters['from'] ?? null, fn ($q, $v) => $q->whereDate('purchase_date', '>=', $v))

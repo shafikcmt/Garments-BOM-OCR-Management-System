@@ -123,9 +123,17 @@
                     <label class="form-label" for="rcv_to">RCV Date To</label>
                     <input type="date" name="rcv_to" id="rcv_to" value="{{ $filters['rcv_to'] ?? '' }}" class="form-control">
                 </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label" for="po">PO</label>
+                    <select name="po" id="po" class="form-select">
+                        <option value="">All</option>
+                        <option value="with" @selected(($filters['po'] ?? '') === 'with')>With PO</option>
+                        <option value="without" @selected(($filters['po'] ?? '') === 'without')>No PO</option>
+                    </select>
+                </div>
                 <div class="col-12 col-md-6 col-xl-3">
                     <label class="form-label" for="search">Search</label>
-                    <input type="text" name="search" id="search" value="{{ $filters['search'] ?? '' }}" class="form-control" placeholder="SKU, item, challan, GRN, supplier">
+                    <input type="text" name="search" id="search" value="{{ $filters['search'] ?? '' }}" class="form-control" placeholder="SKU, item, challan, GRN, PO, supplier">
                 </div>
                 <div class="col-12 col-md-6 col-xl-3 d-flex gap-2 align-items-end">
                     <button class="btn btn-primary flex-grow-1"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
@@ -149,6 +157,7 @@
                                 <th class="text-center" style="width:48px;">SL</th>
                                 <th>GRN No</th>
                                 <th>Challan / Inv No</th>
+                                <th>PO No</th>
                                 <th>Challan Date</th>
                                 <th>RCV Date</th>
                                 <th>Supplier</th>
@@ -181,6 +190,7 @@
                                         <td class="text-center text-muted small">{{ $sl }}</td>
                                         <td class="fw-semibold text-slate-900">{{ $row->rv_no ?: '—' }}</td>
                                         <td class="small">{{ $row->challan_no ?: '—' }}</td>
+                                        <td class="small text-nowrap">{{ $line->purchaseOrder?->po_no ?? ($line->no_po_reason ? 'No PO' : '—') }}</td>
                                         <td class="small">{{ $fmt($row->purchase_date) }}</td>
                                         <td class="small">{{ $fmt($row->rcv_date) }}</td>
                                         <td class="small">{{ $row->supplier_name ?: '—' }}</td>
@@ -210,6 +220,7 @@
                                         <td class="text-center text-muted small">{{ $sl }}</td>
                                         <td class="fw-semibold text-slate-900">{{ $row->rv_no ?: '—' }}</td>
                                         <td class="small">{{ $row->challan_no ?: '—' }}</td>
+                                        <td class="small">—</td>
                                         <td class="small">{{ $fmt($row->purchase_date) }}</td>
                                         <td class="small">{{ $fmt($row->rcv_date) }}</td>
                                         <td class="small">{{ $row->supplier_name ?: '—' }}</td>
@@ -233,7 +244,7 @@
                                      rate and has no meaningful total, so its
                                      cell is left empty rather than summing
                                      rates into a number that means nothing. --}}
-                                <td colspan="11" class="text-end gx-stock-total-label">Total-</td>
+                                <td colspan="12" class="text-end gx-stock-total-label">Total-</td>
                                 <td class="text-end fw-bold">{{ $qty($summary['qty']) }}</td>
                                 <td></td>
                                 <td class="text-end fw-bold">{{ $money($summary['value']) }}</td>

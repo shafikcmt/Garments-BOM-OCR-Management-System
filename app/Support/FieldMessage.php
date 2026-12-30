@@ -23,6 +23,8 @@ final class FieldMessage
 
         return match (true) {
             str_contains($m, 'same remark') => 'Same remark already used',
+            str_contains($m, 'still expects only') => 'More than the PO',
+            str_contains($m, 'is not on ') => 'Not on this PO',
             str_contains($m, 'in stock') => 'Not enough stock',
             str_contains($m, 'cannot be earlier') => 'Before challan date',
             // "at least 0.0001" is the qty rule; "at least 0" the price rule.

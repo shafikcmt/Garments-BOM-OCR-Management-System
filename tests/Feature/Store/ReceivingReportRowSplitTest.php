@@ -98,26 +98,26 @@ it('gives every item on a challan its own row on the screen', function () {
     $ch100 = array_values(array_filter($rows, fn ($r) => $r[1] === 'RV-100'));
 
     expect($ch100)->toHaveCount(3);
-    // SKU sits at 6, in a column of its own ahead of the item name.
-    foreach (array_column($ch100, 6) as $sku) {
+    // SKU sits at 7, in a column of its own ahead of the item name.
+    foreach (array_column($ch100, 7) as $sku) {
         expect($sku)->not->toBe('—')->not->toBeEmpty();
     }
-    expect(array_column($ch100, 7))
+    expect(array_column($ch100, 8))
         ->toBe(['Needle DBx1 90/14', 'Machine Oil', 'Sewing Thread 40/2']);
-    // UOM sits at 9 now: SKU came in before Item Name, Brand/Specification
+    // UOM sits at 10 now: PO No came in after the challan, SKU came in before Item Name, Brand/Specification
     // after it, and Category after UOM, to match Purchase History's column set.
-    expect(array_column($ch100, 9))->toBe(['Pcs', 'Ltr', 'Cone']);
+    expect(array_column($ch100, 10))->toBe(['Pcs', 'Ltr', 'Cone']);
 
     foreach ($ch100 as $row) {
         expect($row[2])->toBe('CH-100')
-            ->and($row[3])->toBe('10-AUG-2026')
-            ->and($row[4])->toBe('11-AUG-2026')
-            ->and($row[5])->toBe('Star Traders');
+            ->and($row[4])->toBe('10-AUG-2026')
+            ->and($row[5])->toBe('11-AUG-2026')
+            ->and($row[6])->toBe('Star Traders');
     }
 
     // Each row carries its own quantity, not the delivery total. Received Qty
-    // is column 11 since SKU, Brand/Specification and Category were added.
-    expect(array_column($ch100, 11))->toBe(['10', '5', '25']);
+    // is column 12 since PO No, SKU, Brand/Specification and Category were added.
+    expect(array_column($ch100, 12))->toBe(['10', '5', '25']);
 
     // And the footer still totals the whole filtered set: 10+5+25+7.
     expect($html)->toContain('>47<');
@@ -143,8 +143,8 @@ it('splits the same way on the PDF and Excel view, with a UOM column', function 
 
         $ch100 = array_values(array_filter($rows, fn ($r) => $r[1] === 'RV-100'));
 
-        expect(array_column($ch100, 8))->toBe(['Pcs', 'Ltr', 'Cone']);
-        expect(array_column($ch100, 10))->toBe(['10', '5', '25']);
+        expect(array_column($ch100, 9))->toBe(['Pcs', 'Ltr', 'Cone']);
+        expect(array_column($ch100, 11))->toBe(['10', '5', '25']);
         expect(array_column($ch100, 2))->toBe(['CH-100', 'CH-100', 'CH-100']);
     }
 });

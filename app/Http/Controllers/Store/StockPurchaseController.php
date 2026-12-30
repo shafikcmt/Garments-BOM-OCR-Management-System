@@ -13,8 +13,9 @@ use App\Models\StockItem;
 use App\Models\StockPurchase;
 use App\Models\StoreFormDraft;
 use App\Services\GeneralStockReportService;
-use App\Services\PurchaseOrderService;
+use App\Services\ReceivingPoLinker;
 use App\Services\RvNumberGenerator;
+use App\Support\ReceivingPoSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -124,6 +125,7 @@ class StockPurchaseController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'month' => ['nullable', 'date_format:Y-m'],
+            'po' => ['nullable', 'in:with,without'],
         ]);
 
         // How lines are grouped into deliveries. Defined once on the model, so
@@ -144,12 +146,16 @@ class StockPurchaseController extends Controller
                     $q->where(fn ($w) => $w->whereLike('challan_no', $like)
                         ->orWhereLike('rv_no', $like)
                         ->orWhereLike('supplier_name', $like)
+                        ->orWhereHas('purchaseOrder', fn ($p) => $p->whereLike('po_no', $like))
                         ->orWhereHas('stockItem', fn ($i) => $i->where(fn ($n) => $n->whereLike('name', $like)->orWhereLike('sku', $like))));
                 })
                 ->when($filters['month'] ?? null, function ($q, $month) {
                     [$year, $m] = explode('-', $month);
                     $q->whereYear('purchase_date', $year)->whereMonth('purchase_date', $m);
-                });
+                })
+                ->when($filters['po'] ?? null, fn ($q, $po) => $po === 'with'
+                    ? $q->whereNotNull('gs_purchase_order_id')
+                    : $q->whereNull('gs_purchase_order_id'));
         };
 
         // A group is shown whole when ANY of its lines matches, so the filter
@@ -186,7 +192,7 @@ class StockPurchaseController extends Controller
 
         // Every line of the groups on THIS page, so a group is never split
         // across a page boundary.
-        $lines = StockPurchase::with(['stockItem', 'generalStockSupplier', 'createdBy'])
+        $lines = StockPurchase::with(['stockItem', 'generalStockSupplier', 'createdBy', 'purchaseOrder:id,po_no,supplier_name'])
             ->selectRaw('*, '.$keyExpr.' as group_key')
             ->whereIn(DB::raw($keyExpr), $groups->getCollection()->pluck('group_key')->all() ?: [''])
             ->orderBy('id')
@@ -199,11 +205,14 @@ class StockPurchaseController extends Controller
             ->get(['id', 'sku', 'name', 'uom', 'category', 'brand']);
         $suppliers = GeneralStockSupplier::selectable()->get(['id', 'name']);
 
-        // Issued Internal POs with something still to come, for "Against PO".
-        $openPos = GsPurchaseOrder::receivable()->latest('id')->limit(200)
-            ->get(['id', 'po_no', 'supplier_name']);
-
         ['edit' => $canEdit, 'delete' => $canDelete] = $this->storeCorrectionAbilities();
+
+        // The PO rules Admin set, as they apply to this user.
+        $poRules = [
+            'required' => ReceivingPoSettings::required(),
+            'mayNoPo' => ReceivingPoSettings::mayReceiveWithoutPo(auth()->user()),
+            'mayChange' => ReceivingPoSettings::mayChangePo(auth()->user()),
+        ];
 
         // The RV No the next save will take. A preview, not a reservation:
         // whoever saves first gets it, so the form labels it as such.
@@ -219,7 +228,7 @@ class StockPurchaseController extends Controller
         // with the rows — and their supplier dropdown needs the list.
         if ($request->boolean('partial')) {
             return view('store.stock._purchases-list', compact(
-                'groups', 'lines', 'suppliers', 'filters', 'canEdit', 'canDelete'
+                'groups', 'lines', 'suppliers', 'filters', 'canEdit', 'canDelete', 'poRules'
             ));
         }
 
@@ -233,8 +242,10 @@ class StockPurchaseController extends Controller
         $canCreate = ($user?->hasAnyRole(['store', 'admin', 'management']) ?? false) || ($user?->can('store.receiving.create') ?? false);
 
         return view('store.stock.purchases', compact(
-            'groups', 'lines', 'items', 'suppliers', 'filters', 'canEdit', 'canDelete', 'nextRv', 'drafts', 'openPos', 'canCreate'
+            'groups', 'lines', 'items', 'suppliers', 'filters', 'canEdit', 'canDelete', 'nextRv', 'drafts', 'canCreate', 'poRules'
         ) + [
+            // Open Internal POs for the Against PO lists, filtered by supplier on the page.
+            'poOptions' => $canCreate || $canEdit ? app(ReceivingPoLinker::class)->options() : ['open' => [], 'waiting' => []],
             // A user who only checks Receiving gets a summary where the entry form would be.
             'summary' => $canCreate ? null : $this->receivingSummary(),
             // The Month filter's list ("All months" + recent months).
@@ -272,8 +283,9 @@ class StockPurchaseController extends Controller
             // 0 is allowed (a free sample); the reports treat it as no price.
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
             'items.*.remarks' => ['nullable', 'string', 'max:1000'],
-            // Receiving against an Internal PO (optional).
-            'gs_purchase_order_id' => ['nullable', 'integer', 'exists:gs_purchase_orders,id'],
+            // The Internal PO, or "none" with a reason. ReceivingPoLinker holds the rules.
+            'gs_purchase_order_id' => self::poChoiceRules($request),
+            'no_po_reason' => ['nullable', 'string', 'max:255'],
             'items.*.gs_purchase_order_item_id' => ['nullable', 'integer'],
         ], self::requiredMessages() + [
             'rcv_date.after_or_equal' => 'The RCV date cannot be earlier than the challan date.',
@@ -290,8 +302,14 @@ class StockPurchaseController extends Controller
         // different remark — within this form and against receipts recorded.
         $this->assertNoRepeatedLines($data['items'], $data['challan_no'], (int) $data['general_stock_supplier_id']);
 
-        // The Internal PO these goods are for, if any: checked before anything is written.
-        $purchaseOrder = $this->assertAgainstPurchaseOrder($data);
+        // The Internal PO line each item answers: checked before anything is written.
+        ['order' => $purchaseOrder, 'links' => $poLinks, 'reason' => $noPoReason] = app(ReceivingPoLinker::class)->forNewReceiving(
+            $data['gs_purchase_order_id'] ?? null,
+            (int) $data['general_stock_supplier_id'],
+            $data['items'],
+            $data['no_po_reason'] ?? null,
+            $request->user(),
+        );
 
         // Header, resolved once rather than once per line.
         $header = [
@@ -313,14 +331,14 @@ class StockPurchaseController extends Controller
 
         $rvNo = null;
 
-        DB::transaction(function () use ($data, $header, $rv, &$rvNo, $purchaseOrder) {
+        DB::transaction(function () use ($data, $header, $rv, &$rvNo, $purchaseOrder, $poLinks, $noPoReason) {
             // Allocated inside the transaction: the counter row stays locked
             // until commit, so two people saving at once cannot take the same
             // number. Keyed to the RCV date's month, which is when the goods
             // actually arrived.
             $rvNo = $rv->next(Carbon::parse($data['rcv_date']));
 
-            foreach ($data['items'] as $line) {
+            foreach ($data['items'] as $i => $line) {
                 StockPurchase::create($header + [
                     'rv_no' => $rvNo,
                     'stock_item_id' => $line['stock_item_id'],
@@ -329,16 +347,15 @@ class StockPurchaseController extends Controller
                     // Remarks follow the line, not the header — one delivery can
                     // carry a note about one item only.
                     'remarks' => $line['remarks'] ?? null,
-                    'gs_purchase_order_id' => $purchaseOrder?->id,
-                    'gs_purchase_order_item_id' => $purchaseOrder ? ($line['gs_purchase_order_item_id'] ?? null) : null,
+                    'gs_purchase_order_id' => $poLinks[$i] ? $purchaseOrder->id : null,
+                    'gs_purchase_order_item_id' => $poLinks[$i],
+                    'no_po_reason' => $poLinks[$i] ? null : $noPoReason,
                 ]);
             }
         });
 
         // Move the PO to Partly Received / Received to match what Store has now recorded.
-        if ($purchaseOrder) {
-            app(PurchaseOrderService::class)->syncReceiving($purchaseOrder->fresh());
-        }
+        app(ReceivingPoLinker::class)->sync([$purchaseOrder?->id]);
 
         // The real record is written, so the draft it came from has served its
         // purpose. After the transaction, never before — a rejected submission
@@ -453,6 +470,11 @@ class StockPurchaseController extends Controller
             'notes' => $notes,
         ] = ReceivingImport::parse($sheets[0] ?? []);
 
+        // The PO rules of the entry form apply to a file too.
+        $linked = app(ReceivingPoLinker::class)->forImport($challans, $request->user());
+        $challans = $linked['challans'];
+        $errors = array_merge($errors, $linked['errors']);
+
         if (empty($challans)) {
             return back()
                 ->with('warning', $errors
@@ -488,6 +510,9 @@ class StockPurchaseController extends Controller
                         'qty' => $line['qty'],
                         'unit_price' => $line['unit_price'],
                         'remarks' => $line['remarks'],
+                        'gs_purchase_order_id' => $line['gs_purchase_order_id'],
+                        'gs_purchase_order_item_id' => $line['gs_purchase_order_item_id'],
+                        'no_po_reason' => $line['no_po_reason'],
                         'created_by' => $userId,
                     ]);
 
@@ -495,6 +520,8 @@ class StockPurchaseController extends Controller
                 }
             }
         });
+
+        app(ReceivingPoLinker::class)->sync(collect($challans)->flatMap(fn ($c) => array_column($c['lines'], 'gs_purchase_order_id')));
 
         $count = count($challans);
 
@@ -572,6 +599,8 @@ class StockPurchaseController extends Controller
             'unit_price' => ['required', 'numeric', 'min:0'],
             'general_stock_supplier_id' => ['required', 'exists:general_stock_suppliers,id'],
             'remarks' => ['nullable', 'string', 'max:1000'],
+            'gs_purchase_order_id' => self::poChoiceRules($request),
+            'no_po_reason' => ['nullable', 'string', 'max:255'],
         ] + ($canEditChallan ? [
             // Only for Admin and the users Admin has given
             // store.receiving.edit_challan; for everyone else the field is
@@ -634,14 +663,34 @@ class StockPurchaseController extends Controller
             );
         }
 
-        DB::transaction(function () use ($data, $supplierId, $stockPurchase, $challanChanged, $newChallan) {
+        $supplierChanged = (int) $supplierId !== (int) $oldSupplierId;
+        $oldPoId = $stockPurchase->gs_purchase_order_id;
+
+        // A form without the PO field (or a user who may not change it) keeps the PO as it is.
+        $poColumns = app(ReceivingPoLinker::class)->forEdit(
+            $stockPurchase,
+            $data['gs_purchase_order_id'] ?? null,
+            $data['no_po_reason'] ?? null,
+            (float) $data['qty'],
+            (int) $supplierId,
+            $supplierChanged,
+            $request->has('gs_purchase_order_id') && ReceivingPoSettings::mayChangePo($request->user()),
+            $request->user(),
+        );
+
+        // The supplier is shared by the delivery, so the other items' POs must be from it too.
+        if ($supplierChanged) {
+            $this->assertSiblingsFitSupplier($stockPurchase, (int) $supplierId);
+        }
+
+        DB::transaction(function () use ($data, $supplierId, $stockPurchase, $challanChanged, $newChallan, $poColumns) {
             $this->assertReceiptCovers($stockPurchase, (float) $data['qty']);
 
             $stockPurchase->update([
                 'qty' => $data['qty'],
                 'unit_price' => $data['unit_price'] ?? null,
                 'remarks' => $data['remarks'] ?? null,
-            ]);
+            ] + $poColumns);
 
             // The delivery-wide fields, written to every line of this receiving
             // including the one above. supplier_name is copied rather than
@@ -657,7 +706,8 @@ class StockPurchaseController extends Controller
             ]);
         });
 
-        $this->syncPurchaseOrderOf($stockPurchase);
+        // The PO it left and the PO it joined both change how much has arrived.
+        app(ReceivingPoLinker::class)->sync([$oldPoId, $stockPurchase->gs_purchase_order_id]);
 
         // The delivery's lines were updated in one query, which raises no model
         // events: bring its Bill Tracker row up to date here. A corrected Challan
@@ -893,76 +943,30 @@ class StockPurchaseController extends Controller
 
         $stockPurchase->delete();
 
-        $this->syncPurchaseOrderOf($stockPurchase);
+        app(ReceivingPoLinker::class)->sync([$stockPurchase->gs_purchase_order_id]);
 
         return back()->with('success', 'Purchase entry removed.');
     }
 
-    /** A corrected or removed receiving line changes how much of its PO has arrived. */
-    private function syncPurchaseOrderOf(StockPurchase $stockPurchase): void
+    /** The PO dropdown posts a PO id or "none". @return list<mixed> */
+    private static function poChoiceRules(Request $request): array
     {
-        if ($stockPurchase->gs_purchase_order_id && ($po = GsPurchaseOrder::find($stockPurchase->gs_purchase_order_id))) {
-            app(PurchaseOrderService::class)->syncReceiving($po);
-        }
+        return $request->input('gs_purchase_order_id') === ReceivingPoLinker::NO_PO
+            ? ['string']
+            : ['nullable', 'integer', 'exists:gs_purchase_orders,id'];
     }
 
-    /**
-     * Record Receiving "Against PO": the PO must be open, from the same supplier,
-     * and every line must be one of its lines, for no more than it still expects.
-     * Returns the PO, or null when the goods are not against a PO.
-     *
-     * @param  array<string, mixed>  $data  validated request
-     */
-    private function assertAgainstPurchaseOrder(array $data): ?GsPurchaseOrder
+    /** @throws ValidationException when another item of the delivery is on a PO of a different supplier */
+    private function assertSiblingsFitSupplier(StockPurchase $line, int $supplierId): void
     {
-        $poId = $data['gs_purchase_order_id'] ?? null;
+        $clash = $this->deliveryLines($line)->whereKeyNot($line->getKey())
+            ->whereHas('purchaseOrder', fn ($q) => $q->whereNotNull('general_stock_supplier_id')->where('general_stock_supplier_id', '<>', $supplierId))
+            ->with(['purchaseOrder', 'stockItem'])->first();
 
-        if (! $poId) {
-            return null;
+        if ($clash) {
+            throw ValidationException::withMessages(['general_stock_supplier_id' => ($clash->stockItem?->name ?? 'Another item')
+                .' on this GRN is received against '.$clash->purchaseOrder->po_no.' of '.$clash->purchaseOrder->supplier_name.'. Change its PO first.']);
         }
-
-        $po = GsPurchaseOrder::with('items')->find($poId);
-        $errors = [];
-
-        if (! $po || ! $po->isReceivable()) {
-            throw ValidationException::withMessages(['gs_purchase_order_id' => 'This purchase order is not open for receiving.']);
-        }
-
-        if ($po->general_stock_supplier_id && (int) $po->general_stock_supplier_id !== (int) ($data['general_stock_supplier_id'] ?? 0)) {
-            $errors['general_stock_supplier_id'] = $po->po_no.' is for '.$po->supplier_name.'. Choose that supplier, or clear the PO.';
-        }
-
-        $received = app(PurchaseOrderService::class)->receivedByLine($po);
-        $asked = [];
-
-        foreach ($data['items'] as $i => $line) {
-            $poItem = $po->items->firstWhere('id', (int) ($line['gs_purchase_order_item_id'] ?? 0));
-
-            if (! $poItem) {
-                $errors["items.$i.stock_item_id"] = 'This item is not on '.$po->po_no.'.';
-
-                continue;
-            }
-
-            if ($poItem->stock_item_id && (int) $poItem->stock_item_id !== (int) $line['stock_item_id']) {
-                $errors["items.$i.stock_item_id"] = 'This line is for '.$poItem->item_name.' on '.$po->po_no.'.';
-
-                continue;
-            }
-
-            $asked[$poItem->id] = ($asked[$poItem->id] ?? 0.0) + (float) $line['qty'];
-            $remaining = (float) $poItem->qty - ($received[$poItem->id] ?? 0.0);
-
-            if ($asked[$poItem->id] > $remaining + 0.00005) {
-                $errors["items.$i.qty"] = $po->po_no.' still expects only '.$this->fmtQty(max(0, $remaining)).' of '.$poItem->item_name.'.';
-            }
-        }
-
-        if ($errors) {
-            throw ValidationException::withMessages($errors);
-        }
-
-        return $po;
     }
 
     /** A quantity as the screens write it: trimmed of trailing zeros. */
