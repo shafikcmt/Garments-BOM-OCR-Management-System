@@ -438,7 +438,7 @@ it('shows the same headline cards on the overview page and in the mail', functio
         ->assertOk()->assertSee('Floor-wise Performance')->assertSee('80%')->assertSee('Behind');
 
     $html = (new \App\Mail\ProductionDailySummaryMail(app(\App\Services\ProductionDailySummary::class)->build('2026-12-01')))->render();
-    expect($html)->toContain('This Month So Far')->toContain('Floor-wise Performance')->toContain('80%')->toContain('Behind');
+    expect($html)->toContain('Whole Factory, Month to Date')->toContain('Floor-wise Performance')->toContain('80%')->toContain('Behind');
 });
 
 it('skips a marked off day in the missing-data alert, and only a plan editor can mark one', function () {

@@ -137,7 +137,7 @@ it('shows the machine numbers on the overview, in the mail, in the PDF and in th
 
     $this->actingAs(machineUser(['production_reports.view']))->get(route('production_reports.index', ['month' => '2026-12']))->assertOk()
         ->assertSee('Main reason lines stop')->assertSee('Zero-output Reasons')->assertSee('Input not available')
-        ->assertSee('Machine Efficiency to 1 Dec')->assertSee('Waiting for Excel');
+        ->assertSee('Efficiency up to 1 Dec')->assertSee('Waiting for Excel');
 
     // The day the Excel covers has the reason; the day after it waits.
     $overview = app(ProductionOverviewService::class);
@@ -146,11 +146,11 @@ it('shows the machine numbers on the overview, in the mail, in the PDF and in th
 
     $mail = new ProductionDailySummaryMail(app(ProductionDailySummary::class)->build('2026-12-02'));
     $html = $mail->render();
-    expect($html)->toContain('Efficiency, % (')->toContain('Data to 1 Dec')->not->toContain('Running eff.')->toContain('Waiting for Excel')->not->toContain('<img')
+    expect($html)->toContain('Efficiency, % (')->toContain('Month to Date: 1–')->toContain('Efficiency up to 1 Dec')->toContain('Data to 1 Dec')->not->toContain('Running eff.')->toContain('Waiting for Excel')->not->toContain('<img')
         // The six cards are the first thing, before the boxes; the month comes before the single day.
-        ->and(strpos($html, 'Whole Factory, This Month So Far'))->toBeLessThan(strpos($html, 'Main reason lines stop'))
+        ->and(strpos($html, 'Whole Factory, Month to Date'))->toBeLessThan(strpos($html, 'Main reason lines stop'))
         ->and($html)->not->toContain('Biggest delay')
-        ->and(strpos($html, 'Whole Factory, This Month So Far'))->toBeLessThan(strpos($html, 'Production of the Day'));
+        ->and(strpos($html, 'Whole Factory, Month to Date'))->toBeLessThan(strpos($html, 'Production of the Day'));
 
     $pdf = view('emails.production-report-pdf', ['s' => $mail->s])->render();
     expect(strpos($pdf, 'Whole Factory, December 2026'))->toBeLessThan(strpos($pdf, 'Production of the Day'))
@@ -189,7 +189,7 @@ it('leaves the machine parts out when that Excel was never uploaded', function (
         ->assertSee('Stopped lines')->assertDontSee('Zero-output Reasons')->assertDontSee('Waiting for Excel');
 
     $mail = new ProductionDailySummaryMail(app(ProductionDailySummary::class)->build('2026-12-01'));
-    expect($mail->render())->not->toContain('Efficiency, % (')->and(substr($mail->pdf(), 0, 4))->toBe('%PDF')->and(substr($mail->excel(), 0, 2))->toBe('PK');
+    expect($mail->render())->not->toContain('Efficiency, % (')->toContain('Month to Date: 1–')->not->toContain('Efficiency up to')->and(substr($mail->pdf(), 0, 4))->toBe('%PDF')->and(substr($mail->excel(), 0, 2))->toBe('PK');
 });
 
 it('opens the machine efficiency page only with its permission', function () {
