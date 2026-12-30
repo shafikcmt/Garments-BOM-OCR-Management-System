@@ -186,6 +186,7 @@
 
                             <div class="gx-line-scroll">
                                 <table class="table align-middle mb-0 gx-line-table">
+                                    @include('store.stock.requisitions._line-cols', ['groups' => count($planningMonths)])
                                     <thead>
                                         <tr>
                                             <th class="text-center" rowspan="2" style="width:44px;">SL</th>
@@ -231,7 +232,7 @@
                                                 <td class="small">{{ $row['uom'] ?: '—' }}</td>
                                                 <td class="small">{{ $row['specification'] ?: '—' }}</td>
                                                 <td class="small">{{ $row['type'] ? ($typeLabels[$row['type']] ?? $row['type']) : '—' }}</td>
-                                                <td class="small gx-line-dept">{{ $row['user_dept'] ?: '—' }}</td>
+                                                <td class="small gx-line-dept">{!! str_replace('/', '/<wbr>', e($row['user_dept'] ?: '—')) !!}</td>
 
                                                 <td class="text-end fw-bold">{{ $qty($row['qty_requested']) }}</td>
                                                 <td class="text-end">{{ $qty($row['stock_in_hand']) }}</td>
@@ -300,7 +301,7 @@
             padding: .5rem .65rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
         }
         .gx-report-sources li { font-weight: 600; color: #334155; }
-        .gx-line-table { border-collapse: separate; border-spacing: 0; min-width: 2500px !important; }
+        .gx-line-table { border-collapse: separate; border-spacing: 0; }
 
         .gx-line-table thead th {
             font-size: .64rem; text-transform: uppercase; letter-spacing: .04em;
