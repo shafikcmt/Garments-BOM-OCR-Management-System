@@ -127,26 +127,25 @@
 <table class="report-table">
     <thead>
         <tr>
-            {{-- Widths total 85%, leaving Item Name the remaining ~15% — it is
-                 the longest text on the row and takes what the fixed columns do
-                 not need. Brand/Specification, Category and Remarks are given
-                 declared widths rather than sharing the remainder, because one
-                 long brand or note would otherwise squeeze Item Name off the
-                 page. Landscape A4 carries all fourteen. --}}
+            {{-- The fixed widths, SL included, total about 84% and Item Name
+                 takes the rest. They must stay well under 100%: at 100% Item
+                 Name has no width left, prints one letter per line and pushes
+                 every row onto a page of its own. Landscape A4 carries all
+                 fourteen. --}}
             <th class="w-sl">SL</th>
-            <th style="width:9%;">GRN No</th>
-            <th style="width:9%;">Challan / Inv No</th>
-            <th style="width:7.5%;">Challan Date</th>
-            <th style="width:7.5%;">RCV Date</th>
-            <th style="width:14%;">Supplier</th>
+            <th style="width:8%;">GRN No</th>
+            <th style="width:8%;">Challan / Inv No</th>
+            <th style="width:6%;">Challan Date</th>
+            <th style="width:6%;">RCV Date</th>
+            <th style="width:11%;">Supplier</th>
             <th>Item Name</th>
-            <th style="width:10%;">Brand/Specification</th>
-            <th style="width:4%;">UOM</th>
-            <th style="width:9%;">Category</th>
-            <th class="num" style="width:6%;">Received Qty</th>
-            <th class="num" style="width:6%;">Unit Price</th>
-            <th class="num" style="width:7%;">Received Value</th>
-            <th style="width:9%;">Remarks</th>
+            <th style="width:8%;">Brand/Specification</th>
+            <th style="width:3.5%;">UOM</th>
+            <th style="width:7.5%;">Category</th>
+            <th class="num" style="width:5%;">Received Qty</th>
+            <th class="num" style="width:5%;">Unit Price</th>
+            <th class="num" style="width:6.5%;">Received Value</th>
+            <th style="width:7%;">Remarks</th>
         </tr>
     </thead>
     <tbody>
