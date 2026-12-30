@@ -96,9 +96,9 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
         $o = $this->s['overview'] ?? [];
         $has = $o['has_data'] ?? false;
 
-        $this->header($has ? $o['range_label'] : null);
+        $this->header($has ? $o['mtd_label'].($o['machine']['has_data'] ? ' · Efficiency up to '.$o['machine']['last_label'] : '') : null);
         if ($has) {
-            $this->heading('Whole Factory, This Month So Far ('.$o['range_label'].')');
+            $this->heading('Whole Factory, Month to Date ('.$o['range_label'].')');
             $this->tiles($this->s['cards']['tiles']);
             $this->stats($this->s['cards']['stats']);
             $this->people($this->s['cards']['people']);
@@ -133,12 +133,12 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
 
     // ------------------------------------------------------------- parts of the page
 
-    private function header(?string $range): void
+    private function header(?string $period): void
     {
         $lines = [
             ['HUMANA APPARELS · PRODUCTION', ['size' => 9, 'color' => ['rgb' => 'C9D3EE']], 20],
             ['Daily Production Report', ['size' => 18, 'bold' => true, 'color' => ['rgb' => 'FFFFFF']], 28],
-            [$this->s['date_label'].($range ? ' · This month: '.$range : ''), ['size' => 11, 'color' => ['rgb' => 'E3E8F4']], 22],
+            [$this->s['date_label'].($period ? ' · '.$period : ''), ['size' => 11, 'color' => ['rgb' => 'E3E8F4']], 22],
         ];
         foreach ($lines as [$text, $font, $height]) {
             $this->fill(1, self::BLOCKS, $this->row, self::NAVY);

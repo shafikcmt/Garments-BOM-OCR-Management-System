@@ -44,7 +44,7 @@
 <tr><td style="padding:20px 26px;background:#0f1b4d;border-radius:8px 8px 0 0;color:#ffffff;">
     <div style="font-size:11px;letter-spacing:1px;opacity:.8;">HUMANA APPARELS · PRODUCTION</div>
     <div style="font-size:20px;font-weight:bold;margin-top:4px;">Daily Production Report</div>
-    <div style="font-size:13px;opacity:.85;margin-top:2px;">{{ $s['date_label'] }}@if($has) · This month: {{ $o['range_label'] }}@endif</div>
+    <div style="font-size:13px;opacity:.85;margin-top:2px;">{{ $s['date_label'] }}@if($has) · {{ $o['mtd_label'] }}@if($m['has_data']) · Efficiency up to {{ $m['last_label'] }}@endif @endif</div>
 </td></tr>
 @if(! empty($s['off_note']))
 <tr><td style="padding:16px 26px 0;"><div style="background:#fff7e6;border-left:4px solid #f59e0b;border-radius:6px;padding:10px 13px;font-size:13px;color:#5b4310;">{{ $s['off_note'] }}</div></td></tr>
@@ -52,7 +52,7 @@
 
 @if($has)
 {{-- Month to date: the same six cards as the Overview page --}}
-<tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Whole Factory, This Month So Far ({{ $o['range_label'] }})</div>
+<tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Whole Factory, Month to Date ({{ $o['range_label'] }})</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0 0;">
 @foreach(array_chunk($cards['tiles'], 3) as $row)
 <tr>

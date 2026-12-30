@@ -56,7 +56,7 @@
 @foreach($pages as $page => $title)
 <div class="page {{ $loop->last ? 'last' : '' }}">
 <table class="head"><tr><td><span style="font-size:9.5px">HUMANA APPARELS · DAILY PRODUCTION REPORT</span><h1>{{ $title }}</h1></td>
-    <td class="r"><b>{{ $s['date_label'] }}</b><br>Month so far: {{ $o['range_label'] }}@if($m['has_data']) · Machine Efficiency data to {{ $m['last_label'] }}@endif · Page {{ $loop->iteration }} of {{ count($pages) }}</td></tr></table>
+    <td class="r"><b>{{ $s['date_label'] }}</b><br>{{ $o['mtd_label'] }}@if($m['has_data']) · Efficiency up to {{ $m['last_label'] }}@endif · Page {{ $loop->iteration }} of {{ count($pages) }}</td></tr></table>
 <table class="strip"><tr><td style="background:{{ $chart::BLUE }}" width="70%"></td><td style="background:{{ $chart::ORANGE }}"></td></tr></table>
 <div class="body">
 
@@ -153,7 +153,7 @@
             @if($m['has_data'])
                 <h2>Efficiency by Line, {{ $m['range_label'] }}</h2><p class="say">{{ $m['lines']->filter(fn ($l) => ($l['eff'] ?? 0) >= $m['target'])->count() }} of {{ $m['lines']->count() }} lines are at the {{ $p($m['target']) }} target or more.</p>{!! $legend(['On target' => '#0f1b4d', 'Below target' => '#6f9bd1']) !!}{!! $img($chart::runningByLine($m, 500, 225), 500, 225) !!}
             @else
-                <h2>Plan and Output by Line, pcs</h2><p class="say">Whole month so far.</p>{!! $legend(['Output' => $chart::BLUE, 'Plan' => '#a9b9d3']) !!}{!! $img($chart::lineDay(collect($o['lines'])->map(fn ($l) => $l + ['style' => null, 'reason' => null]), 500, 225), 500, 225) !!}
+                <h2>Plan and Output by Line, pcs</h2><p class="say">Month to date.</p>{!! $legend(['Output' => $chart::BLUE, 'Plan' => '#a9b9d3']) !!}{!! $img($chart::lineDay(collect($o['lines'])->map(fn ($l) => $l + ['style' => null, 'reason' => null]), 500, 225), 500, 225) !!}
             @endif
         </div></td>
         <td class="gap"></td>

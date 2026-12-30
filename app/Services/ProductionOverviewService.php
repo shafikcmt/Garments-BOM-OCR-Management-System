@@ -162,7 +162,7 @@ class ProductionOverviewService
         ])->values();
 
         $d = array_merge($base, [
-            'has_data' => true, 'range_label' => $this->range($start, $to), 'up_to_label' => $to->format('D, j M Y'), 'sentence' => $sentence,
+            'has_data' => true, 'range_label' => $this->range($start, $to), 'mtd_label' => 'Month to Date: '.$this->range($start, $to).' '.$to->format('Y'), 'up_to_label' => $to->format('D, j M Y'), 'sentence' => $sentence,
             'sewing' => $sew, 'floors' => $floors, 'people' => $people, 'stages' => $stages, 'ship' => $ship, 'dhu' => $dhu, 'daily' => $rep['daily'], 'lines' => $rep['lines']->map(fn ($l) => $l + ['pm' => $pmOf($l['line'])]),
             'machine' => $machine, 'last_day' => $lastDay,
             'attention' => $this->attention($rep, $ship, $dhu, $machine, $to),
