@@ -21,7 +21,7 @@
     // A percentage of plan in a table: the number on its status colour.
     $pctCell = fn ($pct) => '<td class="r" style="font-weight:bold;color:'.$ink[$statusOf($pct)].';background:'.$soft[$statusOf($pct)].'">'.$p($pct).'</td>';
     $statusLegend = ['On track, 95%+' => $color['success'], 'Watch, 85–95%' => $color['warning'], 'Behind' => $color['danger']];
-    $effLegend = ['All lines (DPR)' => $chart::BLUE] + ($m['has_data'] ? ['Running lines (Excel)' => $chart::ORANGE] : ['Plan (dashed)' => $chart::GREY]);
+    $effLegend = ['Efficiency' => $chart::BLUE, 'Target '.$p($m['target']).' (dashed)' => $color['danger']];
     $hasStops = $m['has_data'] && $m['kpi']['zero'] > 0;
     $one = fn ($v, string $c, string $label) => ['value' => $v, 'color' => $c, 'label' => $label];
     $lineHalves = collect($s['all_lines'])->chunk(max(1, (int) ceil(count($s['all_lines']) / 2)));
@@ -63,13 +63,6 @@
 
 @if($page === 'month')
     <table class="row"><tr>
-        @foreach($o['glance'] as $g)
-            @unless($loop->first)<td class="gap"></td>@endunless
-            <td width="24%"><div class="glance"><span class="dot" style="color:{{ $color[$g['tone']] }}">●</span> <b>{{ $g['label'] }}</b><div class="v">{{ $g['value'] }}</div>{{ $g['sub'] }}</div></td>
-        @endforeach
-    </tr></table>
-
-    <table class="row"><tr>
         @foreach($cards['tiles'] as $k)
             @unless($loop->first)<td class="gap"></td>@endunless
             <td width="15.8%"><div class="kpi" style="height:92px;border-top-color:{{ $color[$k['tone']] }}">
@@ -81,15 +74,17 @@
                     <div style="margin-top:3px;color:{{ $k['delta_tone'] === 'neg' ? '#b42318' : '#0b6b4a' }}">{{ $k['delta'] }}</div>
                 @else
                     <table style="margin-top:4px"><tr><td class="v">{{ $k['value'] }}</td><td class="r sub">{{ $k['of'] }}</td></tr></table>
-                    {!! $bar($k['bar'], $k['key'] === 'efficiency' ? $chart::BLUE : $color[$k['tone']]) !!}
-                    @if($k['running'] ?? null)
-                        <table><tr><td class="sub">Running lines<br>target {{ $k['running']['target'] }}</td><td class="r"><b style="font-size:13px">{{ $k['running']['value'] }}</b></td></tr></table>
-                        {!! $bar($k['running']['bar'], $chart::ORANGE) !!}
-                    @else
-                        <div class="sub">{{ $k['delta'] }}</div>
-                    @endif
+                    {!! $bar($k['bar'], $color[$k['tone']]) !!}
+                    <div class="sub">{{ $k['delta'] }}@if($k['note'] ?? null)<br>{{ $k['note'] }}@endif</div>
                 @endif
             </div></td>
+        @endforeach
+    </tr></table>
+
+    <table class="row"><tr>
+        @foreach($o['glance'] as $g)
+            @unless($loop->first)<td class="gap"></td>@endunless
+            <td width="49.5%"><div class="glance"><span class="dot" style="color:{{ $color[$g['tone']] }}">●</span> <b>{{ $g['label'] }}</b><div class="v">{{ $g['value'] }}</div>{{ $g['sub'] }}</div></td>
         @endforeach
     </tr></table>
 
@@ -123,7 +118,7 @@
             {!! $img($chart::rows(collect($cards['floors'])->zip(array_values($o['floors']))->map(fn ($x) => ['name' => $x[0]['label'], 'bars' => [$one($x[1]['plan'], $chart::GREY, $x[0]['plan']), $one($x[1]['output'], $chart::BLUE, $x[0]['output'])]])->all(), 'Floor-wise plan and output', 320, 118, 62), 320, 118) !!}
             @foreach($cards['floors'] as $f)
                 <div class="item"><table><tr><td><b>{{ $f['label'] }}</b> <span class="sub">{{ $f['range'] }}</span></td><td class="r"><b>{{ $f['pct'] }}</b> {!! $pill($f['status'], $f['tone']) !!}</td></tr></table>
-                    <span class="sub">Efficiency {{ $f['eff'] }}, plan {{ $f['eff_plan'] }} · {{ $f['zero'] }} zero days @if($f['reason'])<br>Main stop reason: {{ $short($f['reason'], 40) }}@endif</span></div>
+                    <span class="sub">Efficiency {{ $f['eff'] }} · {{ $f['zero'] }} zero days @if($f['reason'])<br>Main stop reason: {{ $short($f['reason'], 40) }}@endif</span></div>
             @endforeach</div></td>
         <td class="gap"></td>
         <td width="32.6%"><div class="card" style="height:330px"><h2>Upcoming Shipments</h2>
@@ -146,7 +141,7 @@
     <table><tr>
         <td width="49.5%"><div class="card">
             @if($m['has_data'])
-                <h2>Efficiency of Running Lines by Line, {{ $m['range_label'] }}</h2><p class="say">{{ $m['lines']->filter(fn ($l) => ($l['eff'] ?? 0) >= $m['target'])->count() }} of {{ $m['lines']->count() }} lines are at the {{ $p($m['target']) }} target or more.</p>{!! $legend(['On target' => '#0f1b4d', 'Below target' => '#6f9bd1']) !!}{!! $img($chart::runningByLine($m, 500, 225), 500, 225) !!}
+                <h2>Efficiency by Line, {{ $m['range_label'] }}</h2><p class="say">{{ $m['lines']->filter(fn ($l) => ($l['eff'] ?? 0) >= $m['target'])->count() }} of {{ $m['lines']->count() }} lines are at the {{ $p($m['target']) }} target or more.</p>{!! $legend(['On target' => '#0f1b4d', 'Below target' => '#6f9bd1']) !!}{!! $img($chart::runningByLine($m, 500, 225), 500, 225) !!}
             @else
                 <h2>Plan and Output by Line, pcs</h2><p class="say">Whole month so far.</p>{!! $legend(['Output' => $chart::BLUE, 'Plan' => '#a9b9d3']) !!}{!! $img($chart::lineDay(collect($o['lines'])->map(fn ($l) => $l + ['style' => null, 'reason' => null]), 500, 225), 500, 225) !!}
             @endif
@@ -185,15 +180,15 @@
 @else
     <table><tr>
         <td width="46%"><h3>Daily Production This Month</h3>
-            <table class="num"><tr><th>Date</th><th class="r">Plan</th><th class="r">Output</th><th class="r">Achieved</th><th class="r">Running</th><th class="r">Zero</th><th class="r">Eff.</th>@if($m['has_data'])<th class="r">Running eff.</th>@endif</tr>
-                @foreach($o['daily'] as $r)<tr class="{{ $loop->even ? 'alt' : '' }}"><td>{{ $r['label'] }}</td><td class="r">{{ $n($r['dpr_plan']) }}</td><td class="r">{{ $n($r['output']) }}</td>{!! $pctCell($r['pct']) !!}<td class="r">{{ $r['running'] }}</td><td class="r">{{ $r['zero'] }}</td><td class="r">{{ $p($r['eff']) }}</td>@if($m['has_data'])<td class="r">{{ $p($m['daily'][$r['date']]['eff'] ?? null) }}</td>@endif</tr>@endforeach
-                <tr class="tot"><td>Total</td><td class="r">{{ $n($sew['plan']) }}</td><td class="r">{{ $n($sew['output']) }}</td><td class="r">{{ $p($sew['pct']) }}</td><td></td><td class="r">{{ $sew['zero'] }}</td><td class="r">{{ $p($sew['eff']) }}</td>@if($m['has_data'])<td class="r">{{ $p($m['kpi']['eff']) }}</td>@endif</tr>
+            <table class="num"><tr><th>Date</th><th class="r">Plan</th><th class="r">Output</th><th class="r">Achieved</th><th class="r">Running</th><th class="r">Zero</th><th class="r">Eff.</th></tr>
+                @foreach($o['daily'] as $r)<tr class="{{ $loop->even ? 'alt' : '' }}"><td>{{ $r['label'] }}</td><td class="r">{{ $n($r['dpr_plan']) }}</td><td class="r">{{ $n($r['output']) }}</td>{!! $pctCell($r['pct']) !!}<td class="r">{{ $r['running'] }}</td><td class="r">{{ $r['zero'] }}</td><td class="r">{{ $p($r['eff']) }}</td></tr>@endforeach
+                <tr class="tot"><td>Total</td><td class="r">{{ $n($sew['plan']) }}</td><td class="r">{{ $n($sew['output']) }}</td><td class="r">{{ $p($sew['pct']) }}</td><td></td><td class="r">{{ $sew['zero'] }}</td><td class="r">{{ $p($sew['eff']) }}</td></tr>
             </table></td>
         <td class="gap"></td>
         <td><h3>Line-wise Production This Month</h3>
-            <table class="num"><tr><th>Line</th><th class="r">Plan</th><th class="r">Output</th><th class="r">Achieved</th><th class="r">Run days</th><th class="r">Zero</th><th class="r">Changes</th><th class="r">Avg / day</th><th class="r">Eff.</th>@if($m['has_data'])<th class="r">Running eff.</th>@endif</tr>
-                @foreach($o['lines'] as $l)<tr class="{{ $loop->even ? 'alt' : '' }}"><td><b>{{ $l['line'] }}</b></td><td class="r">{{ $n($l['plan']) }}</td><td class="r">{{ $n($l['output']) }}</td>{!! $pctCell($l['pct']) !!}<td class="r">{{ $l['run'] }}</td><td class="r">{{ $l['zero'] }}</td><td class="r">{{ $l['changes'] }}</td><td class="r">{{ $n($l['avg']) }}</td><td class="r">{{ $p($l['eff']) }}</td>@if($m['has_data'])<td class="r">{{ $p($m['lines'][$l['line']]['eff'] ?? null) }}</td>@endif</tr>@endforeach
-                <tr class="tot"><td>Total</td><td class="r">{{ $n($sew['plan']) }}</td><td class="r">{{ $n($sew['output']) }}</td><td class="r">{{ $p($sew['pct']) }}</td><td></td><td class="r">{{ $sew['zero'] }}</td><td class="r">{{ $sew['changes'] }}</td><td class="r">{{ $n($sew['avg_line']) }}</td><td class="r">{{ $p($sew['eff']) }}</td>@if($m['has_data'])<td class="r">{{ $p($m['kpi']['eff']) }}</td>@endif</tr>
+            <table class="num"><tr><th>Line</th><th class="r">Plan</th><th class="r">Output</th><th class="r">Achieved</th><th class="r">Run days</th><th class="r">Zero</th><th class="r">Changes</th><th class="r">Avg / day</th><th class="r">Eff.</th></tr>
+                @foreach($o['lines'] as $l)<tr class="{{ $loop->even ? 'alt' : '' }}"><td><b>{{ $l['line'] }}</b></td><td class="r">{{ $n($l['plan']) }}</td><td class="r">{{ $n($l['output']) }}</td>{!! $pctCell($l['pct']) !!}<td class="r">{{ $l['run'] }}</td><td class="r">{{ $l['zero'] }}</td><td class="r">{{ $l['changes'] }}</td><td class="r">{{ $n($l['avg']) }}</td><td class="r">{{ $p($l['eff']) }}</td></tr>@endforeach
+                <tr class="tot"><td>Total</td><td class="r">{{ $n($sew['plan']) }}</td><td class="r">{{ $n($sew['output']) }}</td><td class="r">{{ $p($sew['pct']) }}</td><td></td><td class="r">{{ $sew['zero'] }}</td><td class="r">{{ $sew['changes'] }}</td><td class="r">{{ $n($sew['avg_line']) }}</td><td class="r">{{ $p($sew['eff']) }}</td></tr>
             </table></td>
     </tr></table>
 @endif

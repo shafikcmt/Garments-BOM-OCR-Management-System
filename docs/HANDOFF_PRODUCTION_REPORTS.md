@@ -33,9 +33,9 @@ Screens (sidebar group "Production Reports"): Overview, Sewing, DHU Quality, Shi
 
 ## Machine Efficiency (added 27 Dec 2026)
 - Fifth Excel type `machine` (Machine shift Efficiency report, month sheet like "Dec-26"), table `production_machine_entries`, permissions `production_reports.machine.view` / `.create`, user switch `production_machine`. A new upload replaces every date in the file.
-- `ProductionMachineService` holds the numbers. One operator = one machine, so the formula is the same as the DPR; the figure differs because it leaves out zero-output lines. Target 35% is `ProductionMachineService::TARGET`. The Remarks cell is the zero-output reason, whatever text the factory uses.
+- `ProductionMachineService` holds the numbers. The figure leaves out zero-output lines. Target 35% is `ProductionMachineService::TARGET`. The Remarks cell is the zero-output reason, whatever text the factory uses.
 - `ProductionHeadlines` writes the at-a-glance boxes and the sentence above each chart. `App\Support\ProductionCharts` draws every chart as SVG for the pages and the PDF. The mail body uses table-cell charts, because mail programs block pictures.
-- The owner chose: the DPR efficiency is the big number, running-lines efficiency is under it; the report starts with whole-factory month figures, not the single day.
+- Since 30 Dec 2026 the owner wants one efficiency only, from this Excel, in every card and table. The DPR efficiency is still imported (`production_dpr_day_totals`) but not shown. The report starts with whole-factory month figures, not the single day.
 - The PDF has its own view `emails/production-report-pdf.blade.php` (A4 landscape, 4 pages, tables only because DomPDF has no flex).
 
 ## Mail

@@ -12,7 +12,8 @@
     $sign = fn ($v) => ! $v ? '' : ($v < 0 ? 'mx-neg' : 'mx-pos');
     // Same limits everywhere: On track 95%+, Watch 85-95%, Behind under 85%.
     $tone = fn ($v) => $svc::status($v)[1];
-    $effTone = fn ($a, $b) => $a === null || $b === null ? '' : ($a - $b >= -0.5 ? 'success' : ($a - $b >= -3 ? 'warning' : 'danger'));
+    $effTarget = \App\Services\ProductionMachineService::TARGET;
+    $effTone = fn ($v) => $v === null ? '' : ($v - $effTarget >= -0.5 ? 'success' : ($v - $effTarget >= -3 ? 'warning' : 'danger'));
     $target = $days['dhu_target'] ?? 5;
     $dhuTone = fn ($v) => $v === null ? '' : ($v <= $target ? 'success' : ($v <= $target * 1.5 ? 'warning' : 'danger'));
     $of = fn ($s) => $s ? $n($s['actual']).' of '.$n($s['plan']).' pcs' : '';
@@ -77,13 +78,12 @@
                             <th rowspan="2" class="dy-first">Date</th>
                             <th colspan="5" class="dy-s">Sewing</th>
                             @if($allFloors)<th colspan="{{ count($floorMap) }}" class="dy-s">Floors, % of plan</th>@endif
-                            <th colspan="2" class="dy-s">Efficiency</th>
+                            <th rowspan="2" class="dy-s">Efficiency</th>
                             <th colspan="4" class="dy-s">Other stages{{ $allFloors ? '' : ' (DHU this floor, rest all floors)' }}</th>
                         </tr>
                         <tr>
                             <th class="dy-s">Line plan</th><th>DPR plan</th><th>Output</th><th>Variance</th><th class="dy-l">Achieved</th>
                             @if($allFloors)@foreach($floorMap as $f)<th @class(['dy-c', 'dy-s' => $loop->first])>{{ explode(' ', $f['label'])[0] }}</th>@endforeach @endif
-                            <th class="dy-s">Plan</th><th>Actual</th>
                             <th class="dy-s">Cutting</th><th>Finishing</th><th>DHU</th><th>Shipped</th>
                         </tr>
                     </thead>
@@ -95,21 +95,21 @@
                             <td class="{{ $sign($r['variance']) }}">{{ $sg($r['variance']) }}</td>
                             <td class="dy-l">@include('production-reports._bar', ['v' => $r['pct']])</td>
                             @if($allFloors)@foreach($r['floors'] as $fp)<td @class(['dy-c', 'dy-s' => $loop->first])>@if($fp === null)—@else<span class="dy-chip mx-tone {{ $tone($fp) }}">{{ $p($fp) }}</span>@endif</td>@endforeach @endif
-                            <td class="dy-s dy-m">{{ $p($r['eff_p']) }}</td><td class="dy-ink {{ $effTone($r['eff_a'], $r['eff_p']) }}">{{ $p($r['eff_a']) }}</td>
+                            <td class="dy-s dy-ink {{ $effTone($r['eff']) }}">{{ $p($r['eff']) }}</td>
                             <td class="dy-s dy-ink {{ $tone($r['cutting']['pct'] ?? null) }}" data-tip="{{ $of($r['cutting']) }}">{{ $p($r['cutting']['pct'] ?? null) }}</td>
                             <td class="dy-ink {{ $tone($r['finishing']['pct'] ?? null) }}" data-tip="{{ $of($r['finishing']) }}">{{ $p($r['finishing']['pct'] ?? null) }}</td>
                             <td class="dy-ink {{ $dhuTone($r['dhu']) }}">{{ $p($r['dhu']) }}</td>
                             <td>@if($r['ship_order']){{ $n($r['ship_qty']) }} <span class="dy-m">/ {{ $n($r['ship_order']) }}</span>@else<span class="dy-m">—</span>@endif</td>
                         </tr>
                     @endforeach
-                    <tr class="dy-none" hidden><td colspan="15" class="dy-empty">No day with this status.</td></tr>
+                    <tr class="dy-none" hidden><td colspan="14" class="dy-empty">No day with this status.</td></tr>
                     </tbody>
                     <tfoot><tr>
                         <th scope="row" class="dy-first">Month to date</th>
                         <td class="dy-s">{{ $n($tt['line_plan']) }}</td><td>{{ $n($tt['dpr_plan']) }}</td><td>{{ $n($tt['output']) }}</td><td class="{{ $sign($gap) }}">{{ $sg($gap) }}</td>
                         <td class="dy-l">@include('production-reports._bar', ['v' => $tt['pct']])</td>
                         @if($allFloors)@foreach($tt['floors'] as $fp)<td @class(['dy-c', 'dy-s' => $loop->first])>{{ $p($fp) }}</td>@endforeach @endif
-                        <td class="dy-s">{{ $p($tt['eff_p']) }}</td><td>{{ $p($tt['eff_a']) }}</td>
+                        <td class="dy-s">{{ $p($tt['eff']) }}</td>
                         <td class="dy-s" data-tip="{{ $of($tt['cutting']) }}">{{ $p($tt['cutting']['pct'] ?? null) }}</td><td data-tip="{{ $of($tt['finishing']) }}">{{ $p($tt['finishing']['pct'] ?? null) }}</td>
                         <td>{{ $p($tt['dhu']) }}</td><td>{{ $tt['ship_order'] ? $n($tt['ship_qty']).' / '.$n($tt['ship_order']) : '—' }}</td>
                     </tr></tfoot>
@@ -128,7 +128,7 @@
                 $tiles = [
                     ['Output', $n($r['output']), 'of '.$n($r['dpr_plan']).' · '.$p($r['pct']), $tone($r['pct'])],
                     ['Lines running', $r['running'].' of '.$r['lines'], $r['zero'].' with no output', $r['zero'] ? 'warning' : 'success'],
-                    ['Efficiency', $p($r['eff_a']), 'plan '.$p($r['eff_p']), $effTone($r['eff_a'], $r['eff_p'])],
+                    ['Efficiency', $p($r['eff']), $r['eff'] === null ? 'No data' : 'target '.$p($effTarget), $effTone($r['eff'])],
                     ['Cutting', $p($r['cutting']['pct'] ?? null), $of($r['cutting']) ?: 'No data', $tone($r['cutting']['pct'] ?? null)],
                     ['Finishing', $p($r['finishing']['pct'] ?? null), $of($r['finishing']) ?: 'No data', $tone($r['finishing']['pct'] ?? null)],
                     ['DHU', $p($r['dhu']), $r['dhu'] === null ? 'No data' : 'target '.$target.'%', $dhuTone($r['dhu'])],
@@ -158,7 +158,7 @@
                     </div>
                     <div class="dy-scroll-x">
                         <table class="dy-t">
-                            <thead><tr><th class="dy-first">Line</th><th>Line plan</th><th>DPR plan</th><th>Output</th><th>Variance</th><th class="dy-l">Achieved</th><th class="dy-l">Status</th><th class="dy-l">Note</th><th class="dy-s">Month %</th><th>Zero days</th><th class="dy-s">Eff. plan</th><th>Eff. actual</th></tr></thead>
+                            <thead><tr><th class="dy-first">Line</th><th>Line plan</th><th>DPR plan</th><th>Output</th><th>Variance</th><th class="dy-l">Achieved</th><th class="dy-l">Status</th><th class="dy-l">Note</th><th class="dy-s">Month %</th><th>Zero days</th><th class="dy-s">Efficiency</th></tr></thead>
                             <tbody>
                             @foreach($f['rows'] as $l)
                                 <tr>
@@ -168,14 +168,14 @@
                                     <td class="dy-l">@include('production-reports._bar', ['v' => $l['pct']])</td>
                                     <td class="dy-l"><span class="mx-pill mx-tone {{ $l['status'][1] }}">{{ $l['status'][0] }}</span></td><td class="dy-l dy-m">{{ $l['note'] }}</td>
                                     <td class="dy-s dy-ink {{ $tone($l['cum_pct']) }}">{{ $p($l['cum_pct']) }}</td><td>{{ $l['zero_days'] }}</td>
-                                    <td class="dy-s dy-m">{{ $p($l['eff_p']) }}</td><td class="dy-ink {{ $effTone($l['eff_a'], $l['eff_p']) }}">{{ $p($l['eff_a']) }}</td>
+                                    <td class="dy-s dy-ink {{ $effTone($l['eff']) }}">{{ $p($l['eff']) }}</td>
                                 </tr>
                             @endforeach
                             </tbody>
                             <tfoot><tr>
                                 <th scope="row" class="dy-first">Floor total</th><td>{{ $n($t['line_plan']) }}</td><td>{{ $n($t['plan']) }}</td><td>{{ $n($t['output']) }}</td><td class="{{ $sign($t['var']) }}">{{ $sg($t['var']) }}</td>
                                 <td class="dy-l">@include('production-reports._bar', ['v' => $t['pct']])</td><td colspan="2"></td>
-                                <td class="dy-s">{{ $p($t['cum_pct']) }}</td><td>{{ $f['rows']->sum('zero_days') }}</td><td class="dy-s">{{ $p($t['eff_p']) }}</td><td>{{ $p($t['eff_a']) }}</td>
+                                <td class="dy-s">{{ $p($t['cum_pct']) }}</td><td>{{ $f['rows']->sum('zero_days') }}</td><td class="dy-s">{{ $p($t['eff']) }}</td>
                             </tr></tfoot>
                         </table>
                     </div>

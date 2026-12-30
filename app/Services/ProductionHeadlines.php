@@ -5,7 +5,7 @@ namespace App\Services;
 use Carbon\Carbon;
 
 /**
- * The production report in a few plain sentences: four headline boxes, and one line above each
+ * The production report in a few plain sentences: two headline boxes, and one line above each
  * chart that says what the chart shows. The Overview page, the mail and the PDF all use these.
  */
 class ProductionHeadlines
@@ -25,18 +25,8 @@ class ProductionHeadlines
         $sew = $d['sewing'];
         $m = $d['machine'];
 
-        $out = [[
-            'tone' => ProductionOverviewService::status($sew['pct'])[1], 'label' => 'Sewing',
-            'value' => $sew['pct'] === null ? $n($sew['output']).' pcs' : $sew['pct'].'% of plan',
-            'sub' => $n($sew['var']).' pcs '.($sew['var'] < 0 ? 'behind' : 'ahead of').' plan this month',
-        ]];
-
-        $worst = collect($d['stages'])->filter(fn ($s) => $s['has'] && $s['pct'] !== null)->push(['label' => 'Sewing', 'pct' => $sew['pct'], 'var' => $sew['var']])
-            ->filter(fn ($s) => $s['pct'] !== null)->sortBy('pct')->first();
-        $out[] = $worst && $worst['pct'] < 95
-            ? ['tone' => ProductionOverviewService::status($worst['pct'])[1], 'label' => 'Biggest delay', 'value' => $worst['label'].' '.$worst['pct'].'%', 'sub' => $n($worst['var']).' pcs behind plan']
-            : ['tone' => 'success', 'label' => 'Biggest delay', 'value' => 'None', 'sub' => 'Every stage is at 95% of plan or more'];
-
+        // Sewing and the other stages are on the cards above these boxes, so they are not repeated here.
+        $out = [];
         $top = $m['has_data'] ? collect($m['reasons'])->first() : null;
         $out[] = $top
             ? ['tone' => 'danger', 'label' => 'Main reason lines stop', 'value' => $top['name'], 'sub' => $top['count'].' of '.$m['kpi']['zero'].' stopped line-days, to '.$m['last_label']]
@@ -69,11 +59,9 @@ class ProductionHeadlines
 
         if ($m['has_data']) {
             $hit = $m['daily']->filter(fn ($r) => $r['eff'] !== null && $r['eff'] >= $m['target'])->count();
-            $says['efficiency'] = 'Running lines reached the '.$m['target'].'% target on '.$hit.' of '.$m['daily']->count().' days.';
+            $says['efficiency'] = 'Efficiency reached the '.$m['target'].'% target on '.$hit.' of '.$m['daily']->count().' days.';
         } else {
-            $known = $daily->whereNotNull('eff');
-            $says['efficiency'] = $known->isEmpty() ? 'Efficiency needs operators, hours and SMV in the DPR.'
-                : 'Highest on '.$day($known->sortByDesc('eff')->first()).' ('.$known->max('eff').'%), lowest on '.$day($known->sortBy('eff')->first()).' ('.$known->min('eff').'%).';
+            $says['efficiency'] = 'Upload the Machine Efficiency Excel to see efficiency.';
         }
 
         if ($m['has_data'] && $m['kpi']['zero'] > 0) {
