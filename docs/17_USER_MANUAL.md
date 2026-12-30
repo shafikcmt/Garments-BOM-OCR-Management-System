@@ -1085,6 +1085,8 @@ Every **PDF**, **Open PDF** or **PDF Preview** button opens the PDF in a new bro
 
 **Excel** buttons still download the file. **Print** on a requisition still opens the print window directly. An uploaded file has its own **Download** button beside **View** or **Open PDF**.
 
+**Long PDFs.** A long requisition or report takes a little time to open: about 5 to 10 seconds for a Final Requisition of 280 items, and up to about half a minute for a report of 3,000 lines. Wait on the new tab; do not press the button again. In a very long report some pages end before the bottom and the table goes on with its heading on the next page. Nothing is missing. To get a shorter PDF, choose a month or a filter first.
+
 **Requisition PDF columns.** On the requisition PDF and the Monthly Requisition Report PDF, each column is as wide as its data needs: the last purchase date, the rates and amounts up to 9,999,999.00 print on one line. Long item names, specifications and remarks go to a second line inside their own box.
 
 ## 3b. PO Tracking (buyer POs and their PDFs)

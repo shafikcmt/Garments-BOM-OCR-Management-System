@@ -17,6 +17,10 @@ class AppServiceProvider extends ServiceProvider
         // One instance per request, so every PO / PRA change in that request
         // shares a single recalculation per workspace file.
         $this->app->singleton(\App\Services\SupplyChainWorkspaceSync::class);
+
+        // Every PDF is drawn through this one service: enough memory and time
+        // for a long document, and a very long one drawn in parts.
+        $this->app->extend('dompdf.wrapper', fn ($pdf, $app) => new \App\Support\LongPdf($app['dompdf'], $app['config'], $app['files'], $app['view']));
     }
 
     /**
