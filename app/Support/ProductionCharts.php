@@ -48,26 +48,27 @@ final class ProductionCharts
             fn ($v) => $v.'%', $machine['target']);
     }
 
-    /** Zero-output lines of each day, stacked by reason. */
+    /** Zero-output days of each line, stacked by reason. */
     public static function stopped(array $machine, int $w, int $h): string
     {
-        $tips = $machine['daily']->map(fn ($d) => $d['label']."\n".(collect($d['stopped'])->map(fn ($lines, $k) => $machine['reasons'][$k]['name'].': line '.implode(', ', $lines))->implode("\n") ?: 'No zero-output line'));
+        $lines = $machine['lines']->values();
+        $days = fn (array $dates) => implode(', ', array_map(fn ($d) => (int) substr($d, 8), $dates));
+        $tips = $lines->map(fn ($l) => 'Line '.$l['line'].': '.$l['zero'].' of '.$l['line_days']." days\n".(collect($l['stopped'])->map(fn ($dates, $k) => $machine['reasons'][$k]['name'].': '.count($dates).' (date '.$days($dates).')')->implode("\n") ?: 'No zero-output day'));
 
-        return self::columns($w, $h, 'Zero-output lines per day by reason', $machine['daily']->pluck('day')->all(), $tips->values()->all(), max(1, $machine['daily']->max('zero')), fn ($v) => $v,
-            function (int $i, float $mid, float $band, callable $y) use ($machine) {
-                $day = $machine['daily']->values()[$i];
+        return self::columns($w, $h, 'Zero-output days per line by reason', $lines->pluck('line')->all(), $tips->all(), max(1, $lines->max('zero')), fn ($v) => $v,
+            function (int $i, float $mid, float $band, callable $y) use ($machine, $lines) {
                 $bw = min(26, $band - 4);
                 $from = 0;
                 $svg = '';
                 foreach ($machine['reasons'] as $key => $reason) {
-                    if ($n = count($day['stopped'][$key] ?? [])) {
+                    if ($n = count($lines[$i]['stopped'][$key] ?? [])) {
                         $svg .= sprintf('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" fill="%s"/>', $mid - $bw / 2, $y($from + $n) + 1, $bw, $y($from) - $y($from + $n) - 2, $reason['color']);
                         $from += $n;
                     }
                 }
 
                 return $svg;
-            });
+            }, everyLabel: true);
     }
 
     /** Output as % of plan for every line, coloured by status, with a mark at 100%. */
@@ -270,7 +271,7 @@ final class ProductionCharts
     }
 
     /** @param callable(int, float, float, callable): string $draw index, middle of the band, band width, y() */
-    private static function columns(int $w, int $h, string $name, array $labels, array $tips, float $top, callable $format, callable $draw, ?callable $over = null): string
+    private static function columns(int $w, int $h, string $name, array $labels, array $tips, float $top, callable $format, callable $draw, ?callable $over = null, bool $everyLabel = false): string
     {
         [$max, $step] = self::scale($top);
         $y = fn ($v) => $h - self::BOTTOM - min($v, $max) / $max * ($h - self::BOTTOM - 14);
@@ -280,7 +281,7 @@ final class ProductionCharts
             $svg .= $draw($i, self::LEFT + $band * ($i + .5), $band, $y);
         }
 
-        return self::svg($w, $h, $name, $svg.($over ? $over($y) : '').self::labels($labels, $tips, $band, $h));
+        return self::svg($w, $h, $name, $svg.($over ? $over($y) : '').self::labels($labels, $tips, $band, $h, $everyLabel));
     }
 
     /** A round top for the axis and the gap between its lines. @return array{0: float|int, 1: float|int} */
@@ -302,10 +303,10 @@ final class ProductionCharts
         return $svg;
     }
 
-    /** Names under the axis (some left out when it is crowded) and the invisible hover areas. */
-    private static function labels(array $labels, array $tips, float $band, int $h): string
+    /** Names under the axis (some left out when it is crowded, unless every one is asked for) and the invisible hover areas. */
+    private static function labels(array $labels, array $tips, float $band, int $h, bool $everyLabel = false): string
     {
-        $every = $band < 17 ? 3 : ($band < 22 ? 2 : 1);
+        $every = $everyLabel ? 1 : ($band < 17 ? 3 : ($band < 22 ? 2 : 1));
         $svg = '';
         foreach ($labels as $i => $label) {
             $svg .= $i % $every ? '' : self::text(self::LEFT + $band * ($i + .5), $h - 6, (string) $label, 'middle');

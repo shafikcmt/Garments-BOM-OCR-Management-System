@@ -67,8 +67,14 @@ class ProductionHeadlines
         if ($m['has_data'] && $m['kpi']['zero'] > 0) {
             $two = collect($m['reasons'])->take(2);
             $says['reasons'] = $two->pluck('name')->implode(' and ').($two->count() > 1 ? ' cause ' : ' causes ').round($two->sum('count') / $m['kpi']['zero'] * 100).'% of the stopped line-days.';
-            $most = $m['daily']->sortByDesc('zero')->first();
-            $says['stopped'] = 'Most lines stood still on '.$most['label'].' ('.$most['zero'].' of '.$most['lines'].').';
+            $max = $m['lines']->max('zero');
+            $most = $m['lines']->where('zero', $max)->pluck('line')->values()->all();
+            $days = $max.($max === 1 ? ' day' : ' days');
+            $says['stopped'] = match (true) {
+                count($most) === 1 => 'Line '.$most[0].' stood still the most ('.$days.').',
+                count($most) <= 5 => 'Lines '.$this->list($most).' stood still the most ('.$days.' each).',
+                default => count($most).' lines stood still the most ('.$days.' each).',
+            };
             $says['reasons_short'] = $m['kpi']['lines_zero'].' of '.$m['kpi']['lines'].' lines had at least one stopped day.';
         }
 

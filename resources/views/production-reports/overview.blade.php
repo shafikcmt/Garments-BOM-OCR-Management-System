@@ -121,7 +121,7 @@
                     @include('production-reports._reasons')
                 </div></div>
                 <div class="col-xl-7"><div class="mx-card">
-                    <div class="mx-hd"><h2>Zero-output Lines per Day</h2><span class="mx-sub">{{ $m['range_label'] }}</span></div>
+                    <div class="mx-hd"><h2>Zero-output Days per Line</h2><span class="mx-sub">{{ $m['range_label'] }}</span></div>
                     <p class="mx-say">{{ $says['stopped'] }}</p><div class="mx-plot">{!! $chart::stopped($m, 780, 240) !!}</div>
                     <div class="mx-leg mt-2">@foreach($m['reasons'] as $r)<span><i style="background:{{ $r['color'] }}"></i>{{ $r['name'] }}</span>@endforeach</div>
                 </div></div>

@@ -120,7 +120,7 @@
                     @endforeach
                 </td></tr></table><div class="sub" style="margin-top:4px">Total estimated loss {{ $n($m['kpi']['loss']) }} pcs, about {{ $n($m['kpi']['loss_day']) }} a day.</div></div></td>
             <td class="gap"></td>
-            <td><div class="card" style="height:262px"><h2>Zero-output Lines per Day, {{ $m['range_label'] }}</h2><p class="say">{{ $says['stopped'] }}</p>{!! $legend(collect($m['reasons'])->take(4)->mapWithKeys(fn ($r) => [$r['name'] => $r['color']])->all()) !!}{!! $img($chart::stopped($m, 500, 200), 500, 200) !!}</div></td>
+            <td><div class="card" style="height:262px"><h2>Zero-output Days per Line, {{ $m['range_label'] }}</h2><p class="say">{{ $says['stopped'] }}</p>{!! $legend(collect($m['reasons'])->take(4)->mapWithKeys(fn ($r) => [$r['name'] => $r['color']])->all()) !!}{!! $img($chart::stopped($m, 500, 200), 500, 200) !!}</div></td>
         </tr></table>
     @endif
     <table><tr>
