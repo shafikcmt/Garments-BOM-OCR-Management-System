@@ -405,7 +405,7 @@ class ProductionOverviewService
     }
 
     /**
-     * The management cards, ready to show: the same six tiles, four quick stats and floor rows on the
+     * The management cards, ready to show: the same six tiles, six smaller cards and floor rows on the
      * Overview page and in the daily mail, so both always say the same thing.
      * Tone: success / warning / danger / secondary (no data).
      *
@@ -459,10 +459,14 @@ class ProductionOverviewService
             'pct' => null, 'bar' => $dv === null ? 0 : min(100, $dv / max(0.1, $dhu['target'] * 2) * 100), 'status' => ['success' => 'Good', 'warning' => 'Watch', 'danger' => 'High', 'secondary' => 'No data'][$dTone], 'tone' => $dTone,
             'delta' => $dv === null ? '' : 'RFT '.$this->pct($dk['rft']), 'delta_tone' => ''];
 
+        // One row of six. The reason lines stop stands next to the zero-output days it explains.
+        [$stop, $risk] = array_map(fn ($g) => ['label' => $g['label'], 'value' => $g['value'], 'sub' => $g['sub'], 'sub_tone' => '', 'dot' => $g['tone']], $d['glance']);
         $stats = [
+            $stop,
+            ['label' => 'Zero-output days', 'icon' => 'slash-circle', 'value' => $n($sew['zero']), 'sub' => $sew['planned_zero'].' had a plan', 'sub_tone' => $sew['zero'] > 0 ? 'neg' : ''],
+            $risk,
             ['label' => 'Output per day', 'icon' => 'graph-up', 'value' => $n($sew['avg_day']), 'sub' => 'plan '.$n($sew['plan_day']), 'sub_tone' => $sew['avg_day'] < $sew['plan_day'] ? 'neg' : 'pos'],
             ['label' => 'Per running line', 'icon' => 'diagram-3', 'value' => $n($sew['avg_line']), 'sub' => 'plan '.$n($sew['plan_line']), 'sub_tone' => $sew['avg_line_gap'] < 0 ? 'neg' : 'pos'],
-            ['label' => 'Zero-output days', 'icon' => 'slash-circle', 'value' => $n($sew['zero']), 'sub' => $sew['planned_zero'].' had a plan', 'sub_tone' => $sew['zero'] > 0 ? 'neg' : ''],
             ['label' => 'Style changes', 'icon' => 'arrow-repeat', 'value' => $n($sew['changes']), 'sub' => ($sew['changes_plan'] === null ? '' : 'plan '.$sew['changes_plan'].', ').$sew['changes_avg'].' per line', 'sub_tone' => $sew['changes_plan'] === null ? '' : ($sew['changes'] > $sew['changes_plan'] ? 'neg' : 'pos')],
         ];
 

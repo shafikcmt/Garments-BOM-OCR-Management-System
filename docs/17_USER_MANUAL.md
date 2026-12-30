@@ -1733,13 +1733,12 @@ A person sees the box only for their own data on their own pages. The Overview, 
   - The report date, the date range and the floor show under the page title. A small amber tag appears there if the shipment, cutting/finishing or DHU file is missing.
   - If any data is missing, an amber strip above the filters lists the missing days, with a button to upload the Excel.
   1. **Six cards at the top:** Cutting, Sewing, Finishing, Shipped, Efficiency and DHU. Each shows the number, the plan or target, a ring or bar, the gap and a status (green = On track 95% or more, amber = Watch 85 to 95%, red = Behind under 85%). A card shows **No data** when its Excel file is not uploaded. **Efficiency** comes only from the Machine Efficiency Excel, against the 35% target. If that Excel ends before the report date, the card shows **Data to** and its last date.
-  2. **Two boxes:** the main reason lines stop, and the shipment at risk.
-  3. **Quick numbers:** output per day, output per running line, zero-output days and style changes, each with a small trend. **Style changes** also shows the plan: the changes in the Line Plan, for the days that have a DPR.
-  4. **Daily Sewing Output** and **Daily Efficiency** charts. The sentence above each chart says what it shows. Move the mouse over a chart to see the exact numbers.
-  5. **Zero-output Reasons** and **Zero-output Lines per Day:** why lines made nothing, and on which days. You see these after the Machine Efficiency Excel is uploaded.
-  6. **Floor-wise Performance** and **Line Achievement:** each floor and each line against its plan.
-  7. **Line-wise Production** of the last day. Open **View line table** for the numbers and the reason of each zero-output line. **Waiting for Excel** means the Machine Efficiency Excel for that day is not uploaded yet.
-  8. **Upcoming Shipments** and **Needs Attention**. Open **Data checks** to see where two files do not agree, and **View daily numbers** for the table behind the charts.
+  2. **Six smaller cards in one row:** the main reason lines stop with the **Zero-output days** next to it, the shipment at risk, output per day, output per running line and style changes. **Style changes** also shows the plan: the changes in the Line Plan, for the days that have a DPR.
+  3. **Daily Sewing Output** and **Daily Efficiency** charts. The sentence above each chart says what it shows. Move the mouse over a chart to see the exact numbers.
+  4. **Zero-output Reasons** and **Zero-output Lines per Day:** why lines made nothing, and on which days. You see these after the Machine Efficiency Excel is uploaded.
+  5. **Floor-wise Performance** and **Line Achievement:** each floor and each line against its plan.
+  6. **Line-wise Production** of the last day. Open **View line table** for the numbers and the reason of each zero-output line. **Waiting for Excel** means the Machine Efficiency Excel for that day is not uploaded yet.
+  7. **Upcoming Shipments** and **Needs Attention**. Open **Data checks** to see where two files do not agree, and **View daily numbers** for the table behind the charts.
 - **Sewing** shows the detailed sewing dashboard in three views. Press the buttons above the figures to change the view.
   1. **Summary:** six boxes with a small trend, the daily output against plan, what needs attention, and each line against its plan.
   2. **Daily details:** one row for each day. Press **On track**, **Watch** or **Behind** to see only those days. Click a date to open it in Day Details.
@@ -1831,7 +1830,7 @@ Use the Month, Up to date and Floor filters as on the other pages.
 
 ### Daily summary mail to management
 - Every day the system emails the full production report for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).
-- **The whole factory comes first.** The mail starts with the month so far for all of Humana: the six cards, the main reason lines stop, the shipment at risk, the daily output chart, the efficiency chart, the zero-output reasons, **Floor-wise Performance**, **Upcoming Shipments** and **Needs Attention**. After that comes **Production of the Day** with **Line-wise Production Today**, then the tables **Daily Production This Month** and **Line-wise Production This Month**.
+- **The whole factory comes first.** The mail starts with the month so far for all of Humana: the six cards, one row of six smaller cards (the main reason lines stop, zero-output days, the shipment at risk, output per day, output per running line and style changes), the daily output chart, the efficiency chart, the zero-output reasons, **Floor-wise Performance**, **Upcoming Shipments** and **Needs Attention**. After that comes **Production of the Day** with **Line-wise Production Today**, then the tables **Daily Production This Month** and **Line-wise Production This Month**.
 - **The same report is attached** as a PDF and an Excel file.
   - The **PDF** is A4 landscape, 5 pages, with cards and charts: page 1 the whole factory this month, page 2 stoppages, floors and shipments, page 3 the lines this month (achievement, efficiency and DHU), page 4 the production of the day, page 5 the full daily and line tables.
   - The **Excel** opens on **Summary**, a dashboard with the same boxes and cards as the mail, the production of the day, and charts: daily output, efficiency, lines this month, lines today, floors, zero-output reasons and upcoming shipments. Below the charts are the floor table, the shipment table, **Needs Attention** and **Data Checks**. A chart is left out when its data is not uploaded. Move the mouse over a column to see its number. The sheet prints on two or three A4 landscape pages.

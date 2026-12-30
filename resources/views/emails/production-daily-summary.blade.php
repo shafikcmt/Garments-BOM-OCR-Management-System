@@ -82,18 +82,12 @@
 @endforeach
 </table>
 
-{{-- Why lines stop, and the shipment at risk --}}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-@foreach(array_chunk($o['glance'], 2) as $row)
-<tr>@foreach($row as $i => $g)<td width="50%" valign="top" style="padding:{{ $i ? '0 0 10px 5px' : '0 5px 10px 0' }};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3fc;border-radius:8px;"><tr><td style="padding:10px 13px;font-size:12px;color:#34456b;"><span style="color:{{ $tc($g['tone'])[0] }};">●</span> <b>{{ $g['label'] }}</b><div style="font-size:18px;font-weight:bold;color:#0f1b4d;">{{ $g['value'] }}</div>{{ $g['sub'] }}</td></tr></table></td>@endforeach</tr>
-@endforeach
-</table>
-
+{{-- Six smaller cards in one row: why lines stop next to the zero-output days --}}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e8f4;border-radius:8px;border-collapse:separate;margin-top:2px;"><tr>
     @foreach($cards['stats'] as $i => $st)
-        <td width="25%" valign="top" style="padding:10px 14px;{{ $i ? 'border-left:1px solid #eef1f7;' : '' }}">
-            <div style="font-size:11px;color:#5d6a89;">{{ $st['label'] }}</div>
-            <div style="font-size:17px;font-weight:bold;color:#0f1b4d;">{{ $st['value'] }}</div>
+        <td width="{{ isset($st['dot']) ? 20 : 15 }}%" valign="top" style="padding:10px 8px;{{ $i ? 'border-left:1px solid #eef1f7;' : '' }}">
+            <div style="font-size:11px;color:#5d6a89;">@isset($st['dot'])<span style="color:{{ $tc($st['dot'])[0] }};">●</span> @endisset{{ $st['label'] }}</div>
+            <div style="font-size:14px;line-height:20px;font-weight:bold;color:#0f1b4d;">{{ $st['value'] }}</div>
             <div style="font-size:11px;color:{{ $deltaColor($st['sub_tone']) }};">{{ $st['sub'] }}</div>
         </td>
     @endforeach

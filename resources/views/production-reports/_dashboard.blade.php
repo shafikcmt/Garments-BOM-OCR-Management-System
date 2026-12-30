@@ -5,10 +5,7 @@
     .mx-flag { display:inline-block; font-size:12px; font-weight:600; padding:1px 9px; border-radius:999px; background:#fff4dd; color:#7a4d00; border:1px solid #f3d28c; margin-right:4px; }
     .mx-tone { --c:#94a3b8; --t:#475569; --s:#f1f4f9; }
     .mx-tone.success { --c:#16a34a; --t:#0b6b4a; --s:#e8f6ee; } .mx-tone.warning { --c:#f59e0b; --t:#8a5a00; --s:#fff4dd; } .mx-tone.danger { --c:#dc2626; --t:#b42318; --s:#fdecec; }
-    .mx-glance { background:#0f1b4d; border-radius:16px; padding:14px; }
-    .mx-glance .g { background:#1c2b69; border-radius:12px; padding:12px 15px; color:#d5ddf6; font-size:13px; line-height:1.4; height:100%; }
-    .mx-glance .g em { font-style:normal; font-weight:700; display:flex; align-items:center; gap:7px; } .mx-glance .g em i { width:10px; height:10px; border-radius:50%; background:var(--c); flex:none; }
-    .mx-glance .g b { display:block; font-size:21px; color:#fff; line-height:1.2; margin:3px 0; letter-spacing:-.01em; }
+    .mx-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--c); margin-right:6px; }
     .mx-card { border-radius:16px; background:#fff; padding:16px 18px; height:100%; border:1px solid #e8edf6; box-shadow:0 1px 2px rgba(15,27,77,.05), 0 6px 18px rgba(15,27,77,.04); }
     .mx-hd { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 12px; margin-bottom:10px; } .mx-hd h2 { font-size:15px; font-weight:700; color:#0f1b4d; margin:0; }
     .mx-tile { padding:15px 14px; } .mx-tile .mx-hd { flex-wrap:nowrap; gap:4px; } .mx-tile .mx-lb { gap:6px; font-size:13px; } .mx-tile .mx-pill { font-size:11.5px; padding:2px 7px; }
@@ -17,6 +14,7 @@
     .mx-pill { font-size:12px; font-weight:700; padding:2px 9px; border-radius:999px; color:var(--t); background:var(--s); white-space:nowrap; }
     .mx-kv { display:flex; justify-content:space-between; align-items:center; gap:8px; }
     .mx-v { font-size:24px; font-weight:800; color:#0f1b4d; line-height:1.15; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+    .mx-v-sm { font-size:20px; min-height:30px; display:flex; align-items:center; }
     .mx-neg { color:#b42318; font-weight:600; } .mx-pos { color:#0b6b4a; font-weight:600; }
     .mx-bl { margin-top:8px; font-size:13px; line-height:1.3; } .mx-bl b { font-size:18px; color:#0f1b4d; } .mx-bl.second b { font-size:16px; }
     .mx-track { position:relative; height:8px; border-radius:9px; background:#e8edf7; margin-top:5px; } .mx-track i { display:block; height:100%; border-radius:9px; } .mx-track u { position:absolute; top:-3px; bottom:-3px; width:2px; background:#0f1b4d; } .mx-track.lg { height:12px; margin:6px 0; }

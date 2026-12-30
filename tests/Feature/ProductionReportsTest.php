@@ -230,7 +230,7 @@ it('shows only the Machine Efficiency figure on the cards, the day table and the
         ->and([$overview['sewing']['eff'], $days['total']['eff'], $overview['floors']['8th']['eff'], $overview['lines'][0]['eff'], app(ProductionReportService::class)->build('2026-12')['kpi']['eff']])->toBe([22.2, 22.2, 22.2, 22.2, 22.2])
         ->and([$detail['floors']['8th']['total']['eff'], $detail['floors']['8th']['rows'][0]['eff']])->toBe([25.0, 25.0])
         ->and($tile)->toMatchArray(['label' => 'Efficiency', 'value' => '22.2%', 'of' => 'target 35%', 'delta' => '−12.8 pp vs target', 'note' => 'Data to 2 Dec', 'tone' => 'danger'])
-        ->and(array_column($overview['glance'], 'label'))->toBe(['Main reason lines stop', 'Shipment risk']);
+        ->and(array_column($service->cards($overview)['stats'], 'label'))->toBe(['Main reason lines stop', 'Zero-output days', 'Shipment risk', 'Output per day', 'Per running line', 'Style changes']);
 });
 
 it('shows planned style changes from the Line Plan next to the actual ones', function () {

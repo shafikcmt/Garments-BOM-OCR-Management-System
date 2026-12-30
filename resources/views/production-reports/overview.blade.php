@@ -48,8 +48,10 @@
             $m = $d['machine']; $says = $d['says']; $ship = $d['ship']; $sn = $ship['next'];
             $dayLabel = \Illuminate\Support\Carbon::parse($d['up_to'])->format('j M');
             $sparks = [
-                [$d['daily']->pluck('output')->all(), false], [$d['daily']->map(fn ($r) => $r['running'] ? $r['output'] / $r['running'] : 0)->all(), false],
-                [$d['daily']->pluck('zero')->all(), true], [$d['lines']->pluck('changes')->all(), true],
+                'Output per day' => [$d['daily']->pluck('output')->all(), false],
+                'Per running line' => [$d['daily']->map(fn ($r) => $r['running'] ? $r['output'] / $r['running'] : 0)->all(), false],
+                'Zero-output days' => [$d['daily']->pluck('zero')->all(), true],
+                'Style changes' => [$d['lines']->pluck('changes')->all(), true],
             ];
         @endphp
 
@@ -73,17 +75,12 @@
             @endforeach
         </div>
 
-        {{-- Why lines stop, and the shipment at risk --}}
-        <div class="mx-glance mb-3"><div class="row row-cols-1 row-cols-sm-2 g-2">
-            @foreach($d['glance'] as $g)
-                <div class="col"><div class="g mx-tone {{ $g['tone'] }}"><em><i></i>{{ $g['label'] }}</em><b>{{ $g['value'] }}</b>{{ $g['sub'] }}</div></div>
-            @endforeach
-        </div></div>
-
-        {{-- Sewing quick stats with their trend --}}
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-3">
-            @foreach($c['stats'] as $i => $st)
-                <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">{{ $st['label'] }}</div><div class="mx-v">{{ $st['value'] }}</div><div class="small {{ $st['sub_tone'] ? 'mx-'.$st['sub_tone'] : 'mx-sub' }}">{{ $st['sub'] }}</div></div>{!! $chart::spark(...$sparks[$i]) !!}</div></div>
+        {{-- Six smaller cards: why lines stop next to the zero-output days, then the rest with their trend --}}
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-6 g-3 mb-3">
+            @foreach($c['stats'] as $st)
+                <div class="col"><div class="mx-card mx-tone {{ $st['dot'] ?? '' }}"><div class="mx-sub">@isset($st['dot'])<i class="mx-dot" aria-hidden="true"></i>@endisset{{ $st['label'] }}</div>
+                    <div class="mx-kv"><div class="mx-v mx-v-sm">{{ $st['value'] }}</div>@isset($sparks[$st['label']]){!! $chart::spark(...[...$sparks[$st['label']], 64, 28]) !!}@endisset</div>
+                    <div class="small {{ $st['sub_tone'] ? 'mx-'.$st['sub_tone'] : 'mx-sub' }}">{{ $st['sub'] }}</div></div></div>
             @endforeach
         </div>
 

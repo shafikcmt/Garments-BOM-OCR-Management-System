@@ -98,8 +98,7 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
         if ($has) {
             $this->heading('Whole Factory, This Month So Far ('.$o['range_label'].')');
             $this->tiles($this->s['cards']['tiles']);
-            $this->glance($o['glance']);
-            $this->strip(array_map(fn ($c) => [$c['label'], $c['value'], $c['sub'], $c['sub_tone'] === 'neg' ? 'danger' : ''], $this->s['cards']['stats']));
+            $this->stats($this->s['cards']['stats']);
         }
         $this->today();
         if ($has) {
@@ -134,23 +133,6 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
         $this->space(12);
     }
 
-    private function glance(array $boxes): void
-    {
-        $r = $this->row;
-        foreach ($boxes as $i => $g) {
-            $b = $i * 6 + 1;
-            $this->box($b, 6, $r, $r + 2, 'EEF3FC', 'EEF3FC');
-            $label = new RichText;
-            $this->run($label, '● ', self::TONES[$g['tone']][0], 10, true);
-            $this->run($label, $g['label'], '34456B', 10, true);
-            $this->text($b, 6, $label, [], $r);
-            $this->text($b, 6, $g['value'], ['size' => 15, 'bold' => true, 'color' => ['rgb' => self::NAVY]], $r + 1);
-            $this->text($b, 6, $g['sub'], ['size' => 9, 'color' => ['rgb' => '34456B']], $r + 2);
-        }
-        $this->heights([20, 25, 19]);
-        $this->space(6);
-    }
-
     /** The six month cards: label and status, the number, a progress bar, the gap and the percentage. */
     private function tiles(array $tiles): void
     {
@@ -181,6 +163,24 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
             }
         }
         $this->heights([21, 31, 12, 20, 16]);
+        $this->space(8);
+    }
+
+    /** The six smaller cards under the month cards: label, value and a note, each on its own line. */
+    private function stats(array $stats): void
+    {
+        $r = $this->row;
+        foreach ($stats as $i => $c) {
+            $b = $i * 2 + 1;
+            $this->box($b, 2, $r, $r + 2, 'FFFFFF', self::LINE);
+            $label = new RichText;
+            $this->run($label, isset($c['dot']) ? '● ' : '', self::TONES[$c['dot'] ?? 'secondary'][0], 9, true);
+            $this->run($label, $c['label'], self::MUTED, 9, true);
+            $this->text($b, 2, $label, [], $r);
+            $this->text($b, 2, $c['value'], ['size' => mb_strlen($c['value']) > 20 ? 11 : 14, 'bold' => true, 'color' => ['rgb' => self::NAVY]], $r + 1);
+            $this->text($b, 2, $c['sub'], ['size' => 8.5, 'color' => ['rgb' => ['neg' => 'B42318', 'pos' => '0B6B4A'][$c['sub_tone']] ?? self::MUTED]], $r + 2);
+        }
+        $this->heights([20, 25, 19]);
         $this->space(8);
     }
 

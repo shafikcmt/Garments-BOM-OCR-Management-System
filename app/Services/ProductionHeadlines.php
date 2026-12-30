@@ -5,7 +5,7 @@ namespace App\Services;
 use Carbon\Carbon;
 
 /**
- * The production report in a few plain sentences: two headline boxes, and one line above each
+ * The production report in a few plain sentences: two headline cards, and one line above each
  * chart that says what the chart shows. The Overview page, the mail and the PDF all use these.
  */
 class ProductionHeadlines
@@ -25,7 +25,7 @@ class ProductionHeadlines
         $sew = $d['sewing'];
         $m = $d['machine'];
 
-        // Sewing and the other stages are on the cards above these boxes, so they are not repeated here.
+        // Sewing and the other stages are on the cards above these two, so they are not repeated here.
         $out = [];
         $top = $m['has_data'] ? collect($m['reasons'])->first() : null;
         $out[] = $top

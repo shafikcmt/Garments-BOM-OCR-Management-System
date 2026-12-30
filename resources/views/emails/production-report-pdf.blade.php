@@ -43,7 +43,6 @@
     .foot { position:fixed; bottom:10px; left:28px; right:28px; font-size:9.5px; color:#5d6a89; border-top:1px solid #e3e8f4; padding-top:5px; }
     .gap { width:10px; } .row { margin-bottom:10px; }
     .card { border:1px solid #dfe5f2; border-radius:8px; padding:9px 12px; }
-    .glance { background:#eef3fc; border-radius:8px; padding:8px 12px; color:#34456b; } .glance .v { font-size:16.5px; font-weight:bold; color:#0f1b4d; margin:2px 0; } .dot { font-size:13px; line-height:1; }
     .kpi { border:1px solid #dfe5f2; border-top-width:4px; border-radius:6px; padding:7px 10px; } .kpi td { vertical-align:middle; }
     .v { font-size:18px; font-weight:bold; color:#0f1b4d; } .l { font-size:9.5px; font-weight:bold; color:#5d6a89; text-transform:uppercase; }
     .pill { font-size:9.5px; font-weight:bold; border-radius:8px; padding:1px 6px; }
@@ -82,23 +81,17 @@
     </tr></table>
 
     <table class="row"><tr>
-        @foreach($o['glance'] as $g)
-            @unless($loop->first)<td class="gap"></td>@endunless
-            <td width="49.5%"><div class="glance"><span class="dot" style="color:{{ $color[$g['tone']] }}">●</span> <b>{{ $g['label'] }}</b><div class="v">{{ $g['value'] }}</div>{{ $g['sub'] }}</div></td>
-        @endforeach
-    </tr></table>
-
-    <table class="row"><tr>
         @foreach($cards['stats'] as $st)
             @unless($loop->first)<td class="gap"></td>@endunless
-            <td width="24%"><div class="card"><table><tr><td><span class="l">{{ $st['label'] }}</span><br><span style="color:{{ ['neg' => '#b42318', 'pos' => '#0b6b4a'][$st['sub_tone']] ?? '#5d6a89' }}">{{ $st['sub'] }}</span></td><td class="r v">{{ $st['value'] }}</td></tr></table></div></td>
+            <td width="15.8%"><div class="card" style="height:62px;padding:8px 10px"><div class="l">@isset($st['dot'])<span style="color:{{ $color[$st['dot']] }}">●</span> @endisset{{ $st['label'] }}</div>
+                <div class="v" style="font-size:{{ mb_strlen($st['value']) > 20 ? 12 : 16 }}px;margin:2px 0;white-space:nowrap">{{ $short($st['value'], 26) }}</div><div style="font-size:10px;color:{{ ['neg' => '#b42318', 'pos' => '#0b6b4a'][$st['sub_tone']] ?? '#5d6a89' }}">{{ $st['sub'] }}</div></div></td>
         @endforeach
     </tr></table>
 
     <table><tr>
-        <td width="49.5%"><div class="card"><h2>Daily Sewing Output, pcs</h2><p class="say">{{ $says['output'] }}</p>{!! $legend($statusLegend + ['Plan (dashed)' => '#0f1b4d']) !!}{!! $img($chart::outputColumns($o['daily'], 500, 290), 500, 290) !!}</div></td>
+        <td width="49.5%"><div class="card"><h2>Daily Sewing Output, pcs</h2><p class="say">{{ $says['output'] }}</p>{!! $legend($statusLegend + ['Plan (dashed)' => '#0f1b4d']) !!}{!! $img($chart::outputColumns($o['daily'], 500, 340), 500, 340) !!}</div></td>
         <td class="gap"></td>
-        <td><div class="card"><h2>Daily Efficiency</h2><p class="say">{{ $says['efficiency'] }}</p>{!! $legend($effLegend) !!}{!! $img($chart::efficiency($o['daily'], $m, 500, 290), 500, 290) !!}</div></td>
+        <td><div class="card"><h2>Daily Efficiency</h2><p class="say">{{ $says['efficiency'] }}</p>{!! $legend($effLegend) !!}{!! $img($chart::efficiency($o['daily'], $m, 500, 340), 500, 340) !!}</div></td>
     </tr></table>
 @elseif($page === 'stops')
     @if($hasStops)
