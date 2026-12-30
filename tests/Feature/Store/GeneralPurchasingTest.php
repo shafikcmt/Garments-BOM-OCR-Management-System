@@ -658,18 +658,20 @@ it('refuses receiving against a PO from the wrong supplier or for an item not on
     expect(StockPurchase::count())->toBe(0);
 });
 
-it('still records goods with no PO, exactly as before', function () {
+it('records goods with no PO, with the reason', function () {
     $supplier = GeneralStockSupplier::create(['name' => 'Walk-in Vendor', 'is_active' => true]);
     $item = StockItem::create(['name' => 'Loose Item', 'uom' => 'Pcs', 'is_active' => true]);
 
     $this->actingAs(gpStoreUser())->post(route('store.stock.purchases.store'), [
         'purchase_date' => '2026-10-26', 'rcv_date' => '2026-10-27', 'challan_no' => 'CH-1',
         'general_stock_supplier_id' => $supplier->id,
+        'gs_purchase_order_id' => 'none', 'no_po_reason' => 'Cash purchase',
         'items' => [['stock_item_id' => $item->id, 'qty' => 4, 'unit_price' => '12']],
     ])->assertSessionHasNoErrors();
 
     $row = StockPurchase::firstOrFail();
-    expect($row->gs_purchase_order_id)->toBeNull()->and($row->gs_purchase_order_item_id)->toBeNull();
+    expect($row->gs_purchase_order_id)->toBeNull()->and($row->gs_purchase_order_item_id)->toBeNull()
+        ->and($row->no_po_reason)->toBe('Cash purchase');
 });
 
 it('puts Against PO on the Record Receiving form', function () {

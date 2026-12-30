@@ -143,6 +143,10 @@ Route::prefix('admin')
         Route::get('/cs-signatures', [\App\Http\Controllers\Admin\CsSignatureSettingController::class, 'edit'])->name('cs-signatures.edit');
         Route::post('/cs-signatures', [\App\Http\Controllers\Admin\CsSignatureSettingController::class, 'update'])->name('cs-signatures.update');
 
+        // Receiving against an Internal PO: required or not, and who may go without or change it.
+        Route::get('/receiving-po-rules', [\App\Http\Controllers\Admin\ReceivingPoSettingController::class, 'edit'])->name('receiving-po-rules.edit');
+        Route::post('/receiving-po-rules', [\App\Http\Controllers\Admin\ReceivingPoSettingController::class, 'update'])->name('receiving-po-rules.update');
+
         // Departments, their roles and heads, and their sections with heads —
         // what routes a department's requisition and what the user form offers.
         Route::get('/departments', [DepartmentController::class, 'index'])->name('departments.index');

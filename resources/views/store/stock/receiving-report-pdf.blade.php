@@ -35,10 +35,10 @@
     $unit = config('stock.company_name');
 
     // Columns in the table below, and therefore how wide the Excel letterhead
-    // has to merge to sit over it. SL, GRN, Challan, Challan Date, RCV Date,
+    // has to merge to sit over it. SL, GRN, Challan, PO No, Challan Date, RCV Date,
     // Supplier, Item Name, Brand/Specification, UOM, Category, Received Qty,
     // Unit Price, Received Value, Remarks.
-    $columns = 14;
+    $columns = 15;
 
     // What the reader is looking at. Only the filters actually applied are
     // listed — a report showing "Supplier: All" for six blank filters buries
@@ -47,6 +47,7 @@
         'Challan No' => $filters['challan_no'] ?? null,
         'GRN No' => $filters['rv_no'] ?? null,
         'Supplier' => $filters['supplier'] ?? null,
+        'PO' => ['with' => 'With PO', 'without' => 'No PO'][$filters['po'] ?? ''] ?? null,
         'Search' => $filters['search'] ?? null,
         'RCV From' => $filters['rcv_from'] ?? null,
         'RCV To' => $filters['rcv_to'] ?? null,
@@ -127,21 +128,22 @@
 <table class="report-table">
     <thead>
         <tr>
-            {{-- The fixed widths, SL included, total about 84% and Item Name
+            {{-- The fixed widths, SL included, total about 86% and Item Name
                  takes the rest. They must stay well under 100%: at 100% Item
                  Name has no width left, prints one letter per line and pushes
                  every row onto a page of its own. Landscape A4 carries all
-                 fourteen. --}}
+                 fifteen. --}}
             <th class="w-sl">SL</th>
-            <th style="width:8%;">GRN No</th>
-            <th style="width:8%;">Challan / Inv No</th>
+            <th style="width:7%;">GRN No</th>
+            <th style="width:7%;">Challan / Inv No</th>
+            <th style="width:8%;">PO No</th>
             <th style="width:6%;">Challan Date</th>
             <th style="width:6%;">RCV Date</th>
-            <th style="width:11%;">Supplier</th>
+            <th style="width:9%;">Supplier</th>
             <th>Item Name</th>
-            <th style="width:8%;">Brand/Specification</th>
+            <th style="width:7%;">Brand/Specification</th>
             <th style="width:3.5%;">UOM</th>
-            <th style="width:7.5%;">Category</th>
+            <th style="width:7%;">Category</th>
             <th class="num" style="width:5%;">Received Qty</th>
             <th class="num" style="width:5%;">Unit Price</th>
             <th class="num" style="width:6.5%;">Received Value</th>
@@ -164,6 +166,7 @@
                     <td class="num">{{ $sl }}</td>
                     <td>{{ $row->rv_no ?: ($forExcel ? '' : '-') }}</td>
                     <td>{{ $row->challan_no ?: ($forExcel ? '' : '-') }}</td>
+                    <td>{{ $line->purchaseOrder?->po_no ?? ($line->no_po_reason ? 'No PO' : ($forExcel ? '' : '-')) }}</td>
                     <td class="nowrap">{{ $date($row->purchase_date) }}</td>
                     <td class="nowrap">{{ $date($row->rcv_date) }}</td>
                     <td>{{ $row->supplier_name ?: ($forExcel ? '' : '-') }}</td>
@@ -188,6 +191,7 @@
                     <td class="num">{{ $sl }}</td>
                     <td>{{ $row->rv_no ?: ($forExcel ? '' : '-') }}</td>
                     <td>{{ $row->challan_no ?: ($forExcel ? '' : '-') }}</td>
+                    <td>{{ $forExcel ? '' : '-' }}</td>
                     <td class="nowrap">{{ $date($row->purchase_date) }}</td>
                     <td class="nowrap">{{ $date($row->rcv_date) }}</td>
                     <td>{{ $row->supplier_name ?: ($forExcel ? '' : '-') }}</td>
@@ -202,7 +206,7 @@
                 </tr>
             @endforelse
         @empty
-            <tr><td colspan="14" class="empty">No deliveries match these filters.</td></tr>
+            <tr><td colspan="15" class="empty">No deliveries match these filters.</td></tr>
         @endforelse
     </tbody>
     @if($rows->isNotEmpty())
@@ -215,9 +219,9 @@
                      nothing. --}}
                 @if($forExcel)
                     <td class="total-label">Total-</td>
-                    @for($blank = 0; $blank < 9; $blank++)<td></td>@endfor
+                    @for($blank = 0; $blank < 10; $blank++)<td></td>@endfor
                 @else
-                    <td colspan="10" class="total-label">Total-</td>
+                    <td colspan="11" class="total-label">Total-</td>
                 @endif
                 <td class="num">{{ $qty($summary['qty']) }}</td>
                 <td></td>

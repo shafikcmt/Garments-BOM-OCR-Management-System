@@ -192,18 +192,32 @@
                             @endif
                             @error('general_stock_supplier_id')<div class="invalid-feedback d-block">{{ \App\Support\FieldMessage::short($message) }}</div>@enderror
                         </div>
-                        {{-- Optional: the Internal PO these goods are for. Choosing one fills the
-                             supplier and the item lines with what is still to come. --}}
+                        {{-- The Internal PO these goods are for. The list follows the supplier;
+                             choosing a PO fills the item lines with what is still to come. --}}
                         <div class="col-12 col-md-6 col-xl-4">
-                            <label class="form-label" for="poSelect">Against PO <span class="text-muted small">(optional)</span></label>
-                            <select name="gs_purchase_order_id" id="poSelect" class="form-select js-searchable @error('gs_purchase_order_id') is-invalid @enderror">
-                                <option value="">No PO (receive without one)</option>
-                                @foreach($openPos as $po)
-                                    <option value="{{ $po->id }}" @selected((string) old('gs_purchase_order_id') === (string) $po->id)>{{ $po->po_no }} — {{ $po->supplier_name }}</option>
+                            <label class="form-label" for="poSelect">Against PO
+                                @if($poRules['required'])<span class="text-danger">*</span>@else<span class="text-muted small">(optional)</span>@endif
+                            </label>
+                            <select name="gs_purchase_order_id" id="poSelect" class="form-select js-searchable @error('gs_purchase_order_id') is-invalid @enderror" aria-required="{{ $poRules['required'] ? 'true' : 'false' }}">
+                                <option value="">Select PO…</option>
+                                @if($poRules['mayNoPo'])
+                                    <option value="none" @selected(old('gs_purchase_order_id') === 'none')>No PO</option>
+                                @endif
+                                @foreach($poOptions['open'] as $po)
+                                    <option value="{{ $po['id'] }}" @selected((string) old('gs_purchase_order_id') === (string) $po['id'])>{{ $po['no'] }} — {{ $po['supplier'] }}</option>
                                 @endforeach
                             </select>
                             @error('gs_purchase_order_id')<div class="invalid-feedback d-block">{{ \App\Support\FieldMessage::short($message) }}</div>@enderror
-                            <div class="form-text d-none" id="poNote"></div>
+                            <div class="form-text d-none" id="poNote" role="status"></div>
+                            <div class="form-text" id="poListNote" role="status"></div>
+                        </div>
+                        {{-- Shown for No PO, and when an item is not on the chosen PO. --}}
+                        <div class="col-12 col-md-6 col-xl-4 @if(old('gs_purchase_order_id') !== 'none' && ! old('no_po_reason') && ! $errors->has('no_po_reason')) d-none @endif" id="noPoReasonBox">
+                            <label class="form-label" for="noPoReason">No PO Reason @if($poRules['required'])<span class="text-danger">*</span>@endif</label>
+                            <input type="text" name="no_po_reason" id="noPoReason" maxlength="255" value="{{ old('no_po_reason') }}"
+                                   class="form-control @error('no_po_reason') is-invalid @enderror" placeholder="For example: urgent cash purchase">
+                            @error('no_po_reason')<div class="invalid-feedback d-block">{{ \App\Support\FieldMessage::short($message) }}</div>@enderror
+                            <div class="form-text d-none" id="noPoReasonNote"></div>
                         </div>
                     </div>
 
@@ -330,8 +344,10 @@
                          replaced by the line's array index. --}}
                     <template id="purchaseLineTemplate">
                         <tr class="purchase-line">
-                            <td class="text-center js-line-number gx-line-no"><input type="hidden" class="js-line-po-item" name="items[__INDEX__][gs_purchase_order_item_id]" value=""></td>
+                            <td class="text-center js-line-number gx-line-no"></td>
                             <td>
+                                {{-- Not in the number cell: renumber() rewrites that cell's text. --}}
+                                <input type="hidden" class="js-line-po-item" name="items[__INDEX__][gs_purchase_order_item_id]" value="">
                                 {{-- No `required`: TomSelect hides this select, and a hidden
                                      required field blocks the submit with no message. --}}
                                 <select class="form-select form-select-sm js-line-item js-searchable" data-sku-labels name="items[__INDEX__][stock_item_id]" aria-required="true">
@@ -340,6 +356,7 @@
                                         <option value="{{ $it->id }}" data-sku="{{ $it->sku }}" data-uom="{{ $it->uom }}" data-category="{{ $it->category }}" data-brand="{{ $it->brand }}">@if($it->sku){{ $it->sku }} — @endif{{ $it->name }}</option>
                                     @endforeach
                                 </select>
+                                <div class="small mt-1 d-none js-line-po-note"></div>
                             </td>
                             {{-- Derived from the item, never posted. --}}
                             <td><input type="text" class="form-control form-control-sm js-line-sku gx-stock-readonly text-nowrap" readonly tabindex="-1" placeholder="—"></td>
@@ -497,10 +514,18 @@
                 </div>
                 {{-- Search takes the room the row has left rather than stopping
                      at a third of it and stranding the rest. --}}
-                <div class="col-6 col-md-7">
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="purchaseFilterPo">PO</label>
+                    <select id="purchaseFilterPo" name="po" class="form-select">
+                        <option value="">All</option>
+                        <option value="with" @selected(($filters['po'] ?? '') === 'with')>With PO</option>
+                        <option value="without" @selected(($filters['po'] ?? '') === 'without')>No PO</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-5">
                     <label class="form-label" for="purchaseFilterSearch">Search</label>
                     <input id="purchaseFilterSearch" name="search" value="{{ $filters['search'] ?? '' }}" class="form-control"
-                           placeholder="SKU, item, challan, GRN, supplier">
+                           placeholder="SKU, item, challan, GRN, PO, supplier">
                 </div>
                 <div class="col-12 col-md-2 gx-stock-filter-actions">
                     <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
@@ -547,7 +572,8 @@
                             Challan Date, Item Name and Purchased Qty are required on every row. Item names must
                             already exist under Items. Blank RCV Date follows the Challan Date. The file's GRN No,
                             Month, Uom, Category and Total Value are read for checking only — the item master and
-                            this system's own GRN numbering are used. A delivery already in Purchase History is
+                            this system's own GRN numbering are used.
+                            @if($poRules['required'])Each row needs its PO No, or a No PO Reason.@else PO No may be left blank.@endif A delivery already in Purchase History is
                             skipped, so re-uploading a corrected file is safe.
                         </p>
                     </form>
@@ -575,6 +601,68 @@
          left to style. --}}
 
     <script>
+        /*
+         * The POs both PO lists on this screen offer: Record Receiving and the
+         * Edit box. A PO with no supplier of its own is offered for every one.
+         */
+        (function () {
+            var pos = @json($poOptions);
+
+            window.gxPoFor = function (kind, supplierId, itemId) {
+                return pos[kind].filter(function (po) {
+                    return (!supplierId || !po.supplier_id || String(po.supplier_id) === String(supplierId))
+                        && (!itemId || !po.items || po.items.map(String).indexOf(String(itemId)) !== -1);
+                });
+            };
+
+            /** Replace a select's options ([value, text] pairs), through TomSelect when it is there. */
+            window.gxPoFill = function (select, options, value) {
+                var ts = select.tomselect;
+                if (ts) { ts.clear(true); ts.clearOptions(); }
+                select.innerHTML = '';
+                options.forEach(function (o) { select.add(new Option(o[1], o[0], false, o[0] === value)); });
+                select.value = value;
+                if (ts) {
+                    // Not sync(): it drops the empty "Select PO…" option.
+                    options.forEach(function (o) { ts.addOption({ value: o[0], text: o[1] }); });
+                    ts.refreshOptions(false);
+                    ts.setValue(value, true);
+                }
+            };
+
+            /** The Edit box: open POs of its supplier that have its item. */
+            function editList(select) {
+                var modal = select.closest('.modal');
+                var supplier = modal.querySelector('[name="general_stock_supplier_id"]');
+                var options = JSON.parse(select.dataset.fixed);
+                var current = select.dataset.currentPo;
+                var chosen = select.value;
+
+                window.gxPoFor('open', supplier ? supplier.value : '', select.dataset.item).forEach(function (po) {
+                    if (String(po.id) !== current) { options.push([String(po.id), po.no]); }
+                });
+                window.gxPoFill(select, options, options.some(function (o) { return o[0] === chosen; }) ? chosen : options[0][0]);
+                editReason(select);
+            }
+
+            function editReason(select) {
+                var box = select.closest('.modal').querySelector('[data-no-po-reason]');
+                if (box) { box.classList.toggle('d-none', select.value !== 'none'); }
+            }
+
+            // Delegated: the Edit boxes are replaced with the list.
+            document.addEventListener('show.bs.modal', function (event) {
+                var select = event.target.querySelector('[data-po-edit]');
+                if (select) { editList(select); }
+            });
+            document.addEventListener('change', function (event) {
+                if (event.target.matches('[data-po-edit]')) { editReason(event.target); return; }
+                var modal = event.target.name === 'general_stock_supplier_id' && event.target.closest('.modal');
+                var select = modal && modal.querySelector('[data-po-edit]');
+                if (select) { editList(select); }
+            });
+        })();
+
         // Derived header field: Month from the challan date.
         (function () {
             var date = document.getElementById('challanDate');
@@ -676,6 +764,7 @@
                     uom.value = opt ? (opt.dataset.uom || '') : '';
                     category.value = opt ? (opt.dataset.category || '') : '';
                     brand.value = opt ? (opt.dataset.brand || '') : '';
+                    if (form.gxPoLines) { form.gxPoLines(row); }
                 });
 
                 row.querySelector('.js-line-qty').addEventListener('input', total);
@@ -686,6 +775,7 @@
                     row.remove();
                     renumber();
                     total();
+                    if (form.gxPoLines) { form.gxPoLines(); }
                 });
 
                 // Wire up the searchable dropdown this row just gained.
@@ -742,54 +832,164 @@
             form.gxAddRow = addRow;
             form.gxClearRows = function () { rows().forEach(function (row) { row.remove(); }); renumber(); total(); };
 
-            // Choosing an Internal PO fills the supplier and one line per item still to come.
+            /*
+             * Against PO.
+             *
+             * The list holds only the chosen supplier's open POs. Choosing a PO
+             * fills the supplier and one line per item still to come. An item
+             * that is not on the PO is a No PO item of the same challan, and
+             * the reason box opens for it. The server applies the same rules.
+             */
             var poSelect = document.getElementById('poSelect');
+            var poSupplier = document.getElementById('supplierSelect');
+            // The chosen PO's lines, once loaded; null while there is none.
+            var poLines = null;
+            var poNo = '';
+
             if (poSelect) {
                 var poNote = document.getElementById('poNote');
+                var poListNote = document.getElementById('poListNote');
+                var reasonBox = document.getElementById('noPoReasonBox');
+                var reasonNote = document.getElementById('noPoReasonNote');
                 var poLinesUrl = @json(route('store.stock.purchases.po-lines', ['order' => '__ID__']));
+                var poRequired = @json($poRules['required']);
+                var mayNoPo = @json($poRules['mayNoPo']);
+                var poRequest = 0;
 
-                function poMessage(text, bad) {
+                var poMessage = function (text, bad) {
                     poNote.textContent = text;
                     poNote.classList.toggle('text-danger', !!bad);
-                    poNote.classList.remove('d-none');
-                }
+                    poNote.classList.toggle('d-none', !text);
+                };
+                var figureText = function (v) { return String(Math.round(v * 10000) / 10000); };
 
-                poSelect.addEventListener('change', function () {
-                    poNote.classList.add('d-none');
-                    if (!poSelect.value) { return; }
+                /** The list for the chosen supplier; clears a PO of another one. */
+                var listPos = function () {
+                    var supplierId = fieldValue(poSupplier);
+                    var chosen = fieldValue(poSelect);
+                    var open = window.gxPoFor('open', supplierId);
+                    var options = [['', 'Select PO…']];
 
-                    fetch(poLinesUrl.replace('__ID__', encodeURIComponent(poSelect.value)), {
+                    if (mayNoPo) { options.push(['none', 'No PO']); }
+                    open.forEach(function (po) {
+                        options.push([String(po.id), supplierId && po.supplier_id ? po.no : po.no + ' — ' + po.supplier]);
+                    });
+
+                    var keep = options.some(function (o) { return o[0] === chosen; });
+                    window.gxPoFill(poSelect, options, keep ? chosen : '');
+
+                    var waiting = supplierId ? window.gxPoFor('waiting', supplierId).filter(function (po) { return po.supplier_id; }) : [];
+                    var note = supplierId
+                        ? (open.length ? open.length + ' open PO' + (open.length === 1 ? '' : 's') + ' for this supplier.' : 'No open PO for this supplier.')
+                        : 'Select the supplier to see only its POs.';
+                    if (waiting.length) {
+                        note += ' Not ready yet: ' + waiting.slice(0, 3).map(function (po) { return po.no + ' (' + po.waiting.toLowerCase() + ')'; }).join(', ')
+                            + (waiting.length > 3 ? ' and ' + (waiting.length - 3) + ' more' : '') + '.';
+                    }
+                    poListNote.textContent = note;
+
+                    if (chosen && !keep) { choosePo(); }
+                };
+
+                /** Each line's PO state, and whether a No PO reason is needed. */
+                form.gxPoLines = function () {
+                    var choice = fieldValue(poSelect);
+                    var outside = 0;
+
+                    rows().forEach(function (row) {
+                        var link = row.querySelector('.js-line-po-item');
+                        var note = row.querySelector('.js-line-po-note');
+                        var item = fieldValue(row.querySelector('.js-line-item'));
+                        var line = null;
+
+                        if (poLines) {
+                            line = poLines.filter(function (l) { return String(l.po_item_id) === link.value; })[0] || null;
+                            // The item was changed: look for it among the PO's other lines.
+                            if (line && line.stock_item_id && String(line.stock_item_id) !== item) { line = null; }
+                            if (!line && item) {
+                                var same = poLines.filter(function (l) { return String(l.stock_item_id) === item; });
+                                line = same.filter(function (l) { return l.remaining > 0; })[0] || same[0] || null;
+                            }
+                            link.value = line ? line.po_item_id : '';
+                        }
+
+                        note.classList.toggle('d-none', !(poLines && (line || item)));
+                        note.classList.toggle('text-muted', !!line);
+                        note.classList.toggle('text-warning-emphasis', !line);
+                        note.textContent = line
+                            ? 'Ordered ' + figureText(line.ordered) + ', received ' + figureText(line.received) + ', left ' + figureText(line.remaining)
+                            : 'Not on ' + poNo + (mayNoPo ? ': received as No PO' : '');
+                        if (poLines && item && !line) { outside++; }
+                    });
+
+                    reasonBox.classList.toggle('d-none', !(mayNoPo && (choice === 'none' || outside)));
+                    reasonNote.classList.toggle('d-none', !outside);
+                    reasonNote.textContent = outside ? outside + (outside === 1 ? ' item is' : ' items are') + ' not on ' + poNo + '.' : '';
+                    // Once a PO is chosen its own note takes over.
+                    poListNote.classList.toggle('d-none', !!choice && choice !== 'none');
+                    form.gxNoPoReasonNeeded = poRequired && mayNoPo && (choice === 'none' || outside > 0);
+                };
+
+                /** Load the chosen PO. refill replaces the item lines with what is still to come. */
+                var loadPo = function (refill) {
+                    var id = fieldValue(poSelect);
+                    var mine = ++poRequest;
+
+                    poLines = null;
+                    poMessage('');
+                    if (!id || id === 'none') {
+                        rows().forEach(function (row) { row.querySelector('.js-line-po-item').value = ''; });
+                        form.gxPoLines();
+                        return;
+                    }
+
+                    fetch(poLinesUrl.replace('__ID__', encodeURIComponent(id)), {
                         headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
                     }).then(function (r) {
                         if (!r.ok) { throw new Error('po'); }
                         return r.json();
                     }).then(function (po) {
-                        var supplier = document.getElementById('supplierSelect');
-                        if (supplier && po.general_stock_supplier_id) {
-                            var id = String(po.general_stock_supplier_id);
-                            if (supplier.tomselect) { supplier.tomselect.setValue(id); }
-                            else { supplier.value = id; supplier.dispatchEvent(new Event('change', { bubbles: true })); }
+                        // Another PO was chosen while this one was loading.
+                        if (mine !== poRequest) { return; }
+
+                        if (poSupplier && po.general_stock_supplier_id && fieldValue(poSupplier) !== String(po.general_stock_supplier_id)) {
+                            var supplierId = String(po.general_stock_supplier_id);
+                            if (poSupplier.tomselect) { poSupplier.tomselect.setValue(supplierId); }
+                            else { poSupplier.value = supplierId; poSupplier.dispatchEvent(new Event('change', { bubbles: true })); }
                         }
 
-                        form.gxClearRows();
+                        poLines = po.lines;
+                        poNo = po.po_no;
                         var open = po.lines.filter(function (l) { return l.remaining > 0; });
-                        open.forEach(function (l) {
-                            form.gxAddRow({
-                                stock_item_id: l.stock_item_id,
-                                qty: l.remaining,
-                                unit_price: l.rate,
-                                gs_purchase_order_item_id: l.po_item_id
-                            });
-                        });
-                        if (!open.length) { form.gxAddRow(); }
 
+                        if (refill) {
+                            form.gxClearRows();
+                            open.forEach(function (l) {
+                                form.gxAddRow({
+                                    stock_item_id: l.stock_item_id,
+                                    qty: l.remaining,
+                                    unit_price: l.rate,
+                                    gs_purchase_order_item_id: l.po_item_id
+                                });
+                            });
+                            if (!open.length) { form.gxAddRow(); }
+                        }
+
+                        form.gxPoLines();
                         poMessage(open.length
-                            ? po.po_no + ': ' + open.length + ' item(s) still to come. Qty is what is left; change it to what arrived.'
+                            ? po.po_no + ': ' + open.length + ' item' + (open.length === 1 ? '' : 's') + ' still to come. Change Qty to what arrived.'
                             : po.po_no + ' has nothing left to receive.', !open.length);
                     }).catch(function () {
-                        poMessage('Could not load this purchase order. Choose it again.', true);
+                        if (mine === poRequest) { poMessage('Could not load this purchase order. Choose it again.', true); }
                     });
-                });
+                };
+                var choosePo = function () { loadPo(true); };
+
+                poSelect.addEventListener('change', choosePo);
+                if (poSupplier) { poSupplier.addEventListener('change', listPos); }
+
+                // After the lines below are back in place: a rejected or resumed form keeps them.
+                form.gxPoStart = function () { listPos(); loadPo(false); };
             }
 
             /*
@@ -943,6 +1143,8 @@
                 addRow();
             }
 
+            if (form.gxPoStart) { form.gxPoStart(); }
+
             /*
              * Record Receiving is never stopped silently (as on Record Issue):
              * the form is novalidate, the hidden item selects are synced to
@@ -987,7 +1189,7 @@
              * twice on this challan only with different remarks (trimmed,
              * spaces collapsed, case-insensitive).
              *
-             * @param {Object} header  challanDate, rcvDate, challanNo, supplier, supplierName (strings)
+             * @param {Object} header  challanDate, rcvDate, challanNo, supplier, supplierName, po, noPoReason (strings), poRequired, reasonNeeded
              * @param {Array<Object>} lines  line, item, qty, price, remarks (strings)
              */
             window.gxReceivingFormProblems = function (header, lines) {
@@ -1004,6 +1206,8 @@
                 }
                 if (blank(header.challanNo)) { problems.push({ line: null, field: 'challan_no', message: 'Enter the Challan / Invoice No.', short: 'Required' }); }
                 if (blank(header.supplier)) { problems.push({ line: null, field: 'supplier', message: 'Select the supplier.', short: 'Required' }); }
+                if (header.poRequired && blank(header.po)) { problems.push({ line: null, field: 'po', message: 'Select the PO, or choose No PO.', short: 'Required' }); }
+                if (header.reasonNeeded && blank(header.noPoReason)) { problems.push({ line: null, field: 'no_po_reason', message: 'Enter the reason for receiving without a PO.', short: 'Required' }); }
 
                 var seen = {};
 
@@ -1067,6 +1271,8 @@
                     rcv_date: document.getElementById('rcvDate'),
                     challan_no: document.getElementById('challanNo'),
                     supplier: document.getElementById('supplierSelect'),
+                    po: poSelect,
+                    no_po_reason: document.getElementById('noPoReason'),
                 };
                 var lineFields = { item: '.js-line-item', qty: '.js-line-qty', price: '.js-line-price', remarks: '.js-line-remarks' };
                 var supplier = headerFields.supplier;
@@ -1079,6 +1285,10 @@
                     challanNo: fieldValue(headerFields.challan_no),
                     supplier: fieldValue(supplier),
                     supplierName: supplierOption && supplierOption.value ? supplierOption.textContent.trim() : '',
+                    po: fieldValue(poSelect),
+                    poRequired: @json($poRules['required']),
+                    noPoReason: fieldValue(headerFields.no_po_reason),
+                    reasonNeeded: !!form.gxNoPoReasonNeeded,
                 }, all.map(function (row, i) {
                     return {
                         line: i + 1,
@@ -1218,12 +1428,13 @@
 
     @if($errors->any() && $reopenEdit)
         <script>
-            (function () {
+            // The layout loads Bootstrap after the page content, so wait for it.
+            document.addEventListener('DOMContentLoaded', function () {
                 var el = document.getElementById(@json($reopenEdit));
                 if (el && window.bootstrap) {
                     bootstrap.Modal.getOrCreateInstance(el).show();
                 }
-            })();
+            });
         </script>
     @endif
 </div>

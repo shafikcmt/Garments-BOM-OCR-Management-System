@@ -70,6 +70,8 @@ it('carries one merged reference column between Item Name and Uom', function () 
         'Unit Price',
         'Total Value',
         'Remarks',
+        'PO No',
+        'No PO Reason',
     ]);
 });
 

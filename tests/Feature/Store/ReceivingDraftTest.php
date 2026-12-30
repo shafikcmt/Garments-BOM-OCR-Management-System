@@ -192,6 +192,7 @@ it('records the receiving and clears the draft when it is finally submitted', fu
         'challan_no' => 'CH-900',
         // Required when the draft is recorded (2026-09-29).
         'general_stock_supplier_id' => \App\Models\GeneralStockSupplier::firstOrCreate(['name' => 'Test Supplier'])->id,
+        'gs_purchase_order_id' => 'none', 'no_po_reason' => 'Cash purchase',
         'items' => [['stock_item_id' => $item->id, 'qty' => 10, 'unit_price' => 5]],
     ])->assertRedirect()->assertSessionHas('success');
 

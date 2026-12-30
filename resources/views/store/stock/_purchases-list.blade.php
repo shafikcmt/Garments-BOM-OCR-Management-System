@@ -25,7 +25,7 @@
     Receiving Report already uses, so the two screens read alike.
 
     Parameters — all supplied by StockPurchaseController::index()
-        $groups, $lines, $suppliers, $filters, $canEdit, $canDelete
+        $groups, $lines, $suppliers, $filters, $canEdit, $canDelete, $poRules
 --}}
 
 @php
@@ -63,7 +63,7 @@
                     <span class="gx-edit-scope">Shared fields</span>
                     <span>
                         RCV Date and Supplier are shared by every item on this GRN.
-                        Qty, Unit Price and Remarks belong to one line, and so do
+                        PO, Qty, Unit Price and Remarks belong to one line, and so do
                         Edit and Remove.
                     </span>
                 </div>
@@ -81,6 +81,7 @@
                             <th class="text-center" style="width:48px;">SL</th>
                             <th style="min-width:140px;">GRN No</th>
                             <th>Challan / Inv No</th>
+                            <th style="min-width:150px;">PO No</th>
                             <th>Challan Date</th>
                             <th>RCV Date</th>
                             <th style="min-width:150px;">Supplier</th>
@@ -138,6 +139,17 @@
                                         @endif
                                     </td>
                                     <td class="small">{{ $group->challan_no ?: '—' }}</td>
+                                    {{-- A dash is a receiving from before the PO was required. --}}
+                                    <td class="small">
+                                        @if($line->purchaseOrder)
+                                            <span class="text-nowrap">{{ $line->purchaseOrder->po_no }}</span>
+                                        @elseif($line->no_po_reason)
+                                            <span class="badge bg-warning-subtle text-warning-emphasis">No PO</span>
+                                            <div class="gx-stock-spec">{{ $line->no_po_reason }}</div>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
                                     <td class="small">{{ $group->purchase_date ? \Illuminate\Support\Carbon::parse($group->purchase_date)->dmy() : '—' }}</td>
                                     <td class="small">{{ $group->rcv_date ? \Illuminate\Support\Carbon::parse($group->rcv_date)->dmy() : '—' }}</td>
                                     <td class="small text-muted">{{ $group->supplier_name ?: '—' }}</td>
@@ -208,6 +220,7 @@
                                     <td class="text-center text-muted small">{{ $sl }}</td>
                                     <td><div class="fw-bold text-slate-900">{{ $group->rv_no ?: '—' }}</div></td>
                                     <td class="small">{{ $group->challan_no ?: '—' }}</td>
+                                    <td class="small">—</td>
                                     <td class="small">{{ $group->purchase_date ? \Illuminate\Support\Carbon::parse($group->purchase_date)->dmy() : '—' }}</td>
                                     <td class="small">{{ $group->rcv_date ? \Illuminate\Support\Carbon::parse($group->rcv_date)->dmy() : '—' }}</td>
                                     <td class="small text-muted">{{ $group->supplier_name ?: '—' }}</td>
@@ -223,7 +236,7 @@
                                 </tr>
                             @endforelse
                         @empty
-                            <tr><td colspan="16" class="gx-stock-empty">
+                            <tr><td colspan="17" class="gx-stock-empty">
                                     <span class="gx-stock-empty-icon"><i class="bi bi-truck" aria-hidden="true"></i></span>
                                     <div class="gx-stock-empty-title">{{ $hasFilters ? 'No receivings match this filter' : 'No purchases recorded yet' }}</div>
                                     <div class="gx-stock-empty-hint">{{ $hasFilters ? 'Try a different month or search.' : 'Record a goods receiving above.' }}</div>
@@ -240,7 +253,7 @@
                              printed above it. --}}
                         <tfoot>
                             <tr>
-                                <td colspan="11" class="text-end gx-stock-total-label">Page total-</td>
+                                <td colspan="12" class="text-end gx-stock-total-label">Page total-</td>
                                 <td class="text-end fw-bold">{{ $qty($groups->sum('group_total_qty')) }}</td>
                                 <td></td>
                                 <td class="text-end fw-bold">{{ $money($groups->sum('group_total_value')) }}</td>
@@ -404,6 +417,51 @@
                                             </div>
                                         @endif
                                     </div>
+                                    @php
+                                        // The options that do not depend on the supplier; the page adds its open POs.
+                                        $po = $line->purchaseOrder;
+                                        $isNoPo = ! $po && $line->no_po_reason;
+                                        $fixedPo = [];
+                                        if ($po) {
+                                            $fixedPo[] = [(string) $po->id, $po->po_no];
+                                        } elseif (! $isNoPo) {
+                                            $fixedPo[] = ['', 'Not linked to a PO'];
+                                        }
+                                        if ($poRules['mayNoPo'] || $isNoPo) {
+                                            $fixedPo[] = ['none', 'No PO'];
+                                        }
+                                        $poValue = (string) $value('gs_purchase_order_id', $po ? $po->id : ($isNoPo ? 'none' : ''));
+                                        // A refused choice of another PO comes back chosen.
+                                        $poShown = collect($fixedPo)->contains(fn ($o) => $o[0] === $poValue) ? $fixedPo
+                                            : array_merge($fixedPo, [[$poValue, 'PO']]);
+                                    @endphp
+                                    <div class="col-12 col-md-4">
+                                        @if($poRules['mayChange'])
+                                            <label class="form-label" for="editPurchasePo{{ $line->id }}">Against PO</label>
+                                            <select id="editPurchasePo{{ $line->id }}" name="gs_purchase_order_id" data-po-edit
+                                                    data-item="{{ $line->stock_item_id }}" data-current-po="{{ $po?->id }}" data-fixed="{{ json_encode($fixedPo) }}"
+                                                    class="form-select @if($wasSubmitted && $errors->has('gs_purchase_order_id')) is-invalid @endif">
+                                                @foreach($poShown as [$optionValue, $optionLabel])
+                                                    <option value="{{ $optionValue }}" @selected($optionValue === $poValue)>{{ $optionLabel }}</option>
+                                                @endforeach
+                                            </select>
+                                            <div class="gx-edit-hint">This item only. Shows the supplier's open POs that have this item.</div>
+                                        @else
+                                            <label class="form-label">Against PO<span class="gx-lock-tag">Locked</span></label>
+                                            <div class="gx-edit-locked">
+                                                <i class="bi bi-lock-fill" aria-hidden="true"></i>
+                                                <span class="gx-edit-locked-value">{{ $po?->po_no ?? ($isNoPo ? 'No PO' : '—') }}</span>
+                                            </div>
+                                        @endif
+                                    </div>
+                                    @if($poRules['mayChange'])
+                                        <div class="col-12 @if($poValue !== 'none') d-none @endif" data-no-po-reason>
+                                            <label class="form-label" for="editPurchaseNoPo{{ $line->id }}">No PO Reason @if($poRules['required'])<span class="text-danger">*</span>@endif</label>
+                                            <input type="text" id="editPurchaseNoPo{{ $line->id }}" name="no_po_reason" maxlength="255"
+                                                   class="form-control @if($wasSubmitted && $errors->has('no_po_reason')) is-invalid @endif"
+                                                   value="{{ $value('no_po_reason', $line->no_po_reason) }}">
+                                        </div>
+                                    @endif
                                     <div class="col-12">
                                         <label class="form-label" for="editPurchaseRemarks{{ $line->id }}">Remarks</label>
                                         <textarea id="editPurchaseRemarks{{ $line->id }}" name="remarks" class="form-control @if($wasSubmitted && $errors->has('remarks')) is-invalid @endif" rows="2" maxlength="1000">{{ $value('remarks', $line->remarks) }}</textarea>

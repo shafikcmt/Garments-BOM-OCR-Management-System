@@ -531,6 +531,11 @@ Approved Final / Individual requisition (to_be_procured_qty > 0)
 
 **Added 2026-11-17:** Import Buyer Excel can add its rows to the END of an existing file of the same buyer and season (`ExcelFileAppend`, `excel_file_imports`, `excel_rows.excel_file_import_id`), with duplicate-row skipping and an Undo of the latest import while its rows are untouched. Open: merging two existing files; updating existing rows from a new Excel.
 
+**PO-wise receiving (2026-12-30).** Against PO is required by default; an item with no PO keeps a reason in
+`stock_purchases.no_po_reason`. The rules for the form, the Edit box and the Excel import live in one place,
+`App\Services\ReceivingPoLinker`; Admin's settings are in `App\Support\ReceivingPoSettings`
+(Admin > Requisition Setup > Receiving PO Rules). Lines with neither a PO nor a reason predate the rule.
+
 ## 14. PO Tracking: buyer POs and their PDFs (Phase 1, built 2026-12-22)
 
 Replaces Supply Chain's manual export tracking Excel. Phase 1 has **no AI**: people check the PO beside its PDF, and type or paste it when the PDF cannot be read (owner's decision, 2026-12-22).
