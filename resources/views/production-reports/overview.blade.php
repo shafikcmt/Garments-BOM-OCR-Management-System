@@ -15,11 +15,11 @@
         @if($d['has_data'])
             <x-slot:copy>
                 <span class="mx-date"><i class="bi bi-calendar-check" aria-hidden="true"></i>{{ $d['up_to_label'] }}</span>
-                <span class="mx-meta">{{ $d['range_label'] }} · {{ $d['sewing']['days'] }} days · {{ $d['floor_label'] }}</span>
+                <span class="mx-meta">{{ $d['mtd_label'] }} · {{ $d['sewing']['days'] }} days · {{ $d['floor_label'] }}</span>
                 @unless($d['sources']['has_ship'])<span class="mx-flag">No shipment file</span>@endunless
                 @unless($d['sources']['has_buildup'])<span class="mx-flag">No cutting / finishing</span>@endunless
                 @unless($d['sources']['has_dhu'])<span class="mx-flag">No DHU file</span>@endunless
-                @if($d['machine']['has_data'] && $d['machine']['last'] < $d['up_to'])<span class="mx-flag">Machine Efficiency to {{ $d['machine']['last_label'] }}</span>@endif
+                @if($d['machine']['has_data'] && $d['machine']['last'] < $d['up_to'])<span class="mx-flag">Efficiency up to {{ $d['machine']['last_label'] }}</span>@endif
             </x-slot:copy>
         @endif
         <x-slot:actions>
