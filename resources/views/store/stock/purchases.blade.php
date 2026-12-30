@@ -868,6 +868,8 @@
                     var supplierId = fieldValue(poSupplier);
                     var chosen = fieldValue(poSelect);
                     var open = window.gxPoFor('open', supplierId);
+                    // A note about an earlier PO is old news by now.
+                    if (!chosen || chosen === 'none') { poMessage(''); }
                     var options = [['', 'Select PO…']];
 
                     if (mayNoPo) { options.push(['none', 'Independent']); }
@@ -930,6 +932,21 @@
                     form.gxNoPoReasonNeeded = poRequired && mayNoPo && (choice === 'none' || outside > 0);
                 };
 
+                /**
+                 * Take the PO's own lines off the form once that PO is no longer
+                 * chosen, so they cannot be saved under another supplier. Lines
+                 * for items that are not on the PO stay. Returns how many went.
+                 */
+                var dropPoRows = function () {
+                    var gone = rows().filter(function (row) { return row.querySelector('.js-line-po-item').value !== ''; });
+                    gone.forEach(function (row) { row.remove(); });
+                    if (!rows().length) { addRow(); }
+                    renumber();
+                    total();
+
+                    return gone.length;
+                };
+
                 /** Load the chosen PO. refill replaces the item lines with what is still to come. */
                 var loadPo = function (refill) {
                     var id = fieldValue(poSelect);
@@ -938,8 +955,13 @@
                     poLines = null;
                     poMessage('');
                     if (!id || id === 'none') {
+                        var removed = refill ? dropPoRows() : 0;
                         rows().forEach(function (row) { row.querySelector('.js-line-po-item').value = ''; });
                         form.gxPoLines();
+                        if (removed) {
+                            poMessage(removed + (removed === 1 ? ' item' : ' items') + ' of ' + (poNo || 'the PO')
+                                + ' removed from the list, because that PO is no longer selected.');
+                        }
                         return;
                     }
 
