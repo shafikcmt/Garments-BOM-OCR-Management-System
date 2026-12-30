@@ -158,11 +158,12 @@
                     </div>
                     <div class="dy-scroll-x">
                         <table class="dy-t">
-                            <thead><tr><th class="dy-first">Line</th><th>Line plan</th><th>DPR plan</th><th>Output</th><th>Variance</th><th class="dy-l">Achieved</th><th class="dy-l">Status</th><th class="dy-l">Note</th><th class="dy-s">Month %</th><th>Zero days</th><th class="dy-s">Efficiency</th></tr></thead>
+                            <thead><tr><th class="dy-first">Line</th><th class="dy-l">PM</th><th>Line plan</th><th>DPR plan</th><th>Output</th><th>Variance</th><th class="dy-l">Achieved</th><th class="dy-l">Status</th><th class="dy-l">Note</th><th class="dy-s">Month %</th><th>Zero days</th><th class="dy-s">Efficiency</th></tr></thead>
                             <tbody>
                             @foreach($f['rows'] as $l)
                                 <tr>
                                     <th scope="row" class="dy-first">Line {{ str_pad($l['line'], 2, '0', STR_PAD_LEFT) }}</th>
+                                    <td class="dy-l">{{ $l['pm'] ?? '—' }}</td>
                                     <td class="dy-m">{{ $n($l['line_plan']) }}</td><td>{{ $n($l['plan']) }}</td><td class="dy-b">{{ $n($l['output']) }}</td>
                                     <td class="{{ $sign($l['var']) }}">{{ $sg($l['var']) }}</td>
                                     <td class="dy-l">@include('production-reports._bar', ['v' => $l['pct']])</td>
@@ -173,7 +174,7 @@
                             @endforeach
                             </tbody>
                             <tfoot><tr>
-                                <th scope="row" class="dy-first">Floor total</th><td>{{ $n($t['line_plan']) }}</td><td>{{ $n($t['plan']) }}</td><td>{{ $n($t['output']) }}</td><td class="{{ $sign($t['var']) }}">{{ $sg($t['var']) }}</td>
+                                <th scope="row" class="dy-first">Floor total</th><td></td><td>{{ $n($t['line_plan']) }}</td><td>{{ $n($t['plan']) }}</td><td>{{ $n($t['output']) }}</td><td class="{{ $sign($t['var']) }}">{{ $sg($t['var']) }}</td>
                                 <td class="dy-l">@include('production-reports._bar', ['v' => $t['pct']])</td><td colspan="2"></td>
                                 <td class="dy-s">{{ $p($t['cum_pct']) }}</td><td>{{ $f['rows']->sum('zero_days') }}</td><td class="dy-s">{{ $p($t['eff']) }}</td>
                             </tr></tfoot>

@@ -84,6 +84,23 @@
             @endforeach
         </div>
 
+        {{-- Who is responsible: the result of the lines of each PM --}}
+        @if($c['people'])
+            <div class="mx-hd mb-2 px-1"><h2>Responsible Persons</h2><span class="mx-sub">{{ $d['range_label'] }}, output vs plan</span></div>
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-3">
+                @foreach($c['people'] as $x)
+                    <div class="col"><div class="mx-card mx-tone {{ $x['tone'] }}">
+                        <div class="mx-person"><span class="mx-av" aria-hidden="true">{{ mb_strtoupper(mb_substr($x['pm'], 0, 1)) }}</span>
+                            <div class="flex-grow-1"><b>{{ $x['pm'] }}</b> <span class="mx-sub">PM</span><div class="mx-sub">@if($x['head'])Head: {{ $x['head'] }}@else&nbsp;@endif</div></div><span class="mx-chip">{{ $x['range'] }}</span></div>
+                        <div class="mx-kv"><div class="mx-v">{{ $x['pct'] }}</div><span class="mx-pill">{{ $x['status'] }}</span></div>
+                        <div class="mx-track"><i style="width:{{ $x['bar'] }}%;background:var(--c)"></i></div>
+                        <div class="mx-kv small mt-2"><span class="mx-sub">{{ $x['output'] }} of {{ $x['plan'] }}</span><span class="mx-{{ $x['var_tone'] }}">{{ $x['var'] }}</span></div>
+                        <div class="mx-facts"><span>Efficiency<b>{{ $x['eff'] }}</b></span><span>Zero days<b>{{ $x['zero'] }}</b></span><span>{{ $dayLabel }}<b class="mx-tone {{ $x['last_tone'] }}">{{ $x['last_pct'] }}</b></span></div>
+                    </div></div>
+                @endforeach
+            </div>
+        @endif
+
         <div class="row g-3 mb-3">
             <div class="col-xl-7"><div class="mx-card">
                 <div class="mx-hd"><h2>Daily Sewing Output</h2><span class="mx-leg"><span><i style="background:{{ $chart::BLUE }}"></i>Output</span><span><i style="background:{{ $chart::GREY }}"></i>Plan (dashed)</span></span></div>
@@ -134,8 +151,8 @@
                 <div class="mx-hd"><h2>Line-wise Production, {{ $dayLabel }}</h2><span class="mx-leg"><span><i style="background:{{ $chart::BLUE }}"></i>Output</span><span><i style="background:#a9b9d3"></i>Plan</span></span></div>
                 <p class="mx-say">{{ $says['last_day'] }}</p><div class="mx-plot">{!! $chart::lineDay($d['last_day'], 780, 280) !!}</div>
                 <details class="mx-more"><summary>View line table</summary><div class="table-responsive"><table class="mx-t">
-                    <thead><tr><th>Line</th><th>Style</th><th class="text-end">Plan</th><th class="text-end">Output</th><th class="text-end">%</th><th>Zero-output reason</th></tr></thead>
-                    <tbody>@foreach($d['last_day'] as $l)<tr><td>{{ $l['line'] }}</td><td>{{ $l['style'] }}</td><td class="text-end">{{ $n($l['plan']) }}</td><td class="text-end {{ $l['output'] ? '' : 'mx-neg' }}">{{ $n($l['output']) }}</td><td class="text-end">{{ $p($l['pct']) }}</td><td>{{ $l['reason'] }}</td></tr>@endforeach</tbody>
+                    <thead><tr><th>Line</th><th>PM</th><th>Style</th><th class="text-end">Plan</th><th class="text-end">Output</th><th class="text-end">%</th><th>Zero-output reason</th></tr></thead>
+                    <tbody>@foreach($d['last_day'] as $l)<tr><td>{{ $l['line'] }}</td><td>{{ $l['pm'] ?? '—' }}</td><td>{{ $l['style'] }}</td><td class="text-end">{{ $n($l['plan']) }}</td><td class="text-end {{ $l['output'] ? '' : 'mx-neg' }}">{{ $n($l['output']) }}</td><td class="text-end">{{ $p($l['pct']) }}</td><td>{{ $l['reason'] }}</td></tr>@endforeach</tbody>
                 </table></div></details>
             </div></div>
             @if($ship['by_date']->isNotEmpty())

@@ -15,7 +15,7 @@ Replaces 4 Excel reports with screens, plus an automatic management mail modelle
 Sources: Line Plan, DPR (daily production report workbook), DHU (daily sewing quality), Style Wise Shipment Plan.
 Code: `routes/production-reports.php`, `app/Http/Controllers/Production/*`, `app/Services/Production*`, `app/Models/Production*`, `resources/views/production-reports/*`, tests in `tests/Feature/ProductionReportsTest.php`.
 
-Screens (sidebar group "Production Reports"): Overview, Sewing, DHU Quality, Shipment Plan, Day Details, Line Plan, Daily Entry (DPR), Upload Excel, Mail Recipients.
+Screens (sidebar group "Production Reports"): Overview, Sewing, DHU Quality, Shipment Plan, Day Details, Line Plan, Daily Entry (DPR), Upload Excel, Report Settings.
 - Overview (`production_reports.index`): PDF-style summary cards (Cutting, Sewing, Finishing, Shipped, efficiency, zero-output days, style changes, DHU, three floors, shipment vs production, charts, needs-attention list). Service: `ProductionOverviewService`.
 - Sewing (`production_reports.production`): detailed sewing dashboard, view `production-reports/index.blade.php`.
 - Day Details (`production_reports.days`): every day of the month; `?date=` opens floor and line tables for that day.
@@ -39,7 +39,7 @@ Screens (sidebar group "Production Reports"): Overview, Sewing, DHU Quality, Shi
 - The PDF has its own view `emails/production-report-pdf.blade.php` (A4 landscape, 4 pages, tables only because DomPDF has no flex).
 
 ## Mail
-- Mail Recipients screen: To / Cc / Bcc, bulk add, active toggle, send time. Permission `production_reports.mail.manage`. Table `production_mail_recipients`.
+- Report Settings screen: To / Cc / Bcc, bulk add, active toggle, send time. Permission `production_reports.mail.manage`. Table `production_mail_recipients`. The same screen holds the PM / Head of each line range (table `production_responsibles`), shown in the Overview, mail, PDF and Excel.
 - Scheduler: `production:send-daily-summary --scheduled` runs every minute from `routes/console.php`; the server must run `php artisan schedule:run` every minute.
 - Admin, Settings, Mail (SMTP) screen (`/admin/mail-settings`): host, port, security, username, password (encrypted in `app_settings`), from address, test mail. Saved settings override the server mail driver at boot (`App\Support\MailSettings`).
 - If the server mail driver is `log` or `array`, sending no longer reports success; it shows an error and a warning banner. Live was found to be on `log` on 20 Dec 2026; the owner must enter the real SMTP details on the Mail (SMTP) screen and send a test mail. This was not yet confirmed working.

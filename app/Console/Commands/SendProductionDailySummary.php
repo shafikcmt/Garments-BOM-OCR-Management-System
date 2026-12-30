@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 /** Daily: emails the production summary to everyone who holds "receive daily summary mail". */
 class SendProductionDailySummary extends Command
 {
-    protected $signature = 'production:send-daily-summary {--date= : Report date (Y-m-d). Default: newest day with a DPR} {--scheduled : Run from the scheduler: send once a day at the time set on the Mail Recipients screen}';
+    protected $signature = 'production:send-daily-summary {--date= : Report date (Y-m-d). Default: newest day with a DPR} {--scheduled : Run from the scheduler: send once a day at the time set on the Report Settings screen}';
 
     protected $description = 'Email the daily production summary to the assigned management users';
 

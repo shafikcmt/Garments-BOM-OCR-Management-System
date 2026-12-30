@@ -64,6 +64,7 @@ Route::prefix('production-reports')
             Route::post('/recipients', [\App\Http\Controllers\Production\ProductionMailController::class, 'store'])->name('store');
             Route::post('/recipients/bulk', [\App\Http\Controllers\Production\ProductionMailController::class, 'bulk'])->name('bulk');
             Route::patch('/recipients/{recipient}', [\App\Http\Controllers\Production\ProductionMailController::class, 'update'])->name('update');
+            Route::post('/responsibles', [\App\Http\Controllers\Production\ProductionMailController::class, 'responsibles'])->name('responsibles');
             Route::post('/settings', [\App\Http\Controllers\Production\ProductionMailController::class, 'settings'])->name('settings');
         });
 

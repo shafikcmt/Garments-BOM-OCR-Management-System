@@ -1734,11 +1734,12 @@ A person sees the box only for their own data on their own pages. The Overview, 
   - If any data is missing, an amber strip above the filters lists the missing days, with a button to upload the Excel.
   1. **Six cards at the top:** Cutting, Sewing, Finishing, Shipped, Efficiency and DHU. Each shows the number, the plan or target, a ring or bar, the gap and a status (green = On track 95% or more, amber = Watch 85 to 95%, red = Behind under 85%). A card shows **No data** when its Excel file is not uploaded. **Efficiency** comes only from the Machine Efficiency Excel, against the 35% target. If that Excel ends before the report date, the card shows **Data to** and its last date.
   2. **Six smaller cards in one row:** the main reason lines stop with the **Zero-output days** next to it, the shipment at risk, output per day, output per running line and style changes. **Style changes** also shows the plan: the changes in the Line Plan, for the days that have a DPR.
-  3. **Daily Sewing Output** and **Daily Efficiency** charts. The sentence above each chart says what it shows. Move the mouse over a chart to see the exact numbers.
-  4. **Zero-output Reasons** and **Zero-output Lines per Day:** why lines made nothing, and on which days. You see these after the Machine Efficiency Excel is uploaded.
-  5. **Floor-wise Performance** and **Line Achievement:** each floor and each line against its plan.
-  6. **Line-wise Production** of the last day. Open **View line table** for the numbers and the reason of each zero-output line. **Waiting for Excel** means the Machine Efficiency Excel for that day is not uploaded yet.
-  7. **Upcoming Shipments** and **Needs Attention**. Open **Data checks** to see where two files do not agree, and **View daily numbers** for the table behind the charts.
+  3. **Responsible Persons:** one card for each PM, with the Head and the lines. It shows the output of those lines against plan, the efficiency, the zero-output days and the result of the last day. Names and lines are set in **Report Settings**.
+  4. **Daily Sewing Output** and **Daily Efficiency** charts. The sentence above each chart says what it shows. Move the mouse over a chart to see the exact numbers.
+  5. **Zero-output Reasons** and **Zero-output Lines per Day:** why lines made nothing, and on which days. You see these after the Machine Efficiency Excel is uploaded.
+  6. **Floor-wise Performance** and **Line Achievement:** each floor and each line against its plan.
+  7. **Line-wise Production** of the last day. Open **View line table** for the PM, the numbers and the reason of each zero-output line. **Waiting for Excel** means the Machine Efficiency Excel for that day is not uploaded yet.
+  8. **Upcoming Shipments** and **Needs Attention**. Open **Data checks** to see where two files do not agree, and **View daily numbers** for the table behind the charts.
 - **Sewing** shows the detailed sewing dashboard in three views. Press the buttons above the figures to change the view.
   1. **Summary:** six boxes with a small trend, the daily output against plan, what needs attention, and each line against its plan.
   2. **Daily details:** one row for each day. Press **On track**, **Watch** or **Behind** to see only those days. Click a date to open it in Day Details.
@@ -1831,13 +1832,14 @@ Use the Month, Up to date and Floor filters as on the other pages.
 ### Daily summary mail to management
 - Every day the system emails the full production report for the newest day that has a DPR. The default time is 7:30 PM (Bangladesh time).
 - **The whole factory comes first.** The top of the mail, PDF and Excel shows **Month to Date** with its dates, and **Efficiency up to** with the last date in the Machine Efficiency Excel. The mail starts with the month to date for all of Humana: the six cards, one row of six smaller cards (the main reason lines stop, zero-output days, the shipment at risk, output per day, output per running line and style changes), the daily output chart, the efficiency chart, the zero-output reasons, **Floor-wise Performance**, **Upcoming Shipments** and **Needs Attention**. After that comes **Production of the Day** with **Line-wise Production Today**, then the tables **Daily Production This Month** and **Line-wise Production This Month**.
+- **Responsible Persons** stands right after the cards in the mail, on page 1 of the PDF and on the Excel **Summary** sheet: one card for each PM with the Head, the lines and their result. The line tables also have a **PM** column.
 - **The same report is attached** as a PDF and an Excel file.
   - The **PDF** is A4 landscape, 5 pages, with cards and charts: page 1 the whole factory this month, page 2 stoppages, floors and shipments, page 3 the lines this month (achievement, efficiency and DHU), page 4 the production of the day, page 5 the full daily and line tables.
   - The **Excel** opens on **Summary**, a dashboard with the same boxes and cards as the mail, the production of the day, and charts: daily output, efficiency, lines this month, lines today, floors, zero-output reasons and upcoming shipments. Below the charts are the floor table, the shipment table, **Needs Attention** and **Data Checks**. A chart is left out when its data is not uploaded. Move the mouse over a column to see its number. The sheet prints on two or three A4 landscape pages.
   - The next sheets are the full tables: Lines Today, Daily, Lines Month, Floors, Ex-factory and Machine Efficiency. Each sheet has a title, one sentence that says what to look at, the table, and its charts on the right. Each heading has a filter button; the charts always show all rows, also when you filter. Green, amber and red mean the same as in the mail. **Key Figures** lists every summary number in two columns, for copying. **Chart Data** feeds the charts, so please do not delete it.
 - Parts that come from the Machine Efficiency Excel show the date they run to. If that Excel was never uploaded, those parts are left out.
 - The mail has no link into the system, because many people on the list have no login. Everything they need is in the mail and the two files.
-- **Who gets it and when:** open **Production Reports**, then **Mail Recipients**. This screen is for people who hold the permission "Daily Summary Mail (send now / manage recipients)". Admin always has it.
+- **Who gets it and when:** open **Production Reports**, then **Report Settings** (before: Mail Recipients). This screen is for people who hold the permission "Daily Summary Mail (send now / manage recipients)". Admin always has it.
 - **If the screen shows "Mail is not connected":** the server is not set up to send real mail, so nobody receives anything and **Send now** shows a red message instead of success. Admin opens **Settings, Mail (SMTP)** and fills the mail server details (see the Mail (SMTP) section).
 
 **Add people**
@@ -1849,6 +1851,13 @@ Use the Month, Up to date and Floor filters as on the other pages.
 - On a row, change the **Type** and press **Save**, press **Make inactive** to pause that person without deleting, or **Remove** to delete them from the list.
 - To change many at once, tick the rows (or the top box for all), choose an action (make active, make inactive, change to To / Cc / Bcc, remove) and press **Apply to ticked**.
 - Use the search box and the type and status filters to find a person in a long list.
+
+**Responsible persons (PM and Head)**
+1. In the **Responsible persons** box, each row is one group of lines: **From line**, **To line**, **PM name** and **Head name**.
+2. Change a name or a line number, press **Add row** for a new group (up to 8), or **Remove** to take a row out.
+3. Press **Save responsible persons**. Nothing changes until you save.
+- One line can have only one PM. If a line is in two rows, a red message names both PMs and nothing is saved. A yellow message lists the lines that have no PM.
+- The report always shows the names saved now, also when you open an older month.
 
 **Send time**
 1. In the **Send time** box choose the time and press **Save time**.
@@ -2139,4 +2148,4 @@ All emails of the system (daily production summary, approvals, bookings) need a 
 5. Press **Save settings**.
 6. In **Send a test mail**, check your own email address and press **Send test mail**. If it arrives, mail is working. If it fails, the screen shows the reason.
 
-The password is stored encrypted and is never shown again. Leave the password box empty when you save to keep the saved one. If mail is not connected, the Mail Recipients screen shows a yellow warning, and **Send now** does not show success.
+The password is stored encrypted and is never shown again. Leave the password box empty when you save to keep the saved one. If mail is not connected, the Report Settings screen shows a yellow warning, and **Send now** does not show success.

@@ -1,10 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'Mail Recipients')
+@section('title', 'Report Settings')
 
 @section('content')
 <div class="container-fluid">
-    <x-page-header icon="envelope-at" eyebrow="Production" title="Mail Recipients" copy="Choose who receives the daily production summary mail, and at what time it goes out." />
+    <x-page-header icon="sliders" eyebrow="Production" title="Report Settings" copy="Choose who receives the daily production summary mail, when it goes out, and who is responsible for which lines." />
     <x-flash />
     @if(\App\Services\ProductionDailySummaryMailer::deliveryDisabled())
         <div class="alert alert-warning"><b>Mail is not connected.</b> The server only logs mails, it does not send them, so nobody will receive the summary. @role('admin')<a href="{{ route('admin.mail-settings.edit') }}" class="alert-link">Set up mail (SMTP) now</a>.@else Ask an Admin to set up Mail (SMTP) under Settings.@endrole</div>
@@ -78,6 +78,31 @@
         </div>
     </div>
 
+    @php
+        $rowsOld = old('people', $people->map->only(['from_line', 'to_line', 'pm_name', 'head_name'])->all());
+        $personRow = fn ($i, $r) => view('production-reports._responsible-row', ['i' => $i, 'r' => $r]);
+    @endphp
+    <div class="card mb-3" id="responsible"><div class="card-body">
+        <h2 class="h6 mb-1">Responsible persons</h2>
+        <p class="small text-muted mb-2">The PM and Head of each group of lines. The report mail, PDF, Excel and dashboard show these names with the result of their lines.</p>
+        @if($errors->people->any())
+            <div class="alert alert-danger py-2 small mb-2">@foreach(array_unique($errors->people->all()) as $e)<div>{{ $e }}</div>@endforeach</div>
+        @endif
+        @if($uncovered)<div class="alert alert-warning py-2 small mb-2">No PM is set for line {{ implode(', ', $uncovered) }}.</div>@endif
+        <form method="POST" action="{{ route('production_reports.mail.responsibles') }}">
+            @csrf
+            <div class="table-responsive"><table class="table table-sm align-middle mb-2" style="min-width:620px">
+                <thead><tr><th style="width:110px">From line</th><th style="width:110px">To line</th><th>PM name</th><th>Head name</th><th class="text-end" style="width:120px">Action</th></tr></thead>
+                <tbody id="pRows" data-max="{{ $maxPeople }}">@foreach($rowsOld as $i => $r){!! $personRow($i, $r) !!}@endforeach</tbody>
+            </table></div>
+            <template id="pTemplate">{!! $personRow('__i__', []) !!}</template>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="pAdd"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add row</button>
+                <button class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Save responsible persons</button>
+            </div>
+        </form>
+    </div></div>
+
     <div class="card"><div class="card-body">
         <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
             <h2 class="h6 mb-0">Recipient list <span class="text-muted fw-normal">· {{ $counts['active'] }} active of {{ $counts['total'] }}</span></h2>
@@ -144,5 +169,21 @@
     document.getElementById('mAll')?.addEventListener('change', function () {
         document.querySelectorAll('.m-row').forEach(function (c) { c.checked = this.checked; }, this);
     });
+
+    (function () {
+        const body = document.getElementById('pRows'), add = document.getElementById('pAdd'), template = document.getElementById('pTemplate').innerHTML;
+        let next = body.rows.length;
+        const limit = () => { add.disabled = body.rows.length >= Number(body.dataset.max); };
+        add.addEventListener('click', function () {
+            body.insertAdjacentHTML('beforeend', template.replaceAll('__i__', next++));
+            body.lastElementChild.querySelector('input').focus();
+            limit();
+        });
+        body.addEventListener('click', function (e) {
+            const b = e.target.closest('.p-remove');
+            if (b) { b.closest('tr').remove(); limit(); }
+        });
+        limit();
+    })();
 </script>
 @endsection

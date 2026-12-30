@@ -7,6 +7,7 @@ use App\Models\ProductionDprEntry;
 use App\Models\ProductionDutyDay;
 use App\Models\ProductionLinePlan;
 use App\Models\ProductionOffDay;
+use App\Models\ProductionResponsible;
 use App\Models\ProductionShipmentFob;
 use App\Models\ProductionShipmentRow;
 use App\Support\ProductionFloors;
@@ -96,6 +97,24 @@ class ProductionOverviewService
             }
         }
 
+        // The same figures for each PM: their lines this month, and on the last day.
+        $responsibles = ProductionResponsible::ordered();
+        $pmOf = fn (int $line) => $responsibles->first(fn ($x) => $x->covers($line))?->pm_name;
+        $people = [];
+        foreach ($responsibles as $x) {
+            $g = $ld->filter(fn ($r) => $x->covers($r['line']))->values();
+            if ($g->isEmpty()) {
+                continue;
+            }
+            $last = $g->where('date', $upTo);
+            $lastPlan = (int) $last->sum('plan');
+            $people[] = $this->metrics($g, $days) + [
+                'pm' => $x->pm_name, 'head' => $x->head_name, 'range' => $x->range(),
+                'eff' => $machine['has_data'] ? $this->machines->efficiency($machine['line_days']->filter(fn ($r) => $r['output'] > 0 && $x->covers($r['line']))) : null,
+                'last_plan' => $lastPlan, 'last_output' => (int) $last->sum('output'), 'last_pct' => $lastPlan > 0 ? round($last->sum('output') / $lastPlan * 100, 1) : null,
+            ];
+        }
+
         $stages = [];
         $bu = ProductionBuildupDay::whereDate('report_date', '>=', $start->toDateString())->whereDate('report_date', '<=', $upTo)->get();
         $bu = ProductionOffDay::withoutIdle($bu, 'report_date', 'actual_qty', 'stage');
@@ -138,13 +157,13 @@ class ProductionOverviewService
         // The lines of the last day, each with its reason when it made nothing.
         $covered = $machine['has_data'] && $machine['daily']->has($upTo);
         $lastDay = $ld->where('date', $upTo)->sortBy('line')->map(fn ($r) => [
-            'line' => $r['line'], 'style' => $r['style'], 'plan' => $r['plan'], 'output' => $r['output'], 'pct' => $r['plan'] > 0 ? round($r['output'] / $r['plan'] * 100, 1) : null,
+            'line' => $r['line'], 'pm' => $pmOf($r['line']), 'style' => $r['style'], 'plan' => $r['plan'], 'output' => $r['output'], 'pct' => $r['plan'] > 0 ? round($r['output'] / $r['plan'] * 100, 1) : null,
             'reason' => $r['output'] > 0 ? null : (ProductionMachineService::reasonFor($machine, $r['line'], $upTo) ?? ($covered || ! $machine['has_data'] ? null : 'Waiting for Excel')),
         ])->values();
 
         $d = array_merge($base, [
             'has_data' => true, 'range_label' => $this->range($start, $to), 'mtd_label' => 'Month to Date: '.$this->range($start, $to).' '.$to->format('Y'), 'up_to_label' => $to->format('D, j M Y'), 'sentence' => $sentence,
-            'sewing' => $sew, 'floors' => $floors, 'stages' => $stages, 'ship' => $ship, 'dhu' => $dhu, 'daily' => $rep['daily'], 'lines' => $rep['lines'],
+            'sewing' => $sew, 'floors' => $floors, 'people' => $people, 'stages' => $stages, 'ship' => $ship, 'dhu' => $dhu, 'daily' => $rep['daily'], 'lines' => $rep['lines']->map(fn ($l) => $l + ['pm' => $pmOf($l['line'])]),
             'machine' => $machine, 'last_day' => $lastDay,
             'attention' => $this->attention($rep, $ship, $dhu, $machine, $to),
             'sources' => [
@@ -242,9 +261,10 @@ class ProductionOverviewService
         $lpBy = $lp->groupBy('line_no')->map(fn ($g) => (int) $g->sum('plan_qty'));
         $hasLp = $lp->isNotEmpty();
 
+        $responsibles = ProductionResponsible::ordered();
         $floors = [];
         foreach (ProductionFloors::MAP as $key => $f) {
-            $rows = $today->filter(fn ($r) => ProductionFloors::of($r['line']) === $key)->sortBy('line')->map(function (array $r) use ($cum, $lpBy, $hasLp, $ran) {
+            $rows = $today->filter(fn ($r) => ProductionFloors::of($r['line']) === $key)->sortBy('line')->map(function (array $r) use ($cum, $lpBy, $hasLp, $ran, $responsibles) {
                 $c = $cum->get($r['line'], collect());
                 $cp = (int) $c->sum('plan');
                 $linePlan = $hasLp ? (int) $lpBy->get($r['line'], 0) : null;
@@ -260,6 +280,7 @@ class ProductionOverviewService
                 }
 
                 return $r + [
+                    'pm' => $responsibles->first(fn ($x) => $x->covers($r['line']))?->pm_name,
                     'line_plan' => $linePlan, 'var' => $diff, 'pct' => $pct, 'status' => $status, 'note' => $note,
                     'cum_pct' => $cp > 0 ? round($c->sum('output') / $cp * 100, 1) : null, 'zero_days' => $c->where('output', 0)->count(),
                     'eff' => $this->machines->efficiency($ran->where('line', $r['line'])),
@@ -405,17 +426,17 @@ class ProductionOverviewService
     }
 
     /**
-     * The management cards, ready to show: the same six tiles, six smaller cards and floor rows on the
+     * The management cards, ready to show: the same six tiles, six smaller cards, PM cards and floor rows on the
      * Overview page and in the daily mail, so both always say the same thing.
      * Tone: success / warning / danger / secondary (no data).
      *
      * @param  array<string, mixed>  $d  output of build()
-     * @return array{tiles: list<array<string, mixed>>, stats: list<array<string, mixed>>, floors: list<array<string, mixed>>}
+     * @return array{tiles: list<array<string, mixed>>, stats: list<array<string, mixed>>, floors: list<array<string, mixed>>, people: list<array<string, mixed>>}
      */
     public function cards(array $d): array
     {
         if (! ($d['has_data'] ?? false)) {
-            return ['tiles' => [], 'stats' => [], 'floors' => []];
+            return ['tiles' => [], 'stats' => [], 'floors' => [], 'people' => []];
         }
 
         $sew = $d['sewing'];
@@ -481,7 +502,15 @@ class ProductionOverviewService
                 'reason' => $mf && $mf['reason'] ? $mf['reason']['name'].' ('.$mf['reason']['count'].')' : null];
         }
 
-        return ['tiles' => $tiles, 'stats' => $stats, 'floors' => $floors];
+        $people = [];
+        foreach ($d['people'] as $x) {
+            [$status, $tone] = self::status($x['pct']);
+            $people[] = ['pm' => $x['pm'], 'head' => $x['head'], 'range' => $x['range'], 'plan' => $n($x['plan']), 'output' => $n($x['output']), 'var' => $this->signed($x['var']), 'var_tone' => $x['var'] < 0 ? 'neg' : 'pos',
+                'pct' => $this->pct($x['pct']), 'bar' => min(100, (float) ($x['pct'] ?? 0)), 'status' => $status, 'tone' => $tone, 'eff' => $this->pct($x['eff']), 'zero' => $x['zero'],
+                'last' => $n($x['last_output']).' of '.$n($x['last_plan']), 'last_pct' => $this->pct($x['last_pct']), 'last_tone' => self::status($x['last_pct'])[1]];
+        }
+
+        return ['tiles' => $tiles, 'stats' => $stats, 'floors' => $floors, 'people' => $people];
     }
 
     private function range(Carbon $a, Carbon $b): string
