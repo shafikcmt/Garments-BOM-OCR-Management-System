@@ -51,13 +51,6 @@
 @endif
 
 @if($has)
-{{-- At a glance --}}
-<tr><td style="padding:18px 26px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-@foreach(array_chunk($o['glance'], 2) as $row)
-<tr>@foreach($row as $i => $g)<td width="50%" valign="top" style="padding:{{ $i ? '0 0 10px 5px' : '0 5px 10px 0' }};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3fc;border-radius:8px;"><tr><td style="padding:10px 13px;font-size:12px;color:#34456b;"><span style="color:{{ $tc($g['tone'])[0] }};">●</span> <b>{{ $g['label'] }}</b><div style="font-size:18px;font-weight:bold;color:#0f1b4d;">{{ $g['value'] }}</div>{{ $g['sub'] }}</td></tr></table></td>@endforeach</tr>
-@endforeach
-</table></td></tr>
-
 {{-- Month to date: the same six cards as the Overview page --}}
 <tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Whole Factory, This Month So Far ({{ $o['range_label'] }})</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0 0;">
@@ -78,7 +71,7 @@
                         <td style="font-size:11px;color:{{ $deltaColor($k['delta_tone']) }};">{{ $k['delta'] }}</td>
                         <td align="right" style="font-size:14px;font-weight:bold;color:{{ $c2 }};">{{ $k['pct'] }}</td>
                     </tr></table>
-                    @if($k['running'] ?? null)<div style="font-size:11px;color:#5d6a89;margin-top:4px;border-top:1px solid #eef1f7;padding-top:4px;">Running lines <b style="font-size:14px;color:#0f1b4d;">{{ $k['running']['value'] }}</b>, target {{ $k['running']['target'] }} (to {{ $k['running']['to'] }})</div>@endif
+                    @if($k['note'] ?? null)<div style="font-size:11px;color:#5d6a89;margin-top:2px;">{{ $k['note'] }}</div>@endif
                 @else
                     <div style="font-size:16px;font-weight:bold;color:#94a3b8;margin-top:6px;">No data</div>
                 @endif
@@ -89,11 +82,12 @@
 @endforeach
 </table>
 
+{{-- Six smaller cards in one row: why lines stop next to the zero-output days --}}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e8f4;border-radius:8px;border-collapse:separate;margin-top:2px;"><tr>
     @foreach($cards['stats'] as $i => $st)
-        <td width="25%" valign="top" style="padding:10px 14px;{{ $i ? 'border-left:1px solid #eef1f7;' : '' }}">
-            <div style="font-size:11px;color:#5d6a89;">{{ $st['label'] }}</div>
-            <div style="font-size:17px;font-weight:bold;color:#0f1b4d;">{{ $st['value'] }}</div>
+        <td width="{{ isset($st['dot']) ? 20 : 15 }}%" valign="top" style="padding:10px 8px;{{ $i ? 'border-left:1px solid #eef1f7;' : '' }}">
+            <div style="font-size:11px;color:#5d6a89;">@isset($st['dot'])<span style="color:{{ $tc($st['dot'])[0] }};">●</span> @endisset{{ $st['label'] }}</div>
+            <div style="font-size:14px;line-height:20px;font-weight:bold;color:#0f1b4d;">{{ $st['value'] }}</div>
             <div style="font-size:11px;color:{{ $deltaColor($st['sub_tone']) }};">{{ $st['sub'] }}</div>
         </td>
     @endforeach
@@ -105,7 +99,7 @@
 <div style="font-size:11px;color:#5d6a89;margin-top:4px;">Green: 95% of plan or more. Amber: 85–95%. Red: below 85%.</div></td></tr>
 
 @if($m['has_data'])
-<tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Efficiency of Running Lines, % ({{ $m['range_label'] }})</div><div style="{{ $say }}">{{ $says['efficiency'] }}</div>
+<tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Efficiency, % ({{ $m['range_label'] }})</div><div style="{{ $say }}">{{ $says['efficiency'] }}</div>
 {!! $columns($m['daily']->map(fn ($r) => [$r['day'], $r['eff'], $r['eff'] >= $m['target'] ? '#0f1b4d' : \App\Support\ProductionCharts::ORANGE]), max($m['target'], (float) $m['daily']->max('eff'))) !!}</td></tr>
 @if($m['kpi']['zero'] > 0)
 <tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Zero-output Reasons ({{ $m['range_label'] }})</div><div style="{{ $say }}">{{ $says['reasons'] }} {{ $says['stopped'] }}</div>
@@ -123,7 +117,7 @@
 <table role="presentation" width="100%" cellpadding="6" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Floor</td><td align="right">Plan</td><td align="right">Actual</td><td align="right">Variance</td><td align="right">Achieved</td><td align="right">Efficiency</td><td align="right">Zero days</td><td align="right">Status</td></tr>
 @foreach($cards['floors'] as $f)
 @php [$c1, $c2, $c3] = $tc($f['tone']); @endphp
-<tr><td style="{{ $td }}"><b>{{ $f['label'] }}</b> <span style="color:#8a94ad;">{{ $f['range'] }}</span></td><td align="right" style="{{ $td }}">{{ $f['plan'] }}</td><td align="right" style="{{ $td }}">{{ $f['output'] }}</td><td align="right" style="{{ $td }}color:{{ $deltaColor($f['var_tone']) }};">{{ $f['var'] }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $c2 }};">{{ $f['pct'] }}</td><td align="right" style="{{ $td }}">{{ $f['eff'] }} <span style="color:#8a94ad;">/ {{ $f['eff_plan'] }}</span></td><td align="right" style="{{ $td }}">{{ $f['zero'] }}</td><td align="right" style="{{ $td }}"><span style="font-size:10px;font-weight:bold;color:{{ $c2 }};background:{{ $c3 }};padding:2px 7px;border-radius:9px;">{{ $f['status'] }}</span></td></tr>
+<tr><td style="{{ $td }}"><b>{{ $f['label'] }}</b> <span style="color:#8a94ad;">{{ $f['range'] }}</span></td><td align="right" style="{{ $td }}">{{ $f['plan'] }}</td><td align="right" style="{{ $td }}">{{ $f['output'] }}</td><td align="right" style="{{ $td }}color:{{ $deltaColor($f['var_tone']) }};">{{ $f['var'] }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $c2 }};">{{ $f['pct'] }}</td><td align="right" style="{{ $td }}">{{ $f['eff'] }}</td><td align="right" style="{{ $td }}">{{ $f['zero'] }}</td><td align="right" style="{{ $td }}"><span style="font-size:10px;font-weight:bold;color:{{ $c2 }};background:{{ $c3 }};padding:2px 7px;border-radius:9px;">{{ $f['status'] }}</span></td></tr>
 @endforeach
 </table></td></tr>
 @endif
@@ -167,18 +161,18 @@
 
 @if($has && count($o['daily']))
 <tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Daily Production This Month ({{ $o['range_label'] }})</div>
-<table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Date</td><td align="right">Plan</td><td align="right">Output</td><td align="right">Variance</td><td align="right">%</td><td align="right">Running</td><td align="right">Zero</td><td align="right">Eff.</td>@if($m['has_data'])<td align="right">Running eff.</td>@endif</tr>
+<table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Date</td><td align="right">Plan</td><td align="right">Output</td><td align="right">Variance</td><td align="right">%</td><td align="right">Running</td><td align="right">Zero</td><td align="right">Eff.</td></tr>
 @foreach($o['daily'] as $r)
-<tr><td style="{{ $td }}">{{ $r['label'] }}</td><td align="right" style="{{ $td }}">{{ $n($r['dpr_plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($r['output']) }}</td><td align="right" style="{{ $td }}color:{{ $r['variance'] < 0 ? '#b42318' : '#0b6b4a' }};">{{ $sg($r['variance']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($r['pct']) }};">{{ $p($r['pct']) }}</td><td align="right" style="{{ $td }}">{{ $r['running'] }}</td><td align="right" style="{{ $td }}">{{ $r['zero'] }}</td><td align="right" style="{{ $td }}">{{ $p($r['eff']) }}</td>@if($m['has_data'])<td align="right" style="{{ $td }}">{{ $p($m['daily'][$r['date']]['eff'] ?? null) }}</td>@endif</tr>
+<tr><td style="{{ $td }}">{{ $r['label'] }}</td><td align="right" style="{{ $td }}">{{ $n($r['dpr_plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($r['output']) }}</td><td align="right" style="{{ $td }}color:{{ $r['variance'] < 0 ? '#b42318' : '#0b6b4a' }};">{{ $sg($r['variance']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($r['pct']) }};">{{ $p($r['pct']) }}</td><td align="right" style="{{ $td }}">{{ $r['running'] }}</td><td align="right" style="{{ $td }}">{{ $r['zero'] }}</td><td align="right" style="{{ $td }}">{{ $p($r['eff']) }}</td></tr>
 @endforeach
 </table></td></tr>
 @endif
 
 @if($has && count($o['lines']))
 <tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Line-wise Production This Month ({{ $o['range_label'] }})</div>
-<table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Line</td><td align="right">Plan</td><td align="right">Output</td><td align="right">%</td><td align="right">Run days</td><td align="right">Zero days</td><td align="right">Style chg.</td><td align="right">Avg / day</td><td align="right">Eff.</td>@if($m['has_data'])<td align="right">Running eff.</td>@endif</tr>
+<table role="presentation" width="100%" cellpadding="5" cellspacing="0" style="font-size:12px;border-collapse:collapse;"><tr style="{{ $th }}"><td>Line</td><td align="right">Plan</td><td align="right">Output</td><td align="right">%</td><td align="right">Run days</td><td align="right">Zero days</td><td align="right">Style chg.</td><td align="right">Avg / day</td><td align="right">Eff.</td></tr>
 @foreach($o['lines'] as $l)
-<tr><td style="{{ $td }}">{{ $ln($l['line']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['output']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($l['pct']) }};">{{ $p($l['pct']) }}</td><td align="right" style="{{ $td }}">{{ $l['run'] }}</td><td align="right" style="{{ $td }}">{{ $l['zero'] }}</td><td align="right" style="{{ $td }}">{{ $l['changes'] }}</td><td align="right" style="{{ $td }}">{{ $n($l['avg']) }}</td><td align="right" style="{{ $td }}">{{ $p($l['eff']) }}</td>@if($m['has_data'])<td align="right" style="{{ $td }}">{{ $p($m['lines'][$l['line']]['eff'] ?? null) }}</td>@endif</tr>
+<tr><td style="{{ $td }}">{{ $ln($l['line']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['plan']) }}</td><td align="right" style="{{ $td }}">{{ $n($l['output']) }}</td><td align="right" style="{{ $td }}font-weight:bold;color:{{ $verdict($l['pct']) }};">{{ $p($l['pct']) }}</td><td align="right" style="{{ $td }}">{{ $l['run'] }}</td><td align="right" style="{{ $td }}">{{ $l['zero'] }}</td><td align="right" style="{{ $td }}">{{ $l['changes'] }}</td><td align="right" style="{{ $td }}">{{ $n($l['avg']) }}</td><td align="right" style="{{ $td }}">{{ $p($l['eff']) }}</td></tr>
 @endforeach
 </table></td></tr>
 @endif

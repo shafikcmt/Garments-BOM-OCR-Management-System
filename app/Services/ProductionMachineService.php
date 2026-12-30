@@ -119,8 +119,7 @@ class ProductionMachineService
             }
             foreach ($both as $m) {
                 $x = $byKey[$date.'|'.$m['line']];
-                // A line with no operators or hours in the DPR counts too: it lifts the DPR efficiency.
-                if (abs($m['available'] - $x['allocated']) > $x['allocated'] * 0.1) {
+                if ($x['allocated'] > 0 && abs($m['available'] - $x['allocated']) > $x['allocated'] * 0.1) {
                     $minutes[] = $label.' line '.$m['line'];
                 }
                 if ($m['output'] > 0 && $x['output'] > 0 && $x['earned'] > 0 && abs($m['earned'] / $m['output'] - $x['earned'] / $x['output']) > 0.5) {
@@ -198,7 +197,8 @@ class ProductionMachineService
         return $top->isEmpty() ? null : ['name' => $reasons[(string) $top->keys()->first()]['name'], 'count' => $top->first()];
     }
 
-    private function efficiency(Collection $days): ?float
+    /** Earned minutes / available minutes in %, for the line-days given. */
+    public function efficiency(Collection $days): ?float
     {
         $available = (float) $days->sum('available');
 

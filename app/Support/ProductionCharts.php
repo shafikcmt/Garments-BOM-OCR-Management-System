@@ -37,18 +37,15 @@ final class ProductionCharts
             fn ($v) => $v >= 1000 ? rtrim(rtrim(number_format($v / 1000, 1), '0'), '.').'k' : (string) $v);
     }
 
-    /** All lines (DPR) and, when the Machine Efficiency Excel is there, the lines that ran, against the target. */
+    /** Efficiency of each day from the Machine Efficiency Excel, against its target. Days it does not cover stay empty. */
     public static function efficiency(iterable $daily, array $machine, int $w, int $h): string
     {
         $rows = collect($daily)->values();
-        $has = $machine['has_data'];
-        $run = fn ($r) => $has ? ($machine['daily'][$r['date']]['eff'] ?? null) : null;
-        $second = $has ? ['values' => $rows->map($run)->all(), 'color' => self::ORANGE] : ['values' => $rows->pluck('eff_plan')->all(), 'color' => self::GREY, 'dashed' => true];
 
         return self::lines($w, $h, 'Daily efficiency', $rows->map(fn ($r) => Carbon::parse($r['date'])->format('j'))->all(),
-            [['values' => $rows->pluck('eff')->all(), 'color' => self::BLUE], $second],
-            $rows->map(fn ($r) => $r['label']."\nAll lines ".self::pct($r['eff']).($has ? "\nRunning lines ".($run($r) === null ? 'no Excel yet' : self::pct($run($r))) : "\nPlan ".self::pct($r['eff_plan'])))->all(),
-            fn ($v) => $v.'%', $has ? $machine['target'] : null);
+            [['values' => $rows->pluck('eff')->all(), 'color' => self::BLUE]],
+            $rows->map(fn ($r) => $r['label']."\nEfficiency ".($r['eff'] === null ? 'no Excel yet' : self::pct($r['eff'])))->all(),
+            fn ($v) => $v.'%', $machine['target']);
     }
 
     /** Zero-output lines of each day, stacked by reason. */
@@ -155,7 +152,7 @@ final class ProductionCharts
     {
         $rows = $machine['lines']->values();
 
-        return self::columns($w, $h, 'Running efficiency by line', $rows->pluck('line')->all(), $rows->map(fn ($l) => 'Line '.$l['line'].': '.self::pct($l['eff'])."\nOutput ".number_format($l['output'])."\nZero-output days ".$l['zero'])->all(),
+        return self::columns($w, $h, 'Efficiency by line', $rows->pluck('line')->all(), $rows->map(fn ($l) => 'Line '.$l['line'].': '.self::pct($l['eff'])."\nOutput ".number_format($l['output'])."\nZero-output days ".$l['zero'])->all(),
             max($machine['target'] * 1.15, (float) $rows->max('eff')), fn ($v) => $v.'%',
             fn (int $i, float $mid, float $band, callable $y) => self::bar($mid, min(24, $band - 4), $y($rows[$i]['eff'] ?? 0), $y(0), ($rows[$i]['eff'] ?? 0) >= $machine['target'] ? '#0f1b4d' : '#6f9bd1'),
             fn (callable $y) => self::target($w, $y, $machine['target']));

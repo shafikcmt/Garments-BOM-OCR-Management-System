@@ -96,10 +96,9 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
 
         $this->header($has ? $o['range_label'] : null);
         if ($has) {
-            $this->glance($o['glance']);
             $this->heading('Whole Factory, This Month So Far ('.$o['range_label'].')');
             $this->tiles($this->s['cards']['tiles']);
-            $this->strip(array_map(fn ($c) => [$c['label'], $c['value'], $c['sub'], $c['sub_tone'] === 'neg' ? 'danger' : ''], $this->s['cards']['stats']));
+            $this->stats($this->s['cards']['stats']);
         }
         $this->today();
         if ($has) {
@@ -134,23 +133,6 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
         $this->space(12);
     }
 
-    private function glance(array $boxes): void
-    {
-        $r = $this->row;
-        foreach ($boxes as $i => $g) {
-            $b = $i * 3 + 1;
-            $this->box($b, 3, $r, $r + 2, 'EEF3FC', 'EEF3FC');
-            $label = new RichText;
-            $this->run($label, '● ', self::TONES[$g['tone']][0], 10, true);
-            $this->run($label, $g['label'], '34456B', 10, true);
-            $this->text($b, 3, $label, [], $r);
-            $this->text($b, 3, $g['value'], ['size' => 15, 'bold' => true, 'color' => ['rgb' => self::NAVY]], $r + 1);
-            $this->text($b, 3, $g['sub'], ['size' => 9, 'color' => ['rgb' => '34456B']], $r + 2);
-        }
-        $this->heights([20, 25, 19]);
-        $this->space(6);
-    }
-
     /** The six month cards: label and status, the number, a progress bar, the gap and the percentage. */
     private function tiles(array $tiles): void
     {
@@ -159,8 +141,7 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
             $b = $i * 2 + 1;
             [$strong, $dark, $light] = self::TONES[$k['tone']];
             $this->box($b, 2, $r, $r + 4, 'FFFFFF', self::LINE, $strong);
-            // The Excel card is narrow: the full label would be cut by the status badge.
-            $this->text($b, 1, mb_strtoupper($k['key'] === 'efficiency' ? 'Eff., all lines' : $k['label']), ['size' => 9, 'bold' => true, 'color' => ['rgb' => self::MUTED]], $r);
+            $this->text($b, 1, mb_strtoupper($k['label']), ['size' => 9, 'bold' => true, 'color' => ['rgb' => self::MUTED]], $r);
             if (! $k['has']) {
                 $this->text($b, 2, 'No data', ['size' => 14, 'bold' => true, 'color' => ['rgb' => '94A3B8']], $r + 1);
 
@@ -177,15 +158,29 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
             if ($k['pct'] !== null) {
                 $this->text($b + 1, 1, $k['pct'], ['size' => 13, 'bold' => true, 'color' => ['rgb' => $dark]], $r + 3, Alignment::HORIZONTAL_RIGHT);
             }
-            if ($k['running'] ?? null) {
-                $run = new RichText;
-                $this->run($run, 'Running ', self::MUTED, 8);
-                $this->run($run, $k['running']['value'], self::NAVY, 9, true);
-                $this->run($run, ', target '.$k['running']['target'].' (to '.$k['running']['to'].')', self::MUTED, 8);
-                $this->text($b, 2, $run, [], $r + 4);
+            if ($k['note'] ?? null) {
+                $this->text($b, 2, $k['note'], ['size' => 8, 'color' => ['rgb' => self::MUTED]], $r + 4);
             }
         }
         $this->heights([21, 31, 12, 20, 16]);
+        $this->space(8);
+    }
+
+    /** The six smaller cards under the month cards: label, value and a note, each on its own line. */
+    private function stats(array $stats): void
+    {
+        $r = $this->row;
+        foreach ($stats as $i => $c) {
+            $b = $i * 2 + 1;
+            $this->box($b, 2, $r, $r + 2, 'FFFFFF', self::LINE);
+            $label = new RichText;
+            $this->run($label, isset($c['dot']) ? '● ' : '', self::TONES[$c['dot'] ?? 'secondary'][0], 9, true);
+            $this->run($label, $c['label'], self::MUTED, 9, true);
+            $this->text($b, 2, $label, [], $r);
+            $this->text($b, 2, $c['value'], ['size' => mb_strlen($c['value']) > 20 ? 11 : 14, 'bold' => true, 'color' => ['rgb' => self::NAVY]], $r + 1);
+            $this->text($b, 2, $c['sub'], ['size' => 8.5, 'color' => ['rgb' => ['neg' => 'B42318', 'pos' => '0B6B4A'][$c['sub_tone']] ?? self::MUTED]], $r + 2);
+        }
+        $this->heights([20, 25, 19]);
         $this->space(8);
     }
 
@@ -229,7 +224,7 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
 
         $charts = [['output', 'Daily Sewing Output, pcs', $says['output'], fn ($d) => ProductionReportChart::plot($d, $status, 3, ProductionReportChart::GREY)]];
         if (isset($this->data['efficiency'])) {
-            $charts[] = ['efficiency', $m['has_data'] ? 'Efficiency of Running Lines, % ('.$m['range_label'].')' : 'Efficiency, %', $says['efficiency'], fn ($d) => ProductionReportChart::plot($d, [ProductionReportChart::BLUE], 1, self::TONES['warning'][0], '0')];
+            $charts[] = ['efficiency', 'Efficiency, % ('.$m['range_label'].')', $says['efficiency'], fn ($d) => ProductionReportChart::plot($d, [ProductionReportChart::BLUE], 1, self::TONES['warning'][0], '0')];
         }
         if (isset($this->data['lines'])) {
             $charts[] = ['lines', 'Line-wise Achieved % This Month', $says['lines'], fn ($d) => ProductionReportChart::plot($d, $status, 3, ProductionReportChart::GREY, '0')];

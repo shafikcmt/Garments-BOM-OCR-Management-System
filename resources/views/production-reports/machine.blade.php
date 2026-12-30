@@ -37,9 +37,8 @@
             $lastStopped = $m['line_days']->where('date', $m['last'])->where('output', 0);
             $top = max($m['target'] * 1.4, (float) $m['buyers']->max('eff'));
         @endphp
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-3">
-            <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">Running lines efficiency</div><div class="mx-v">{{ $p($k['eff']) }}</div><div class="small {{ $gap < 0 ? 'mx-neg' : 'mx-pos' }}">target {{ $p($m['target']) }}@if($gap !== null), {{ abs($gap) }} pp {{ $gap < 0 ? 'below' : 'above' }}@endif</div></div>{!! $chart::spark($m['daily']->pluck('eff')->all()) !!}</div></div>
-            <div class="col"><div class="mx-card"><div class="mx-sub">Including zero-output lines</div><div class="mx-v">{{ $p($k['eff_all']) }}</div><div class="mx-sub">same output, time of all lines</div></div></div>
+        <div class="row row-cols-1 row-cols-md-3 g-3 mb-3">
+            <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">Efficiency</div><div class="mx-v">{{ $p($k['eff']) }}</div><div class="small {{ $gap < 0 ? 'mx-neg' : 'mx-pos' }}">target {{ $p($m['target']) }}@if($gap !== null), {{ abs($gap) }} pp {{ $gap < 0 ? 'below' : 'above' }}@endif</div></div>{!! $chart::spark($m['daily']->pluck('eff')->all()) !!}</div></div>
             <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">Zero-output line-days</div><div class="mx-v">{{ $n($k['zero']) }}</div><div class="mx-sub">of {{ $n($k['line_days']) }}, on {{ $k['lines_zero'] }} of {{ $k['lines'] }} lines</div></div>{!! $chart::ring($k['zero_share'], $chart::STATUS['danger']) !!}</div></div>
             <div class="col"><div class="mx-card"><div class="mx-sub">Estimated loss</div><div class="mx-v">{{ $n($k['loss']) }} <span class="mx-sub">pcs</span></div><div class="mx-sub">about {{ $n($k['loss_day']) }} pcs a day</div></div></div>
         </div>
@@ -68,7 +67,7 @@
 
         <div class="row g-3 mb-3">
             <div class="col-xl-7"><div class="mx-card">
-                <div class="mx-hd"><h2>Running Efficiency by Line</h2><span class="mx-sub">target {{ $p($m['target']) }}</span></div>
+                <div class="mx-hd"><h2>Efficiency by Line</h2><span class="mx-sub">target {{ $p($m['target']) }}</span></div>
                 <p class="mx-say">{{ $hit->isEmpty() ? 'No line reaches the target.' : 'Lines that reach the target: '.$hit->implode(', ').'.' }}</p>
                 <div class="mx-plot">{!! $chart::runningByLine($m, 780, 320) !!}</div>
             </div></div>

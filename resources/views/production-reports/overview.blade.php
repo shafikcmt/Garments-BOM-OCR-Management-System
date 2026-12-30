@@ -48,17 +48,12 @@
             $m = $d['machine']; $says = $d['says']; $ship = $d['ship']; $sn = $ship['next'];
             $dayLabel = \Illuminate\Support\Carbon::parse($d['up_to'])->format('j M');
             $sparks = [
-                [$d['daily']->pluck('output')->all(), false], [$d['daily']->map(fn ($r) => $r['running'] ? $r['output'] / $r['running'] : 0)->all(), false],
-                [$d['daily']->pluck('zero')->all(), true], [$d['lines']->pluck('changes')->all(), true],
+                'Output per day' => [$d['daily']->pluck('output')->all(), false],
+                'Per running line' => [$d['daily']->map(fn ($r) => $r['running'] ? $r['output'] / $r['running'] : 0)->all(), false],
+                'Zero-output days' => [$d['daily']->pluck('zero')->all(), true],
+                'Style changes' => [$d['lines']->pluck('changes')->all(), true],
             ];
         @endphp
-
-        {{-- At a glance --}}
-        <div class="mx-glance mb-3"><div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-2">
-            @foreach($d['glance'] as $g)
-                <div class="col"><div class="g mx-tone {{ $g['tone'] }}"><em><i></i>{{ $g['label'] }}</em><b>{{ $g['value'] }}</b>{{ $g['sub'] }}</div></div>
-            @endforeach
-        </div></div>
 
         {{-- Six headline numbers --}}
         <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-6 g-3 mb-3">
@@ -72,22 +67,20 @@
                         <div class="mt-2 small mx-{{ $t['delta_tone'] }}">{{ $t['delta'] }}</div>
                     @else
                         <div class="mx-kv"><div class="mx-v">{{ $t['value'] }}</div><span class="mx-sub">{{ $t['of'] }}</span></div>
-                        <div class="mx-track"><i style="width:{{ $t['bar'] }}%;background:{{ $t['key'] === 'efficiency' ? $chart::BLUE : 'var(--c)' }}"></i></div>
-                        @if($t['running'] ?? null)
-                            <div class="mx-bl second"><div class="mx-kv"><span>Running lines<br><span class="mx-sub">target {{ $t['running']['target'] }}, to {{ $t['running']['to'] }}</span></span><b>{{ $t['running']['value'] }}</b></div>
-                                <div class="mx-track"><i style="width:{{ $t['running']['bar'] }}%;background:{{ $chart::ORANGE }}"></i></div></div>
-                        @else
-                            <div class="mt-2 small {{ $t['delta_tone'] ? 'mx-'.$t['delta_tone'] : 'mx-sub' }}">{{ $t['delta'] }}</div>
-                        @endif
+                        <div class="mx-track"><i style="width:{{ $t['bar'] }}%;background:var(--c)"></i></div>
+                        <div class="mt-2 small {{ $t['delta_tone'] ? 'mx-'.$t['delta_tone'] : 'mx-sub' }}">{{ $t['delta'] }}</div>
+                        @if($t['note'] ?? null)<div class="mx-sub">{{ $t['note'] }}</div>@endif
                     @endif
                 </div></div>
             @endforeach
         </div>
 
-        {{-- Sewing quick stats with their trend --}}
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-3">
-            @foreach($c['stats'] as $i => $st)
-                <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">{{ $st['label'] }}</div><div class="mx-v">{{ $st['value'] }}</div><div class="small {{ $st['sub_tone'] ? 'mx-'.$st['sub_tone'] : 'mx-sub' }}">{{ $st['sub'] }}</div></div>{!! $chart::spark(...$sparks[$i]) !!}</div></div>
+        {{-- Six smaller cards: why lines stop next to the zero-output days, then the rest with their trend --}}
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-6 g-3 mb-3">
+            @foreach($c['stats'] as $st)
+                <div class="col"><div class="mx-card mx-tone {{ $st['dot'] ?? '' }}"><div class="mx-sub">@isset($st['dot'])<i class="mx-dot" aria-hidden="true"></i>@endisset{{ $st['label'] }}</div>
+                    <div class="mx-kv"><div class="mx-v mx-v-sm">{{ $st['value'] }}</div>@isset($sparks[$st['label']]){!! $chart::spark(...[...$sparks[$st['label']], 64, 28]) !!}@endisset</div>
+                    <div class="small {{ $st['sub_tone'] ? 'mx-'.$st['sub_tone'] : 'mx-sub' }}">{{ $st['sub'] }}</div></div></div>
             @endforeach
         </div>
 
@@ -97,7 +90,7 @@
                 <p class="mx-say">{{ $says['output'] }}</p><div class="mx-plot">{!! $chart::output($d['daily'], 780, 260) !!}</div>
             </div></div>
             <div class="col-xl-5"><div class="mx-card">
-                <div class="mx-hd"><h2>Daily Efficiency</h2><span class="mx-leg"><span><i style="background:{{ $chart::BLUE }}"></i>All lines (DPR)</span>@if($m['has_data'])<span><i style="background:{{ $chart::ORANGE }}"></i>Running lines</span>@else<span><i style="background:{{ $chart::GREY }}"></i>Plan (dashed)</span>@endif</span></div>
+                <div class="mx-hd"><h2>Daily Efficiency</h2><span class="mx-leg"><span><i style="background:{{ $chart::BLUE }}"></i>Efficiency</span><span><i style="background:{{ $chart::STATUS['danger'] }}"></i>Target {{ $p($m['target']) }} (dashed)</span></span></div>
                 <p class="mx-say">{{ $says['efficiency'] }}</p><div class="mx-plot">{!! $chart::efficiency($d['daily'], $m, 560, 265) !!}</div>
             </div></div>
         </div>
@@ -126,7 +119,7 @@
                     <div class="mx-item mx-tone {{ $f['tone'] }}">
                         <div class="mx-kv"><span><b>{{ $f['label'] }}</b> <span class="mx-sub">{{ $f['range'] }}</span></span><span><b>{{ $f['pct'] }}</b> <span class="mx-pill">{{ $f['status'] }}</span></span></div>
                         <div class="mx-track lg"><i style="width:{{ $f['bar'] }}%;background:var(--c)"></i></div>
-                        <div class="mx-sub">{{ $f['output'] }} of {{ $f['plan'] }} pcs · {{ $f['zero'] }} zero days<br>Efficiency {{ $f['eff'] }}, plan {{ $f['eff_plan'] }}@if($f['run_eff']) · running lines {{ $f['run_eff'] }}@endif @if($f['reason'])<br>Main stop reason: {{ $f['reason'] }}@endif</div>
+                        <div class="mx-sub">{{ $f['output'] }} of {{ $f['plan'] }} pcs · {{ $f['zero'] }} zero days<br>Efficiency {{ $f['eff'] }} @if($f['reason'])<br>Main stop reason: {{ $f['reason'] }}@endif</div>
                     </div>
                 @endforeach
             </div></div>
@@ -165,8 +158,8 @@
                 <details class="mx-more"><summary>Data checks ({{ count($d['checks']) }})</summary><ul class="mx-list">@foreach($d['checks'] as $ck)<li><i></i><span>{{ $ck }}</span></li>@endforeach</ul></details>
             @endif
             <details class="mx-more"><summary>View daily numbers</summary><div class="table-responsive"><table class="mx-t">
-                <thead><tr><th>Date</th><th class="text-end">Plan</th><th class="text-end">Output</th><th class="text-end">%</th><th class="text-end">Running</th><th class="text-end">Zero</th><th class="text-end">Eff. (DPR)</th>@if($m['has_data'])<th class="text-end">Running lines eff.</th>@endif</tr></thead>
-                <tbody>@foreach($d['daily'] as $r)<tr><td>{{ $r['label'] }}</td><td class="text-end">{{ $n($r['dpr_plan']) }}</td><td class="text-end">{{ $n($r['output']) }}</td><td class="text-end">{{ $p($r['pct']) }}</td><td class="text-end">{{ $r['running'] }}</td><td class="text-end">{{ $r['zero'] }}</td><td class="text-end">{{ $p($r['eff']) }}</td>@if($m['has_data'])<td class="text-end">{{ $p($m['daily'][$r['date']]['eff'] ?? null) }}</td>@endif</tr>@endforeach</tbody>
+                <thead><tr><th>Date</th><th class="text-end">Plan</th><th class="text-end">Output</th><th class="text-end">%</th><th class="text-end">Running</th><th class="text-end">Zero</th><th class="text-end">Efficiency</th></tr></thead>
+                <tbody>@foreach($d['daily'] as $r)<tr><td>{{ $r['label'] }}</td><td class="text-end">{{ $n($r['dpr_plan']) }}</td><td class="text-end">{{ $n($r['output']) }}</td><td class="text-end">{{ $p($r['pct']) }}</td><td class="text-end">{{ $r['running'] }}</td><td class="text-end">{{ $r['zero'] }}</td><td class="text-end">{{ $p($r['eff']) }}</td></tr>@endforeach</tbody>
             </table></div></details>
         </div>
 

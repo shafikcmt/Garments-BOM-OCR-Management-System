@@ -84,18 +84,15 @@ class ProductionOverviewService
         $days = max(1, $rep['daily']->count());
         $sew = $this->metrics($ld, $days);
 
-        // All lines together: the same figure as the day table (the Total row of each DPR sheet, weighted by hours).
-        if ($floor === null) {
-            $sew['eff'] = $rep['kpi']['eff'];
-            $sew['eff_plan'] = $rep['kpi']['eff_plan'];
-            $sew['eff_gap'] = $this->gap($sew['eff'], $sew['eff_plan']);
-        }
+        $machine = $rep['machine'];
+        $sew['eff'] = $rep['kpi']['eff'];
+        $sew['changes_plan'] = $rep['kpi']['style_changes_plan'];
 
         $floors = [];
         foreach (ProductionFloors::MAP as $key => $f) {
             $g = $ld->filter(fn ($r) => ProductionFloors::of($r['line']) === $key)->values();
             if ($g->isNotEmpty()) {
-                $floors[$key] = $this->metrics($g, $days) + ['key' => $key, 'label' => $f['label'], 'range' => ProductionFloors::range($key), 'lines_total' => $g->pluck('line')->unique()->count()];
+                $floors[$key] = $this->metrics($g, $days) + ['eff' => $machine['floors'][$key]['eff'] ?? null, 'key' => $key, 'label' => $f['label'], 'range' => ProductionFloors::range($key), 'lines_total' => $g->pluck('line')->unique()->count()];
             }
         }
 
@@ -119,8 +116,6 @@ class ProductionOverviewService
         $ship = $this->shipment($start, $end, $to);
         $dhu = $this->quality->dhu($month, ProductionFloors::lines($floor), $upTo);
 
-        $machine = $this->machines->build($month, ProductionFloors::lines($floor), $upTo);
-
         $lastDpr = $this->latestDate();
         $missing = $lastDpr ? ProductionLinePlan::whereDate('plan_date', '>', $lastDpr)->whereDate('plan_date', '<=', Carbon::now('Asia/Dhaka')->toDateString())
             ->where('plan_qty', '>', 0)->orderBy('plan_date')->pluck('plan_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->unique()->values()->all() : [];
@@ -133,10 +128,10 @@ class ProductionOverviewService
         $cut = $stages['cutting'] ?? null;
         $fin = $stages['finishing'] ?? null;
         $sentence = sprintf(
-            'Humana %s: Sewing %s of plan (%s)%s%s. Efficiency %s vs plan %s. Zero output days %d.%s',
+            'Humana %s: Sewing %s of plan (%s)%s%s. Efficiency %s, target %s. Zero output days %d.%s',
             $this->range($start, $to), $this->pct($sew['pct']), $this->signed($sew['var']).', '.$this->signedPct($sew['pct']),
             $cut && $cut['has'] ? ', Cutting '.$this->pct($cut['pct']) : '', $fin && $fin['has'] ? ', Finishing '.$this->pct($fin['pct']) : '',
-            $this->pct($sew['eff']), $this->pct($sew['eff_plan']), $sew['zero'],
+            $this->pct($sew['eff']), $this->pct($machine['target']), $sew['zero'],
             $ship['upto']['order'] > 0 ? ' Shipped '.$this->pct($ship['upto']['pct']).' of orders up to '.$to->format('j M').'.' : ''
         );
 
@@ -205,7 +200,6 @@ class ProductionOverviewService
 
             return $d + [
                 'floors' => $fp, 'cutting' => $stage('cutting'), 'finishing' => $stage('finishing'),
-                'eff_a' => $d['eff'], 'eff_p' => $d['eff_plan'],
                 'dhu' => ($x = $dhu->get($d['date'])) ? $x['dhu'] : null,
                 'ship_order' => $sh ? (int) $sh->sum('order_qty') : null, 'ship_qty' => $sh ? (int) $sh->sum('ship_qty') : null,
             ];
@@ -221,7 +215,7 @@ class ProductionOverviewService
             'line_plan' => $rows->whereNotNull('line_plan')->isEmpty() ? null : (int) $rows->sum('line_plan'),
             'dpr_plan' => $rep['kpi']['plan'], 'output' => $rep['kpi']['output'], 'pct' => $rep['kpi']['pct'],
             'floors' => array_map(fn ($key) => $pc($byFloor->get($key, collect())->sum('output'), $byFloor->get($key, collect())->sum('plan')), array_combine(array_keys(ProductionFloors::MAP), array_keys(ProductionFloors::MAP))),
-            'eff_a' => $rep['kpi']['eff'], 'eff_p' => $rep['kpi']['eff_plan'],
+            'eff' => $rep['kpi']['eff'],
             'cutting' => $stageTotal('cutting'), 'finishing' => $stageTotal('finishing'), 'dhu' => $dhuMonth['kpi']['dhu'] ?? null,
             'ship_order' => $shipped->isEmpty() ? null : (int) $shipped->sum('order_qty'), 'ship_qty' => $shipped->isEmpty() ? null : (int) $shipped->sum('ship_qty'),
         ];
@@ -240,6 +234,7 @@ class ProductionOverviewService
         $rep = $this->reports->build($month, 'any', ProductionFloors::lines($floor), $date);
         $ld = $rep['line_days'];
         $today = $ld->where('date', $date);
+        $ran = $rep['machine']['has_data'] ? $rep['machine']['line_days']->where('date', $date)->where('output', '>', 0) : collect();
         $cum = $ld->groupBy('line');
 
         $lp = ProductionLinePlan::whereDate('plan_date', $date)->get();
@@ -249,7 +244,7 @@ class ProductionOverviewService
 
         $floors = [];
         foreach (ProductionFloors::MAP as $key => $f) {
-            $rows = $today->filter(fn ($r) => ProductionFloors::of($r['line']) === $key)->sortBy('line')->map(function (array $r) use ($cum, $lpBy, $hasLp) {
+            $rows = $today->filter(fn ($r) => ProductionFloors::of($r['line']) === $key)->sortBy('line')->map(function (array $r) use ($cum, $lpBy, $hasLp, $ran) {
                 $c = $cum->get($r['line'], collect());
                 $cp = (int) $c->sum('plan');
                 $linePlan = $hasLp ? (int) $lpBy->get($r['line'], 0) : null;
@@ -267,8 +262,7 @@ class ProductionOverviewService
                 return $r + [
                     'line_plan' => $linePlan, 'var' => $diff, 'pct' => $pct, 'status' => $status, 'note' => $note,
                     'cum_pct' => $cp > 0 ? round($c->sum('output') / $cp * 100, 1) : null, 'zero_days' => $c->where('output', 0)->count(),
-                    'eff_a' => $r['allocated'] > 0 ? round($r['earned'] / $r['allocated'] * 100, 1) : null,
-                    'eff_p' => $r['allocated'] > 0 ? round($r['plan_earned'] / $r['allocated'] * 100, 1) : null,
+                    'eff' => $this->machines->efficiency($ran->where('line', $r['line'])),
                 ];
             })->values();
 
@@ -280,7 +274,6 @@ class ProductionOverviewService
             $out = (int) $rows->sum('output');
             $cm = $ld->filter(fn ($r) => ProductionFloors::of($r['line']) === $key);
             $cmPlan = (int) $cm->sum('plan');
-            $alloc = (float) $rows->sum('allocated');
 
             $floors[$key] = [
                 'key' => $key, 'label' => $f['label'], 'range' => ProductionFloors::range($key), 'rows' => $rows,
@@ -288,7 +281,7 @@ class ProductionOverviewService
                     'line_plan' => $hasLp ? (int) $rows->sum(fn ($r) => (int) $r['line_plan']) : null, 'plan' => $plan, 'output' => $out, 'var' => $out - $plan,
                     'pct' => $plan > 0 ? round($out / $plan * 100, 1) : null, 'cum_pct' => $cmPlan > 0 ? round($cm->sum('output') / $cmPlan * 100, 1) : null,
                     'running' => $rows->where('output', '>', 0)->count(), 'lines' => $rows->count(),
-                    'eff_a' => $alloc > 0 ? round($rows->where('allocated', '>', 0)->sum('earned') / $alloc * 100, 1) : null, 'eff_p' => $alloc > 0 ? round($rows->where('allocated', '>', 0)->sum('plan_earned') / $alloc * 100, 1) : null,
+                    'eff' => $this->machines->efficiency($ran->filter(fn ($r) => ProductionFloors::of($r['line']) === $key)),
                 ],
             ];
         }
@@ -323,8 +316,6 @@ class ProductionOverviewService
 
         $zeroByLine = $ld->where('output', 0)->groupBy('line')->map->count()->sortDesc();
         $lineCount = max(1, $ld->pluck('line')->unique()->count());
-        $effA = $this->eff($ld, 'earned');
-        $effP = $this->eff($ld, 'plan_earned');
 
         return [
             'plan' => $plan, 'output' => $out, 'var' => $out - $plan, 'pct' => $plan > 0 ? round($out / $plan * 100, 1) : null,
@@ -335,21 +326,7 @@ class ProductionOverviewService
             'empty_actual' => round($ld->where('output', 0)->count() / $days, 1), 'empty_plan' => round($ld->where('planned', false)->count() / $days, 1),
             'lines' => $lineCount, 'top_zero' => $zeroByLine->take(4)->map(fn ($n, $l) => ['line' => (int) $l, 'days' => $n])->values()->all(),
             'changes' => $changes, 'changes_avg' => round($changes / $lineCount, 1), 'change_lines' => $changeLines,
-            'eff' => $effA, 'eff_plan' => $effP, 'eff_gap' => $this->gap($effA, $effP),
         ];
-    }
-
-    /** Points between two shown percentages, taken from the rounded figures so the reader's own subtraction agrees. */
-    private function gap(?float $actual, ?float $plan): ?float
-    {
-        return $actual === null || $plan === null ? null : round($actual - $plan, 1);
-    }
-
-    private function eff(Collection $ld, string $key): ?float
-    {
-        $alloc = (float) $ld->sum('allocated');
-
-        return $alloc > 0 ? round($ld->where('allocated', '>', 0)->sum($key) / $alloc * 100, 1) : null;
     }
 
     /** @return array<string, mixed> */
@@ -424,17 +401,11 @@ class ProductionOverviewService
             }
         }
 
-        // Efficiency needs all three; without them the line is left out or counts as nothing made.
-        $gaps = $ld->filter(fn ($r) => $r['output'] > 0 && ($r['allocated'] <= 0 || $r['earned'] <= 0))->map(fn ($r) => Carbon::parse($r['date'])->format('j M').' line '.$r['line'])->values();
-        if ($gaps->isNotEmpty()) {
-            $c[] = 'Efficiency: operators, hours or SMV are missing in the DPR for '.$gaps->take(6)->implode(', ').($gaps->count() > 6 ? ' and '.($gaps->count() - 6).' more' : '').'.';
-        }
-
         return $c;
     }
 
     /**
-     * The management cards, ready to show: the same six tiles, four quick stats and floor rows on the
+     * The management cards, ready to show: the same six tiles, six smaller cards and floor rows on the
      * Overview page and in the daily mail, so both always say the same thing.
      * Tone: success / warning / danger / secondary (no data).
      *
@@ -472,13 +443,14 @@ class ProductionOverviewService
         }
         $tiles[] = $shipped;
 
-        $gap = $sew['eff_gap'];
+        // One efficiency everywhere: the Machine Efficiency report against its target.
+        $m = $d['machine'];
+        $gap = $sew['eff'] === null ? null : round($sew['eff'] - $m['target'], 1);
         $effTone = $gap === null ? 'secondary' : ($gap >= -0.5 ? 'success' : ($gap >= -3 ? 'warning' : 'danger'));
-        $tiles[] = ['key' => 'efficiency', 'label' => 'Efficiency, all lines', 'icon' => 'speedometer', 'has' => $sew['eff'] !== null, 'value' => $this->pct($sew['eff']), 'of' => 'plan '.$this->pct($sew['eff_plan']),
-            'pct' => null, 'bar' => $sew['eff_plan'] ? min(100, $sew['eff'] / $sew['eff_plan'] * 100) : 0, 'status' => ['success' => 'On plan', 'warning' => 'Watch', 'danger' => 'Below plan', 'secondary' => 'No data'][$effTone], 'tone' => $effTone,
-            'delta' => $gap === null ? '' : ($gap < 0 ? '−' : '+').rtrim(rtrim(number_format(abs($gap), 1), '0'), '.').' pp vs plan', 'delta_tone' => ($gap ?? 0) < 0 ? 'neg' : 'pos',
-            // Second line of the card: the lines that ran, from the Machine Efficiency Excel.
-            'running' => $d['machine']['has_data'] && $d['machine']['kpi']['eff'] !== null ? ['value' => $this->pct($d['machine']['kpi']['eff']), 'target' => $this->pct($d['machine']['target']), 'bar' => min(100, $d['machine']['kpi']['eff'] / $d['machine']['target'] * 100), 'to' => $d['machine']['last_label']] : null];
+        $tiles[] = ['key' => 'efficiency', 'label' => 'Efficiency', 'icon' => 'speedometer', 'has' => $gap !== null, 'value' => $this->pct($sew['eff']), 'of' => 'target '.$this->pct($m['target']),
+            'pct' => null, 'bar' => $gap === null ? 0 : min(100, $sew['eff'] / $m['target'] * 100), 'status' => ['success' => 'On target', 'warning' => 'Watch', 'danger' => 'Below', 'secondary' => 'No data'][$effTone], 'tone' => $effTone,
+            'delta' => $gap === null ? '' : ($gap < 0 ? '−' : '+').rtrim(rtrim(number_format(abs($gap), 1), '0'), '.').' pp vs target', 'delta_tone' => ($gap ?? 0) < 0 ? 'neg' : 'pos',
+            'note' => $gap !== null && $m['last'] < $d['up_to'] ? 'Data to '.$m['last_label'] : null];
 
         $dk = $dhu['kpi'] ?? null;
         $dv = $dk['dhu'] ?? null;
@@ -487,11 +459,15 @@ class ProductionOverviewService
             'pct' => null, 'bar' => $dv === null ? 0 : min(100, $dv / max(0.1, $dhu['target'] * 2) * 100), 'status' => ['success' => 'Good', 'warning' => 'Watch', 'danger' => 'High', 'secondary' => 'No data'][$dTone], 'tone' => $dTone,
             'delta' => $dv === null ? '' : 'RFT '.$this->pct($dk['rft']), 'delta_tone' => ''];
 
+        // One row of six. The reason lines stop stands next to the zero-output days it explains.
+        [$stop, $risk] = array_map(fn ($g) => ['label' => $g['label'], 'value' => $g['value'], 'sub' => $g['sub'], 'sub_tone' => '', 'dot' => $g['tone']], $d['glance']);
         $stats = [
+            $stop,
+            ['label' => 'Zero-output days', 'icon' => 'slash-circle', 'value' => $n($sew['zero']), 'sub' => $sew['planned_zero'].' had a plan', 'sub_tone' => $sew['zero'] > 0 ? 'neg' : ''],
+            $risk,
             ['label' => 'Output per day', 'icon' => 'graph-up', 'value' => $n($sew['avg_day']), 'sub' => 'plan '.$n($sew['plan_day']), 'sub_tone' => $sew['avg_day'] < $sew['plan_day'] ? 'neg' : 'pos'],
             ['label' => 'Per running line', 'icon' => 'diagram-3', 'value' => $n($sew['avg_line']), 'sub' => 'plan '.$n($sew['plan_line']), 'sub_tone' => $sew['avg_line_gap'] < 0 ? 'neg' : 'pos'],
-            ['label' => 'Zero-output days', 'icon' => 'slash-circle', 'value' => $n($sew['zero']), 'sub' => $sew['planned_zero'].' had a plan', 'sub_tone' => $sew['zero'] > 0 ? 'neg' : ''],
-            ['label' => 'Style changes', 'icon' => 'arrow-repeat', 'value' => $n($sew['changes']), 'sub' => $sew['changes_avg'].' per line', 'sub_tone' => ''],
+            ['label' => 'Style changes', 'icon' => 'arrow-repeat', 'value' => $n($sew['changes']), 'sub' => ($sew['changes_plan'] === null ? '' : 'plan '.$sew['changes_plan'].', ').$sew['changes_avg'].' per line', 'sub_tone' => $sew['changes_plan'] === null ? '' : ($sew['changes'] > $sew['changes_plan'] ? 'neg' : 'pos')],
         ];
 
         $floors = [];
@@ -500,9 +476,9 @@ class ProductionOverviewService
             [$status, $tone] = self::status($f['pct']);
             $floors[] = ['label' => $f['label'], 'range' => $f['range'], 'plan' => $n($f['plan']), 'output' => $n($f['output']), 'var' => $this->signed($f['var']), 'var_tone' => $f['var'] < 0 ? 'neg' : 'pos',
                 'pct' => $this->pct($f['pct']), 'bar' => min(100, (float) ($f['pct'] ?? 0)), 'status' => $status, 'tone' => $tone,
-                'eff' => $this->pct($f['eff']), 'eff_plan' => $this->pct($f['eff_plan']), 'eff_tone' => ($f['eff_gap'] ?? 0) < 0 ? 'neg' : 'pos',
+                'eff' => $this->pct($f['eff']),
                 'per_line' => $n($f['avg_line']), 'zero' => $f['zero'], 'changes' => $f['changes'],
-                'run_eff' => $mf ? $this->pct($mf['eff']) : null, 'reason' => $mf && $mf['reason'] ? $mf['reason']['name'].' ('.$mf['reason']['count'].')' : null];
+                'reason' => $mf && $mf['reason'] ? $mf['reason']['name'].' ('.$mf['reason']['count'].')' : null];
         }
 
         return ['tiles' => $tiles, 'stats' => $stats, 'floors' => $floors];

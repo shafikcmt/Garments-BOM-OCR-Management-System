@@ -193,10 +193,10 @@ it('totals the day table the same way as the overview', function () {
     $days = $service->days('2026-12');
     $overview = $service->build('2026-12');
 
-    expect($days['total'])->toMatchArray(['dpr_plan' => 2500, 'output' => 2160, 'pct' => 86.4, 'eff_a' => 27.5, 'eff_p' => 30.0, 'finishing' => null, 'ship_order' => null])
+    expect($days['total'])->toMatchArray(['dpr_plan' => 2500, 'output' => 2160, 'pct' => 86.4, 'eff' => null, 'finishing' => null, 'ship_order' => null])
         ->and($days['total']['floors'])->toBe(['8th' => 83.0, '9th' => 100.0, '6th' => null])
         ->and($days['total']['cutting']['pct'])->toBe($overview['stages']['cutting']['pct'])
-        ->and($days['total']['eff_a'])->toBe($overview['sewing']['eff'])
+        ->and($days['total']['eff'])->toBe($overview['sewing']['eff'])
         ->and($days['total']['pct'])->toBe($overview['sewing']['pct']);
 
     $page = $this->actingAs(prodUser(['production_reports.view']));
@@ -208,35 +208,47 @@ it('totals the day table the same way as the overview', function () {
     $page->get(route('production_reports.days', ['month' => '2026-11']))->assertOk()->assertSee('No production data for November 2026');
 });
 
-it('uses one all-lines efficiency on the cards, the day table and the sewing page', function () {
-    $dpr = fn (string $date, int $line, int $out, ?int $operators) => ProductionDprEntry::create(['report_date' => $date, 'line_no' => $line, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => $out,
-        'smv' => 6, 'operators' => $operators, 'work_hours' => $operators ? 10 : null, 'source' => 'upload', 'status' => 'approved']);
-    $dpr('2026-12-01', 1, 100, 10);  // the sheet's Total row (100 h) wins over this line
-    $dpr('2026-12-02', 1, 200, 10);  // no Total row: 20 earned h of 100 h, and it must not drop out of the month
-    $dpr('2026-12-02', 8, 500, null); // no operators: left out, not counted as free output
-    \App\Models\ProductionDprDayTotal::create(['report_date' => '2026-12-01', 'plan_eff' => 0.2174, 'actual_eff' => 0.2166, 'allocated' => 100]);
+it('shows only the Machine Efficiency figure on the cards, the day table and the sewing page', function () {
+    foreach (['2026-12-01' => 1, '2026-12-02' => 1, '2026-12-03' => 1] as $date => $line) {
+        ProductionDprEntry::create(['report_date' => $date, 'line_no' => $line, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 100, 'smv' => 6, 'operators' => 2, 'work_hours' => 10, 'source' => 'upload', 'status' => 'approved']);
+        \App\Models\ProductionDprDayTotal::create(['report_date' => $date, 'plan_eff' => 0.6, 'actual_eff' => 0.5, 'allocated' => 20]);
+    }
+    $machine = fn (string $date, int $line, int $output, int $minutes) => \App\Models\ProductionMachineEntry::create(['report_date' => $date, 'line_no' => $line, 'machines' => 10, 'buyer' => 'B', 'style' => 'A', 'smv' => 10, 'output_qty' => $output, 'available_min' => $minutes]);
+    $machine('2026-12-01', 1, 100, 4000);
+    $machine('2026-12-01', 2, 0, 4000); // stood still: not in the figure
+    $machine('2026-12-02', 1, 100, 5000);
 
     $service = app(\App\Services\ProductionOverviewService::class);
     $overview = $service->build('2026-12');
     $days = $service->days('2026-12');
+    $detail = $service->dayDetail('2026-12', '2026-12-01');
+    $tile = collect($service->cards($overview)['tiles'])->firstWhere('key', 'efficiency');
 
-    expect($overview['daily']->pluck('eff')->all())->toBe([21.7, 20.0])
-        ->and($overview['sewing']['eff'])->toBe(20.8)
-        ->and($days['rows']->pluck('eff_a')->all())->toBe([21.7, 20.0])
-        ->and($days['total']['eff_a'])->toBe(20.8)
-        ->and(app(\App\Services\ProductionReportService::class)->build('2026-12')['kpi']['eff'])->toBe(20.8)
-        ->and($overview['floors']['9th']['eff'])->toBeNull()
-        ->and(implode(' ', $overview['checks']))->toContain('missing in the DPR for 2 Dec line 8');
+    // 2,000 earned of 9,000 minutes; 3 Dec is not in the Excel and stays empty.
+    expect($overview['daily']->pluck('eff')->all())->toBe([25.0, 20.0, null])
+        ->and($days['rows']->pluck('eff')->all())->toBe([25.0, 20.0, null])
+        ->and([$overview['sewing']['eff'], $days['total']['eff'], $overview['floors']['8th']['eff'], $overview['lines'][0]['eff'], app(ProductionReportService::class)->build('2026-12')['kpi']['eff']])->toBe([22.2, 22.2, 22.2, 22.2, 22.2])
+        ->and([$detail['floors']['8th']['total']['eff'], $detail['floors']['8th']['rows'][0]['eff']])->toBe([25.0, 25.0])
+        ->and($tile)->toMatchArray(['label' => 'Efficiency', 'value' => '22.2%', 'of' => 'target 35%', 'delta' => '−12.8 pp vs target', 'note' => 'Data to 2 Dec', 'tone' => 'danger'])
+        ->and(array_column($service->cards($overview)['stats'], 'label'))->toBe(['Main reason lines stop', 'Zero-output days', 'Shipment risk', 'Output per day', 'Per running line', 'Style changes']);
 });
 
-it('shows the efficiency gap as the difference of the two shown figures', function () {
-    ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => 1, 'style' => 'A', 'plan_qty' => 100, 'output_qty' => 90, 'source' => 'upload', 'status' => 'approved']);
-    // 20.76 and 21.74 are 0.98 apart, but the card shows 20.8 and 21.7.
-    \App\Models\ProductionDprDayTotal::create(['report_date' => '2026-12-01', 'plan_eff' => 0.2174, 'actual_eff' => 0.2076, 'allocated' => 100]);
+it('shows planned style changes from the Line Plan next to the actual ones', function () {
+    $day = fn (string $date, string $planned, string $made) => [
+        ProductionDprEntry::create(['report_date' => $date, 'line_no' => 1, 'style' => $made, 'plan_qty' => 100, 'output_qty' => 100, 'source' => 'upload', 'status' => 'approved']),
+        \App\Models\ProductionLinePlan::create(['plan_date' => $date, 'line_no' => 1, 'style' => $planned, 'plan_qty' => 100, 'source' => 'upload']),
+    ];
+    $day('2026-12-01', 'A', 'A');
+    $day('2026-12-02', 'A', 'B');
+    $day('2026-12-03', 'B', 'A');
+    // A coming day has no DPR yet, so its planned change is not counted.
+    \App\Models\ProductionLinePlan::create(['plan_date' => '2026-12-05', 'line_no' => 1, 'style' => 'C', 'plan_qty' => 100, 'source' => 'upload']);
     $service = app(\App\Services\ProductionOverviewService::class);
-    $tile = collect($service->cards($service->build('2026-12'))['tiles'])->firstWhere('key', 'efficiency');
+    $stat = fn () => collect($service->cards($service->build('2026-12'))['stats'])->firstWhere('label', 'Style changes');
 
-    expect($tile['value'])->toBe('20.8%')->and($tile['of'])->toBe('plan 21.7%')->and($tile['delta'])->toBe('−0.9 pp vs plan');
+    expect($stat())->toMatchArray(['value' => '2', 'sub' => 'plan 1, 2 per line', 'sub_tone' => 'neg']);
+    \App\Models\ProductionLinePlan::query()->delete();
+    expect($stat())->toMatchArray(['sub' => '2 per line', 'sub_tone' => '']);
 });
 
 it('shows every view of the sewing, DHU and shipment pages', function () {

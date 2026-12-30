@@ -10,7 +10,8 @@
     $sg = fn ($v) => $v === null ? '—' : ($v < 0 ? '−' : ($v > 0 ? '+' : '')).number_format(abs($v));
     $p = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
     $sign = fn ($v) => ! $v ? '' : ($v < 0 ? 'mx-neg' : 'mx-pos');
-    $effTone = fn ($a, $b) => $a === null || $b === null ? '' : ($a - $b >= -0.5 ? 'success' : ($a - $b >= -3 ? 'warning' : 'danger'));
+    $effTarget = \App\Services\ProductionMachineService::TARGET;
+    $effTone = fn ($v) => $v === null ? '' : ($v - $effTarget >= -0.5 ? 'success' : ($v - $effTarget >= -3 ? 'warning' : 'danger'));
     $lineName = fn ($l) => 'Line '.str_pad($l, 2, '0', STR_PAD_LEFT);
     $qs = fn (array $extra = []) => array_merge(['month' => $d['month'], 'source' => $d['source'], 'up_to' => $filters['up_to'], 'floor' => $filters['floor']], $extra);
     $dayUrl = fn ($date) => route('production_reports.days', ['month' => $d['month'], 'up_to' => $filters['up_to'], 'floor' => $filters['floor'], 'date' => $date]).'#day';
@@ -63,9 +64,9 @@
                 </div></div>
                 <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">Output per day</div><div class="mx-v">{{ $fmt($k['avg_daily']) }}</div><div class="mx-sub">{{ $k['days'] }} day(s) so far</div></div>{!! $chart::spark($daily->pluck('output')->all()) !!}</div></div>
                 <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">Output per running line, per day</div><div class="mx-v">{{ $fmt($k['avg_output']) }}</div><div class="mx-sub">{{ $k['lines'] }} line(s)</div></div>{!! $chart::spark($daily->map(fn ($r) => $r['running'] ? $r['output'] / $r['running'] : 0)->all()) !!}</div></div>
-                <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">Efficiency</div><div class="mx-v">{{ $p($k['eff']) }}</div><div class="mx-sub">plan {{ $p($k['eff_plan']) }}</div></div>{!! $chart::spark($daily->pluck('eff')->all()) !!}</div></div>
+                <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">Efficiency</div><div class="mx-v">{{ $p($k['eff']) }}</div><div class="mx-sub">target {{ $p($effTarget) }}</div></div>{!! $chart::spark($daily->pluck('eff')->filter(fn ($v) => $v !== null)->values()->all()) !!}</div></div>
                 <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">Zero-output line days</div><div class="mx-v">{{ $k['zero_days'] }}</div><div class="mx-sub">{{ $k['planned_zero'] }} had a plan but made nothing</div></div>{!! $chart::spark($daily->pluck('zero')->all(), true) !!}</div></div>
-                <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">Style changes</div><div class="mx-v">{{ $k['style_changes'] }}</div><div class="mx-sub">{{ $k['lines'] ? number_format($k['style_changes'] / $k['lines'], 1) : 0 }} per line</div></div>{!! $chart::spark($d['lines']->pluck('changes')->all(), true) !!}</div></div>
+                <div class="col"><div class="mx-card mx-kv"><div><div class="mx-sub">Style changes</div><div class="mx-v">{{ $k['style_changes'] }}</div><div class="mx-sub">{{ $k['style_changes_plan'] === null ? '' : 'plan '.$k['style_changes_plan'].', ' }}{{ $k['lines'] ? number_format($k['style_changes'] / $k['lines'], 1) : 0 }} per line</div></div>{!! $chart::spark($d['lines']->pluck('changes')->all(), true) !!}</div></div>
             </div>
 
             <div class="row g-3 mb-3">
@@ -92,7 +93,7 @@
             <div class="mx-card h-auto dy-panel mb-3" data-dy-panel>
                 <div class="mx-hd dy-pad"><h2>Daily details</h2>@include('production-reports._seg', ['all' => 'All days', 'total' => $d['daily']->count(), 'counts' => $d['daily']->countBy(fn ($r) => $status($r['pct'])[1])])</div>
                 <div class="dy-scroll" tabindex="0" role="region" aria-label="Daily details table"><table class="dy-t dy-one">
-                    <thead><tr><th class="dy-first">Date</th><th>Line plan</th><th>DPR plan</th><th>Output</th><th>Variance</th><th class="dy-l">Achieved</th><th class="dy-l">Status</th><th class="dy-s">Running lines</th><th>Zero lines</th><th class="dy-s">Eff. plan</th><th>Eff. actual</th></tr></thead>
+                    <thead><tr><th class="dy-first">Date</th><th>Line plan</th><th>DPR plan</th><th>Output</th><th>Variance</th><th class="dy-l">Achieved</th><th class="dy-l">Status</th><th class="dy-s">Running lines</th><th>Zero lines</th><th class="dy-s">Efficiency</th></tr></thead>
                     <tbody>
                     @foreach($d['daily'] as $r)
                         @php [$st, $tone] = $status($r['pct']); @endphp
@@ -102,13 +103,13 @@
                             <td class="{{ $sign($r['variance']) }}">{{ $sg($r['variance']) }}</td><td class="dy-l">@include('production-reports._bar', ['v' => $r['pct']])</td>
                             <td class="dy-l"><span class="mx-pill mx-tone {{ $tone }}">{{ $st }}</span></td>
                             <td class="dy-s">{{ $r['running'] }}</td><td>{{ $r['zero'] }}</td>
-                            <td class="dy-s dy-m">{{ $p($r['eff_plan']) }}</td><td class="dy-ink {{ $effTone($r['eff'], $r['eff_plan']) }}">{{ $p($r['eff']) }}</td>
+                            <td class="dy-s dy-ink {{ $effTone($r['eff']) }}">{{ $p($r['eff']) }}</td>
                         </tr>
                     @endforeach
-                    <tr class="dy-none" hidden><td colspan="11" class="dy-empty">No day with this status.</td></tr>
+                    <tr class="dy-none" hidden><td colspan="10" class="dy-empty">No day with this status.</td></tr>
                     </tbody>
                     <tfoot><tr><th scope="row" class="dy-first">Total</th><td></td><td>{{ $fmt($k['plan']) }}</td><td>{{ $fmt($k['output']) }}</td><td class="{{ $sign($k['output'] - $k['plan']) }}">{{ $sg($k['output'] - $k['plan']) }}</td>
-                        <td class="dy-l">@include('production-reports._bar', ['v' => $k['pct']])</td><td></td><td class="dy-s"></td><td>{{ $k['zero_days'] }}</td><td class="dy-s">{{ $p($k['eff_plan']) }}</td><td>{{ $p($k['eff']) }}</td></tr></tfoot>
+                        <td class="dy-l">@include('production-reports._bar', ['v' => $k['pct']])</td><td></td><td class="dy-s"></td><td>{{ $k['zero_days'] }}</td><td class="dy-s">{{ $p($k['eff']) }}</td></tr></tfoot>
                 </table></div>
             </div>
 
@@ -117,7 +118,7 @@
             <div class="mx-card h-auto dy-panel mb-3" data-dy-panel>
                 <div class="mx-hd dy-pad"><h2>Line details</h2>@include('production-reports._seg', ['all' => 'All lines', 'total' => $d['lines']->count(), 'groups' => ['warning' => 'Review', 'success' => 'OK'], 'counts' => ['warning' => $review, 'success' => $d['lines']->count() - $review]])</div>
                 <div class="dy-scroll" tabindex="0" role="region" aria-label="Line details table"><table class="dy-t dy-one">
-                    <thead><tr><th class="dy-first">Line</th><th>DPR plan</th><th>Output</th><th class="dy-l">Achieved</th><th class="dy-l">Status</th><th class="dy-s">Running days</th><th>Zero-output days</th><th>Planned, zero</th><th>Style changes</th><th class="dy-s">Avg output</th><th>Eff. plan</th><th>Eff. actual</th></tr></thead>
+                    <thead><tr><th class="dy-first">Line</th><th>DPR plan</th><th>Output</th><th class="dy-l">Achieved</th><th class="dy-l">Status</th><th class="dy-s">Running days</th><th>Zero-output days</th><th>Planned, zero</th><th>Style changes</th><th class="dy-s">Avg output</th><th>Efficiency</th></tr></thead>
                     <tbody>
                     @foreach($d['lines'] as $l)
                         <tr data-tone="{{ $l['attention'] ? 'warning' : 'success' }}">
@@ -125,10 +126,10 @@
                             <td>{{ $fmt($l['plan']) }}</td><td class="dy-b">{{ $fmt($l['output']) }}</td><td class="dy-l">@include('production-reports._bar', ['v' => $l['pct']])</td>
                             <td class="dy-l"><span class="mx-pill mx-tone {{ $l['attention'] ? 'warning' : 'success' }}">{{ $l['attention'] ? 'Review' : 'OK' }}</span></td>
                             <td class="dy-s">{{ $l['run'] }}</td><td class="{{ $l['zero'] >= 5 ? 'mx-neg' : '' }}">{{ $l['zero'] }}</td><td>{{ $l['planned_zero'] }}</td><td class="{{ $l['changes'] >= 2 ? 'mx-neg' : '' }}">{{ $l['changes'] }}</td>
-                            <td class="dy-s">{{ $fmt($l['avg']) }}</td><td class="dy-m">{{ $p($l['eff_plan']) }}</td><td class="dy-ink {{ $effTone($l['eff'], $l['eff_plan']) }}">{{ $p($l['eff']) }}</td>
+                            <td class="dy-s">{{ $fmt($l['avg']) }}</td><td class="dy-ink {{ $effTone($l['eff']) }}">{{ $p($l['eff']) }}</td>
                         </tr>
                     @endforeach
-                    <tr class="dy-none" hidden><td colspan="12" class="dy-empty">No line with this status.</td></tr>
+                    <tr class="dy-none" hidden><td colspan="11" class="dy-empty">No line with this status.</td></tr>
                     </tbody>
                 </table></div>
                 <div class="dy-pad dy-foot mx-sub">Review = 5 or more zero-output days, 2 or more style changes, or under 85% of plan. Zero-output day = the line has a DPR row with output 0. Style change = the line runs a different style from its previous day.</div>
