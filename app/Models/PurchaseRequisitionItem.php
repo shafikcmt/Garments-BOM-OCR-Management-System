@@ -38,6 +38,7 @@ class PurchaseRequisitionItem extends Model
         'last_purchase_rate_snapshot',
         'last_purchase_date_snapshot',
         'to_be_procured_qty',
+        'adjustment_qty',
         'rate_appx',
         'amount',
         'store_pending_qty',
@@ -54,6 +55,7 @@ class PurchaseRequisitionItem extends Model
         'last_purchase_rate_snapshot' => 'decimal:4',
         'last_purchase_date_snapshot' => 'date',
         'to_be_procured_qty' => 'decimal:4',
+        'adjustment_qty' => 'decimal:4',
         'rate_appx' => 'decimal:4',
         'amount' => 'decimal:4',
         'store_pending_qty' => 'decimal:4',
@@ -222,6 +224,39 @@ class PurchaseRequisitionItem extends Model
         return $stockVisible
             ? (float) $this->to_be_procured_qty
             : app(\App\Services\PurchaseRequisitionService::class)->toBeProcured((float) $this->qty_requested, null, null);
+    }
+
+    /**
+     * To Be Procured before any Adj. Qty. to_be_procured_qty always holds the
+     * quantity to buy (the adjusted one when there is one), so purchasing,
+     * reports and totals follow the adjustment without knowing about it.
+     */
+    public function calculatedProcureQty(): float
+    {
+        if ($this->adjustment_qty === null) {
+            return (float) $this->to_be_procured_qty;
+        }
+
+        return app(\App\Services\PurchaseRequisitionService::class)->toBeProcured(
+            (float) $this->qty_requested,
+            $this->stock_in_hand_snapshot === null ? null : (float) $this->stock_in_hand_snapshot,
+            $this->safety_stock_snapshot === null ? null : (float) $this->safety_stock_snapshot,
+        );
+    }
+
+    /**
+     * "To Be Procured for N months" of this line, as PlanningQty works it out.
+     *
+     * @return array{qty: float, rate: ?float, value: float}|null
+     */
+    public function planFor(int $months): ?array
+    {
+        return \App\Support\PlanningQty::forRow([
+            'consumption_last_month' => $this->consumption_last_month_snapshot,
+            'rate_appx' => $this->rate_appx,
+            'last_purchase_rate' => $this->last_purchase_rate_snapshot,
+            'adjustment_qty' => $this->adjustment_qty,
+        ], $months);
     }
 
     /** Amount for the same viewer: that quantity x the approximate rate. */

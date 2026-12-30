@@ -33,6 +33,8 @@
             'qty_requested' => \App\Support\Quantity::plain($i->qty_requested),
             'rate_appx' => $i->rate_appx,
             'remarks' => $i->remarks,
+            // The Store's Adj. Qty stands while the item and its quantity do.
+            'adjustment_qty' => $i->adjustment_qty !== null && $requisition->showsAdjustmentTo(auth()->user()) ? (float) $i->adjustment_qty : null,
         ])->all()
         : []))
         // Short tags under a line's fields after a server refusal; the full
@@ -826,6 +828,13 @@
                     // The server's rule (PurchaseRequisitionService::toBeProcured): Qty - Stock in Hand
                     // + Safety Stock (rounded), as a whole figure, never below 0.
                     var tbp = Math.max(0, Math.round(group.qty - group.stock + Math.round(group.safety)));
+
+                    // Adj. Qty, kept on save while the item and its quantity are unchanged.
+                    var first = group.rows[0];
+                    if (group.rows.length === 1 && first.dataset.adjustment && group.qty === num(first.dataset.adjustedFor)
+                        && first.querySelector('.js-line-item').value === first.dataset.adjustedItem) {
+                        tbp = num(first.dataset.adjustment);
+                    }
                     var amount = tbp * group.rate;
 
                     group.rows.forEach(function (row) {
@@ -1146,6 +1155,11 @@
                     row.querySelector('[name$="[type]"]').value = values.type || '';
                     if (values.user_dept) { row.querySelector('[name$="[user_dept]"]').value = values.user_dept; }
                     if (values.qty_requested) { row.querySelector('.js-line-qty').value = values.qty_requested; }
+                    if (values.adjustment_qty !== null && values.adjustment_qty !== undefined) {
+                        row.dataset.adjustment = String(values.adjustment_qty);
+                        row.dataset.adjustedFor = values.qty_requested;
+                        row.dataset.adjustedItem = String(values.stock_item_id || '');
+                    }
                     if (values.rate_appx) { row.querySelector('.js-line-rate').value = values.rate_appx; }
                     if (values.remarks) { row.querySelector('[name$="[remarks]"]').value = values.remarks; }
                 }

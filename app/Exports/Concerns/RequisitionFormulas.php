@@ -21,6 +21,11 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  *   c+10..12  for the first chosen month count   Qty / Rate / Value   (Monthly sheets)
  *   c+13..15  for the next one, and so on (PlanningMonths; 2 and 3 by default)
  *
+ * A Final Requisition with Adj. Qty has that column after To Be Procured Qty
+ * (what follows moves one to the right). Adj. Qty follows the Qty beside it
+ * until a figure is typed over it, and the Amount is Adj. Qty x Rate. On a
+ * line the Store adjusted, Planning Qty = Adj. Qty x months.
+ *
  * The formulas, as the system works them out:
  *   To Be Procured Qty = MAX(0, ROUND(Requested - Stock + ROUND(Safety)))   (no Safety on an Individual sheet)
  *   Amount             = To Be Procured Qty x Rate Appx.
@@ -39,8 +44,9 @@ trait RequisitionFormulas
      * @param  bool  $individual  an Individual sheet: no Safety Stock in the formula, no planning groups
      * @param  bool  $tbpFromStock  false on a Section-wise tab, whose stock is allocated across sections and cannot be re-derived by this formula (its Amount and planning cells still get theirs)
      * @param  list<int>  $months  the planning groups on the sheet, in printed order
+     * @param  list<bool>  $adjusted  per item line, whether the Store adjusted it, on a sheet without Adj. Qty columns
      */
-    protected function writeRequisitionFormulas(Worksheet $sheet, bool $individual = false, bool $tbpFromStock = true, array $months = \App\Support\PlanningMonths::DEFAULT): void
+    protected function writeRequisitionFormulas(Worksheet $sheet, bool $individual = false, bool $tbpFromStock = true, array $months = \App\Support\PlanningMonths::DEFAULT, array $adjusted = []): void
     {
         $last = $sheet->getHighestRow();
         $head = null;
@@ -72,10 +78,12 @@ trait RequisitionFormulas
 
         $col = fn (int $offset) => Coordinate::stringFromColumnIndex($c0 + $offset);
         [$req, $stock, $safety, $cons, $lastRate] = [$col(0), $col(1), $col(2), $col(3), $col(5)];
-        [$tbp, $rateAppx, $amount] = [$col(7), $col(8), $col(9)];
+        // Adj. Qty beside each Qty, when the sheet has it.
+        $a = trim((string) $sheet->getCell($col(8).($head + 1))->getValue()) === 'Adj. Qty' ? 1 : 0;
+        [$tbp, $tbpAdj, $rateAppx, $amount] = [$col(7), $col(7 + $a), $col(8 + $a), $col(9 + $a)];
         $plans = [];
         foreach ($individual ? [] : array_values($months) as $i => $count) {
-            $plans[$count] = [$col(10 + $i * 3), $col(11 + $i * 3), $col(12 + $i * 3)];
+            $plans[$count] = [$col(10 + $a + $i * 3), $col(11 + $a + $i * 3), $col(12 + $a + $i * 3)];
         }
         $has = fn (string $cell) => ! in_array(trim((string) $sheet->getCell($cell)->getValue()), ['', '-'], true) || is_numeric($sheet->getCell($cell)->getValue());
 
@@ -91,17 +99,26 @@ trait RequisitionFormulas
                 $itemRows[] = $r;
                 $groupRows[] = $r;
 
-                if ($tbpFromStock) {
+                // Read before any formula is written: a figure of its own is the Store's.
+                $typed = $a
+                    ? (string) $sheet->getCell($tbpAdj.$r)->getValue() !== (string) $sheet->getCell($tbp.$r)->getValue()
+                    : ($adjusted[count($itemRows) - 1] ?? false);
+                if ($a && ! $typed) {
+                    $sheet->setCellValue($tbpAdj.$r, '='.$tbp.$r);
+                }
+                if ($tbpFromStock && ($a || ! $typed)) {
                     $safetyTerm = $individual ? '' : '+ROUND(N('.$safety.$r.'),0)';
                     $sheet->setCellValue($tbp.$r, '=MAX(0,ROUND(N('.$req.$r.')-N('.$stock.$r.')'.$safetyTerm.',0))');
                 }
-                $sheet->setCellValue($amount.$r, '=N('.$tbp.$r.')*N('.$rateAppx.$r.')');
+                $sheet->setCellValue($amount.$r, '=N('.$tbpAdj.$r.')*N('.$rateAppx.$r.')');
 
                 foreach ($plans as $count => [$q, $rt, $v]) {
                     if (! $has($q.$r)) {
                         continue; // the Store's figures: empty for everyone else
                     }
-                    $sheet->setCellValue($q.$r, '=ROUND(N('.$cons.$r.')*'.$count.'*1.1,0)');
+                    $sheet->setCellValue($q.$r, $typed
+                        ? '=N('.$tbpAdj.$r.')*'.$count
+                        : '=ROUND(N('.$cons.$r.')*'.$count.'*1.1,0)');
                     $sheet->setCellValue($rt.$r, '=IF(ISNUMBER('.$rateAppx.$r.'),'.$rateAppx.$r.',N('.$lastRate.$r.'))');
                     $sheet->setCellValue($v.$r, '=N('.$q.$r.')*N('.$rt.$r.')');
                 }
@@ -112,7 +129,7 @@ trait RequisitionFormulas
             if (str_starts_with($label, 'Category Sum')) {
                 if ($groupRows) {
                     $range = fn (string $c) => $c.$groupRows[0].':'.$c.end($groupRows);
-                    foreach ([$req, $tbp, $amount] as $c) {
+                    foreach (array_unique([$req, $tbp, $tbpAdj, $amount]) as $c) {
                         $sheet->setCellValue($c.$r, '=SUM('.$range($c).')');
                     }
                     foreach ($plans as [, , $v]) {

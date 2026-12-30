@@ -77,6 +77,8 @@ class MonthlyRequisitionReportSheet implements FromView, WithEvents, WithTitle
                     false,
                     ($this->tab['type'] ?? null) !== \App\Services\MonthlyRequisitionReportService::TAB_SECTION,
                     $this->data['planningMonths'] ?? \App\Support\PlanningMonths::DEFAULT,
+                    // Adjusted figures have no column of their own here, so they stay as typed.
+                    $this->tab['rows']->values()->map(fn (array $row) => ($row['adjustment_qty'] ?? null) !== null)->all(),
                 );
                 $this->plainPrintLook($sheet);
             },

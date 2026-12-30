@@ -14,6 +14,8 @@
 @php
     $forExcel = $forExcel ?? false;
     $planningMonths = $requisition->isIndividual() ? [] : $requisition->planningMonths();
+    // The Store's own view, like the planning groups: for anyone else the rows hide it.
+    $withAdjustment = $requisition->uses_adjustment && $rows->contains(fn ($r) => empty($r['hide_planning']));
 
     // Same reasoning as the monthly report: Excel gets bare numbers and blank
     // cells so a column stays numeric, the PDF keeps separators and dashes
@@ -145,7 +147,7 @@
          information pair. Type sizes and alignment come from FormatsStoreSheet;
          HTML cannot carry them into a spreadsheet. --}}
     @php
-        $columns = 17 + 3 * count($planningMonths) + ($withCategory ? 1 : 0);
+        $columns = 17 + 3 * count($planningMonths) + ($withAdjustment ? 1 : 0) + ($withCategory ? 1 : 0);
         $labelSpan = 4;
         $valueSpan = 6;
         $rightLabelSpan = 4;
@@ -171,6 +173,7 @@
     'withCategory' => $withCategory,
     'individualLayout' => $requisition->isIndividual(),
     'planningMonths' => $planningMonths,
+    'withAdjustment' => $withAdjustment,
     'emptyMessage' => 'No items on this requisition.',
 ])
 
@@ -204,7 +207,7 @@
         <span class="right">Generated {{ \App\Support\LocalTime::now()->dmy() }}</span>
     </div>
 @else
-    @include('store.stock.requisitions._signature-block', ['signatures' => $signatures, 'forExcel' => true, 'columns' => ($requisition->isIndividual() ? 21 : 15 + 3 * count($planningMonths)) + ($withCategory ? 1 : 0)])
+    @include('store.stock.requisitions._signature-block', ['signatures' => $signatures, 'forExcel' => true, 'columns' => ($requisition->isIndividual() ? 21 : 15 + 3 * count($planningMonths) + ($withAdjustment ? 1 : 0)) + ($withCategory ? 1 : 0)])
 @endunless
 @unless($forExcel)</div>@endunless
 @endforeach
