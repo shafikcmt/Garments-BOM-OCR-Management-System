@@ -197,3 +197,19 @@ it('keeps the PDF table on the page for any number of months', function (array $
             ->and(array_sum(array_map('floatval', $widths[1])))->toEqualWithDelta(100, 0.1);
     }
 })->with([[[]], [[2]], [[2, 3]], [[2, 3, 4]], [[2, 3, 6, 12]]]);
+
+it('gives every column of the items table a width, so it fills the page for any number of months', function (array $months) {
+    $store = pmUser();
+    $sheet = pmSheet($store);
+    $check = function (string $url, int $columns) use ($store) {
+        $html = $this->actingAs($store)->get($url)->assertOk()->getContent();
+        preg_match('/<colgroup>(.*?)<\/colgroup>/s', $html, $group);
+        preg_match_all('/width: ([\d.]+)%/', $group[1] ?? '', $widths);
+
+        expect($widths[1])->toHaveCount($columns)
+            ->and(array_sum(array_map('floatval', $widths[1])))->toEqualWithDelta(100, 0.1);
+    };
+
+    $check(route('store.stock.requisitions.report', ['month' => '2026-12', 'months' => $months ?: [0]]), 18 + 3 * count($months));
+    $check(route('store.stock.requisitions.show', $sheet), 19);
+})->with([[[]], [[2]], [[2, 3, 6, 12]]]);

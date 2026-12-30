@@ -304,6 +304,7 @@
 
             <div class="gx-line-scroll">
                 <table class="table align-middle mb-0 gx-line-table">
+                    @include('store.stock.requisitions._line-cols', ['withCategory' => true, 'scale' => 1.12])
                     <thead>
                         <tr>
                             <th class="text-center" rowspan="2" style="width:44px;">SL</th>
@@ -382,7 +383,7 @@
                                 <td class="small">{{ $line->specification ?: '—' }}</td>
                                 <td class="small">{{ $line->type ? ($typeLabels[$line->type] ?? $line->type) : '—' }}</td>
                                 <td class="small text-muted">{{ optional($line->itemCategory)->name ?: '—' }}</td>
-                                <td class="small gx-line-dept">{{ $line->user_dept ?: '—' }}</td>
+                                <td class="small gx-line-dept">{!! str_replace('/', '/<wbr>', e($line->user_dept ?: '—')) !!}</td>
 
                                 <td class="text-end fw-bold">
                                     {{ $qty($line->qty_requested) }}
@@ -567,7 +568,7 @@
     @include('store.stock.requisitions._line-scroll')
 
     <style>
-        .gx-line-table { border-collapse: separate; border-spacing: 0; min-width: 1750px !important; }
+        .gx-line-table { border-collapse: separate; border-spacing: 0; }
 
         .gx-line-table thead th {
             font-size: .66rem; text-transform: uppercase; letter-spacing: .04em;
@@ -586,7 +587,7 @@
 
         /* Step 3d: the original request under a changed quantity, and a line
            set to 0 by an approver. */
-        .gx-line-original { display: block; margin-top: .15rem; font-size: .66rem; font-weight: 600; color: #b45309; white-space: nowrap; }
+        .gx-line-original { display: block; margin-top: .15rem; font-size: .66rem; font-weight: 600; color: #b45309; white-space: normal; }
         .gx-line-table tr.gx-line-not-approved td { color: #94a3b8; }
 
         /* Last Purchase → Date. The table lays out on content width, and this
