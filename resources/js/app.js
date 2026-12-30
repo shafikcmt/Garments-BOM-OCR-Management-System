@@ -10,6 +10,7 @@ import { initStockLedgerTable } from './modules/stock-ledger-table';
 import { initStockListTable } from './modules/stock-list-table';
 import { initSheetRangeSelect } from './modules/sheet-range-select';
 import { initBackButton } from './modules/back-button';
+import { initFitFields } from './modules/fit-fields';
 import { initDateFormat } from './date-format';
 
 import Alpine from 'alpinejs';
@@ -35,6 +36,9 @@ AOS.init({
 // prefers reduced motion).
 document.addEventListener('DOMContentLoaded', initDateFormat);
 document.addEventListener('DOMContentLoaded', initCountUp);
+
+// Form rows fill their width: one line when the fields fit, balanced lines when not.
+document.addEventListener('DOMContentLoaded', initFitFields);
 
 // Back button in the top bar, the same on every page.
 initBackButton();

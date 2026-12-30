@@ -548,6 +548,8 @@
         @media (min-width: 768px) and (max-width: 1899.98px) {
             .gx-req-field.is-item { grid-column: span 2; }
             .gx-req-field.is-remarks { grid-column: span 2; }
+            /* No Rate box: Remarks takes its cell, so the last line still ends at the edge. */
+            .gx-req-fields.is-no-rate .gx-req-field.is-remarks { grid-column: span 3; }
         }
         @media (max-width: 767.98px) {
             .gx-req-field.is-item, .gx-req-field.is-remarks { grid-column: 1 / -1; }

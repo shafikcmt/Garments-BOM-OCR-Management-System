@@ -17,6 +17,8 @@
     .uf-body { padding: 18px; }
 
     .uf-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px 20px; }
+    /* Exactly four fields: one line of four, not three and one alone. */
+    .uf-fields:has(> :nth-child(4):last-child) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
     .uf-fields--two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
     .uf-fields > div { min-width: 0; }
     .uf .form-label { margin-bottom: 5px; font-size: calc(13px * var(--uf-k, 1)); font-weight: 600; color: #334155; }
