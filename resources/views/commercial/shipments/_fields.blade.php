@@ -1,6 +1,13 @@
-{{-- Shipment fields. Needs $shipment and $canEdit (true on create). --}}
+{{-- Shipment fields. Needs $shipment and $canEdit (true on create). $chooseBuyer adds the Buyer list (create only). --}}
 @php($v = fn ($k, $default = null) => old($k, $shipment->{$k} instanceof \Illuminate\Support\Carbon ? $shipment->{$k}->toDateString() : ($shipment->{$k} ?? $default)))
 <div class="row g-2">
+    @if($chooseBuyer ?? false)
+        <div class="col-12 col-md-3"><label class="form-label mb-1" for="shBuyer">Buyer *</label>
+            <select name="buyer_id" id="shBuyer" class="form-select form-select-sm" required>
+                <option value="">Choose</option>
+                @foreach($buyers as $b)<option value="{{ $b->id }}" @selected((string) old('buyer_id') === (string) $b->id)>{{ $b->buyer_name }}</option>@endforeach
+            </select></div>
+    @endif
     <div class="col-6 col-md-2"><label class="form-label mb-1">Mode *</label>
         <select name="ship_mode" class="form-select form-select-sm" @disabled(! $canEdit)>@foreach(\App\Models\InboundShipment::MODES as $k => $label)<option value="{{ $k }}" @selected($v('ship_mode', 'sea') === $k)>{{ $label }}</option>@endforeach</select></div>
     <div class="col-6 col-md-3"><label class="form-label mb-1">BL / AWB no.</label><input type="text" name="bl_awb_no" class="form-control form-control-sm" maxlength="80" value="{{ $v('bl_awb_no') }}" @disabled(! $canEdit)></div>

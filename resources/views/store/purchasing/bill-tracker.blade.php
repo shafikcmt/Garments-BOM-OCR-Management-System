@@ -349,7 +349,7 @@
                                 <input type="text" id="addNo" name="challan_no" class="form-control" maxlength="100" value="{{ old('challan_no') }}" data-challan-check autocomplete="off">
                                 <div data-challan-alert hidden></div>
                             </div>
-                            <div class="col-12">
+                            <div class="col-12 col-sm-8">
                                 <label class="form-label" for="addSupplier">Supplier <span class="text-danger">*</span></label>
                                 <select id="addSupplier" name="general_stock_supplier_id" class="form-select">
                                     <option value="">Not in the list (type below)</option>
@@ -359,7 +359,7 @@
                                 </select>
                                 <input type="text" name="supplier_name" class="form-control mt-2" maxlength="255" placeholder="Supplier name, if not in the list" value="{{ old('supplier_name') }}">
                             </div>
-                            <div class="col-6">
+                            <div class="col-12 col-sm-4">
                                 <label class="form-label" for="addAmount">Amount <span class="text-danger">*</span></label>
                                 <input type="number" step="0.01" min="0" id="addAmount" name="bill_amount" class="form-control text-end" value="{{ old('bill_amount') }}" required>
                             </div>

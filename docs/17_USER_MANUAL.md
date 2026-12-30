@@ -73,6 +73,14 @@ On a red window the Enter key does not delete anything by accident, because **Ca
 - Green (Success) and blue (Note) close by themselves. Keep the mouse on the note to hold it open.
 - Amber (Please check) and red (Error) messages that come after a page loads stay until you close them, or are shown in the page itself.
 
+### How forms use the screen
+
+Fields on a form share the full width of the screen. If they all fit, they sit in one row. If there are more, they go into two or more rows of about the same length, so no field is left alone beside an empty space. The order of the fields does not change.
+
+- On a smaller window or a phone, the same fields move into more rows by themselves.
+- When a field appears because of something you chose (for example **Independent Reason** on Receiving), the row makes room for it.
+- Long boxes such as Remarks may keep a row of their own. A short filter bar with one or two lists stays short.
+
 ### The Admin menu (left side)
 
 The Admin menu is grouped so every entry stays reachable:
