@@ -21,14 +21,14 @@ use Illuminate\Validation\ValidationException;
  */
 class ReceivingPoLinker
 {
-    /** What the PO dropdown posts for "No PO". */
+    /** What the PO dropdown posts for "Independent" (no PO). */
     public const NO_PO = 'none';
 
-    public const MSG_CHOOSE = 'Select the PO, or choose No PO.';
+    public const MSG_CHOOSE = 'Select the PO, or choose Independent.';
 
-    public const MSG_REASON = 'Enter the reason for receiving without a PO.';
+    public const MSG_REASON = 'Enter the reason for the Independent receiving.';
 
-    public const MSG_NOT_ALLOWED = 'You cannot receive an item without a PO. Select its PO, or ask Admin.';
+    public const MSG_NOT_ALLOWED = 'You cannot receive an item as Independent. Select its PO, or ask Admin.';
 
     public function __construct(private readonly PurchaseOrderService $orders)
     {
@@ -37,7 +37,7 @@ class ReceivingPoLinker
     /**
      * The PO line of every item on a new receiving.
      *
-     * An item that is not on the chosen PO is a No PO item of the same challan.
+     * An item that is not on the chosen PO is an Independent item of the same challan.
      *
      * @param  array<int|string, array<string, mixed>>  $lines  stock_item_id, qty, gs_purchase_order_item_id
      * @return array{order: ?GsPurchaseOrder, links: array<int|string, ?int>, reason: ?string}
@@ -142,7 +142,7 @@ class ReceivingPoLinker
             if ($currentPo && blank($choice) && $required) {
                 throw ValidationException::withMessages(['gs_purchase_order_id' => self::MSG_CHOOSE]);
             }
-            // A line already without a PO may stay so; taking a PO off is a new No PO receiving.
+            // A line already without a PO may stay so; taking a PO off is a new Independent receiving.
             if ($currentPo && ! ReceivingPoSettings::mayReceiveWithoutPo($user)) {
                 throw ValidationException::withMessages(['gs_purchase_order_id' => self::MSG_NOT_ALLOWED]);
             }
@@ -225,7 +225,7 @@ class ReceivingPoLinker
                     if ($required && ! $mayWithout) {
                         $problems[] = $row.'PO No is required. '.self::MSG_NOT_ALLOWED;
                     } elseif ($required && $reason === null) {
-                        $problems[] = $row.'enter the PO No, or a No PO Reason if the item has no PO.';
+                        $problems[] = $row.'enter the PO No, or an Independent Reason if the item has no PO.';
                     }
 
                     continue;

@@ -78,7 +78,7 @@ function prStock(string $item): float
 
 // --- Recording ---------------------------------------------------------------
 
-it('refuses a receiving with no PO chosen, and No PO without a reason', function () {
+it('refuses a receiving with no PO chosen, and Independent without a reason', function () {
     $store = prUser();
 
     prReceive($store, '', ['Chalk' => 5])->assertSessionHasErrors('gs_purchase_order_id');
@@ -88,7 +88,7 @@ it('refuses a receiving with no PO chosen, and No PO without a reason', function
     expect(StockPurchase::sole()->only(['gs_purchase_order_id', 'no_po_reason']))->toBe(['gs_purchase_order_id' => null, 'no_po_reason' => 'Urgent']);
 });
 
-it('links an item to its PO line, and takes other items of the challan as No PO with a reason', function () {
+it('links an item to its PO line, and takes other items of the challan as Independent with a reason', function () {
     $store = prUser();
     $po = prPo('PO-A', ['Chalk' => 20]);
 
@@ -180,7 +180,7 @@ it('follows the rules Admin saves', function () {
 
     $this->actingAs($store)->get(route('admin.receiving-po-rules.edit'))->assertForbidden();
     $admin = prUser('admin');
-    $this->actingAs($admin)->get(route('admin.receiving-po-rules.edit'))->assertOk()->assertSee('Who can receive without a PO');
+    $this->actingAs($admin)->get(route('admin.receiving-po-rules.edit'))->assertOk()->assertSee('Who can receive as Independent');
     $this->actingAs($admin)->post(route('admin.receiving-po-rules.update'), [
         'required' => 1, 'no_po_who' => 'selected', 'no_po_users' => [$chosen->id], 'change_po_who' => 'selected', 'change_po_users' => [$chosen->id],
     ])->assertSessionHasNoErrors();
@@ -218,7 +218,7 @@ it('shows, searches and filters by PO in Purchase History and the report', funct
     $this->actingAs($store)->get(route('store.stock.purchases.report', ['po' => 'with']))->assertOk()->assertSee('PO-A77')->assertDontSee('CH-2');
     $this->actingAs($store)->get(route('store.stock.purchases.report.excel'))->assertOk();
     $html = view('store.stock.receiving-report-pdf', app(ReceivingReportService::class)->reportPayload(['po' => 'without']))->render();
-    expect($html)->toContain('PO: No PO')->not->toContain('PO-A77');
+    expect($html)->toContain('PO: Independent')->not->toContain('PO-A77');
 });
 
 // --- Excel import ------------------------------------------------------------------
@@ -239,7 +239,7 @@ it('applies the PO rules to an Excel import', function () {
     $csv = collect([
         ReceivingImport::COLUMNS,
         $row(['Challan No/Invoice No' => 'I-1', 'Item Name*' => 'Chalk', 'Purchased Qty*' => 6, 'PO No' => 'po-a']),
-        $row(['Challan No/Invoice No' => 'I-1', 'Item Name*' => 'Pin', 'Purchased Qty*' => 1, 'No PO Reason' => 'Cash']),
+        $row(['Challan No/Invoice No' => 'I-1', 'Item Name*' => 'Pin', 'Purchased Qty*' => 1, 'PO No' => 'Independent', 'Independent Reason' => 'Cash']),
         $row(['Challan No/Invoice No' => 'I-2', 'Item Name*' => 'Chalk', 'Purchased Qty*' => 5, 'PO No' => 'PO-A']),
         $row(['Challan No/Invoice No' => 'I-3', 'Item Name*' => 'Pin', 'Purchased Qty*' => 1]),
         $row(['Challan No/Invoice No' => 'I-4', 'Item Name*' => 'Pin', 'Purchased Qty*' => 1, 'PO No' => 'NOPE']),
@@ -249,8 +249,18 @@ it('applies the PO rules to an Excel import', function () {
     $this->actingAs($store)->post(route('store.stock.purchases.import'), ['file' => UploadedFile::fake()->createWithContent('r.csv', $csv)])->assertSessionHas('success');
 
     $errors = implode(' ', session('import_errors'));
-    expect($errors)->toContain('still expects only 4 of Chalk')->toContain('enter the PO No, or a No PO Reason')->toContain('PO No "NOPE" was not found')
+    expect($errors)->toContain('still expects only 4 of Chalk')->toContain('enter the PO No, or an Independent Reason')->toContain('PO No "NOPE" was not found')
         ->and(StockPurchase::orderBy('id')->pluck('challan_no')->all())->toBe(['I-1', 'I-1', 'I-5'])
         ->and(StockPurchase::where('challan_no', 'I-1')->pluck('no_po_reason')->all())->toBe([null, 'Cash'])
         ->and($po->fresh()->status)->toBe('received');
+});
+
+it('still reads a file with the first template\'s No PO Reason heading', function () {
+    prItem('Pin');
+    $result = ReceivingImport::parse([
+        ['Challan Date*', 'Item Name*', 'Purchased Qty*', 'PO No', 'No PO Reason'],
+        ['2026-12-01', 'Pin', 1, 'No PO', 'Cash'],
+    ]);
+
+    expect($result['challans'][0]['lines'][0])->toMatchArray(['po_no' => null, 'no_po_reason' => 'Cash']);
 });

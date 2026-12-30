@@ -47,7 +47,7 @@
         'Challan No' => $filters['challan_no'] ?? null,
         'GRN No' => $filters['rv_no'] ?? null,
         'Supplier' => $filters['supplier'] ?? null,
-        'PO' => ['with' => 'With PO', 'without' => 'No PO'][$filters['po'] ?? ''] ?? null,
+        'PO' => ['with' => 'With PO', 'without' => 'Independent'][$filters['po'] ?? ''] ?? null,
         'Search' => $filters['search'] ?? null,
         'RCV From' => $filters['rcv_from'] ?? null,
         'RCV To' => $filters['rcv_to'] ?? null,
@@ -166,7 +166,7 @@
                     <td class="num">{{ $sl }}</td>
                     <td>{{ $row->rv_no ?: ($forExcel ? '' : '-') }}</td>
                     <td>{{ $row->challan_no ?: ($forExcel ? '' : '-') }}</td>
-                    <td>{{ $line->purchaseOrder?->po_no ?? ($line->no_po_reason ? 'No PO' : ($forExcel ? '' : '-')) }}</td>
+                    <td>{{ $line->purchaseOrder?->po_no ?? ($line->no_po_reason ? 'Independent' : ($forExcel ? '' : '-')) }}</td>
                     <td class="nowrap">{{ $date($row->purchase_date) }}</td>
                     <td class="nowrap">{{ $date($row->rcv_date) }}</td>
                     <td>{{ $row->supplier_name ?: ($forExcel ? '' : '-') }}</td>

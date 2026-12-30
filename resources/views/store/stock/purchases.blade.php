@@ -201,7 +201,7 @@
                             <select name="gs_purchase_order_id" id="poSelect" class="form-select js-searchable @error('gs_purchase_order_id') is-invalid @enderror" aria-required="{{ $poRules['required'] ? 'true' : 'false' }}">
                                 <option value="">Select PO…</option>
                                 @if($poRules['mayNoPo'])
-                                    <option value="none" @selected(old('gs_purchase_order_id') === 'none')>No PO</option>
+                                    <option value="none" @selected(old('gs_purchase_order_id') === 'none')>Independent</option>
                                 @endif
                                 @foreach($poOptions['open'] as $po)
                                     <option value="{{ $po['id'] }}" @selected((string) old('gs_purchase_order_id') === (string) $po['id'])>{{ $po['no'] }} — {{ $po['supplier'] }}</option>
@@ -211,9 +211,9 @@
                             <div class="form-text d-none" id="poNote" role="status"></div>
                             <div class="form-text" id="poListNote" role="status"></div>
                         </div>
-                        {{-- Shown for No PO, and when an item is not on the chosen PO. --}}
+                        {{-- Shown for Independent, and when an item is not on the chosen PO. --}}
                         <div class="col-12 col-md-6 col-xl-4 @if(old('gs_purchase_order_id') !== 'none' && ! old('no_po_reason') && ! $errors->has('no_po_reason')) d-none @endif" id="noPoReasonBox">
-                            <label class="form-label" for="noPoReason">No PO Reason @if($poRules['required'])<span class="text-danger">*</span>@endif</label>
+                            <label class="form-label" for="noPoReason">Independent Reason @if($poRules['required'])<span class="text-danger">*</span>@endif</label>
                             <input type="text" name="no_po_reason" id="noPoReason" maxlength="255" value="{{ old('no_po_reason') }}"
                                    class="form-control @error('no_po_reason') is-invalid @enderror" placeholder="For example: urgent cash purchase">
                             @error('no_po_reason')<div class="invalid-feedback d-block">{{ \App\Support\FieldMessage::short($message) }}</div>@enderror
@@ -519,7 +519,7 @@
                     <select id="purchaseFilterPo" name="po" class="form-select">
                         <option value="">All</option>
                         <option value="with" @selected(($filters['po'] ?? '') === 'with')>With PO</option>
-                        <option value="without" @selected(($filters['po'] ?? '') === 'without')>No PO</option>
+                        <option value="without" @selected(($filters['po'] ?? '') === 'without')>Independent</option>
                     </select>
                 </div>
                 <div class="col-12 col-md-5">
@@ -573,7 +573,7 @@
                             already exist under Items. Blank RCV Date follows the Challan Date. The file's GRN No,
                             Month, Uom, Category and Total Value are read for checking only — the item master and
                             this system's own GRN numbering are used.
-                            @if($poRules['required'])Each row needs its PO No, or a No PO Reason.@else PO No may be left blank.@endif A delivery already in Purchase History is
+                            @if($poRules['required'])Each row needs its PO No, or an Independent Reason.@else PO No may be left blank.@endif A delivery already in Purchase History is
                             skipped, so re-uploading a corrected file is safe.
                         </p>
                     </form>
@@ -837,7 +837,7 @@
              *
              * The list holds only the chosen supplier's open POs. Choosing a PO
              * fills the supplier and one line per item still to come. An item
-             * that is not on the PO is a No PO item of the same challan, and
+             * that is not on the PO is an Independent item of the same challan, and
              * the reason box opens for it. The server applies the same rules.
              */
             var poSelect = document.getElementById('poSelect');
@@ -870,7 +870,7 @@
                     var open = window.gxPoFor('open', supplierId);
                     var options = [['', 'Select PO…']];
 
-                    if (mayNoPo) { options.push(['none', 'No PO']); }
+                    if (mayNoPo) { options.push(['none', 'Independent']); }
                     open.forEach(function (po) {
                         options.push([String(po.id), supplierId && po.supplier_id ? po.no : po.no + ' — ' + po.supplier]);
                     });
@@ -891,7 +891,7 @@
                     if (chosen && !keep) { choosePo(); }
                 };
 
-                /** Each line's PO state, and whether a No PO reason is needed. */
+                /** Each line's PO state, and whether an Independent reason is needed. */
                 form.gxPoLines = function () {
                     var choice = fieldValue(poSelect);
                     var outside = 0;
@@ -918,7 +918,7 @@
                         note.classList.toggle('text-warning-emphasis', !line);
                         note.textContent = line
                             ? 'Ordered ' + figureText(line.ordered) + ', received ' + figureText(line.received) + ', left ' + figureText(line.remaining)
-                            : 'Not on ' + poNo + (mayNoPo ? ': received as No PO' : '');
+                            : 'Not on ' + poNo + (mayNoPo ? ': received as Independent' : '');
                         if (poLines && item && !line) { outside++; }
                     });
 
@@ -1206,8 +1206,8 @@
                 }
                 if (blank(header.challanNo)) { problems.push({ line: null, field: 'challan_no', message: 'Enter the Challan / Invoice No.', short: 'Required' }); }
                 if (blank(header.supplier)) { problems.push({ line: null, field: 'supplier', message: 'Select the supplier.', short: 'Required' }); }
-                if (header.poRequired && blank(header.po)) { problems.push({ line: null, field: 'po', message: 'Select the PO, or choose No PO.', short: 'Required' }); }
-                if (header.reasonNeeded && blank(header.noPoReason)) { problems.push({ line: null, field: 'no_po_reason', message: 'Enter the reason for receiving without a PO.', short: 'Required' }); }
+                if (header.poRequired && blank(header.po)) { problems.push({ line: null, field: 'po', message: 'Select the PO, or choose Independent.', short: 'Required' }); }
+                if (header.reasonNeeded && blank(header.noPoReason)) { problems.push({ line: null, field: 'no_po_reason', message: 'Enter the reason for the Independent receiving.', short: 'Required' }); }
 
                 var seen = {};
 
