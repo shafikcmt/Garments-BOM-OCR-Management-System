@@ -18,7 +18,7 @@
     // highlight itself when one of its pages is showing.
     $isAdminStore = request()->routeIs('production_items.*') || request()->routeIs('store.material.bulk-issues.*')
         || request()->routeIs('store.reports.*')
-        || request()->routeIs('store.stock.*');
+        || request()->routeIs('store.stock.*') || request()->routeIs('store.purchase-progress.*');
     $isSupplyBooking = request()->routeIs('supply_chain.bookings.*') || request()->routeIs('supply_chain.destinations.*') || request()->routeIs('supply_chain.format_profiles.*');
     // Every PRA screen is a tab of one page, so every role gets one menu entry for them.
     $praEntry = \App\Support\PraTabs::menuEntry(auth()->user());
@@ -278,6 +278,7 @@
                             <a href="{{ route('store.stock.purchases.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.purchases.*') ? 'is-active' : '' }}">Receiving</a>
                             <a href="{{ route('store.stock.issues.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.issues.*') ? 'is-active' : '' }}">Issues</a>
                             <a href="{{ route('store.stock.ledger') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.ledger*') ? 'is-active' : '' }}">Stock Report</a>
+                            <a href="{{ route('store.purchase-progress.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.purchase-progress.*') ? 'is-active' : '' }}">Requisition to PO Report</a>
                             <a href="{{ route('store.stock.items.index') }}" class="sidebar-sub-link {{ request()->routeIs('store.stock.items.*') ? 'is-active' : '' }}">Items</a>
                             {{-- Purchase Setup and Issue Setup are one screen now.
                                  Their old routes redirect here, so both spellings
@@ -603,6 +604,13 @@
                         </a>
                     </li>
                     @endif
+                    @if(\App\Services\PurchaseProgress::canOpen($storeUser))
+                    <li class="sidebar-item">
+                        <a href="{{ route('store.purchase-progress.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.purchase-progress.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-signpost-split" aria-hidden="true"></i></span><span class="sidebar-link-text">Requisition to PO Report</span></span>
+                        </a>
+                    </li>
+                    @endif
                     @if($seeItems)
                     <li class="sidebar-item">
                         <a href="{{ route('store.stock.items.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.stock.items.*') ? 'is-active' : '' }}">
@@ -848,6 +856,11 @@
                     <li class="sidebar-item">
                         <a href="{{ route('store.reports.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.reports.*') ? 'is-active' : '' }}">
                             <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i></span><span class="sidebar-link-text">Store Reports</span></span>
+                        </a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="{{ route('store.purchase-progress.index') }}" class="sidebar-nav-link {{ request()->routeIs('store.purchase-progress.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main"><span class="sidebar-icon"><i class="bi bi-signpost-split" aria-hidden="true"></i></span><span class="sidebar-link-text">Requisition to PO Report</span></span>
                         </a>
                     </li>
                 </ul>

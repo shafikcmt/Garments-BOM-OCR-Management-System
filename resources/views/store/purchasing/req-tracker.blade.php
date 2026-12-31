@@ -7,7 +7,7 @@
     $money = fn ($n) => number_format((float) $n, 2);
     $raw = fn ($n) => $n === null || $n === '' ? '' : rtrim(rtrim(number_format((float) $n, 4, '.', ''), '0'), '.');
     $dmy = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->dmy() : '';
-    $tone = ['Received' => 'success', 'Partly Received' => 'info', 'PO Issued' => 'primary', 'In CS' => 'secondary', 'Requested' => 'light', 'Pending' => 'light', 'Hold' => 'warning', 'Suspended' => 'danger'];
+    $tone = ['Received' => 'success', 'Partly Received' => 'info', 'PO Issued' => 'primary', 'Part Ordered' => 'warning', 'In CS' => 'secondary', 'Requested' => 'light', 'Pending' => 'light', 'Hold' => 'warning', 'Suspended' => 'danger'];
 @endphp
 <style>
     .rq-table { font-size: 12px; white-space: nowrap; }
@@ -104,7 +104,7 @@
                     <tr>
                         <th>Req. Date</th><th>Req. No</th><th>CS No</th><th>PO No</th><th>GRN</th><th>Requested By</th><th>Item Name</th><th>Unit</th><th>Specification</th>
                         <th>Department</th><th>Category</th><th>Req. Qty</th><th>Unit Price</th><th>Required Amount</th><th>Challan / Bill No</th><th>Supplier</th>
-                        <th>Received Qty</th><th>Status</th><th>Completion Date</th><th>Days Given</th><th>Days Elapsed</th>
+                        <th>PO Qty</th><th>PO Pending Qty</th><th>Received Qty</th><th>Status</th><th>Completion Date</th><th>Days Given</th><th>Days Elapsed</th>
                         <th>Amount Paid</th><th>Last Paid On</th><th>Payment Type</th><th>Amount Adjusted</th><th>Action</th>
                     </tr>
                 </thead>
@@ -127,6 +127,8 @@
                         <td class="num" data-copy="{{ $raw($r['req_amount']) }}">{{ $money($r['req_amount']) }}</td>
                         <td>{{ $r['challan'] }}</td>
                         <td>{{ $r['supplier'] }}</td>
+                        <td class="num" data-copy="{{ $raw($r['po_qty']) }}">{{ $raw($r['po_qty']) }}</td>
+                        <td class="num" data-copy="{{ $raw($r['po_pending']) }}"><span class="fw-semibold text-danger">{{ $raw($r['po_pending']) }}</span></td>
                         <td class="num" data-copy="{{ $raw($r['recv_qty']) }}">{{ $raw($r['recv_qty']) }}</td>
                         <td data-copy="{{ $r['status'] }}"><span class="badge text-bg-{{ $tone[$r['status']] ?? 'light' }} border">{{ $r['status'] }}</span>@if($r['hold_note'])<div class="small text-muted text-wrap">{{ $r['hold_note'] }}</div>@endif</td>
                         <td>{{ $dmy($r['completion']) }}</td>
@@ -139,7 +141,7 @@
                         <td><a href="{{ route('store.purchasing.tracker.payments', $r['key']) }}" class="btn btn-outline-primary btn-sm py-0"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>{{ $canEdit ? 'Payments' : 'View' }}</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="26" class="text-center text-muted py-4">No requisition lines match.</td></tr>
+                    <tr><td colspan="28" class="text-center text-muted py-4">No requisition lines match.</td></tr>
                 @endforelse
                 </tbody>
             </table>

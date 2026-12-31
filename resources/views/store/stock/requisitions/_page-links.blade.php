@@ -18,6 +18,7 @@
         'approvals' => ! ($tabs ?? true) ? [route('store.stock.requisitions.my-approvals'), 'bi-inbox', 'Requisition Approvals'] : null,
         'report' => $storeDesk ? [route('store.stock.requisitions.report', $monthQuery ?? []), 'bi-calendar3', 'Monthly Report'] : null,
         'category' => $R::canViewCategorySummary($linkUser) ? [route('store.stock.requisitions.category-summary', $monthQuery ?? []), 'bi-pie-chart', 'Category Summary'] : null,
+        'progress' => $storeDesk ? [route('store.purchase-progress.index', $monthQuery ?? []), 'bi-signpost-split', 'Requisition to PO Report'] : null,
         'window' => $storeDesk && \App\Http\Controllers\Store\RequisitionWindowController::canManage($linkUser)
             ? [route('store.stock.requisitions.window.edit'), 'bi-calendar-check', 'Monthly Window'] : null,
         'final' => $storeDesk ? [route('store.stock.requisitions.index', ['level' => 'final']), 'bi-files', 'Final Requisitions'] : null,
