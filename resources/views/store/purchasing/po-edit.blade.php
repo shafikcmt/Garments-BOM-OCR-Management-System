@@ -22,6 +22,8 @@
         $splitLines = fn ($text) => array_values(array_filter(preg_split('/\r\n|\r|\n/', (string) $text), fn ($l) => trim($l) !== ''));
         $deliveryLines = old('delivery_lines', $splitLines($order->delivery_terms)) ?: [''];
         $remarkLines = old('remark_lines', $splitLines($order->remarks)) ?: [''];
+        // An item can leave the PO only while it is a draft, and never the last one.
+        $canRemove = ! $amending && $order->items->count() > 1;
         $fmt = fn ($n, $d = 4) => rtrim(rtrim(number_format((float) $n, $d), '0'), '.') ?: '0';
     @endphp
     <style>
@@ -73,12 +75,14 @@
                                 <thead>
                                     <tr>
                                         <th style="min-width:200px;">Item</th>
+                                        @if($approved)<th class="text-end" style="width:120px;">Approved on CS</th>@endif
                                         <th class="text-end" style="width:90px;">Received</th>
                                         <th style="width:120px;">Qty</th>
                                         <th style="width:120px;">Rate</th>
                                         <th style="width:110px;">Due on</th>
                                         <th style="min-width:160px;">Remarks</th>
                                         <th class="text-end" style="width:110px;">Amount</th>
+                                        @if($canRemove)<th class="text-end" style="width:140px;">Action</th>@endif
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -86,6 +90,14 @@
                                         @php($max = $maxQty[$line->id] ?? null)
                                         <tr data-po-line data-name="{{ mb_strtolower($line->item_name) }}">
                                             <td class="fw-semibold">{{ $line->item_name }}<div class="small text-muted fw-normal">{{ $line->uom }}</div></td>
+                                            @if($approved)
+                                                @php($ok = $approved[$line->id] ?? null)
+                                                <td class="text-end text-nowrap" @if($ok) data-cs-room="{{ $ok['room'] }}" @endif>
+                                                    @if($ok){{ $fmt($ok['qty']) }}@if($ok['rate'] !== null) <span class="text-muted">@ {{ $fmt($ok['rate']) }}</span>@endif
+                                                        <div class="small" data-cs-note hidden></div>
+                                                    @else—@endif
+                                                </td>
+                                            @endif
                                             <td class="text-end">{{ $fmt($received[$line->id] ?? 0) }}</td>
                                             <td><input type="number" step="any" min="{{ $fmt($received[$line->id] ?? 0) }}" name="lines[{{ $line->id }}][qty]" class="form-control form-control-sm text-end" data-po-qty
                                                        value="{{ old('lines.'.$line->id.'.qty', $fmt($line->qty)) }}" aria-label="Quantity"
@@ -98,11 +110,18 @@
                                             <td><input type="text" maxlength="500" name="lines[{{ $line->id }}][remarks]" class="form-control form-control-sm"
                                                        value="{{ old('lines.'.$line->id.'.remarks', $line->remarks) }}" aria-label="Remarks"></td>
                                             <td class="text-end" data-po-amount>{{ $fmt($line->amount, 2) }}</td>
+                                            @if($canRemove)
+                                                <td class="text-end text-nowrap">
+                                                    <input type="hidden" name="lines[{{ $line->id }}][remove]" value="{{ old('lines.'.$line->id.'.remove') ? 1 : 0 }}" data-po-remove>
+                                                    <button type="button" class="btn btn-sm btn-outline-danger" data-po-remove-btn><i class="bi bi-trash me-1" aria-hidden="true"></i><span>Remove Item</span></button>
+                                                    <div class="small text-danger" data-po-remove-note hidden>Removed when you save</div>
+                                                </td>
+                                            @endif
                                         </tr>
                                     @endforeach
                                 </tbody>
                                 <tfoot>
-                                    <tr><th colspan="6" class="text-end">Total</th><th class="text-end" id="poEditTotal">{{ $fmt($order->total_amount, 2) }}</th></tr>
+                                    <tr><th colspan="{{ $approved ? 7 : 6 }}" class="text-end">Total</th><th class="text-end" id="poEditTotal">{{ $fmt($order->total_amount, 2) }}</th>@if($canRemove)<th></th>@endif</tr>
                                 </tfoot>
                             </table>
                         </div>
@@ -237,13 +256,44 @@
         var sum = 0;
         document.querySelectorAll('[data-po-qty]').forEach(function (q) {
             var tr = q.closest('tr'), r = tr.querySelector('[data-po-rate]');
-            var a = (parseFloat(q.value) || 0) * (parseFloat(r.value) || 0);
+            var gone = tr.querySelector('[data-po-remove]');
+            var a = gone && gone.value === '1' ? 0 : (parseFloat(q.value) || 0) * (parseFloat(r.value) || 0);
             tr.querySelector('[data-po-amount]').textContent = a.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
             sum += a;
+            // Against the approved statement: what goes back to pending, or what is more than approved.
+            var cs = tr.querySelector('[data-cs-room]');
+            if (cs) {
+                var note = cs.querySelector('[data-cs-note]');
+                var diff = Math.round((parseFloat(cs.dataset.csRoom) - (gone && gone.value === '1' ? 0 : (parseFloat(q.value) || 0))) * 10000) / 10000;
+                note.hidden = diff === 0;
+                note.className = 'small ' + (diff < 0 ? 'text-danger' : 'text-muted');
+                note.textContent = diff < 0 ? -diff + ' more than approved' : diff + ' pending';
+            }
         });
         if (total) total.textContent = sum.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
     }
     document.querySelectorAll('[data-po-qty],[data-po-rate]').forEach(function (i) { i.addEventListener('input', recalc); });
+
+    // Remove Item marks the row; Save takes it off the PO. Undo puts it back before saving.
+    document.querySelectorAll('[data-po-remove-btn]').forEach(function (btn) {
+        var tr = btn.closest('tr'), flag = tr.querySelector('[data-po-remove]');
+        function paint() {
+            var gone = flag.value === '1';
+            tr.classList.toggle('table-danger', gone);
+            tr.querySelectorAll('input:not([type=hidden])').forEach(function (i) { i.readOnly = gone; });
+            btn.querySelector('span').textContent = gone ? 'Undo' : 'Remove Item';
+            btn.querySelector('i').className = 'bi me-1 ' + (gone ? 'bi-arrow-counterclockwise' : 'bi-trash');
+            tr.querySelector('[data-po-remove-note]').hidden = !gone;
+        }
+        btn.addEventListener('click', function () {
+            flag.value = flag.value === '1' ? '0' : '1';
+            flag.dispatchEvent(new Event('change', { bubbles: true }));
+            paint();
+            recalc();
+        });
+        paint();
+    });
+    recalc();
 
     // A quantity above what the requisition still needs: say so under the box.
     function overReq(q) {

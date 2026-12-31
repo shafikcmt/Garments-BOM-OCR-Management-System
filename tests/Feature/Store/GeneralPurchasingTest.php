@@ -912,7 +912,7 @@ it('makes the purchase orders one supplier at a time, or all together', function
     expect($plan)->toHaveCount(2)->and($plan->firstWhere('supplier.id', $kt->id)['items'])->toBe(2)->and($plan->firstWhere('supplier.id', $banani->id)['items'])->toBe(1);
 
     $this->actingAs($maker)->get(route('store.purchasing.cs.show', $cs))->assertOk()
-        ->assertSee('Purchase orders by supplier')->assertSee('Preview PO for KT Corporation')->assertSee('Preview All Purchase Orders (2)');
+        ->assertSee('Purchase orders by supplier')->assertSee('Select items of KT Corporation')->assertSee('Items to order');
 
     // One supplier now.
     $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs), ['supplier' => $kt->id])->assertSessionHasNoErrors();
@@ -923,7 +923,7 @@ it('makes the purchase orders one supplier at a time, or all together', function
     $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs), ['supplier' => $kt->id])->assertSessionHasErrors('cs');
     $this->post(route('store.purchasing.po.store', $cs), ['supplier' => 999999])->assertSessionHasErrors('cs');
     $page = $this->get(route('store.purchasing.cs.show', $cs))->assertOk();
-    $page->assertSee('All ordered')->assertSee('Preview PO for Banani Trading House')->assertDontSee('Preview All Purchase Orders');
+    $page->assertSee('All ordered')->assertSee('Select items of Banani Trading House')->assertDontSee('Select items of KT Corporation');
 
     $this->post(route('store.purchasing.po.store', $cs))->assertSessionHasNoErrors();      // "all" now makes the remaining one
     expect(GsPurchaseOrder::count())->toBe(2)->and(GsPurchaseOrder::where('supplier_name', 'Banani Trading House')->count())->toBe(1);
@@ -1447,4 +1447,80 @@ it('orders more than the requisition on a PO edit only when Allow more than the 
     $this->actingAs($maker)->put(route('store.purchasing.po.update', $po), $payload + ['allow_over' => '1'])
         ->assertSessionHasNoErrors();
     expect((float) $line->fresh()->qty)->toBe((float) $over);
+});
+
+it('orders only the selected items, keeps the balance of a part-ordered line, and stops when all is ordered', function () {
+    $cs = gpApprovedCs();   // 30 and 20, both from KT Corporation
+    [$a, $b] = $cs->items->sortBy('sort_order')->values()->all();
+    $maker = gpUser();
+    $store = route('store.purchasing.po.store', $cs);
+    $show = route('store.purchasing.cs.show', $cs);
+
+    // Nothing selected is refused, never read as "order everything".
+    $this->actingAs($maker)->from($show)->post(route('store.purchasing.po.preview', $cs), ['selected_only' => 1])->assertSessionHasErrors('cs');
+    $this->post($store, ['selected_only' => 1])->assertRedirect($show)->assertSessionHasErrors('cs');
+    expect(GsPurchaseOrder::count())->toBe(0);
+
+    // Preview 10 of the 30, then generate exactly that. The back link keeps the ticks.
+    $pick = ['selected_only' => 1, 'basis' => 'chosen', 'qty' => [$a->id => '10']];
+    $preview = $this->post(route('store.purchasing.po.preview', $cs), $pick)->assertOk()->assertSee($a->item_name)->assertDontSee($b->item_name);
+    expect($this->get($show.'?pick=1')->assertOk()->viewData('picked'))->toBe([$a->id => '10']);
+    $pick['stamp'] = $preview->viewData('carry')['stamp'];
+    $this->post($store, $pick)->assertSessionHasNoErrors();
+
+    $po = GsPurchaseOrder::with('items')->sole();
+    expect($po->items)->toHaveCount(1)->and((float) $po->items[0]->qty)->toBe(10.0)->and((float) $po->total_amount)->toBe(850.0);
+
+    // A second press of Generate does not order the balance.
+    $this->post($store, $pick)->assertRedirect($show)->assertSessionHasErrors('cs');
+    expect(GsPurchaseOrder::count())->toBe(1);
+
+    $service = app(\App\Services\PurchaseOrderService::class);
+    $left = $service->pendingLines($cs->fresh(), 'chosen')->pluck('remaining_qty', 'id')->all();
+    expect($left)->toBe([$a->id => 20.0, $b->id => 20.0])->and($service->progress($cs->fresh())['done'])->toBe(0);
+    $this->get($show)->assertOk()->assertSee('0 of 2 items ordered')->assertSee($po->po_no);
+
+    // Not more than the balance; the balance itself is fine, on a second PO.
+    $this->post($store, ['selected_only' => 1, 'qty' => [$a->id => '21']])->assertSessionHasErrors('cs');
+    $this->post($store, ['selected_only' => 1, 'qty' => [$a->id => '20']])->assertSessionHasNoErrors();
+    expect($service->progress($cs->fresh())['done'])->toBe(1);
+
+    $this->post($store, ['selected_only' => 1, 'qty' => [$b->id => '20']])->assertSessionHasNoErrors();
+    $this->get($show)->assertOk()->assertSee('2 of 2 items ordered')->assertDontSee('Preview Purchase Order');
+
+    // Cancelling the first PO gives back only its 10.
+    $service->cancel($po, 'Not needed');
+    expect($service->pendingLines($cs->fresh(), 'chosen')->pluck('remaining_qty', 'id')->all())->toBe([$a->id => 10.0]);
+});
+
+it('removes an item from a draft PO and gives it back to the statement, but not the last item nor after check', function () {
+    $cs = gpApprovedCs();
+    $maker = gpUser();
+    $this->actingAs($maker)->post(route('store.purchasing.po.store', $cs));
+    $po = GsPurchaseOrder::with('items')->sole();
+    [$one, $two] = $po->items->all();
+    $row = fn ($l, $remove) => ['qty' => (string) (float) $l->qty, 'rate' => (string) (float) $l->rate, 'remove' => $remove];
+    $url = route('store.purchasing.po.update', $po);
+
+    $this->get(route('store.purchasing.po.edit', $po))->assertOk()->assertSee('Remove Item');
+    $this->put($url, ['po_date' => '2026-10-25', 'lines' => [$one->id => $row($one, 1), $two->id => $row($two, 1)]])->assertSessionHasErrors('lines');
+    expect($po->items()->count())->toBe(2);
+
+    $this->put($url, ['po_date' => '2026-10-25', 'lines' => [$one->id => $row($one, 1), $two->id => $row($two, 0)]])->assertSessionHasNoErrors();
+    $po->refresh()->load('items');
+    expect($po->items->pluck('id')->all())->toBe([$two->id])->and((float) $po->total_amount)->toBe((float) $two->amount)
+        ->and(app(\App\Services\PurchaseOrderService::class)->pendingLines($cs->fresh(), 'chosen')->pluck('id')->all())->toBe([$one->gs_cs_item_id]);
+
+    // Reducing the other line leaves its balance pending; the statement itself is untouched.
+    $was = (float) $two->qty;
+    $this->put($url, ['po_date' => '2026-10-25', 'lines' => [$two->id => ['qty' => (string) ($was - 5), 'rate' => (string) (float) $two->rate]]])->assertSessionHasNoErrors();
+    $service = app(\App\Services\PurchaseOrderService::class);
+    expect($service->pendingLines($cs->fresh(), 'chosen')->firstWhere('id', $two->gs_cs_item_id)->remaining_qty)->toBe(5.0)
+        ->and($service->approvedByLine($po->fresh('items'))[$two->id])->toBe(['qty' => $was, 'rate' => (float) $two->rate, 'room' => $was])
+        ->and($cs->fresh()->status)->toBe('approved');
+    $this->get(route('store.purchasing.po.edit', $po))->assertOk()->assertSee('Approved on CS')->assertDontSee('Pending items from');
+
+    $po->forceFill(['status' => GsPurchaseOrder::STATUS_CHECKED])->save();
+    $this->put($url, ['po_date' => '2026-10-25', 'amend_reason' => 'Try', 'lines' => [$two->id => $row($two, 1)]])->assertSessionHasErrors('lines');
+    $this->get(route('store.purchasing.po.edit', $po))->assertOk()->assertDontSee('[remove]"', false);
 });

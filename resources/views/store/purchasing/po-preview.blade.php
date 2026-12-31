@@ -39,10 +39,12 @@
                 <form method="POST" action="{{ route('store.purchasing.po.store', $cs) }}">@csrf
                     @if(! empty($carry['supplier']))<input type="hidden" name="supplier" value="{{ $carry['supplier'] }}">@endif
                     <input type="hidden" name="basis" value="{{ $carry['basis'] }}">
+                    <input type="hidden" name="selected_only" value="{{ $carry['selected_only'] ? 1 : 0 }}">
+                    <input type="hidden" name="stamp" value="{{ $carry['stamp'] }}">
                     @foreach($carry['qty'] as $itemId => $qty)<input type="hidden" name="qty[{{ $itemId }}]" value="{{ $qty }}">@endforeach
                     <button class="btn btn-success"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Generate {{ $orders->count() > 1 ? 'these ' . $orders->count() . ' Purchase Orders' : 'Purchase Order' }}</button>
                 </form>
-                <a href="{{ route('store.purchasing.cs.show', $cs) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to change quantities</a>
+                <a href="{{ route('store.purchasing.cs.show', ['cs' => $cs, 'pick' => 1]) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to change items</a>
             </div>
         </div>
     </div>
