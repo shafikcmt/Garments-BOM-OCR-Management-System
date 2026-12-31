@@ -59,14 +59,6 @@
                                 <input type="search" id="poRowSearch" class="form-control form-control-sm" placeholder="Type part of an item name">
                             </div>
                             <div class="col-auto small text-muted pb-1" id="poRowCount" aria-live="polite"></div>
-                            @if(collect($maxQty)->filter(fn ($m) => $m !== null)->isNotEmpty())
-                                <div class="col-auto ms-auto pb-1">
-                                    <div class="form-check mb-0">
-                                        <input class="form-check-input" type="checkbox" name="allow_over" value="1" id="allowOver" @checked(old('allow_over'))>
-                                        <label class="form-check-label small" for="allowOver">Allow more than the requisition</label>
-                                    </div>
-                                </div>
-                            @endif
                         </div>
                         <div class="table-responsive pe-scroll">
                             <table class="table align-middle table-sm mb-0" id="poEditTable">
@@ -90,7 +82,7 @@
                                             <td><input type="number" step="any" min="{{ $fmt($received[$line->id] ?? 0) }}" name="lines[{{ $line->id }}][qty]" class="form-control form-control-sm text-end" data-po-qty
                                                        value="{{ old('lines.'.$line->id.'.qty', $fmt($line->qty)) }}" aria-label="Quantity"
                                                        @if($max !== null) title="Requisition needs {{ $fmt($max) }}" @endif>
-                                                @if($max !== null)<div class="small text-warning-emphasis text-end mt-1 text-nowrap" data-req-max="{{ $max }}" hidden>Requisition: {{ $fmt($max) }}</div>@endif</td>
+                                                @if($max !== null)<div class="small text-warning-emphasis text-end mt-1 text-nowrap" data-req-max="{{ $max }}" hidden>More than requisition ({{ $fmt($max) }})</div>@endif</td>
                                             <td><input type="number" step="any" min="0" name="lines[{{ $line->id }}][rate]" class="form-control form-control-sm text-end" data-po-rate
                                                        value="{{ old('lines.'.$line->id.'.rate', $fmt($line->rate)) }}" aria-label="Rate"></td>
                                             <td><input type="text" maxlength="60" name="lines[{{ $line->id }}][due_on]" class="form-control form-control-sm"
