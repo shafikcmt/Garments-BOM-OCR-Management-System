@@ -97,22 +97,33 @@ class ProductionOverviewService
             }
         }
 
-        // The same figures for each PM: their lines this month, and on the last day.
+        // The same figures for each PM and for each Head: their lines this month, and on the last day.
         $responsibles = ProductionResponsible::ordered();
         $pmOf = fn (int $line) => $responsibles->first(fn ($x) => $x->covers($line))?->pm_name;
-        $people = [];
-        foreach ($responsibles as $x) {
-            $g = $ld->filter(fn ($r) => $x->covers($r['line']))->values();
+        $team = function (Collection $rows) use ($ld, $days, $machine, $upTo): ?array {
+            $mine = fn ($r) => $rows->contains(fn ($x) => $x->covers($r['line']));
+            $g = $ld->filter($mine)->values();
             if ($g->isEmpty()) {
-                continue;
+                return null;
             }
             $last = $g->where('date', $upTo);
             $lastPlan = (int) $last->sum('plan');
-            $people[] = $this->metrics($g, $days) + [
-                'pm' => $x->pm_name, 'head' => $x->head_name, 'range' => $x->range(),
-                'eff' => $machine['has_data'] ? $this->machines->efficiency($machine['line_days']->filter(fn ($r) => $r['output'] > 0 && $x->covers($r['line']))) : null,
+
+            return $this->metrics($g, $days) + [
+                'range' => ProductionResponsible::rangeOf($rows), 'eff' => $machine['has_data'] ? $this->machines->efficiency($machine['line_days']->where('output', '>', 0)->filter($mine)) : null,
                 'last_plan' => $lastPlan, 'last_output' => (int) $last->sum('output'), 'last_pct' => $lastPlan > 0 ? round($last->sum('output') / $lastPlan * 100, 1) : null,
             ];
+        };
+        $people = $heads = [];
+        foreach ($responsibles as $x) {
+            if ($t = $team(collect([$x]))) {
+                $people[] = $t + ['pm' => $x->pm_name, 'head' => $x->head_name];
+            }
+        }
+        foreach (ProductionResponsible::byHead($responsibles) as $rows) {
+            if ($t = $team($rows)) {
+                $heads[] = $t + ['head' => trim($rows->first()->head_name), 'pms' => $rows->pluck('pm_name')->unique()->values()->all()];
+            }
         }
 
         $stages = [];
@@ -163,7 +174,7 @@ class ProductionOverviewService
 
         $d = array_merge($base, [
             'has_data' => true, 'range_label' => $this->range($start, $to), 'mtd_label' => 'Month to Date: '.$this->range($start, $to).' '.$to->format('Y'), 'up_to_label' => $to->format('D, j M Y'), 'sentence' => $sentence,
-            'sewing' => $sew, 'floors' => $floors, 'people' => $people, 'stages' => $stages, 'ship' => $ship, 'dhu' => $dhu, 'daily' => $rep['daily'], 'lines' => $rep['lines']->map(fn ($l) => $l + ['pm' => $pmOf($l['line'])]),
+            'sewing' => $sew, 'floors' => $floors, 'people' => $people, 'heads' => $heads, 'stages' => $stages, 'ship' => $ship, 'dhu' => $dhu, 'daily' => $rep['daily'], 'lines' => $rep['lines']->map(fn ($l) => $l + ['pm' => $pmOf($l['line'])]),
             'machine' => $machine, 'last_day' => $lastDay,
             'attention' => $this->attention($rep, $ship, $dhu, $machine, $to),
             'sources' => [
@@ -426,17 +437,17 @@ class ProductionOverviewService
     }
 
     /**
-     * The management cards, ready to show: the same six tiles, six smaller cards, PM cards and floor rows on the
+     * The management cards, ready to show: the same six tiles, six smaller cards, PM and Head cards and floor rows on the
      * Overview page and in the daily mail, so both always say the same thing.
      * Tone: success / warning / danger / secondary (no data).
      *
      * @param  array<string, mixed>  $d  output of build()
-     * @return array{tiles: list<array<string, mixed>>, stats: list<array<string, mixed>>, floors: list<array<string, mixed>>, people: list<array<string, mixed>>}
+     * @return array{tiles: list<array<string, mixed>>, stats: list<array<string, mixed>>, floors: list<array<string, mixed>>, people: list<array<string, mixed>>, heads: list<array<string, mixed>>}
      */
     public function cards(array $d): array
     {
         if (! ($d['has_data'] ?? false)) {
-            return ['tiles' => [], 'stats' => [], 'floors' => [], 'people' => []];
+            return ['tiles' => [], 'stats' => [], 'floors' => [], 'people' => [], 'heads' => []];
         }
 
         $sew = $d['sewing'];
@@ -502,15 +513,18 @@ class ProductionOverviewService
                 'reason' => $mf && $mf['reason'] ? $mf['reason']['name'].' ('.$mf['reason']['count'].')' : null];
         }
 
-        $people = [];
-        foreach ($d['people'] as $x) {
+        // PM and Head cards look the same: name, role, one line under the name, and the figures.
+        $person = function (array $x, string $name, string $role, string $sub) use ($n) {
             [$status, $tone] = self::status($x['pct']);
-            $people[] = ['pm' => $x['pm'], 'head' => $x['head'], 'range' => $x['range'], 'plan' => $n($x['plan']), 'output' => $n($x['output']), 'var' => $this->signed($x['var']), 'var_tone' => $x['var'] < 0 ? 'neg' : 'pos',
-                'pct' => $this->pct($x['pct']), 'bar' => min(100, (float) ($x['pct'] ?? 0)), 'status' => $status, 'tone' => $tone, 'eff' => $this->pct($x['eff']), 'zero' => $x['zero'],
-                'last' => $n($x['last_output']).' of '.$n($x['last_plan']), 'last_pct' => $this->pct($x['last_pct']), 'last_tone' => self::status($x['last_pct'])[1]];
-        }
 
-        return ['tiles' => $tiles, 'stats' => $stats, 'floors' => $floors, 'people' => $people];
+            return ['name' => $name, 'role' => $role, 'sub' => $sub, 'range' => $x['range'], 'plan' => $n($x['plan']), 'output' => $n($x['output']), 'var' => $this->signed($x['var']), 'var_tone' => $x['var'] < 0 ? 'neg' : 'pos',
+                'pct' => $this->pct($x['pct']), 'bar' => min(100, (float) ($x['pct'] ?? 0)), 'status' => $status, 'tone' => $tone, 'eff' => $this->pct($x['eff']), 'zero' => $x['zero'],
+                'last_pct' => $this->pct($x['last_pct']), 'last_tone' => self::status($x['last_pct'])[1]];
+        };
+        $people = array_map(fn ($x) => $person($x, $x['pm'], 'PM', $x['head'] ? 'Head: '.$x['head'] : ''), $d['people']);
+        $heads = array_map(fn ($x) => $person($x, $x['head'], 'Head', 'PM: '.implode(', ', $x['pms'])), $d['heads']);
+
+        return ['tiles' => $tiles, 'stats' => $stats, 'floors' => $floors, 'people' => $people, 'heads' => $heads];
     }
 
     private function range(Carbon $a, Carbon $b): string

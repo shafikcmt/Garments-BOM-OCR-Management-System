@@ -84,14 +84,15 @@
             @endforeach
         </div>
 
-        {{-- Who is responsible: the result of the lines of each PM --}}
-        @if($c['people'])
-            <div class="mx-hd mb-2 px-1"><h2>Responsible Persons</h2><span class="mx-sub">{{ $d['range_label'] }}, output vs plan</span></div>
-            <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-3">
-                @foreach($c['people'] as $x)
-                    <div class="col"><div class="mx-card mx-tone {{ $x['tone'] }}">
-                        <div class="mx-person"><span class="mx-av" aria-hidden="true">{{ mb_strtoupper(mb_substr($x['pm'], 0, 1)) }}</span>
-                            <div class="flex-grow-1"><b>{{ $x['pm'] }}</b> <span class="mx-sub">PM</span><div class="mx-sub">@if($x['head'])Head: {{ $x['head'] }}@else&nbsp;@endif</div></div><span class="mx-chip">{{ $x['range'] }}</span></div>
+        {{-- Who is responsible: the result of the lines of each PM, then of each Head --}}
+        @foreach(['Responsible Persons' => [$c['people'], 4], 'Head-wise Summary' => [$c['heads'], min(4, max(2, count($c['heads'])))]] as $title => [$cards, $perRow])
+            @continue(! $cards)
+            <div class="mx-hd mb-2 px-1"><h2>{{ $title }}</h2><span class="mx-sub">{{ $d['range_label'] }}, output vs plan</span></div>
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-{{ $perRow }} g-3 mb-3">
+                @foreach($cards as $x)
+                    <div class="col"><div class="mx-card mx-tone {{ $x['tone'] }} {{ $x['role'] === 'Head' ? 'mx-head' : '' }}">
+                        <div class="mx-person"><span class="mx-av" aria-hidden="true">{{ mb_strtoupper(mb_substr($x['name'], 0, 1)) }}</span>
+                            <div class="flex-grow-1"><b>{{ $x['name'] }}</b> <span class="mx-sub">{{ $x['role'] }}</span><div class="mx-sub">@if($x['sub']){{ $x['sub'] }}@else&nbsp;@endif</div></div><span class="mx-chip">{{ $x['range'] }}</span></div>
                         <div class="mx-kv"><div class="mx-v">{{ $x['pct'] }}</div><span class="mx-pill">{{ $x['status'] }}</span></div>
                         <div class="mx-track"><i style="width:{{ $x['bar'] }}%;background:var(--c)"></i></div>
                         <div class="mx-kv small mt-2"><span class="mx-sub">{{ $x['output'] }} of {{ $x['plan'] }}</span><span class="mx-{{ $x['var_tone'] }}">{{ $x['var'] }}</span></div>
@@ -99,7 +100,7 @@
                     </div></div>
                 @endforeach
             </div>
-        @endif
+        @endforeach
 
         <div class="row g-3 mb-3">
             <div class="col-xl-7"><div class="mx-card">

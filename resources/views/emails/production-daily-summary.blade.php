@@ -94,19 +94,20 @@
 </tr></table>
 </td></tr>
 
-{{-- Who is responsible: the result of the lines of each PM, two cards in a row --}}
-@if(count($cards['people']))
-<tr><td style="padding:16px 26px 0;"><div style="{{ $h }}">Responsible Persons ({{ $o['range_label'] }})</div>
+{{-- Who is responsible: the result of the lines of each PM, then of each Head, two cards in a row --}}
+@foreach(['Responsible Persons' => $cards['people'], 'Head-wise Summary' => $cards['heads']] as $title => $persons)
+@continue(! $persons)
+<tr><td style="padding:16px 26px 0;"><div style="{{ $h }}">{{ $title }} ({{ $o['range_label'] }})</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-@foreach(array_chunk($cards['people'], 2) as $row)
+@foreach(array_chunk($persons, 2) as $row)
 <tr>
     @foreach($row as $i => $x)
-        @php [$c1, $c2, $c3] = $tc($x['tone']); @endphp
+        @php [$c1, $c2, $c3] = $tc($x['tone']); $isHead = $x['role'] === 'Head'; @endphp
         <td width="50%" valign="top" style="padding:{{ $i ? '0 0 10px 5px' : '0 5px 10px 0' }};">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e8f4;border-left:4px solid {{ $c1 }};border-radius:8px;border-collapse:separate;"><tr><td style="padding:10px 12px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{{ $isHead ? '#f5f8ff' : '#ffffff' }};border:1px solid {{ $isHead ? '#d5e0f5' : '#e3e8f4' }};border-left:4px solid {{ $c1 }};border-radius:8px;border-collapse:separate;"><tr><td style="padding:10px 12px;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-                    <td width="42" valign="middle"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="34" height="34" align="center" valign="middle" style="width:34px;height:34px;background:#0f1b4d;border-radius:17px;color:#ffffff;font-size:15px;font-weight:bold;">{{ mb_strtoupper(mb_substr($x['pm'], 0, 1)) }}</td></tr></table></td>
-                    <td valign="middle"><div style="font-size:15px;font-weight:bold;color:#0f1b4d;">{{ $x['pm'] }} <span style="font-size:11px;font-weight:normal;color:#5d6a89;">PM</span></div>@if($x['head'])<div style="font-size:12px;color:#5d6a89;">Head: {{ $x['head'] }}</div>@endif</td>
+                    <td width="42" valign="middle"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="34" height="34" align="center" valign="middle" style="width:34px;height:34px;background:{{ $isHead ? '#1f5fa8' : '#0f1b4d' }};border-radius:17px;color:#ffffff;font-size:15px;font-weight:bold;">{{ mb_strtoupper(mb_substr($x['name'], 0, 1)) }}</td></tr></table></td>
+                    <td valign="middle"><div style="font-size:15px;font-weight:bold;color:#0f1b4d;">{{ $x['name'] }} <span style="font-size:11px;font-weight:normal;color:#5d6a89;">{{ $x['role'] }}</span></div>@if($x['sub'])<div style="font-size:12px;color:#5d6a89;">{{ $x['sub'] }}</div>@endif</td>
                     <td align="right" valign="middle" style="white-space:nowrap;"><span style="font-size:11px;font-weight:bold;color:#1f4fa3;background:#eaf0fb;padding:3px 8px;border-radius:6px;">{{ $x['range'] }}</span></td>
                 </tr></table>
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;"><tr>
@@ -122,7 +123,7 @@
 </tr>
 @endforeach
 </table></td></tr>
-@endif
+@endforeach
 
 <tr><td style="padding:16px 26px 4px;"><div style="{{ $h }}">Daily Sewing Output, pcs</div><div style="{{ $say }}">{{ $says['output'] }}</div>
 {!! $columns(collect($o['daily'])->map(fn ($r) => [(int) substr($r['date'], 8), $r['output'], $tc(\App\Services\ProductionOverviewService::status($r['pct'])[1])[0]]), (float) collect($o['daily'])->max('output')) !!}

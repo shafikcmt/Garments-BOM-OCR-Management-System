@@ -77,6 +77,9 @@ class ProductionReportWorkbook implements WithMultipleSheets
         foreach ($has ? $o['people'] : [] as $x) {
             $summary[] = [$x['range'].' achieved %: PM '.$x['pm'].($x['head'] ? ', Head '.$x['head'] : ''), $x['pct']];
         }
+        foreach ($has ? $o['heads'] : [] as $x) {
+            $summary[] = [$x['range'].' achieved %: Head '.$x['head'], $x['pct']];
+        }
         $machine = $has ? $o['machine'] : ['has_data' => false];
         if ($machine['has_data']) {
             array_push($summary, ['Zero-output line-days', $machine['kpi']['zero']], ['Estimated loss (pcs)', $machine['kpi']['loss']]);

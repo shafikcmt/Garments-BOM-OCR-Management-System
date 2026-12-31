@@ -648,8 +648,8 @@ it('shows each PM with the result of their lines on the overview, in the mail, t
     $d = $svc->build('2026-12', '2026-12-01');
     $people = $svc->cards($d)['people'];
     // Yousuf and Md Ali have no line in the DPR, so they have no card.
-    expect(array_column($people, 'pm'))->toBe(['Mamun', 'Sujon'])
-        ->and($people[0]['pct'])->toBe('90%')->and($people[0]['status'])->toBe('Watch')->and($people[1]['head'])->toBe('Jahangir')
+    expect(array_column($people, 'name'))->toBe(['Mamun', 'Sujon'])
+        ->and($people[0]['pct'])->toBe('90%')->and($people[0]['status'])->toBe('Watch')->and($people[1]['sub'])->toBe('Head: Jahangir')
         ->and($d['last_day']->pluck('pm', 'line')->all())->toBe([1 => 'Mamun', 7 => 'Mamun', 18 => 'Sujon']);
 
     $this->actingAs(prodUser(['production_reports.view']))->get(route('production_reports.index', ['month' => '2026-12']))->assertOk()->assertSee('Responsible Persons')->assertSee('Head: Jahangir');
@@ -666,7 +666,34 @@ it('shows each PM with the result of their lines on the overview, in the mail, t
         ->and($book->getSheetByName('Lines Month')->getCell('K4')->getValue())->toBe('PM')->and($book->getSheetByName('Lines Month')->getCell('K5')->getValue())->toBe('Mamun')
         ->and($book->getSheetByName('Lines Today')->getCell('G7')->getValue())->toBe('Sujon');
 
-    // With an empty list the section is left out.
+    // With an empty list both sections are left out.
     \App\Models\ProductionResponsible::query()->delete();
-    expect((new \App\Mail\ProductionDailySummaryMail(app(\App\Services\ProductionDailySummary::class)->build('2026-12-01')))->render())->not->toContain('Responsible Persons');
+    expect((new \App\Mail\ProductionDailySummaryMail(app(\App\Services\ProductionDailySummary::class)->build('2026-12-01')))->render())->not->toContain('Responsible Persons')->not->toContain('Head-wise Summary');
+});
+
+it('adds the lines of all PMs under one Head together in the Head-wise summary', function () {
+    foreach ([[1, 1000, 800], [8, 500, 500], [17, 500, 600], [18, 400, 200]] as [$line, $plan, $out]) {
+        ProductionDprEntry::create(['report_date' => '2026-12-01', 'line_no' => $line, 'style' => 'A', 'plan_qty' => $plan, 'output_qty' => $out, 'source' => 'upload', 'status' => 'approved']);
+    }
+    $svc = app(\App\Services\ProductionOverviewService::class);
+    $heads = fn () => collect($svc->cards($svc->build('2026-12', '2026-12-01'))['heads'])->map(fn ($h) => [$h['name'], $h['range'], $h['sub'], $h['output'].' of '.$h['plan'], $h['pct']])->all();
+    $jahangir = ['Jahangir', 'Lines 18–24', 'PM: Sujon', '200 of 400', '50%'];
+
+    expect($heads())->toBe([['Liton', 'Lines 1–17', 'PM: Mamun, Yousuf, Md Ali', '1,900 of 2,000', '95%'], $jahangir]);
+
+    $this->actingAs(prodUser(['production_reports.view']))->get(route('production_reports.index', ['month' => '2026-12']))->assertOk()->assertSee('Head-wise Summary')->assertSee('PM: Mamun, Yousuf, Md Ali');
+    $mail = new \App\Mail\ProductionDailySummaryMail(app(\App\Services\ProductionDailySummary::class)->build('2026-12-01'));
+    $path = tempnam(sys_get_temp_dir(), 'rep').'.xlsx';
+    file_put_contents($path, $mail->excel());
+    expect($mail->render())->toContain('Head-wise Summary')->toContain('Lines 1–17')
+        ->and(view('emails.production-report-pdf', ['s' => $mail->s])->render())->toContain('Lines 1–17')
+        ->and(collect(\PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getSheet(0)->toArray())->flatten()->filter()->implode(' | '))->toContain('Lines 1–17');
+
+    // Another spelling of the same Head is the same person; a row without a Head is in no Head card.
+    \App\Models\ProductionResponsible::where('pm_name', 'Md Ali')->update(['head_name' => 'liton ']);
+    \App\Models\ProductionResponsible::where('pm_name', 'Yousuf')->update(['head_name' => null]);
+    expect($heads())->toBe([['Liton', 'Lines 1–7, 12–17', 'PM: Mamun, Md Ali', '1,400 of 1,500', '93.3%'], $jahangir]);
+
+    $five = array_map(fn ($i) => ['from_line' => $i, 'to_line' => $i, 'pm_name' => 'P'.$i, 'head_name' => 'H'.$i], range(1, 5));
+    $this->actingAs(prodUser(['production_reports.mail.manage']))->post(route('production_reports.mail.responsibles'), ['people' => $five])->assertSessionHasErrorsIn('people', ['people']);
 });

@@ -101,7 +101,8 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
             $this->heading('Whole Factory, Month to Date ('.$o['range_label'].')');
             $this->tiles($this->s['cards']['tiles']);
             $this->stats($this->s['cards']['stats']);
-            $this->people($this->s['cards']['people']);
+            $this->persons($this->s['cards']['people'], 4);
+            $this->persons($this->s['cards']['heads'], max(2, min(4, count($this->s['cards']['heads']))));
         }
         $this->today();
         if ($has) {
@@ -199,34 +200,35 @@ class ProductionDashboardSheet implements WithCharts, WithEvents, WithTitle
         $this->space(8);
     }
 
-    /** One card for each PM, four in a row: name and lines, Head, percentage of plan, bar, and three small figures. */
-    private function people(array $people): void
+    /** One card for each PM or Head: name and lines, who belongs to them, percentage of plan, bar, and three small figures. */
+    private function persons(array $persons, int $perRow): void
     {
+        $span = intdiv(self::BLOCKS, $perRow);
         $day = Carbon::parse($this->s['date'])->format('j M');
-        foreach (array_chunk($people, 4) as $group) {
+        foreach (array_chunk($persons, $perRow) as $group) {
             $r = $this->row;
             foreach ($group as $i => $x) {
-                $b = $i * 3 + 1;
+                $b = $i * $span + 1;
                 [$strong, $dark, $light] = self::TONES[$x['tone']];
-                $this->box($b, 3, $r, $r + 4, 'FFFFFF', self::LINE, self::NAVY);
+                $this->box($b, $span, $r, $r + 4, $x['role'] === 'Head' ? 'F5F8FF' : 'FFFFFF', self::LINE, $x['role'] === 'Head' ? '1F5FA8' : self::NAVY);
                 $name = new RichText;
-                $this->run($name, $x['pm'], self::NAVY, 13, true);
-                $this->run($name, '  PM', self::MUTED, 9);
-                $this->text($b, 2, $name, [], $r);
-                $this->text($b + 2, 1, $x['range'], ['size' => 9, 'bold' => true, 'color' => ['rgb' => '1F4FA3']], $r, Alignment::HORIZONTAL_RIGHT);
-                $this->text($b, 3, $x['head'] ? 'Head: '.$x['head'] : '', ['size' => 9, 'color' => ['rgb' => self::MUTED]], $r + 1);
+                $this->run($name, $x['name'], self::NAVY, 13, true);
+                $this->run($name, '  '.$x['role'], self::MUTED, 9);
+                $this->text($b, $span - 1, $name, [], $r);
+                $this->text($b + $span - 1, 1, $x['range'], ['size' => 9, 'bold' => true, 'color' => ['rgb' => '1F4FA3']], $r, Alignment::HORIZONTAL_RIGHT);
+                $this->text($b, $span, $x['sub'], ['size' => 9, 'color' => ['rgb' => self::MUTED]], $r + 1);
                 $v = new RichText;
                 $this->run($v, $x['pct'], $dark, 15, true);
                 $this->run($v, '   '.$x['output'].' of '.$x['plan'], self::MUTED, 9);
-                $this->text($b, 2, $v, [], $r + 2);
-                $this->badge($b + 2, $r + 2, $x['status'], $dark, $light);
-                $this->text($b, 3, $this->bar((float) $x['bar'], $strong, 50), [], $r + 3);
+                $this->text($b, $span - 1, $v, [], $r + 2);
+                $this->badge($b + $span - 1, $r + 2, $x['status'], $dark, $light);
+                $this->text($b, $span, $this->bar((float) $x['bar'], $strong, (int) round($span * 16.7)), [], $r + 3);
                 $facts = new RichText;
                 foreach (['Efficiency ' => [$x['eff'], self::NAVY], '   Zero days ' => [(string) $x['zero'], self::NAVY], '   '.$day.' ' => [$x['last_pct'], self::TONES[$x['last_tone']][1]]] as $label => [$value, $color]) {
                     $this->run($facts, $label, self::MUTED, 9);
                     $this->run($facts, $value, $color, 9, true);
                 }
-                $this->text($b, 3, $facts, [], $r + 4);
+                $this->text($b, $span, $facts, [], $r + 4);
             }
             $this->heights([22, 15, 24, 12, 19]);
             $this->space(8);
