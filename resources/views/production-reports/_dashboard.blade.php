@@ -17,6 +17,7 @@
     .mx-v-sm { font-size:20px; min-height:30px; display:flex; align-items:center; }
     .mx-neg { color:#b42318; font-weight:600; } .mx-pos { color:#0b6b4a; font-weight:600; }
     .mx-person { display:flex; align-items:center; gap:10px; margin-bottom:10px; font-size:14px; line-height:1.3; } .mx-person b { font-size:16px; color:#0f1b4d; } .mx-av { flex:none; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; background:#0f1b4d; color:#fff; font-weight:700; font-size:17px; } .mx-chip { font-size:12.5px; font-weight:700; padding:3px 9px; border-radius:8px; background:#eaf0fb; color:#1f4fa3; white-space:nowrap; }
+    .mx-card.mx-head { background:#f5f8ff; border-color:#d5e0f5; } .mx-head .mx-av { background:#1f5fa8; } .mx-head .mx-track { background:#dde6f5; }
     .mx-facts { display:flex; justify-content:space-between; gap:8px; margin-top:10px; padding-top:9px; border-top:1px solid #eef1f7; font-size:12.5px; color:#5d6a89; } .mx-facts b { display:block; font-size:15px; color:#0f1b4d; } .mx-facts b.mx-tone { color:var(--t); }
     .mx-bl { margin-top:8px; font-size:13px; line-height:1.3; } .mx-bl b { font-size:18px; color:#0f1b4d; } .mx-bl.second b { font-size:16px; }
     .mx-track { position:relative; height:8px; border-radius:9px; background:#e8edf7; margin-top:5px; } .mx-track i { display:block; height:100%; border-radius:9px; } .mx-track u { position:absolute; top:-3px; bottom:-3px; width:2px; background:#0f1b4d; } .mx-track.lg { height:12px; margin:6px 0; }

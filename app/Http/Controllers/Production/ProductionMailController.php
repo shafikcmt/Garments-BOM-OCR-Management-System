@@ -162,6 +162,10 @@ class ProductionMailController extends Controller
             }
         }
 
+        if (ProductionResponsible::byHead(collect($rows)->map(fn ($r) => new ProductionResponsible($r)))->count() > ProductionResponsible::MAX_HEADS) {
+            throw ValidationException::withMessages(['people' => 'The report has room for up to '.ProductionResponsible::MAX_HEADS.' different Heads.'])->errorBag('people');
+        }
+
         DB::transaction(function () use ($rows) {
             ProductionResponsible::query()->delete();
             foreach ($rows as $r) {

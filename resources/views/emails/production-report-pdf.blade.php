@@ -88,20 +88,28 @@
         @endforeach
     </tr></table>
 
-    @php $peopleRows = array_chunk($cards['people'], 4); $plotH = [340, 285, 185][count($peopleRows)]; @endphp
-    @foreach($peopleRows as $peopleRow)
+    {{-- PM cards four in a row, then the Head cards: one or two Heads get wide, lower cards, three or four look like the PM cards --}}
+    @php
+        $wide = count($cards['heads']) <= 2;
+        $personRows = array_merge(array_chunk($cards['people'], 4), array_chunk($cards['heads'], $wide ? 2 : 4));
+        $plotH = max(76, min(340, 385 - 100 * count(array_chunk($cards['people'], 4)) - ($cards['heads'] ? ($wide ? 70 : 100) : 0)));
+        $dayShort = \Carbon\Carbon::parse($s['date'])->format('j M');
+    @endphp
+    @foreach($personRows as $personRow)
+        @php $big = $wide && $personRow[0]['role'] === 'Head'; $perRow = $big ? 2 : 4; $w = $big ? '49.5%' : '24.1%'; @endphp
         <table class="row"><tr>
-            @foreach($peopleRow as $x)
+            @foreach($personRow as $x)
+                @php $facts = 'Efficiency <b>'.e($x['eff']).'</b> · Zero days <b>'.$x['zero'].'</b> · '.$dayShort.' <b style="color:'.$ink[$x['last_tone']].'">'.e($x['last_pct']).'</b>'; @endphp
                 @unless($loop->first)<td class="gap"></td>@endunless
-                <td width="24.1%"><div class="card" style="height:80px;padding:8px 11px">
-                    <table><tr><td><b style="font-size:13px">{{ $short($x['pm'], 14) }}</b> <span class="sub">PM</span></td><td class="r"><span class="pill" style="color:#1f4fa3;background:#eaf0fb;white-space:nowrap">{{ $x['range'] }}</span></td></tr></table>
-                    <div class="sub">@if($x['head'])Head: {{ $short($x['head'], 24) }}@else&nbsp;@endif</div>
-                    <table style="margin-top:2px"><tr><td><span class="v" style="font-size:15px;color:{{ $ink[$x['tone']] }}">{{ $x['pct'] }}</span> <span class="sub">{{ $x['output'] }} of {{ $x['plan'] }}</span></td><td class="r" style="vertical-align:middle">{!! $pill($x['status'], $x['tone']) !!}</td></tr></table>
+                <td width="{{ $w }}"><div class="card" style="height:{{ $big ? 48 : 80 }}px;padding:8px 11px;{{ $x['role'] === 'Head' ? 'background:#f5f8ff;border-color:#d5e0f5' : '' }}">
+                    <table><tr><td><b style="font-size:13px">{{ $short($x['name'], $big ? 24 : 14) }}</b> <span class="sub">{{ $x['role'] }}@if($big) &nbsp;·&nbsp; {{ $short($x['sub'], 48) }}@endif</span></td><td class="r"><span class="pill" style="color:#1f4fa3;background:#e3ecfb;white-space:nowrap">{{ $x['range'] }}</span></td></tr></table>
+                    @unless($big)<div class="sub">@if($x['sub']){{ $short($x['sub'], 30) }}@else&nbsp;@endif</div>@endunless
+                    <table style="margin-top:2px"><tr><td><span class="v" style="font-size:15px;color:{{ $ink[$x['tone']] }}">{{ $x['pct'] }}</span> <span class="sub">{{ $x['output'] }} of {{ $x['plan'] }}</span></td>@if($big)<td class="r sub" style="vertical-align:middle;font-size:10px;white-space:nowrap">{!! $facts !!}</td>@endif<td class="r" @if($big) width="70" @endif style="vertical-align:middle">{!! $pill($x['status'], $x['tone']) !!}</td></tr></table>
                     {!! $bar($x['bar'], $color[$x['tone']], 5) !!}
-                    <div class="sub" style="font-size:9.5px;white-space:nowrap">Efficiency <b>{{ $x['eff'] }}</b> · Zero days <b>{{ $x['zero'] }}</b> · {{ \Carbon\Carbon::parse($s['date'])->format('j M') }} <b style="color:{{ $ink[$x['last_tone']] }}">{{ $x['last_pct'] }}</b></div>
+                    @unless($big)<div class="sub" style="font-size:9.5px;white-space:nowrap">{!! $facts !!}</div>@endunless
                 </div></td>
             @endforeach
-            @for($i = count($peopleRow); $i < 4; $i++)<td class="gap"></td><td width="24.1%"></td>@endfor
+            @for($i = count($personRow); $i < $perRow; $i++)<td class="gap"></td><td width="{{ $w }}"></td>@endfor
         </tr></table>
     @endforeach
 
