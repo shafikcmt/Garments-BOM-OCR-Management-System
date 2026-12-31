@@ -624,6 +624,23 @@ Route::prefix('store/material-stock')
     });
 
 /*
+ * Requisition to PO Report — the Store's read-only report. Who may open it is
+ * PurchaseProgress::canOpen(), checked in the controller and by the menus.
+ */
+Route::prefix('store/purchase-progress')
+    ->middleware(['auth'])
+    ->name('store.purchase-progress.')
+    ->controller(\App\Http\Controllers\Store\PurchaseProgressController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/pdf', 'pdf')->name('pdf');
+        Route::get('/excel', 'excel')->name('excel');
+        Route::get('/{requisition}', 'show')->whereNumber('requisition')->name('show');
+        Route::get('/{requisition}/pdf', 'showPdf')->whereNumber('requisition')->name('show.pdf');
+        Route::get('/{requisition}/excel', 'showExcel')->whereNumber('requisition')->name('show.excel');
+    });
+
+/*
  * General Stock purchasing — To Purchase queue, Comparative Statement (CS) and
  * Internal PO. For the Supply Chain General desk.
  *

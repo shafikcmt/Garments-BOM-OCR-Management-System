@@ -1660,7 +1660,9 @@ The system refuses a PO from another supplier and more than the PO still expects
 
 **What fills in by itself.** Requisition date and number, requester, department, item, unit, specification, category, quantity and amount, then the **CS No**, **PO No**, supplier, **GRN**, challan and received quantity as the line moves on. Nothing is typed twice. Draft and cancelled requisitions are not shown.
 
-**Status.** *Requested*, *In CS*, *PO Issued*, *Partly Received*, *Received*. **Days Given** is the days from the requisition to the last receiving; **Days Elapsed** keeps counting until the line is received and then stops.
+**PO Qty** is what is on purchase orders (cancelled ones left out). **PO Pending Qty** (red) is what is approved to buy but not on a purchase order yet, for example an item left out of a PO or ordered in part.
+
+**Status.** *Requested*, *In CS*, *Part Ordered* (some of the quantity is still to order), *PO Issued*, *Partly Received*, *Received* (everything to buy is ordered and has arrived). **Days Given** is the days from the requisition to the last receiving; **Days Elapsed** keeps counting until the line is received and then stops.
 
 **Payments (Supply Chain General and Admin).**
 1. On the line, press **Payments**.
@@ -1674,6 +1676,29 @@ The system refuses a PO from another supplier and more than the PO still expects
 **Summary Dashboard.** The **Summary Dashboard** button opens the figures the Excel dashboard gave: required and paid amount, completion rate, average days to complete, order status, payment type, category-wise and department-wise spending, monthly trend, top 10 suppliers, high value lines (over 50,000) and the **ABC analysis** (class A is the items that make the first 70% of the money paid, B the next 20%, C the last 10%). Filter it by month, department or category. The page now shows charts: a doughnut for order status and for payment type, bars comparing required and paid amount for the top 8 categories and departments, a monthly column chart, and a ranked list of the top suppliers. Press **Show table** (or **Show all ... in a table**) under a chart to see every figure as a table. The Watch list on the right lists what needs attention (pending lines, high value lines and so on).
 
 **First time only: bring in the old workbook (Admin or Supply Chain General).** Press **Import old workbook**, choose the Requisition Tracker .xlsx and press **Import**. The sheet "Entry" is read. Department and payment names are tidied (for example "Maintanance" becomes "Maintenance", "BFTN" becomes "BEFTN"). A line with a Purchase Qty is taken as paid at Purchase Qty x Unit price, in its Procure Type. Importing again replaces the earlier import, so lines are never doubled; payments typed on imported lines are lost, so import once at the start.
+
+### 5.6 Requisition to PO Report (Store)
+
+**What it is.** One report that shows, for every requisition, how many items were requested, approved on a Comparative Statement (CS), put on a purchase order (PO) and received, and what is still pending. Nothing is typed: it reads the requisition, CS, PO and receiving. It shows quantities only, no prices.
+
+**Open it:** left menu, **General Stock, Requisition to PO Report**. Store users, Admin and Management can open it. (The purchasing team uses the **Requisition Tracker**, 5.5.)
+
+**The cards on top** count items: to buy, CS approved, on PO, received, **pending PO** and **pending goods**. Press a card to list only those; press it again to clear.
+
+**The list.** **By Requisition** gives one line per requisition. **By Item** gives one line per item with its quantities. Filter by **Month**, **Department** and **Show**, or search a requisition, CS, PO, item or supplier (several words separated by a comma find any of them).
+
+**What the figures mean:**
+- **To Buy:** the To Be Procured quantity of an approved requisition. A requisition still in approval shows a dash.
+- **CS Approved:** the quantity on approved CSs.
+- **On PO / PO Made:** the quantity on purchase orders. A draft PO counts; a cancelled PO does not.
+- **Pending PO:** To Buy less PO Made. An item left out of a PO, or ordered in part, stays here until the rest is ordered.
+- **Pending Goods:** ordered but not received yet.
+
+A department's Monthly requisition is counted after the Store merges it into a Final Requisition. Requisitions from before the system are not in this report.
+
+**One requisition's full history.** Press **History**. The page lists every item with its CS and PO numbers, and below it everything that happened with date, time and person: submitted, approved, CS made / checked / approved, PO made / authorised / changed / cancelled, and goods received.
+
+**Open PDF** and **Download Excel** give the list as filtered (Excel has one row per item), or one requisition when pressed on its History page.
 
 ---
 

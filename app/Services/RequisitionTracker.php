@@ -105,6 +105,9 @@ class RequisitionTracker
             $recv = $po->flatMap(fn ($l) => $received->get($l->id, collect()));
             $poQty = (float) $po->sum(fn ($l) => (float) $l->qty);
             $recvQty = (float) $recv->sum(fn ($r) => (float) $r->qty);
+            // Same rule as the Store's Requisition to PO Report: what is approved to buy less what live POs hold.
+            $approved = in_array($req?->status, [PurchaseRequisition::STATUS_APPROVED, PurchaseRequisition::STATUS_PURCHASE_ACTION_TAKEN], true);
+            $poPending = $approved ? round(max(0.0, (float) $item->to_be_procured_qty - $poQty), 4) : 0.0;
             $hold = $holds->get($item->id);
             $reqQty = (float) $item->qty_requested;
             $rate = $po->isNotEmpty() && $poQty > 0 ? (float) $po->sum(fn ($l) => (float) $l->amount) / $poQty : (float) $item->rate_appx;
@@ -112,8 +115,9 @@ class RequisitionTracker
 
             $status = match (true) {
                 $hold !== null => $hold->status,
-                $poQty > 0 && $recvQty >= $poQty => 'Received',
+                $poQty > 0 && $recvQty >= $poQty && $poPending <= 0 => 'Received',
                 $recvQty > 0 => 'Partly Received',
+                $po->isNotEmpty() && $poPending > 0 => 'Part Ordered',
                 $po->isNotEmpty() => 'PO Issued',
                 $cs->has($item->id) => 'In CS',
                 default => 'Requested',
@@ -142,6 +146,7 @@ class RequisitionTracker
                 'grn' => $recv->pluck('rv_no')->filter()->unique()->sort(SORT_NATURAL)->implode(', '),
                 'supplier' => $po->map(fn ($l) => $l->order?->supplier_name)->filter()->unique()->implode(', '),
                 'po_qty' => $poQty ?: null,
+                'po_pending' => $poPending ?: null,
                 'recv_qty' => $recvQty ?: null,
                 'completion' => $status === 'Received' && $lastRcv ? Carbon::parse($lastRcv)->toDateString() : null,
                 'status' => $status,
@@ -184,6 +189,7 @@ class RequisitionTracker
                 'grn' => null,
                 'supplier' => $l->supplier_name,
                 'po_qty' => null,
+                'po_pending' => null,
                 'recv_qty' => $l->purchase_qty,
                 'completion' => $l->completion_date?->toDateString(),
                 'status' => $status,

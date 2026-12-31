@@ -59,15 +59,15 @@ class RequisitionTrackerController extends Controller
         $rows = $this->tracker->filter($this->tracker->rows(), array_filter($request->only(self::FILTERS)));
 
         $headings = ['Requisition Date', 'Requisition No', 'CS No', 'PO No', 'GRN', 'Requested By', 'Item Name', 'Unit', 'Specification', 'Department', 'Category',
-            'Req. Qty', 'Unit Price', 'Required Amount', 'Challan / Bill No', 'Supplier', 'Received Qty', 'Status', 'Completion Date', 'Days Given', 'Days Elapsed',
+            'Req. Qty', 'Unit Price', 'Required Amount', 'Challan / Bill No', 'Supplier', 'PO Qty', 'PO Pending Qty', 'Received Qty', 'Status', 'Completion Date', 'Days Given', 'Days Elapsed',
             'Amount Paid', 'Last Paid On', 'Payment Type', 'Amount Adjusted'];
 
         $body = $rows->map(fn (array $r) => [$r['date'], $r['req_no'], $r['cs_no'], $r['po_no'], $r['grn'], $r['requested_by'], $r['item'], $r['unit'], $r['spec'],
-            $r['department'], $r['category'], $r['req_qty'], $r['unit_price'], $r['req_amount'], $r['challan'], $r['supplier'], $r['recv_qty'], $r['status'],
+            $r['department'], $r['category'], $r['req_qty'], $r['unit_price'], $r['req_amount'], $r['challan'], $r['supplier'], $r['po_qty'], $r['po_pending'], $r['recv_qty'], $r['status'],
             $r['completion'], $r['days_given'], $r['days_elapsed'], $r['paid'] ?: null, $r['last_paid_on'], $r['pay_types'], $r['adjusted'] ?: null])->all();
 
         return TableXlsx::download('Requisition-Tracker-'.now()->format('Y-m-d').'.xlsx', 'Requisition Tracker', $headings, $body,
-            [11 => '#,##0.####', 12 => '#,##0.00', 13 => '#,##0.00', 16 => '#,##0.####', 21 => '#,##0.00', 24 => '#,##0.00']);
+            [11 => '#,##0.####', 12 => '#,##0.00', 13 => '#,##0.00', 16 => '#,##0.####', 17 => '#,##0.####', 18 => '#,##0.####', 23 => '#,##0.00', 26 => '#,##0.00']);
     }
 
     public function dashboard(Request $request)
