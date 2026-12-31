@@ -51,7 +51,7 @@
                 'state' => in_array($st, ['checked', 'approved'], true) ? 'done' : ($st === 'submitted' ? 'current' : 'todo'), 'wait' => 'Waiting now'],
             ['label' => 'Approved', 'who' => $cs->approvedBy?->name, 'at' => $cs->approved_at,
                 'state' => $st === 'approved' ? 'done' : ($st === 'checked' ? 'current' : 'todo'), 'wait' => 'Waiting now'],
-            ['label' => 'Purchase order', 'who' => $livePoCount ? $livePoCount.' PO'.($livePoCount === 1 ? '' : 's').' made' : null, 'at' => null,
+            ['label' => 'Purchase order', 'who' => $livePoCount ? $livePoCount.' PO'.($livePoCount === 1 ? '' : 's').' made · '.$progress['done'].' of '.$progress['total'].' items ordered' : null, 'at' => null,
                 'state' => $st !== 'approved' ? 'todo' : ($livePoCount && $poPlan->where('items', '>', 0)->isEmpty() ? 'done' : 'current'), 'wait' => 'To be made'],
         ];
         $chosenTotal = $comparison['chosen_total'] ?? 0;
@@ -127,11 +127,12 @@
             </form>
         @endif
 
-        @if(in_array('make_po', $allowed, true))
-            @php($toOrder = $poPlan->where('items', '>', 0)->count())
-            <form method="POST" action="{{ route('store.purchasing.po.preview', $cs) }}" data-po-form>@csrf
+        @if(in_array('make_po', $allowed, true) && $pendingLines->isNotEmpty())
+            {{-- Orders only the items ticked in the list below. --}}
+            <form method="POST" action="{{ route('store.purchasing.po.preview', $cs) }}" id="csPoForm">@csrf
                 <input type="hidden" name="basis" value="{{ $basis }}">
-                <button class="btn btn-success"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>{{ $toOrder > 1 ? 'Preview All Purchase Orders (' . $toOrder . ')' : 'Preview Purchase Order' }}</button>
+                <input type="hidden" name="selected_only" value="1">
+                <button class="btn btn-success"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Preview Purchase Order<span id="csPickCount"></span></button>
             </form>
         @endif
 
@@ -184,42 +185,65 @@
         <div class="alert alert-warning py-2 small">{{ $unpricedLines->count() }} item(s) have no usable price and cannot be ordered: {{ $unpricedLines->pluck('item_name')->take(4)->implode(', ') }}{{ $unpricedLines->count() > 4 ? '…' : '' }}</div>
     @endif
 
-    {{-- QUANTITY TO ORDER. The approved quantities are the start; change a line here before the
-         purchase orders are made. 0 leaves a line out (it stays to be ordered later). The rate is
-         the approved one and cannot be changed. The numbers travel with whichever "Make PO"
-         button is pressed (see the script at the end). --}}
-    @if(in_array('make_po', $allowed, true) && ($pendingLines ?? collect())->isNotEmpty())
-        <div class="card gx-stock-card mb-3">
+    {{-- ITEMS TO ORDER. Tick the lines for this PO and change a quantity if needed. What is not
+         ticked, and the balance of a reduced line, stays here for a later PO. An unticked line's
+         quantity box is disabled, so the browser does not send it. The rate is the approved one. --}}
+    @if(in_array('make_po', $allowed, true) && $pendingLines->isNotEmpty())
+        @php($num = fn ($n) => rtrim(rtrim(number_format((float) $n, 4, '.', ''), '0'), '.'))
+        @php($lineSuppliers = $cs->suppliers->whereIn('id', $pendingLines->pluck('order_supplier_id')->unique()))
+        <div class="card gx-stock-card mb-3" id="csPickCard">
             <div class="gx-stock-card-body">
-                <div class="po-card-title"><i class="bi bi-123 text-primary" aria-hidden="true"></i>Quantity to order<span class="po-count">Enter 0 to leave a line out</span></div>
+                <div class="po-card-title"><i class="bi bi-list-check text-primary" aria-hidden="true"></i>Items to order<span class="po-count">Select the items for this purchase order</span></div>
+                <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+                    @if($lineSuppliers->count() > 1)
+                        <div>
+                            <label class="form-label small mb-1" for="csPickSupplier">Supplier</label>
+                            <select id="csPickSupplier" class="form-select form-select-sm" style="min-width:200px;">
+                                <option value="">All suppliers</option>
+                                @foreach($lineSuppliers as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach
+                            </select>
+                        </div>
+                    @endif
+                    <div>
+                        <label class="form-label small mb-1" for="csPickSearch">Find an item</label>
+                        <input type="search" id="csPickSearch" class="form-control form-control-sm" placeholder="Type part of an item name">
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="csPickAll"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Select All</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="csPickNone"><i class="bi bi-square me-1" aria-hidden="true"></i>Clear Selection</button>
+                    <div class="small text-muted ms-auto pb-1" id="csPickInfo" aria-live="polite"></div>
+                </div>
                 <div class="table-responsive">
                     <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
-                        <thead><tr><th>Item</th><th>Supplier</th><th class="text-end">Approved qty</th><th class="text-end">Rate</th><th class="text-end" style="width:140px;">Order qty</th><th class="text-end">Amount</th></tr></thead>
+                        <thead><tr><th style="width:70px;">Select</th><th>Item</th><th>Supplier</th><th class="text-end">Approved qty</th><th class="text-end">Already ordered</th><th class="text-end">Rate</th><th class="text-end" style="width:140px;">Order qty</th><th class="text-end">Amount</th></tr></thead>
                         <tbody>
                         @foreach($pendingLines as $line)
                             @php($rate = (float) $line->order_rate)
-                            @php($qtyShown = rtrim(rtrim(number_format((float) $line->qty, 4, '.', ''), '0'), '.'))
-                            <tr>
-                                <td>{{ $line->item_name }} <span class="text-muted small">{{ $line->uom }}</span></td>
-                                <td class="small">{{ $cs->suppliers->firstWhere('id', $line->order_supplier_id)?->name }}@if((int) $line->selected_supplier_id !== (int) $line->order_supplier_id && $line->selected_supplier_id) <span class="text-muted">(CS chose {{ $cs->suppliers->firstWhere('id', $line->selected_supplier_id)?->name }})</span>@endif</td>
-                                <td class="text-end">{{ $qtyShown }}</td>
+                            @php($on = array_key_exists($line->id, $picked))
+                            @php($done = $progress['lines']->get($line->id))
+                            <tr data-pick-row data-supplier="{{ $line->order_supplier_id }}" data-name="{{ mb_strtolower($line->item_name) }}">
+                                <td><input type="checkbox" class="form-check-input" id="pick{{ $line->id }}" data-pick autocomplete="off" @checked($on)></td>
+                                <td><label for="pick{{ $line->id }}" class="mb-0" style="cursor:pointer;">{{ $line->item_name }}</label> <span class="text-muted small">{{ $line->uom }}</span></td>
+                                <td class="small">{{ $cs->suppliers->firstWhere('id', $line->order_supplier_id)?->name }}</td>
+                                <td class="text-end">{{ $num($line->qty) }}</td>
+                                <td class="text-end">@if($done){{ $num($done['ordered']) }}<div class="small text-muted">{{ $done['orders']->pluck('po_no')->implode(', ') }}</div>@else<span class="text-muted">—</span>@endif</td>
                                 <td class="text-end">{{ number_format($rate, 2) }}</td>
                                 <td class="text-end">
-                                    <input type="number" step="any" min="0" class="form-control form-control-sm text-end" value="{{ $qtyShown }}"
-                                           data-order-qty="{{ $line->id }}" data-rate="{{ $rate }}" data-approved="{{ (float) $line->qty }}" aria-label="Quantity to order for {{ $line->item_name }}">
+                                    <input type="number" step="any" min="0" form="csPoForm" name="qty[{{ $line->id }}]" autocomplete="off" class="form-control form-control-sm text-end" value="{{ $on ? $picked[$line->id] : $num($line->remaining_qty) }}"
+                                           data-order-qty data-rate="{{ $rate }}" data-left="{{ (float) $line->remaining_qty }}" @disabled(! $on) aria-label="Quantity to order for {{ $line->item_name }}">
+                                    <div class="small text-muted" data-stays hidden></div>
                                 </td>
-                                <td class="text-end" data-line-amount>{{ number_format((float) $line->qty * $rate, 2) }}</td>
+                                <td class="text-end" data-line-amount></td>
                             </tr>
                         @endforeach
                         </tbody>
-                        <tfoot><tr><th colspan="5" class="text-end">Total to order</th><th class="text-end" id="orderQtyTotal"></th></tr></tfoot>
+                        <tfoot><tr><th colspan="7" class="text-end">Total of selected items</th><th class="text-end" id="orderQtyTotal"></th></tr></tfoot>
                     </table>
                 </div>
             </div>
         </div>
     @endif
 
-    {{-- Order by supplier: one PO per chosen supplier, made together or one supplier at a time. --}}
+    {{-- Order by supplier: one PO per chosen supplier; the button ticks that supplier's items above. --}}
     @if($poPlan->count() > 1)
         <div class="card gx-stock-card mb-3">
             <div class="gx-stock-card-body">
@@ -236,11 +260,7 @@
                                 <td>{{ $row['orders'] ? implode(', ', $row['orders']) : '—' }}</td>
                                 <td class="text-end">
                                     @if(in_array('make_po', $allowed, true) && $row['items'] > 0)
-                                        <form method="POST" action="{{ route('store.purchasing.po.preview', $cs) }}" class="d-inline" data-po-form>@csrf
-                                            <input type="hidden" name="basis" value="{{ $basis }}">
-                                            <input type="hidden" name="supplier" value="{{ $row['supplier']->id }}">
-                                            <button class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Preview PO for {{ $row['supplier']->name }}</button>
-                                        </form>
+                                        <button type="button" class="btn btn-outline-success btn-sm" data-pick-supplier="{{ $row['supplier']->id }}"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Select items of {{ $row['supplier']->name }}</button>
                                     @elseif($row['items'] === 0)
                                         <span class="text-muted small">All ordered</span>
                                     @endif
@@ -325,6 +345,34 @@
         </div>
     @endif
 
+    {{-- Which purchase order each ordered item is on. --}}
+    @if($progress['lines']->isNotEmpty())
+        <?php $num = fn ($n) => rtrim(rtrim(number_format((float) $n, 4, '.', ''), '0'), '.') ?: '0'; ?>
+        <div class="card gx-stock-card mb-3">
+            <div class="gx-stock-card-body">
+                <details>
+                    <summary class="fw-semibold" style="cursor:pointer;">Items ordered: {{ $progress['done'] }} of {{ $progress['total'] }}</summary>
+                    <div class="table-responsive mt-2">
+                        <table class="table gx-table table-sm align-middle mb-0" style="min-width:0">
+                            <thead><tr><th>Item</th><th class="text-end">Approved qty</th><th class="text-end">Ordered</th><th class="text-end">Left to order</th><th>PO No.</th></tr></thead>
+                            <tbody>
+                            @foreach($progress['lines'] as $row)
+                                <tr>
+                                    <td>{{ $row['item']->item_name }} <span class="text-muted small">{{ $row['item']->uom }}</span></td>
+                                    <td class="text-end">{{ $num($row['item']->qty) }}</td>
+                                    <td class="text-end">{{ $num($row['ordered']) }}</td>
+                                    <td class="text-end">{{ $num($row['left']) }}</td>
+                                    <td>@foreach($row['orders'] as $po)@can('store.purchase_po.view')<a href="{{ route('store.purchasing.po.show', $po) }}">{{ $po->po_no }}</a>@else{{ $po->po_no }}@endcan{{ $loop->last ? '' : ', ' }}@endforeach</td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+        </div>
+    @endif
+
     {{-- Price comparison: screen only, never on the printed form. --}}
     @if($comparison['has_quotes'])
         @php($money = fn ($n) => number_format((float) $n, 2))
@@ -396,38 +444,68 @@
 @section('scripts')
 <script>
 (function () {
-    var inputs = Array.prototype.slice.call(document.querySelectorAll('[data-order-qty]'));
-    if (!inputs.length) return;
+    var form = document.getElementById('csPoForm');
+    var rows = Array.prototype.slice.call(document.querySelectorAll('[data-pick-row]'));
+    if (!form || !rows.length) return;
+
+    var supplier = document.getElementById('csPickSupplier'), search = document.getElementById('csPickSearch');
+    var money = function (n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var box = function (row) { return row.querySelector('[data-pick]'); };
+    var qtyOf = function (row) { return row.querySelector('[data-order-qty]'); };
 
     function recalc() {
-        var total = 0;
-        inputs.forEach(function (input) {
-            var qty = parseFloat(input.value);
-            var amount = (isFinite(qty) && qty > 0 ? qty : 0) * parseFloat(input.dataset.rate);
+        var total = 0, picked = 0;
+        rows.forEach(function (row) {
+            var on = box(row).checked, input = qtyOf(row), qty = parseFloat(input.value), left = parseFloat(input.dataset.left);
+            input.disabled = !on;   // a disabled box is not sent, so the item is not ordered
+            var amount = (on && isFinite(qty) && qty > 0 ? qty : 0) * parseFloat(input.dataset.rate);
             total += amount;
-            input.closest('tr').querySelector('[data-line-amount]').textContent = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            input.classList.toggle('border-warning', isFinite(qty) && qty !== parseFloat(input.dataset.approved));
+            if (on) picked++;
+            row.querySelector('[data-line-amount]').textContent = on ? money(amount) : '—';
+            input.classList.toggle('border-warning', on && isFinite(qty) && qty !== left);
+            var stays = row.querySelector('[data-stays]'), rest = Math.round((left - qty) * 10000) / 10000;
+            stays.hidden = !(on && isFinite(qty) && qty >= 0 && rest > 0);
+            stays.textContent = stays.hidden ? '' : rest + ' stays to order';
         });
-        document.getElementById('orderQtyTotal').textContent = total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById('orderQtyTotal').textContent = money(total);
+        document.getElementById('csPickInfo').textContent = picked + ' of ' + rows.length + ' items selected';
+        document.getElementById('csPickCount').textContent = picked ? ' (' + picked + (picked === 1 ? ' item)' : ' items)') : '';
     }
-    inputs.forEach(function (input) { input.addEventListener('input', recalc); });
+    function filter() {
+        var id = supplier ? supplier.value : '', needle = search.value.trim().toLowerCase();
+        rows.forEach(function (row) {
+            row.hidden = (id && row.dataset.supplier !== id) || (needle && row.dataset.name.indexOf(needle) === -1);
+        });
+    }
+    // Select All and Clear Selection act on the rows shown, so they follow the filters.
+    function tick(on) { rows.forEach(function (row) { if (!row.hidden) box(row).checked = on; }); recalc(); }
+
+    rows.forEach(function (row) {
+        box(row).addEventListener('change', recalc);
+        qtyOf(row).addEventListener('input', recalc);
+    });
+    if (supplier) supplier.addEventListener('change', filter);
+    search.addEventListener('input', filter);
+    document.getElementById('csPickAll').addEventListener('click', function () { tick(true); });
+    document.getElementById('csPickNone').addEventListener('click', function () { tick(false); });
+    document.querySelectorAll('[data-pick-supplier]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            search.value = '';
+            if (supplier) supplier.value = btn.dataset.pickSupplier;
+            filter();
+            tick(true);
+            document.getElementById('csPickCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
     recalc();
 
-    // Whichever "Make PO" button is pressed, the chosen quantities go with it.
-    document.querySelectorAll('form[data-po-form]').forEach(function (form) {
-        form.addEventListener('submit', function (event) {
-            if (inputs.some(function (i) { return i.value.trim() === '' || !isFinite(parseFloat(i.value)) || parseFloat(i.value) < 0; })) {
-                event.preventDefault();
-                appAlert('Enter a quantity (0 or more) for every line.');
-                return;
-            }
-            form.querySelectorAll('input[data-injected]').forEach(function (n) { n.remove(); });
-            inputs.forEach(function (i) {
-                var h = document.createElement('input');
-                h.type = 'hidden'; h.name = 'qty[' + i.dataset.orderQty + ']'; h.value = i.value; h.setAttribute('data-injected', '1');
-                form.appendChild(h);
-            });
-        });
+    form.addEventListener('submit', function (event) {
+        var picked = rows.filter(function (row) { return box(row).checked; });
+        var bad = picked.some(function (row) { var q = parseFloat(qtyOf(row).value); return !isFinite(q) || q <= 0; });
+        if (!picked.length || bad) {
+            event.preventDefault();
+            appAlert(bad ? 'Enter a quantity more than 0 for every selected item.' : 'Select at least one item to order.');
+        }
     });
 })();
 </script>
