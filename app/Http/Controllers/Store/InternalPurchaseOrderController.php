@@ -149,14 +149,22 @@ class InternalPurchaseOrderController extends Controller
             'basis' => ['nullable', 'string', 'in:lowest,chosen'],
             'qty' => ['nullable', 'array'],
             'qty.*' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            // Set by the item list: order only the lines sent in `qty`, never the rest.
+            'selected_only' => ['nullable', 'boolean'],
+            'stamp' => ['nullable', 'string', 'max:64'],
         ]);
+        $selectedOnly = (bool) ($data['selected_only'] ?? false);
 
         $orders = $this->service->previewFromStatement(
             $cs, $request->user(),
             isset($data['supplier']) ? (int) $data['supplier'] : null,
             (array) ($data['qty'] ?? []),
-            \App\Services\PurchaseOrderService::cleanBasis($data['basis'] ?? null)
+            \App\Services\PurchaseOrderService::cleanBasis($data['basis'] ?? null),
+            $selectedOnly
         );
+
+        // "Back to change items" opens the statement with the same ticks and quantities.
+        $request->session()->put('po_pick.'.$cs->id, (array) ($data['qty'] ?? []));
 
         return view('store.purchasing.po-preview', [
             'cs' => $cs,
@@ -165,6 +173,8 @@ class InternalPurchaseOrderController extends Controller
                 'supplier' => $data['supplier'] ?? null,
                 'basis' => \App\Services\PurchaseOrderService::cleanBasis($data['basis'] ?? null),
                 'qty' => (array) ($data['qty'] ?? []),
+                'selected_only' => $selectedOnly,
+                'stamp' => $this->service->stamp($cs, array_keys((array) ($data['qty'] ?? []))),
             ],
         ]);
     }
@@ -194,9 +204,19 @@ class InternalPurchaseOrderController extends Controller
             'basis' => ['nullable', 'string', 'in:lowest,chosen'],
             'qty' => ['nullable', 'array'],
             'qty.*' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            // Set by the item list: order only the lines sent in `qty`, never the rest.
+            'selected_only' => ['nullable', 'boolean'],
+            'stamp' => ['nullable', 'string', 'max:64'],
         ]);
+        $selectedOnly = (bool) ($data['selected_only'] ?? false);
         $supplierId = $data['supplier'] ?? null;
-        $orders = $this->service->createFromStatement($cs, $request->user(), $supplierId !== null ? (int) $supplierId : null, (array) ($data['qty'] ?? []), \App\Services\PurchaseOrderService::cleanBasis($data['basis'] ?? null));
+        try {
+            $orders = $this->service->createFromStatement($cs, $request->user(), $supplierId !== null ? (int) $supplierId : null, (array) ($data['qty'] ?? []), \App\Services\PurchaseOrderService::cleanBasis($data['basis'] ?? null), $selectedOnly, $data['stamp'] ?? null);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // The page before this one is the preview, which cannot be opened by a redirect.
+            return redirect()->route('store.purchasing.cs.show', $cs)->withErrors($e->errors());
+        }
+        $request->session()->forget('po_pick.'.$cs->id);
 
         return $orders->count() === 1
             ? redirect()->route('store.purchasing.po.show', $orders->first())->with('success', $orders->first()->po_no.($orders->first()->status === 'checked' ? ' created and checked. It now needs to be authorised.' : ' created as a draft. It needs to be checked, then authorised.'))
@@ -221,6 +241,7 @@ class InternalPurchaseOrderController extends Controller
         $order->load('items');
 
         return view('store.purchasing.po-edit', [
+            'approved' => $this->service->approvedByLine($order),
             'maxQty' => $order->items->mapWithKeys(fn ($i) => [$i->id => $this->service->maxQtyFor($i)])->all(),
             'received' => $this->service->receivedByLine($order),
             'amending' => ! $order->isDraft(),
@@ -253,6 +274,7 @@ class InternalPurchaseOrderController extends Controller
             'delivery_terms' => ['nullable', 'string', 'max:1000'],
             'remarks' => ['nullable', 'string', 'max:1000'],
             'lines' => ['nullable', 'array'],
+            'lines.*.remove' => ['nullable', 'boolean'],
             'lines.*.qty' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'lines.*.rate' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'lines.*.due_on' => ['nullable', 'string', 'max:60'],

@@ -154,6 +154,9 @@ class ComparativeStatementController extends Controller
             'basis' => $basis = \App\Services\PurchaseOrderService::BASIS_CHOSEN,
             'poPlan' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->plan($cs, $basis) : collect(),
             'pendingLines' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->pendingLines($cs, $basis) : collect(),
+            'progress' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->progress($cs) : ['total' => $cs->items->count(), 'done' => 0, 'lines' => collect()],
+            // Ticks and quantities to show again: after an error, or coming back from the preview.
+            'picked' => (array) ($request->old('qty') ?? ($request->boolean('pick') ? $request->session()->get('po_pick.'.$cs->id, []) : [])),
             'notLowest' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->notLowestOrders($cs) : [],
             'unpricedLines' => $cs->isApproved() ? app(\App\Services\PurchaseOrderService::class)->unpricedLines($cs, $basis) : collect(),
         ]);

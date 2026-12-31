@@ -75,8 +75,78 @@ class PurchaseOrderService
     }
 
     /**
-     * The items still to order, grouped by the supplier each is ordered from: the lines
-     * with a usable price and no live PO yet.
+     * Quantity of each line already on a live (not cancelled) PO.
+     *
+     * @return array<int, float> gs_cs_items.id => qty
+     */
+    private function orderedQty(GsComparativeStatement $cs): array
+    {
+        return GsPurchaseOrderItem::query()
+            ->whereIn('gs_cs_item_id', $cs->items->pluck('id'))
+            ->whereHas('order', fn ($q) => $q->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED))
+            ->get(['gs_cs_item_id', 'qty'])
+            ->groupBy('gs_cs_item_id')
+            ->map(fn (Collection $rows) => (float) $rows->sum(fn ($r) => (float) $r->qty))
+            ->all();
+    }
+
+    /** What is left to order of a line: its approved quantity less what live POs already take. */
+    private static function remaining(GsCsItem $item, array $ordered): float
+    {
+        return max(0.0, round((float) $item->qty - ($ordered[$item->id] ?? 0.0), 4));
+    }
+
+    /**
+     * How far the ordering of a statement has come, and which PO each line is on.
+     *
+     * @return array{total: int, done: int, lines: Collection<int, array{item: GsCsItem, ordered: float, left: float, orders: Collection}>}
+     *         `lines` holds only the lines on at least one live PO, keyed by gs_cs_items.id
+     */
+    public function progress(GsComparativeStatement $cs): array
+    {
+        $cs->loadMissing('items');
+        $ordered = $this->orderedQty($cs);
+
+        $orders = GsPurchaseOrderItem::query()
+            ->with('order:id,po_no,status')
+            ->whereIn('gs_cs_item_id', $cs->items->pluck('id'))
+            ->whereHas('order', fn ($q) => $q->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED))
+            ->orderBy('id')
+            ->get()
+            ->groupBy('gs_cs_item_id');
+
+        return [
+            'total' => $cs->items->count(),
+            'done' => $cs->items->filter(fn (GsCsItem $i) => self::remaining($i, $ordered) <= 0)->count(),
+            'lines' => $cs->items->filter(fn (GsCsItem $i) => $orders->has($i->id))->mapWithKeys(fn (GsCsItem $i) => [$i->id => [
+                'item' => $i,
+                'ordered' => $ordered[$i->id],
+                'left' => self::remaining($i, $ordered),
+                'orders' => $orders[$i->id]->map->order->unique('id')->values(),
+            ]]),
+        ];
+    }
+
+    /**
+     * A fingerprint of what the given lines still have to order. The preview carries it to
+     * Generate, so a second press (or somebody else's PO made meanwhile) is refused instead of
+     * ordering the balance of a part-ordered line by accident.
+     *
+     * @param  iterable<int>  $itemIds
+     */
+    public function stamp(GsComparativeStatement $cs, iterable $itemIds): string
+    {
+        $cs->loadMissing('items');
+        $ordered = $this->orderedQty($cs);
+        $ids = collect($itemIds)->map(fn ($id) => (int) $id)->all();
+
+        return sha1($cs->items->whereIn('id', $ids)->sortBy('id')
+            ->map(fn (GsCsItem $i) => $i->id.':'.number_format(self::remaining($i, $ordered), 4, '.', ''))->implode('|'));
+    }
+
+    /**
+     * The items still to order, grouped by the supplier each is ordered from: the lines with a
+     * usable price and a quantity no live PO has taken yet. Each carries it as `remaining_qty`.
      *
      * @return Collection<int|string, Collection<int, GsCsItem>> supplier id => items
      */
@@ -84,14 +154,11 @@ class PurchaseOrderService
     {
         $cs->loadMissing(['items.quotes', 'suppliers']);
 
-        $taken = GsPurchaseOrderItem::query()
-            ->whereIn('gs_cs_item_id', $cs->items->pluck('id'))
-            ->whereHas('order', fn ($q) => $q->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED))
-            ->pluck('gs_cs_item_id')
-            ->all();
+        $ordered = $this->orderedQty($cs);
 
         return $cs->items
-            ->reject(fn (GsCsItem $i) => in_array($i->id, $taken, true) || ! $this->orderingQuote($i, $basis))
+            ->each(fn (GsCsItem $i) => $i->setAttribute('remaining_qty', self::remaining($i, $ordered)))
+            ->reject(fn (GsCsItem $i) => $i->remaining_qty <= 0 || ! $this->orderingQuote($i, $basis))
             ->groupBy(fn (GsCsItem $i) => (int) $this->orderingQuote($i, $basis)->gs_cs_supplier_id);
     }
 
@@ -142,16 +209,13 @@ class PurchaseOrderService
     {
         $cs->loadMissing(['items.quotes']);
 
-        $taken = GsPurchaseOrderItem::query()
-            ->whereIn('gs_cs_item_id', $cs->items->pluck('id'))
-            ->whereHas('order', fn ($q) => $q->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED))
-            ->pluck('gs_cs_item_id')->all();
+        $ordered = $this->orderedQty($cs);
 
-        return $cs->items->reject(fn (GsCsItem $i) => in_array($i->id, $taken, true) || $this->orderingQuote($i, $basis))->values();
+        return $cs->items->reject(fn (GsCsItem $i) => self::remaining($i, $ordered) <= 0 || $this->orderingQuote($i, $basis))->values();
     }
 
     /**
-     * The lines still to order (priced, supplier chosen, no live PO yet), flat, for the
+     * The lines still to order (priced, supplier chosen, some quantity not on a live PO), flat, for the
      * "quantity to order" step before the POs are made.
      *
      * @return Collection<int, GsCsItem>
@@ -190,7 +254,7 @@ class PurchaseOrderService
             return [
                 'supplier' => $cs->suppliers->firstWhere('id', (int) $supplierId),
                 'items' => $items->count(),
-                'amount' => round((float) $items->sum(fn (GsCsItem $i) => (float) $i->qty * (float) $this->orderingQuote($i, $basis)->unit_price), 2),
+                'amount' => round((float) $items->sum(fn (GsCsItem $i) => (float) $i->remaining_qty * (float) $this->orderingQuote($i, $basis)->unit_price), 2),
                 'orders' => $cs->purchaseOrders->where('gs_cs_supplier_id', (int) $supplierId)->where('status', '<>', GsPurchaseOrder::STATUS_CANCELLED)->pluck('po_no')->values()->all(),
             ];
         })->filter(fn ($row) => $row['supplier'])->values();
@@ -200,13 +264,23 @@ class PurchaseOrderService
      * Make the draft POs: one per chosen supplier, or only the given supplier's.
      *
      * @param  int|null  $supplierId  a supplier of this statement (gs_cs_suppliers.id); null = every chosen supplier
+     * @param  array<int|string, mixed>  $qtyOverrides  gs_cs_items.id => quantity to order
+     * @param  bool  $onlyListed  order only the lines named in $qtyOverrides; the others stay on the statement
+     * @param  string|null  $stamp  from stamp() at preview time; refused when those lines changed since
      * @return Collection<int, GsPurchaseOrder> the draft POs created
      */
-    public function createFromStatement(GsComparativeStatement $cs, User $user, ?int $supplierId = null, array $qtyOverrides = [], string $basis = self::BASIS_LOWEST): Collection
+    public function createFromStatement(GsComparativeStatement $cs, User $user, ?int $supplierId = null, array $qtyOverrides = [], string $basis = self::BASIS_LOWEST, bool $onlyListed = false, ?string $stamp = null): Collection
     {
-        $built = $this->buildOrders($cs, $user, $supplierId, $qtyOverrides, $basis);
+        return DB::transaction(function () use ($cs, $user, $supplierId, $qtyOverrides, $basis, $onlyListed, $stamp) {
+            // One at a time per statement, so two presses cannot both order the same quantity.
+            GsComparativeStatement::query()->whereKey($cs->id)->lockForUpdate()->first();
 
-        return DB::transaction(function () use ($built, $user) {
+            if ($stamp !== null && ! hash_equals($this->stamp($cs, array_keys($qtyOverrides)), $stamp)) {
+                throw ValidationException::withMessages(['cs' => 'Some of these items were ordered after this preview was opened. Check what is left to order and select again.']);
+            }
+
+            $built = $this->buildOrders($cs, $user, $supplierId, $qtyOverrides, $basis, $onlyListed);
+
             return $built->map(function (GsPurchaseOrder $po) use ($user) {
                 $lines = $po->items;
 
@@ -229,16 +303,16 @@ class PurchaseOrderService
      *
      * @return Collection<int, GsPurchaseOrder> each with its lines loaded as the `items` relation
      */
-    public function previewFromStatement(GsComparativeStatement $cs, User $user, ?int $supplierId = null, array $qtyOverrides = [], string $basis = self::BASIS_LOWEST): Collection
+    public function previewFromStatement(GsComparativeStatement $cs, User $user, ?int $supplierId = null, array $qtyOverrides = [], string $basis = self::BASIS_LOWEST, bool $onlyListed = false): Collection
     {
-        return $this->buildOrders($cs, $user, $supplierId, $qtyOverrides, $basis)->each(function (GsPurchaseOrder $po) {
+        return $this->buildOrders($cs, $user, $supplierId, $qtyOverrides, $basis, $onlyListed)->each(function (GsPurchaseOrder $po) {
             $po->po_no = 'To be assigned';
             $po->reference_no = null;
         });
     }
 
     /** @return Collection<int, GsPurchaseOrder> unsaved, in supplier order, each with unsaved `items` */
-    private function buildOrders(GsComparativeStatement $cs, User $user, ?int $supplierId, array $qtyOverrides, string $basis): Collection
+    private function buildOrders(GsComparativeStatement $cs, User $user, ?int $supplierId, array $qtyOverrides, string $basis, bool $onlyListed = false): Collection
     {
         if (! $cs->isApproved()) {
             throw ValidationException::withMessages(['cs' => 'A purchase order can only be made from an approved Comparative Statement.']);
@@ -261,7 +335,7 @@ class PurchaseOrderService
         }
 
         // Quantity to order per line, chosen on the CS page before the POs are made. A line
-        // left out keeps its approved quantity; 0 leaves that line out of this PO.
+        // left out keeps all it has left to order (or is not ordered at all with $onlyListed); 0 leaves that line out of this PO.
         $qtyOverrides = collect($qtyOverrides)
             ->mapWithKeys(fn ($qty, $id) => [(int) $id => is_numeric($qty) ? round((float) $qty, 4) : null])
             ->filter(fn ($qty) => $qty !== null);
@@ -272,8 +346,24 @@ class PurchaseOrderService
             }
         }
 
+        if ($onlyListed) {
+            $groups = $groups->map(fn ($items) => $items->filter(fn (GsCsItem $i) => $qtyOverrides->has($i->id))->values())
+                ->filter(fn ($items) => $items->isNotEmpty());
+
+            if ($groups->isEmpty()) {
+                throw ValidationException::withMessages(['cs' => 'Select at least one item that is still to order.']);
+            }
+        }
+
+        // The balance of a part-ordered line cannot be exceeded: the rest is on another PO.
+        foreach ($groups->flatten(1) as $item) {
+            if ($item->remaining_qty < (float) $item->qty && ($qtyOverrides[$item->id] ?? 0) > $item->remaining_qty + 0.00005) {
+                throw ValidationException::withMessages(['cs' => $item->item_name.': only '.rtrim(rtrim(number_format($item->remaining_qty, 4, '.', ''), '0'), '.').' is left to order.']);
+            }
+        }
+
         $groups = $groups
-            ->map(fn ($items) => $items->filter(fn (GsCsItem $i) => (float) ($qtyOverrides[$i->id] ?? $i->qty) > 0)->values())
+            ->map(fn ($items) => $items->filter(fn (GsCsItem $i) => (float) ($qtyOverrides[$i->id] ?? $i->remaining_qty) > 0)->values())
             ->filter(fn ($items) => $items->isNotEmpty());
 
         if ($groups->isEmpty()) {
@@ -321,7 +411,7 @@ class PurchaseOrderService
             foreach ($items->values() as $i => $item) {
                 /** @var GsCsItem $item */
                 $rate = (float) $this->orderingQuote($item, $basis)->unit_price;
-                $orderQty = (float) ($qtyOverrides[$item->id] ?? $item->qty);
+                $orderQty = (float) ($qtyOverrides[$item->id] ?? $item->remaining_qty);
                 $amount = round($orderQty * $rate, 4);
                 $total += $amount;
 
@@ -491,6 +581,38 @@ class PurchaseOrderService
     }
 
     /**
+     * What the approved statement says about each line of this PO, to compare while editing.
+     *
+     * @return array<int, array{qty: float, rate: ?float, room: float}> by PO line id. `room` is the
+     *         approved quantity no other live PO has taken: this PO's quantity plus what is still pending.
+     */
+    public function approvedByLine(GsPurchaseOrder $po): array
+    {
+        $cs = $po->statement;
+        if (! $cs) {
+            return [];
+        }
+
+        $cs->loadMissing('items.quotes');
+        $ordered = $this->orderedQty($cs);
+        $here = $po->items->groupBy('gs_cs_item_id')->map(fn (Collection $rows) => (float) $rows->sum(fn ($r) => (float) $r->qty));
+        $found = [];
+
+        foreach ($po->items as $line) {
+            if ($item = $cs->items->firstWhere('id', $line->gs_cs_item_id)) {
+                $quote = $item->quoteFor((int) $po->gs_cs_supplier_id);
+                $found[$line->id] = [
+                    'qty' => (float) $item->qty,
+                    'rate' => $quote?->unit_price !== null ? (float) $quote->unit_price : null,
+                    'room' => max(0.0, round((float) $item->qty - (($ordered[$item->id] ?? 0.0) - $here[$item->id]), 4)),
+                ];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Edit a PO: the header, and (when given) the item lines — quantity, rate, due on, remarks.
      * A Draft is edited by whoever may make POs. A Checked / Issued / Partly Received PO is
      * edited only by someone holding Internal PO: Edit after approval; it keeps its approvals,
@@ -517,11 +639,22 @@ class PurchaseOrderService
         $received = $this->receivedByLine($po);
         $changes = [];
         $newRows = [];
+        $removeIds = [];
 
         foreach ($lines as $itemId => $in) {
             /** @var GsPurchaseOrderItem|null $item */
             $item = $po->items->firstWhere('id', (int) $itemId);
             if (! $item) {
+                continue;
+            }
+
+            // Take the item off the PO: its quantity goes back to the statement (or To Purchase).
+            if (! empty($in['remove'])) {
+                if ($amending) {
+                    throw ValidationException::withMessages(['lines' => $item->item_name.': an item can be removed only while the purchase order is a draft.']);
+                }
+                $removeIds[] = $item->id;
+
                 continue;
             }
 
@@ -561,6 +694,10 @@ class PurchaseOrderService
             $newRows[$item->id] = ['qty' => $qty, 'rate' => $rate, 'amount' => round($qty * $rate, 4), 'due_on' => $dueOn, 'remarks' => $remarks];
         }
 
+        if ($removeIds !== [] && count($removeIds) >= $po->items->count()) {
+            throw ValidationException::withMessages(['lines' => 'A purchase order needs at least one item. To remove them all, cancel the purchase order.']);
+        }
+
         $header = array_intersect_key($data, array_flip([
             'po_date', 'reference_no', 'invoice_to', 'consignee', 'dispatched_through',
             'destination', 'payment_terms', 'delivery_terms', 'remarks',
@@ -572,14 +709,18 @@ class PurchaseOrderService
             }
         }
 
-        DB::transaction(function () use ($po, $header, $newRows, $amending, $user, $reason, $changes) {
+        DB::transaction(function () use ($po, $header, $newRows, $removeIds, $amending, $user, $reason, $changes) {
             $po->update($header);
 
             foreach ($newRows as $itemId => $row) {
                 GsPurchaseOrderItem::query()->whereKey($itemId)->update($row);
             }
 
-            if ($newRows !== []) {
+            if ($removeIds !== []) {
+                GsPurchaseOrderItem::query()->where('gs_purchase_order_id', $po->id)->whereIn('id', $removeIds)->delete();
+            }
+
+            if ($newRows !== [] || $removeIds !== []) {
                 $po->update(['total_amount' => round((float) GsPurchaseOrderItem::query()->where('gs_purchase_order_id', $po->id)->sum('amount'), 2)]);
             }
 
